@@ -1,0 +1,266 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { can, Action } from '@/lib/permissions';
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (!can(user.role, Action.MANAGE_SETTINGS)) {
+    return Response.json({ error: 'Hanya Admin/Owner yang diizinkan melihat konfigurasi.' }, { status: 403 });
+  }
+
+  try {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: user.tenantId }
+    });
+
+    if (!tenant) {
+      return Response.json({ error: 'Tenant tidak ditemukan.' }, { status: 404 });
+    }
+
+    // Mask the sensitive keys before returning them to client
+    let oltAlertAdminPhonesStr = '';
+    let oltAlertTechPhonesStr = '';
+    try {
+      if (tenant.oltAlertAdminPhones) {
+        const arr = JSON.parse(tenant.oltAlertAdminPhones);
+        if (Array.isArray(arr)) oltAlertAdminPhonesStr = arr.join(', ');
+      }
+      if (tenant.oltAlertTechPhones) {
+        const arr = JSON.parse(tenant.oltAlertTechPhones);
+        if (Array.isArray(arr)) oltAlertTechPhonesStr = arr.join(', ');
+      }
+    } catch (e) {}
+
+    return Response.json({
+      id: tenant.id,
+      name: tenant.name,
+      address: tenant.address,
+      phone: tenant.phone,
+      paymentGateway: tenant.paymentGateway,
+      midtransClientKey: tenant.midtransClientKey,
+      midtransServerKey: tenant.midtransServerKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      midtransIsProduction: tenant.midtransIsProduction,
+      xenditApiKey: tenant.xenditApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      tripayApiKey: tenant.tripayApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      tripayPrivateKey: tenant.tripayPrivateKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      tripayMerchantCode: tenant.tripayMerchantCode || '',
+      duitkuMerchantCode: tenant.duitkuMerchantCode || '',
+      duitkuApiKey: tenant.duitkuApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      chargeFeeToCustomer: tenant.chargeFeeToCustomer,
+      ocrSpaceApiKey: tenant.ocrSpaceApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      enablePPN: tenant.enablePPN,
+      ppnRate: tenant.ppnRate,
+      ppnType: tenant.ppnType,
+      enableAdminFee: tenant.enableAdminFee,
+      adminFeeType: tenant.adminFeeType,
+      adminFeeValue: tenant.adminFeeValue,
+      oltAlertEnabled: tenant.oltAlertEnabled,
+      oltAlertThresholdWarn: tenant.oltAlertThresholdWarn,
+      oltAlertThresholdCrit: tenant.oltAlertThresholdCrit,
+      oltAlertAdminPhones: oltAlertAdminPhonesStr,
+      oltAlertTechPhones: oltAlertTechPhonesStr,
+      oltHistoryRetentionDays: tenant.oltHistoryRetentionDays,
+      requireAdminApproval: tenant.requireAdminApproval,
+      requireAssetHandover: tenant.requireAssetHandover,
+      notificationRouting: tenant.notificationRouting,
+      telegramBotToken: tenant.telegramBotToken ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      telegramBotName: tenant.telegramBotName,
+      emailProvider: tenant.emailProvider,
+      emailFromAddress: tenant.emailFromAddress,
+      emailSmtpHost: tenant.emailSmtpHost,
+      emailSmtpPort: tenant.emailSmtpPort,
+      emailSmtpUser: tenant.emailSmtpUser,
+      emailSmtpPass: tenant.emailSmtpPass ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      resendApiKey: tenant.resendApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      referralEnabled: tenant.referralEnabled,
+      referralRewardType: tenant.referralRewardType,
+      referralRewardValue: tenant.referralRewardValue,
+      referralRefereeRewardEnabled: tenant.referralRefereeRewardEnabled,
+      referralRefereeRewardType: tenant.referralRefereeRewardType,
+      referralRefereeRewardValue: tenant.referralRefereeRewardValue
+    });
+
+  } catch (err: any) {
+    return Response.json({ error: 'Gagal mengambil data pengaturan.' }, { status: 500 });
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (!can(user.role, Action.MANAGE_SETTINGS)) {
+    return Response.json({ error: 'Hanya Admin/Owner yang diizinkan memperbarui konfigurasi.' }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const {
+      name,
+      address,
+      phone,
+      paymentGateway,
+      midtransClientKey,
+      midtransServerKey,
+      midtransIsProduction,
+      xenditApiKey,
+      tripayApiKey,
+      tripayPrivateKey,
+      tripayMerchantCode,
+      duitkuMerchantCode,
+      duitkuApiKey,
+      chargeFeeToCustomer,
+      ocrSpaceApiKey,
+      enablePPN,
+      ppnRate,
+      ppnType,
+      enableAdminFee,
+      adminFeeType,
+      adminFeeValue,
+      oltAlertEnabled,
+      oltAlertThresholdWarn,
+      oltAlertThresholdCrit,
+      oltAlertAdminPhones,
+      oltAlertTechPhones,
+      oltHistoryRetentionDays,
+      requireAdminApproval,
+      requireAssetHandover,
+      notificationRouting,
+      telegramBotToken,
+      telegramBotName,
+      emailProvider,
+      emailFromAddress,
+      emailSmtpHost,
+      emailSmtpPort,
+      emailSmtpUser,
+      emailSmtpPass,
+      resendApiKey,
+      referralEnabled,
+      referralRewardType,
+      referralRewardValue,
+      referralRefereeRewardEnabled,
+      referralRefereeRewardType,
+      referralRefereeRewardValue
+    } = body;
+
+    // Build update object dynamically to avoid wiping keys if not provided / unchanged
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name;
+    if (address !== undefined) updateData.address = address;
+    if (phone !== undefined) updateData.phone = phone;
+    if (paymentGateway !== undefined) updateData.paymentGateway = paymentGateway;
+    if (midtransClientKey !== undefined) updateData.midtransClientKey = midtransClientKey;
+    if (midtransIsProduction !== undefined) updateData.midtransIsProduction = midtransIsProduction;
+    if (tripayMerchantCode !== undefined) updateData.tripayMerchantCode = tripayMerchantCode;
+    if (duitkuMerchantCode !== undefined) updateData.duitkuMerchantCode = duitkuMerchantCode;
+    if (chargeFeeToCustomer !== undefined) updateData.chargeFeeToCustomer = chargeFeeToCustomer;
+    if (enablePPN !== undefined) updateData.enablePPN = enablePPN;
+    if (ppnRate !== undefined) updateData.ppnRate = parseFloat(ppnRate) || 0;
+    if (ppnType !== undefined) updateData.ppnType = ppnType;
+    if (enableAdminFee !== undefined) updateData.enableAdminFee = enableAdminFee;
+    if (adminFeeType !== undefined) updateData.adminFeeType = adminFeeType;
+    if (adminFeeValue !== undefined) updateData.adminFeeValue = parseFloat(adminFeeValue) || 0;
+
+    if (oltAlertEnabled !== undefined) updateData.oltAlertEnabled = oltAlertEnabled;
+    if (oltAlertThresholdWarn !== undefined) updateData.oltAlertThresholdWarn = parseFloat(oltAlertThresholdWarn) || -26.0;
+    if (oltAlertThresholdCrit !== undefined) updateData.oltAlertThresholdCrit = parseFloat(oltAlertThresholdCrit) || -28.0;
+    if (oltHistoryRetentionDays !== undefined) updateData.oltHistoryRetentionDays = parseInt(oltHistoryRetentionDays) || 30;
+    if (requireAdminApproval !== undefined) updateData.requireAdminApproval = requireAdminApproval;
+    if (requireAssetHandover !== undefined) updateData.requireAssetHandover = requireAssetHandover;
+
+    if (notificationRouting !== undefined) updateData.notificationRouting = notificationRouting;
+    if (telegramBotName !== undefined) updateData.telegramBotName = telegramBotName;
+    if (emailProvider !== undefined) updateData.emailProvider = emailProvider;
+    if (emailFromAddress !== undefined) updateData.emailFromAddress = emailFromAddress;
+    if (emailSmtpHost !== undefined) updateData.emailSmtpHost = emailSmtpHost;
+    if (emailSmtpPort !== undefined) updateData.emailSmtpPort = emailSmtpPort ? parseInt(emailSmtpPort) : null;
+    if (emailSmtpUser !== undefined) updateData.emailSmtpUser = emailSmtpUser;
+
+    if (referralEnabled !== undefined) updateData.referralEnabled = referralEnabled;
+    if (referralRewardType !== undefined) updateData.referralRewardType = referralRewardType;
+    if (referralRewardValue !== undefined) updateData.referralRewardValue = parseFloat(referralRewardValue) || 0;
+    if (referralRefereeRewardEnabled !== undefined) updateData.referralRefereeRewardEnabled = referralRefereeRewardEnabled;
+    if (referralRefereeRewardType !== undefined) updateData.referralRefereeRewardType = referralRefereeRewardType;
+    if (referralRefereeRewardValue !== undefined) updateData.referralRefereeRewardValue = parseFloat(referralRefereeRewardValue) || 0;
+
+    if (oltAlertAdminPhones !== undefined) {
+      const arr = oltAlertAdminPhones.split(',').map((p: string) => p.trim()).filter(Boolean);
+      updateData.oltAlertAdminPhones = JSON.stringify(arr);
+    }
+    if (oltAlertTechPhones !== undefined) {
+      const arr = oltAlertTechPhones.split(',').map((p: string) => p.trim()).filter(Boolean);
+      updateData.oltAlertTechPhones = JSON.stringify(arr);
+    }
+
+    // Only update keys if they are not the masked placeholder text
+    if (midtransServerKey && midtransServerKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.midtransServerKey = midtransServerKey;
+    }
+    if (xenditApiKey && xenditApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.xenditApiKey = xenditApiKey;
+    }
+    if (tripayApiKey !== undefined && tripayApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.tripayApiKey = tripayApiKey || null;
+    }
+    if (tripayPrivateKey !== undefined && tripayPrivateKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.tripayPrivateKey = tripayPrivateKey || null;
+    }
+    if (duitkuApiKey !== undefined && duitkuApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.duitkuApiKey = duitkuApiKey || null;
+    }
+    if (ocrSpaceApiKey !== undefined && ocrSpaceApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.ocrSpaceApiKey = ocrSpaceApiKey || null;
+    }
+
+    if (telegramBotToken !== undefined && telegramBotToken !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.telegramBotToken = telegramBotToken || null;
+    }
+    if (emailSmtpPass !== undefined && emailSmtpPass !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.emailSmtpPass = emailSmtpPass || null;
+    }
+    if (resendApiKey !== undefined && resendApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+      updateData.resendApiKey = resendApiKey || null;
+    }
+
+    const updatedTenant = await prisma.tenant.update({
+      where: { id: user.tenantId },
+      data: updateData
+    });
+
+    // Automatically set up telegram webhook if token was modified
+    if (telegramBotToken !== undefined && telegramBotToken !== '✏️ DIISI (KUNCI DIKUNCI)' && telegramBotToken) {
+      try {
+        const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
+        const { getServerBaseUrl } = await import('@/lib/server-url');
+        const baseUrl = getServerBaseUrl(req, updatedTenant);
+        await setupTelegramWebhook(user.tenantId, telegramBotToken, baseUrl);
+      } catch (err) {
+        console.error('[Tenant settings] Error setting up Telegram webhook during token update:', err);
+      }
+    }
+
+    await prisma.activityLog.create({
+      data: {
+        tenantId: user.tenantId,
+        staffId: user.id,
+        action: 'tenant_settings_update',
+        detail: `Memperbarui profil ISP & konfigurasi OLT / Payment Gateway / Multi-Channel Notifications`
+      }
+    });
+
+    return Response.json({
+      success: true,
+      message: 'Pengaturan ISP berhasil diperbarui!',
+      tenant: {
+        id: updatedTenant.id,
+        name: updatedTenant.name,
+        paymentGateway: updatedTenant.paymentGateway
+      }
+    });
+
+  } catch (err: any) {
+    console.error('[Tenant Update Error]', err);
+    return Response.json({ error: 'Gagal memperbarui data pengaturan.' }, { status: 500 });
+  }
+}

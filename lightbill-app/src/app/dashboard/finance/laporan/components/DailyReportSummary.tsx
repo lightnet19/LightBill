@@ -1,0 +1,225 @@
+'use client';
+import { useState, useEffect } from 'react';
+import { apiFetch } from '@/lib/api';
+
+interface DailySummaryProps {
+  selectedDate: string;
+  setSelectedDate: (dateStr: string) => void;
+}
+
+interface TransactionItem {
+  id: string;
+  type: 'income' | 'expense';
+  source: string;
+  name: string;
+  detail: string;
+  amount: number;
+  method: string;
+  date: string;
+}
+
+interface SummaryData {
+  totalInvoiceIncome: number;
+  totalHotspotIncome: number;
+  totalIncome: number;
+  totalExpense: number;
+  netProfit: number;
+  newCustomersCount: number;
+  suspendedCustomersCount: number;
+  paidInvoicesCount: number;
+}
+
+export default function DailyReportSummary({ selectedDate, setSelectedDate }: DailySummaryProps) {
+  const [loading, setLoading] = useState(false);
+  const [summary, setSummary] = useState<SummaryData>({
+    totalInvoiceIncome: 0,
+    totalHotspotIncome: 0,
+    totalIncome: 0,
+    totalExpense: 0,
+    netProfit: 0,
+    newCustomersCount: 0,
+    suspendedCustomersCount: 0,
+    paidInvoicesCount: 0,
+  });
+  const [transactions, setTransactions] = useState<TransactionItem[]>([]);
+
+  const fetchDailyData = async (dateStr: string) => {
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/finance/report/daily?date=${dateStr}`);
+      if (res.ok) {
+        const json = await res.json();
+        setSummary(json.summary || {
+          totalInvoiceIncome: 0,
+          totalHotspotIncome: 0,
+          totalIncome: 0,
+          totalExpense: 0,
+          netProfit: 0,
+          newCustomersCount: 0,
+          suspendedCustomersCount: 0,
+          paidInvoicesCount: 0,
+        });
+        setTransactions(json.transactions || []);
+      }
+    } catch (err) {
+      console.error('Error fetching daily report:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedDate) {
+      fetchDailyData(selectedDate);
+    }
+  }, [selectedDate]);
+
+  const formatRupiah = (val: number) => {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+  };
+
+  const formatDateIndo = (dateStr: string) => {
+    try {
+      return new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      
+      {/* Date Picker Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', background: 'var(--glass-bg)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>📅 Detail Kinerja Harian</h3>
+          <p className="text-xs text-muted" style={{ margin: '4px 0 0 0' }}>{formatDateIndo(selectedDate)}</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span className="text-sm">Pilih Tanggal:</span>
+          <input
+            type="date"
+            className="form-input"
+            style={{ width: '170px', padding: '6px 12px' }}
+            value={selectedDate}
+            onChange={e => setSelectedDate(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
+          <span>Memuat ringkasan laporan harian...</span>
+        </div>
+      ) : (
+        <>
+          {/* Daily KPIs grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
+            
+            {/* Net profit KPI */}
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid var(--primary)' }}>
+              <div className="text-xs text-muted">Laba Bersih Harian</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: summary.netProfit >= 0 ? 'var(--success)' : 'var(--error)' }}>
+                {formatRupiah(summary.netProfit)}
+              </div>
+              <div style={{ fontSize: '10px', color: 'var(--muted)' }}>
+                Masuk: {formatRupiah(summary.totalIncome)} | Keluar: {formatRupiah(summary.totalExpense)}
+              </div>
+            </div>
+
+            {/* Incomes break down */}
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid var(--success)' }}>
+              <div className="text-xs text-muted">Pendapatan Masuk</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)' }}>
+                {formatRupiah(summary.totalIncome)}
+              </div>
+              <div style={{ fontSize: '10px', color: 'var(--muted)' }}>
+                PPPoE: {formatRupiah(summary.totalInvoiceIncome)} | Hotspot: {formatRupiah(summary.totalHotspotIncome)}
+              </div>
+            </div>
+
+            {/* Customers growth & suspend logs */}
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid var(--warning)' }}>
+              <div className="text-xs text-muted">Operasional & Layanan</div>
+              <div style={{ display: 'flex', gap: '16px', marginTop: '4px' }}>
+                <div>
+                  <div style={{ fontSize: '18px', fontWeight: 900 }}>{summary.newCustomersCount}</div>
+                  <div style={{ fontSize: '9px', color: 'var(--muted)' }}>Pasang Baru</div>
+                </div>
+                <div style={{ borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: '16px' }}>
+                  <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--error)' }}>{summary.suspendedCustomersCount}</div>
+                  <div style={{ fontSize: '9px', color: 'var(--muted)' }}>Diisolir Baru</div>
+                </div>
+                <div style={{ borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: '16px' }}>
+                  <div style={{ fontSize: '18px', fontWeight: 900 }}>{summary.paidInvoicesCount}</div>
+                  <div style={{ fontSize: '9px', color: 'var(--muted)' }}>Invoice Lunas</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Daily Transaction Ledger table */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 800 }}>🧾 Rincian Aliran Kas & Transaksi Harian</h3>
+            
+            <div className="table-container" style={{ overflowX: 'auto' }}>
+              <table className="data-table" style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Tipe</th>
+                    <th>Sumber</th>
+                    <th>Nama Kontak / Item</th>
+                    <th>Metode</th>
+                    <th style={{ textAlign: 'right' }}>Jumlah (IDR)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center text-muted" style={{ padding: '40px 0' }}>Tidak ada aktivitas transaksi pada tanggal ini.</td>
+                    </tr>
+                  ) : (
+                    transactions.map((tx, idx) => {
+                      const timeStr = new Date(tx.date).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+                      return (
+                        <tr key={tx.id || idx}>
+                          <td><code style={{ fontSize: '11px' }}>{timeStr}</code></td>
+                          <td>
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                fontWeight: 'bold',
+                                background: tx.type === 'income' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                                color: tx.type === 'income' ? 'var(--success)' : 'var(--error)',
+                              }}
+                            >
+                              {tx.type === 'income' ? 'Masuk' : 'Keluar'}
+                            </span>
+                          </td>
+                          <td><span className="text-xs">{tx.source}</span></td>
+                          <td>
+                            <div style={{ fontWeight: 'bold' }}>{tx.name}</div>
+                            {tx.detail && <span className="text-xs text-muted">{tx.detail}</span>}
+                          </td>
+                          <td><span className="text-xs text-muted">💳 {tx.method}</span></td>
+                          <td style={{ textAlign: 'right', fontWeight: 'bold', color: tx.type === 'income' ? 'var(--success)' : 'var(--error)' }}>
+                            {tx.type === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+    </div>
+  );
+}

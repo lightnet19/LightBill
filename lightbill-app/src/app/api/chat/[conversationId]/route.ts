@@ -1,0 +1,123 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { sendMessage, markAsRead, closeConversation } from '@/lib/chat-service';
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ conversationId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { conversationId } = await params;
+
+  try {
+    const conversation = await prisma.chatConversation.findFirst({
+      where: {
+        id: conversationId,
+        tenantId: user.tenantId,
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            status: true,
+            pppoeUser: true,
+            pppoePass: true,
+          }
+        },
+        staff: {
+          select: {
+            id: true,
+            name: true,
+            role: true,
+          }
+        },
+        messages: {
+          orderBy: {
+            createdAt: 'asc',
+          }
+        }
+      }
+    });
+
+    if (!conversation) {
+      return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+    }
+
+    // Mark as read by staff
+    await markAsRead(conversationId, 'staff');
+
+    return NextResponse.json(conversation);
+  } catch (err: any) {
+    console.error('Error fetching conversation details:', err);
+    return NextResponse.json({ error: 'Failed to fetch conversation', details: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ conversationId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { conversationId } = await params;
+
+  try {
+    const body = await req.json();
+    const { content, contentType = 'text', metadata } = body;
+
+    if (!content) {
+      return NextResponse.json({ error: 'Content is required' }, { status: 400 });
+    }
+
+    const message = await sendMessage(
+      conversationId,
+      'staff',
+      user.id,
+      content,
+      contentType,
+      metadata
+    );
+
+    return NextResponse.json(message, { status: 201 });
+  } catch (err: any) {
+    console.error('Error sending message:', err);
+    return NextResponse.json({ error: 'Failed to send message', details: err.message }, { status: 500 });
+  }
+}
+
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ conversationId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { conversationId } = await params;
+
+  try {
+    const body = await req.json();
+    const { action } = body; // e.g. "resolve", "assign"
+
+    if (action === 'resolve') {
+      const updated = await closeConversation(conversationId, user.id);
+      return NextResponse.json(updated);
+    } else if (action === 'assign') {
+      const updated = await prisma.chatConversation.update({
+        where: { id: conversationId, tenantId: user.tenantId },
+        data: { assignedTo: user.id }
+      });
+      return NextResponse.json(updated);
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err: any) {
+    console.error('Error updating conversation:', err);
+    return NextResponse.json({ error: 'Failed to update conversation', details: err.message }, { status: 500 });
+  }
+}

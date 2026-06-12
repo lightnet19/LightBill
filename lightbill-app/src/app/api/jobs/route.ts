@@ -1,0 +1,163 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+
+export async function GET(request: Request) {
+  try {
+    const user = await getAuthUser(request as NextRequest);
+    if (!user) return unauthorized();
+
+    const { searchParams } = new URL(request.url);
+    const staffId = searchParams.get('staffId') || undefined;
+    const status = searchParams.get('status') || undefined;
+
+    const jobs = await prisma.technicianJob.findMany({
+      where: {
+        tenantId: user.tenantId,
+        staffId: staffId ? staffId : undefined,
+        status: status ? status : undefined,
+      },
+      include: {
+        staff: {
+          select: { id: true, name: true, role: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return NextResponse.json({
+      success: true,
+      jobs,
+    });
+  } catch (error: any) {
+    console.error('Error fetching jobs:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Gagal memuat daftar tugas.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthUser(request as NextRequest);
+    if (!user) return unauthorized();
+
+    const body = await request.json();
+    const { action = 'create', id, staffId, title, description, type, lat, lng, address, notes, photoUrl, status } = body;
+
+    if (action === 'create') {
+      if (!staffId || !title || !type) {
+        return NextResponse.json(
+          { success: false, error: 'Teknisi, judul, dan tipe tugas harus diisi.' },
+          { status: 400 }
+        );
+      }
+
+      const job = await prisma.technicianJob.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId,
+          title,
+          description,
+          type,
+          status: 'pending',
+          lat: lat ? parseFloat(lat) : null,
+          lng: lng ? parseFloat(lng) : null,
+          address: address || null,
+        },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'create_job',
+          detail: `Membuat tugas baru: "${title}" untuk teknisi ID: ${staffId}`,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: 'Tugas sukses dibuat dan ditugaskan.',
+        job,
+      });
+    }
+
+    if (action === 'update_status') {
+      if (!id || !status) {
+        return NextResponse.json(
+          { success: false, error: 'ID tugas dan status baru harus diisi.' },
+          { status: 400 }
+        );
+      }
+
+      const updateData: any = { status };
+      
+      if (status === 'completed') {
+        updateData.completedAt = new Date();
+        if (notes) updateData.notes = notes;
+        if (photoUrl) updateData.photoUrl = photoUrl;
+      }
+
+      const job = await prisma.technicianJob.update({
+        where: { id },
+        data: updateData,
+        include: { staff: true },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'update_job_status',
+          detail: `Tugas "${job.title}" diubah statusnya menjadi: ${status} oleh ${user.name}`,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Sukses mengubah status tugas menjadi "${status}".`,
+        job,
+      });
+    }
+
+    if (action === 'delete') {
+      if (!id) {
+        return NextResponse.json(
+          { success: false, error: 'ID tugas harus diisi.' },
+          { status: 400 }
+        );
+      }
+
+      const deleted = await prisma.technicianJob.delete({
+        where: { id },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'delete_job',
+          detail: `Menghapus tugas teknisi: "${deleted.title}"`,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: 'Sukses menghapus tugas.',
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, error: 'Action tidak dikenal.' },
+      { status: 400 }
+    );
+  } catch (error: any) {
+    console.error('Error modifying jobs:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Gagal memproses data tugas.' },
+      { status: 500 }
+    );
+  }
+}

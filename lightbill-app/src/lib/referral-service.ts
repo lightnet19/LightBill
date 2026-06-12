@@ -1,0 +1,291 @@
+import prisma from '@/lib/prisma';
+import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
+
+/**
+ * Generates a unique, URL-friendly referral code for a customer.
+ * Example format: REF-SITI-ABCD
+ */
+export async function generateReferralCode(customerName: string): Promise<string> {
+  const cleanName = customerName
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .substring(0, 4)
+    .toUpperCase();
+  
+  let attempts = 0;
+  while (attempts < 10) {
+    const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const code = `REF-${cleanName}-${randomStr}`;
+    const exists = await prisma.customer.findUnique({
+      where: { referralCode: code }
+    });
+    if (!exists) return code;
+    attempts++;
+  }
+  // Fallback
+  return `REF-${Date.now().toString(36).toUpperCase()}`;
+}
+
+/**
+ * Processes a referral code during customer registration/approval.
+ * Creates the referred relationship and the pending ReferralReward entries.
+ */
+export async function processReferral(
+  tx: any, // Prisma Transaction client
+  customerId: string,
+  referralCodeRaw: string | null | undefined
+): Promise<{ refereeDiscountAmount: number } | null> {
+  if (!referralCodeRaw) return null;
+
+  const referralCode = referralCodeRaw.trim();
+  if (!referralCode) return null;
+
+  // 1. Fetch the new customer details including package and tenant
+  const customer = await tx.customer.findUnique({
+    where: { id: customerId },
+    include: { package: true, tenant: true }
+  });
+
+  if (!customer) return null;
+
+  const tenant = customer.tenant;
+  const packagePrice = customer.package.price;
+
+  // 2. Find the referrer customer (case-insensitive by comparing uppercased code)
+  const referrer = await tx.customer.findFirst({
+    where: {
+      tenantId: customer.tenantId,
+      referralCode: referralCode.toUpperCase()
+    }
+  });
+
+  // Check validity: referrer must exist, must be different from customer, and referral must be enabled on tenant
+  if (!referrer || referrer.id === customer.id) return null;
+
+  // 3. Link the referee (new customer) to the referrer
+  await tx.customer.update({
+    where: { id: customer.id },
+    data: { referredById: referrer.id }
+  });
+
+  let refereeDiscountAmount = 0;
+
+  // 4. Create ReferralReward for the Referrer (Pemberi Kode)
+  if (tenant.referralEnabled) {
+    let referrerRewardAmount = 0;
+    if (tenant.referralRewardType === 'percentage') {
+      referrerRewardAmount = Math.round((tenant.referralRewardValue / 100) * packagePrice);
+    } else {
+      referrerRewardAmount = Math.round(tenant.referralRewardValue);
+    }
+
+    if (referrerRewardAmount > 0) {
+      await tx.referralReward.create({
+        data: {
+          tenantId: customer.tenantId,
+          referrerId: referrer.id,
+          refereeId: customer.id,
+          beneficiaryId: referrer.id,
+          status: 'PENDING', // Will unlock when referee pays their first bill
+          amount: referrerRewardAmount
+        }
+      });
+    }
+  }
+
+  // 5. Create ReferralReward for the Referee (Pendaftar Baru)
+  if (tenant.referralRefereeRewardEnabled) {
+    let refereeRewardAmount = 0;
+    if (tenant.referralRefereeRewardType === 'percentage') {
+      refereeRewardAmount = Math.round((tenant.referralRefereeRewardValue / 100) * packagePrice);
+    } else {
+      refereeRewardAmount = Math.round(tenant.referralRefereeRewardValue);
+    }
+
+    if (refereeRewardAmount > 0) {
+      refereeDiscountAmount = refereeRewardAmount;
+      // The reward is immediately applicable on their first invoice
+      await tx.referralReward.create({
+        data: {
+          tenantId: customer.tenantId,
+          referrerId: referrer.id,
+          refereeId: customer.id,
+          beneficiaryId: customer.id,
+          status: 'REWARDED', // Pre-rewarded so it can be redeemed immediately or on next invoice
+          amount: refereeRewardAmount
+        }
+      });
+    }
+  }
+
+  return { refereeDiscountAmount };
+}
+
+/**
+ * Triggered when an invoice is fully paid.
+ * Unlocks PENDING rewards for referrers who referred this customer.
+ */
+export async function unlockReferralRewards(invoiceId: string): Promise<void> {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: { customer: true, tenant: true }
+  });
+
+  if (!invoice || invoice.status !== 'lunas') return;
+
+  // Find all PENDING referral rewards where this paying customer is the referee
+  const pendingRewards = await prisma.referralReward.findMany({
+    where: {
+      tenantId: invoice.tenantId,
+      refereeId: invoice.customerId,
+      status: 'PENDING'
+    },
+    include: {
+      referrer: true
+    }
+  });
+
+  if (pendingRewards.length > 0) {
+    for (const reward of pendingRewards) {
+      // Update status to REWARDED (unlocked for next billing cycle)
+      await prisma.referralReward.update({
+        where: { id: reward.id },
+        data: { status: 'REWARDED' }
+      });
+
+      // Notify Referrer via WA
+      if (reward.referrer.phone) {
+        const message = `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *Rp ${reward.amount.toLocaleString('id-ID')}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *Light.Bill*!`;
+        
+        sendNotification(reward.referrer.id, {
+          subject: 'BONUS REFERRAL AKTIF',
+          text: message
+        }).catch((err) => {
+          console.error(`[Referral Reward Alert] Gagal kirim WA ke ${reward.referrer.phone}:`, err);
+        });
+      }
+    }
+  }
+
+  // 1. Check if customer registered using a Mitra referral slug
+  const reg = await prisma.customerRegistration.findFirst({
+    where: {
+      tenantId: invoice.tenantId,
+      customerId: invoice.customerId,
+      status: 'approved'
+    }
+  });
+
+  if (reg && reg.referralCode) {
+    // Find Mitra by slug (case-insensitive)
+    const mitra = await prisma.mitra.findFirst({
+      where: {
+        tenantId: invoice.tenantId,
+        slug: reg.referralCode.toLowerCase()
+      }
+    });
+
+    if (mitra) {
+      // Check if commission was already awarded
+      const existingComm = await prisma.mitraTransaction.findFirst({
+        where: {
+          tenantId: invoice.tenantId,
+          mitraId: mitra.id,
+          type: 'commission',
+          description: {
+            contains: invoice.customerId
+          }
+        }
+      });
+
+      if (!existingComm) {
+        // Calculate commission based on Mitra's commission rate
+        const commAmount = Math.round(invoice.amount * mitra.commissionRate);
+        if (commAmount > 0) {
+          await prisma.$transaction(async (tx: any) => {
+            await tx.mitra.update({
+              where: { id: mitra.id },
+              data: { balance: { increment: commAmount } }
+            });
+
+            await tx.mitraTransaction.create({
+              data: {
+                tenantId: invoice.tenantId,
+                mitraId: mitra.id,
+                type: 'commission',
+                amount: commAmount,
+                description: `Komisi referral pelanggan baru: ${invoice.customer.name} (Ref: ${invoice.customerId})`
+              }
+            });
+          });
+
+          // Notify Mitra via WA
+          if (mitra.phone) {
+            const message = `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *Rp ${commAmount.toLocaleString('id-ID')}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *Rp ${(mitra.balance + commAmount).toLocaleString('id-ID')}*.\n\nTerima kasih atas kerja samanya!`;
+            
+            sendDirectNotification(invoice.tenantId, { phone: mitra.phone }, {
+              subject: 'KOMISI REFERRAL MASUK',
+              text: message
+            }).catch((err) => {
+              console.error(`[Mitra Referral Alert] Gagal kirim WA ke ${mitra.phone}:`, err);
+            });
+          }
+        }
+      }
+    }
+  }
+}
+
+
+/**
+ * Applies all REWARDED referral rewards to a customer's monthly invoice.
+ * Returns the total accumulated discount.
+ */
+export async function applyAccumulatedReferralDiscounts(
+  tx: any, // Prisma Transaction client
+  customerId: string,
+  tenantId: string,
+  invoiceId: string,
+  billAmount: number
+): Promise<{ discountAmount: number; finalAmount: number }> {
+  // Find all REWARDED rewards where the customer is the beneficiary
+  const rewardedRewards = await tx.referralReward.findMany({
+    where: {
+      tenantId,
+      beneficiaryId: customerId,
+      status: 'REWARDED'
+    }
+  });
+
+  if (rewardedRewards.length === 0) {
+    return { discountAmount: 0, finalAmount: billAmount };
+  }
+
+  const totalDiscount = rewardedRewards.reduce((sum: number, r: any) => sum + r.amount, 0);
+  const discountApplied = Math.min(totalDiscount, billAmount);
+  const finalAmount = Math.max(0, billAmount - discountApplied);
+
+  if (discountApplied > 0) {
+    // We need to mark rewards as REDEEMED
+    // To handle partial discount consumption or just complete consumption:
+    // If discountApplied covers some rewards, mark them as REDEEMED. 
+    // Here we mark all of them as REDEEMED up to the discountApplied.
+    let remainingDiscountToApply = discountApplied;
+    for (const reward of rewardedRewards) {
+      if (remainingDiscountToApply <= 0) break;
+      
+      // If a reward amount fits in remainingDiscountToApply, we redeem it fully
+      // Since totalDiscount = sum(reward.amount) and discountApplied <= totalDiscount,
+      // we can just redeem them.
+      await tx.referralReward.update({
+        where: { id: reward.id },
+        data: {
+          status: 'REDEEMED',
+          invoiceId: invoiceId
+        }
+      });
+      remainingDiscountToApply -= reward.amount;
+    }
+  }
+
+  return { discountAmount: discountApplied, finalAmount };
+}

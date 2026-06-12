@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { searchParams } = new URL(req.url);
+  const period = searchParams.get('period'); // YYYY-MM
+
+  if (!period) {
+    return NextResponse.json({ error: 'Period is required' }, { status: 400 });
+  }
+
+  const [yearStr, monthStr] = period.split('-');
+  const year = parseInt(yearStr);
+  const month = parseInt(monthStr) - 1;
+
+  const startDate = new Date(Date.UTC(year, month, 1, 0, 0, 0));
+  const endDate = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+
+  const whereClause: any = {
+    tenantId: user.tenantId,
+    createdAt: {
+      gte: startDate,
+      lte: endDate,
+    },
+  };
+
+  if (user.role !== 'admin') {
+    whereClause.staffId = user.id;
+  } else {
+    // If admin is viewing, they can optionally filter by staffId
+    const staffId = searchParams.get('staffId');
+    if (staffId) {
+      whereClause.staffId = staffId;
+    }
+  }
+
+  try {
+    const logs = await prisma.incentiveLog.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return NextResponse.json(logs);
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  }
+}

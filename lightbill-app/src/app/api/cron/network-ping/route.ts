@@ -1,0 +1,210 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getRouterClient } from '@/lib/mikrotik';
+import { sendWhatsAppMessage, waEngine } from '@/lib/whatsapp-engine';
+import { sendTelegramMessage } from '@/lib/telegram-engine';
+
+export async function POST(req: NextRequest) {
+  // Authentication check
+  const authHeader = req.headers.get('authorization');
+  const secretParam = req.nextUrl.searchParams.get('secret');
+  
+  if (process.env.CRON_SECRET) {
+    const isAuthorized = 
+      (authHeader === `Bearer ${process.env.CRON_SECRET}`) || 
+      (secretParam === process.env.CRON_SECRET);
+      
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+  }
+
+  const startTime = Date.now();
+  const summary: any[] = [];
+
+  try {
+    // 1. Get all routers
+    const routers = await prisma.router.findMany({
+      include: {
+        tenant: true,
+      },
+    });
+
+    for (const router of routers) {
+      const pingStart = Date.now();
+      let routerOnline = false;
+      let latency = 0;
+      
+      try {
+        const routerClient = getRouterClient(router);
+        // Execute ping check
+        routerOnline = await routerClient.ping();
+        latency = routerOnline ? (Date.now() - pingStart) : 0;
+      } catch (err: any) {
+        console.error(`[Network Ping Cron] Failed to ping router ${router.name}:`, err.message);
+        routerOnline = false;
+      }
+
+      // Determine status
+      let status = 'offline';
+      let packetLoss = 100.0;
+
+      if (routerOnline) {
+        packetLoss = 0.0;
+        if (latency > 150) {
+          status = 'degraded';
+        } else {
+          status = 'online';
+        }
+      }
+
+      // 2. Save ping log
+      const pingLog = await prisma.routerPingLog.create({
+        data: {
+          routerId: router.id,
+          status,
+          latency,
+          packetLoss,
+        },
+      });
+
+      // 3. Fetch recent logs to evaluate state machine transitions
+      const recentLogs = await prisma.routerPingLog.findMany({
+        where: { routerId: router.id },
+        orderBy: { createdAt: 'desc' },
+        take: 4,
+      });
+
+      const currentOffline = status === 'offline';
+      const isThreeConsecutiveOffline = recentLogs.length >= 3 && recentLogs.slice(0, 3).every((l: any) => l.status === 'offline');
+      
+      // We only alert on the 3rd consecutive check failing, so we check if the 4th one (if exists) was NOT offline
+      const isTransitionToOffline = isThreeConsecutiveOffline && 
+        (recentLogs.length < 4 || recentLogs[3].status !== 'offline');
+
+      // Recovery is marked when current status is online/degraded but router was previously recorded as offline (isOnline === false)
+      const isRecovery = (status === 'online' || status === 'degraded') && !router.isOnline;
+
+      const timestampStr = new Date().toLocaleString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+      });
+
+      // Assemble recipient phones (Tenant primary + OLT Alert Admin Phones JSON)
+      const tenant = router.tenant;
+      const phones: string[] = [];
+      if (tenant.phone) phones.push(tenant.phone);
+      if (tenant.oltAlertAdminPhones) {
+        try {
+          const parsed = JSON.parse(tenant.oltAlertAdminPhones);
+          if (Array.isArray(parsed)) {
+            for (const num of parsed) {
+              if (num && !phones.includes(num)) {
+                phones.push(num);
+              }
+            }
+          }
+        } catch {}
+      }
+
+      const telegramChatId = process.env.TELEGRAM_NOC_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
+
+      if (isTransitionToOffline) {
+        // Send Offline Alert
+        const alertText = `🚨 *PEMANTAUAN NOC: KONEKSI PUTUS* 🚨\n\nRouter *${router.name}* terdeteksi OFFLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🔴 DOWN (3x pemeriksaan gagal)\n• *Waktu:* ${timestampStr}\n• *Rata-rata Latensi:* -\n• *Packet Loss:* 100%\n\nMohon segera memeriksa pasokan listrik atau koneksi internet pada router tersebut.`;
+        
+        // WhatsApp alert
+        for (const phone of phones) {
+          try {
+            await sendWhatsAppMessage(phone, alertText);
+          } catch (waErr: any) {
+            console.error(`[Network Ping Cron] WA Alert failed for ${phone}:`, waErr.message);
+          }
+        }
+
+        // Telegram alert
+        if (telegramChatId && tenant.telegramBotToken) {
+          try {
+            await sendTelegramMessage(tenant.id, telegramChatId, alertText);
+          } catch (tgErr: any) {
+            console.error(`[Network Ping Cron] Telegram Alert failed:`, tgErr.message);
+          }
+        }
+
+        // Log action
+        await prisma.activityLog.create({
+          data: {
+            tenantId: tenant.id,
+            action: 'noc_router_down',
+            detail: `Router ${router.name} is down. Alerts sent.`,
+          },
+        });
+      } else if (isRecovery) {
+        // Send Recovery Alert
+        const recoveryText = `🟢 *PEMANTAUAN NOC: RECOVERY* 🟢\n\nRouter *${router.name}* telah kembali ONLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🟢 UP (Normal)\n• *Waktu:* ${timestampStr}\n• *Rata-rata Latensi:* ${latency}ms\n• *Packet Loss:* 0%\n\nLayanan router telah pulih dan berjalan kembali.`;
+
+        // WhatsApp recovery
+        for (const phone of phones) {
+          try {
+            await sendWhatsAppMessage(phone, recoveryText);
+          } catch (waErr: any) {
+            console.error(`[Network Ping Cron] WA Recovery failed for ${phone}:`, waErr.message);
+          }
+        }
+
+        // Telegram recovery
+        if (telegramChatId && tenant.telegramBotToken) {
+          try {
+            await sendTelegramMessage(tenant.id, telegramChatId, recoveryText);
+          } catch (tgErr: any) {
+            console.error(`[Network Ping Cron] Telegram Recovery failed:`, tgErr.message);
+          }
+        }
+
+        // Log action
+        await prisma.activityLog.create({
+          data: {
+            tenantId: tenant.id,
+            action: 'noc_router_recovery',
+            detail: `Router ${router.name} recovered. Alerts sent.`,
+          },
+        });
+      }
+
+      // 4. Update Router status in DB
+      await prisma.router.update({
+        where: { id: router.id },
+        data: {
+          isOnline: status === 'online' || status === 'degraded',
+          lastCheck: new Date(),
+        },
+      });
+
+      summary.push({
+        routerId: router.id,
+        routerName: router.name,
+        online: routerOnline,
+        latency,
+        status,
+        notifiedOffline: isTransitionToOffline,
+        notifiedRecovery: isRecovery,
+      });
+    }
+
+    const duration = Date.now() - startTime;
+    return NextResponse.json({
+      success: true,
+      durationMs: duration,
+      summary,
+    });
+  } catch (err: any) {
+    console.error('[Network Ping Cron Error]', err);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+// Allow GET request for manual invocation
+export async function GET(req: NextRequest) {
+  return POST(req);
+}

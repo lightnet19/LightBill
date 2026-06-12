@@ -1,0 +1,201 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { oltId } = await params;
+  
+  // Verify OLT belongs to tenant
+  const olt = await prisma.oltDevice.findUnique({
+    where: { id: oltId, tenantId: user.tenantId },
+  });
+  if (!olt) {
+    return NextResponse.json({ error: 'OLT not found' }, { status: 404 });
+  }
+
+  const [profiles, routers, packages] = await Promise.all([
+    prisma.oltZtpProfile.findMany({
+      where: { oltId, tenantId: user.tenantId },
+      include: {
+        router: { select: { id: true, name: true } },
+        package: { select: { id: true, name: true, profileName: true } },
+      },
+    }),
+    prisma.router.findMany({
+      where: { tenantId: user.tenantId },
+      select: { id: true, name: true },
+    }),
+    prisma.package.findMany({
+      where: { tenantId: user.tenantId, isActive: true },
+      select: { id: true, name: true, profileName: true },
+    }),
+  ]);
+
+  return NextResponse.json({
+    success: true,
+    profiles,
+    routers,
+    packages,
+  });
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const { oltId } = await params;
+  
+  // Verify OLT belongs to tenant
+  const olt = await prisma.oltDevice.findUnique({
+    where: { id: oltId, tenantId: user.tenantId },
+  });
+  if (!olt) {
+    return NextResponse.json({ error: 'OLT not found' }, { status: 404 });
+  }
+
+  const body = await req.json();
+  const {
+    id,
+    ponPort,
+    routerId,
+    packageId,
+    vlanId,
+    lineProfile,
+    srvProfile,
+    omciMode,
+    enableHotspot,
+    hotspotVlanId,
+    hotspotSsid,
+    isEnabled,
+  } = body;
+
+  if (!ponPort || !routerId || !packageId || !vlanId) {
+    return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+  }
+
+  let profile;
+  if (id) {
+    profile = await prisma.oltZtpProfile.update({
+      where: { id, tenantId: user.tenantId },
+      data: {
+        ponPort,
+        routerId,
+        packageId,
+        vlanId: parseInt(vlanId),
+        lineProfile: lineProfile || 'ZTP-LINE',
+        srvProfile: srvProfile || 'ZTP-SRV',
+        omciMode: omciMode || 'router',
+        enableHotspot: !!enableHotspot,
+        hotspotVlanId: hotspotVlanId ? parseInt(hotspotVlanId) : null,
+        hotspotSsid: hotspotSsid || null,
+        isEnabled: isEnabled !== undefined ? !!isEnabled : true,
+      },
+    });
+  } else {
+    // Check if there is an existing ZTP Profile for this OLT on this PON Port
+    const existing = await prisma.oltZtpProfile.findFirst({
+      where: { oltId, ponPort, tenantId: user.tenantId },
+    });
+    
+    if (existing) {
+      profile = await prisma.oltZtpProfile.update({
+        where: { id: existing.id },
+        data: {
+          routerId,
+          packageId,
+          vlanId: parseInt(vlanId),
+          lineProfile: lineProfile || 'ZTP-LINE',
+          srvProfile: srvProfile || 'ZTP-SRV',
+          omciMode: omciMode || 'router',
+          enableHotspot: !!enableHotspot,
+          hotspotVlanId: hotspotVlanId ? parseInt(hotspotVlanId) : null,
+          hotspotSsid: hotspotSsid || null,
+          isEnabled: isEnabled !== undefined ? !!isEnabled : true,
+        },
+      });
+    } else {
+      profile = await prisma.oltZtpProfile.create({
+        data: {
+          tenantId: user.tenantId,
+          oltId,
+          ponPort,
+          routerId,
+          packageId,
+          vlanId: parseInt(vlanId),
+          lineProfile: lineProfile || 'ZTP-LINE',
+          srvProfile: srvProfile || 'ZTP-SRV',
+          omciMode: omciMode || 'router',
+          enableHotspot: !!enableHotspot,
+          hotspotVlanId: hotspotVlanId ? parseInt(hotspotVlanId) : null,
+          hotspotSsid: hotspotSsid || null,
+          isEnabled: isEnabled !== undefined ? !!isEnabled : true,
+        },
+      });
+    }
+  }
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: user.tenantId,
+      staffId: user.id,
+      action: 'olt_ztp_profile_save',
+      detail: `Menyimpan profil ZTP OLT ${olt.name} PON ${ponPort}`,
+    },
+  });
+
+  return NextResponse.json({ success: true, profile });
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const { oltId } = await params;
+  const { searchParams } = new URL(req.url);
+  const profileId = searchParams.get('profileId');
+
+  if (!profileId) {
+    return NextResponse.json({ error: 'Missing profile ID' }, { status: 400 });
+  }
+
+  const profile = await prisma.oltZtpProfile.findFirst({
+    where: { id: profileId, oltId, tenantId: user.tenantId },
+  });
+
+  if (!profile) {
+    return NextResponse.json({ error: 'ZTP profile not found' }, { status: 404 });
+  }
+
+  await prisma.oltZtpProfile.delete({
+    where: { id: profileId },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: user.tenantId,
+      staffId: user.id,
+      action: 'olt_ztp_profile_delete',
+      detail: `Menghapus profil ZTP PON ${profile.ponPort}`,
+    },
+  });
+
+  return NextResponse.json({ success: true });
+}

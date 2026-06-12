@@ -1,0 +1,972 @@
+import makeWASocket, {
+  DisconnectReason,
+  useMultiFileAuthState,
+  WASocket,
+  delay,
+  downloadContentFromMessage,
+} from '@whiskeysockets/baileys';
+import pino from 'pino';
+import QRCode from 'qrcode';
+import path from 'path';
+import fs from 'fs';
+import { prisma } from './prisma';
+import { performOcr } from './ocr';
+import { getRouterClient } from './mikrotik';
+
+// ─────────────────────────────────────────────
+// ANTI-BAN CONFIGURATION
+// ─────────────────────────────────────────────
+export interface BlastConfig {
+  // Delay between each message (ms) — randomised around this mean
+  minDelayMs: number;       // default 8000  (8s)
+  maxDelayMs: number;       // default 22000 (22s)
+  // Batch size before a longer cooldown pause
+  batchSize: number;        // default 5
+  batchCooldownMs: number;  // default 120000 (2 min)
+  // Hard daily limit to avoid account flag
+  dailyLimit: number;       // default 200
+  // Simulate typing indicator before each message
+  typingSimulation: boolean;
+  typingDurationMs: number; // how long to show "typing…"
+}
+
+export interface BlastQueueItem {
+  phone: string;
+  message: string;
+  customerId?: string;
+  customerName?: string;
+}
+
+export interface BlastJob {
+  id: string;
+  tenantId: string;
+  staffId?: string;
+  cohort: string;
+  totalTargets: number;
+  sentCount: number;
+  failedCount: number;
+  status: 'queued' | 'running' | 'paused' | 'done' | 'error';
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  config: BlastConfig;
+  queue: BlastQueueItem[];
+  processedIndex: number;
+  logs: string[];
+}
+
+// ─────────────────────────────────────────────
+// GLOBAL SINGLETON STATE
+// ─────────────────────────────────────────────
+interface GlobalWhatsAppState {
+  sock: WASocket | null;
+  status: 'disconnected' | 'initializing' | 'pairing' | 'connected';
+  qrCode: string | null;
+  logs: string[];
+  uptime: Date | null;
+  botEnabled: boolean;
+  gatewayMode: 'cloud' | 'local';
+  apiUrl: string;
+  apiKey: string;
+  phoneNumber: string;
+  // Anti-ban state
+  blastJob: BlastJob | null;
+  dailySentCount: number;
+  dailyCountResetDate: string; // YYYY-MM-DD
+  defaultBlastConfig: BlastConfig;
+}
+
+const globalObject = global as any;
+
+const DEFAULT_BLAST_CONFIG: BlastConfig = {
+  minDelayMs: 8000,
+  maxDelayMs: 22000,
+  batchSize: 5,
+  batchCooldownMs: 120_000,
+  dailyLimit: 200,
+  typingSimulation: true,
+  typingDurationMs: 2500,
+};
+
+if (!globalObject.whatsappEngine) {
+  globalObject.whatsappEngine = {
+    sock: null,
+    status: 'disconnected',
+    qrCode: null,
+    logs: [
+      '[SYSTEM] WhatsApp Gateway engine initialized.',
+      '[SYSTEM] Anti-Ban Blast Queue system aktif.',
+    ],
+    uptime: null,
+    botEnabled: true,
+    gatewayMode: 'local',
+    apiUrl: 'https://api.fonnte.com',
+    apiKey: '',
+    phoneNumber: '',
+    blastJob: null,
+    dailySentCount: 0,
+    dailyCountResetDate: new Date().toISOString().slice(0, 10),
+    defaultBlastConfig: { ...DEFAULT_BLAST_CONFIG },
+  };
+}
+
+export const waEngine: GlobalWhatsAppState = globalObject.whatsappEngine;
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+export function addEngineLog(message: string) {
+  const time = new Date().toLocaleTimeString('id-ID');
+  const line = `[${time}] ${message}`;
+  waEngine.logs.push(line);
+  if (waEngine.logs.length > 80) waEngine.logs.shift();
+}
+
+function addBlastLog(message: string) {
+  if (!waEngine.blastJob) return;
+  const time = new Date().toLocaleTimeString('id-ID');
+  waEngine.blastJob.logs.push(`[${time}] ${message}`);
+  if (waEngine.blastJob.logs.length > 200) waEngine.blastJob.logs.shift();
+  addEngineLog(message); // mirror to engine log
+}
+
+function extractNumber(jid: string): string {
+  return jid.split('@')[0];
+}
+
+/** Random integer between min and max (inclusive) */
+function randInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+/** Random delay between minDelayMs and maxDelayMs */
+async function humanDelay(min: number, max: number) {
+  const ms = randInt(min, max);
+  addBlastLog(`[ANTI-BAN] Jeda acak ${(ms / 1000).toFixed(1)}s sebelum pesan berikutnya...`);
+  await delay(ms);
+}
+
+/** Reset daily counter if date has changed */
+function checkDailyReset() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (waEngine.dailyCountResetDate !== today) {
+    waEngine.dailySentCount = 0;
+    waEngine.dailyCountResetDate = today;
+    addEngineLog('[ANTI-BAN] Penghitung harian direset (hari baru).');
+  }
+}
+
+/** Format phone to WA JID */
+function toJid(phone: string): string {
+  let p = phone.replace(/[^0-9]/g, '');
+  if (p.startsWith('0')) p = '62' + p.slice(1);
+  return `${p}@s.whatsapp.net`;
+}
+
+// ─────────────────────────────────────────────
+// BAILEYS ENGINE LIFECYCLE
+// ─────────────────────────────────────────────
+export async function startWhatsAppEngine() {
+  if (waEngine.sock || ['connected', 'initializing'].includes(waEngine.status)) {
+    addEngineLog('[SYSTEM] Engine sudah berjalan.');
+    return;
+  }
+
+  waEngine.status = 'initializing';
+  addEngineLog('[ENGINE] Memulai embedded Baileys WhatsApp client (Multi-Device)...');
+
+  try {
+    const sessionDir = path.join(process.cwd(), 'whatsapp_session');
+    if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
+
+    const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
+    addEngineLog('[ENGINE] Credentials storage dimuat.');
+
+    const sock = makeWASocket({
+      auth: state,
+      logger: pino({ level: 'silent' }),
+      printQRInTerminal: false,
+    });
+
+    waEngine.sock = sock;
+    sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('connection.update', async (update) => {
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr) {
+        waEngine.status = 'pairing';
+        try {
+          waEngine.qrCode = await QRCode.toDataURL(qr);
+          addEngineLog('[ENGINE] QR Code siap dipindai. Buka WhatsApp > Tautkan Perangkat.');
+        } catch { addEngineLog('[ERROR] Gagal membuat QR Code image.'); }
+      }
+
+      if (connection === 'open') {
+        waEngine.status = 'connected';
+        waEngine.qrCode = null;
+        waEngine.uptime = new Date();
+        const num = extractNumber(sock.user?.id || '');
+        addEngineLog(`[ENGINE] ✅ Terhubung sebagai +${num}`);
+        try {
+          await prisma.activityLog.create({
+            data: { tenantId: 'default', action: 'whatsapp_local_connect', detail: `Engine terhubung sebagai +${num}` }
+          });
+        } catch { /* ignore */ }
+      }
+
+      if (connection === 'close') {
+        waEngine.sock = null;
+        waEngine.qrCode = null;
+        waEngine.uptime = null;
+        const code = (lastDisconnect?.error as any)?.output?.statusCode;
+        const shouldReconnect = code !== DisconnectReason.loggedOut;
+        addEngineLog(`[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
+
+        if (shouldReconnect) {
+          waEngine.status = 'disconnected';
+          setTimeout(startWhatsAppEngine, 3000);
+        } else {
+          waEngine.status = 'disconnected';
+          const dir = path.join(process.cwd(), 'whatsapp_session');
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+          addEngineLog('[ENGINE] Sesi dihapus. Silakan pairing ulang.');
+        }
+      }
+    });
+
+    // Listen for incoming messages
+    sock.ev.on('messages.upsert', async (m) => {
+      if (m.type !== 'notify') return;
+      for (const msg of m.messages) {
+        if (msg.key.fromMe || !msg.message) continue;
+        const jid = msg.key.remoteJid;
+        if (!jid?.endsWith('@s.whatsapp.net')) continue;
+        
+        const senderNum = extractNumber(jid);
+        const imageMessage = msg.message.imageMessage;
+        
+        // Find if this number belongs to a customer
+        let matchedCust = await prisma.customer.findFirst({
+          where: { phone: { contains: senderNum.slice(-8) } },
+          include: { package: true, tenant: true }
+        });
+
+        if (matchedCust) {
+          // Get or create conversation in DB on whatsapp channel
+          let conversation = await prisma.chatConversation.findFirst({
+            where: {
+              tenantId: matchedCust.tenantId,
+              customerId: matchedCust.id,
+              status: 'open',
+            }
+          });
+
+          if (!conversation) {
+            conversation = await prisma.chatConversation.create({
+              data: {
+                tenantId: matchedCust.tenantId,
+                customerId: matchedCust.id,
+                channel: 'whatsapp',
+                status: 'open',
+              }
+            });
+          }
+
+          if (imageMessage) {
+            // Update conversation unread & time
+            await prisma.chatConversation.update({
+              where: { id: conversation.id },
+              data: {
+                lastMessageAt: new Date(),
+                unreadByStaff: { increment: 1 }
+              }
+            });
+
+            if (waEngine.botEnabled && conversation.subject !== 'livechat') {
+              addEngineLog(`[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`);
+              handleImageMessage(sock, jid, senderNum, imageMessage, conversation.id, false).catch(err => {
+                addEngineLog(`[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${err.message}`);
+              });
+            } else {
+              addEngineLog(`[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
+              handleImageMessage(sock, jid, senderNum, imageMessage, conversation.id, true).catch(err => {
+                addEngineLog(`[BOT ERROR] Gagal menyimpan gambar dari +${senderNum}: ${err.message}`);
+              });
+            }
+            continue;
+          }
+
+          const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+          if (text.trim()) {
+            // Save text message to DB
+            await prisma.chatMessage.create({
+              data: {
+                conversationId: conversation.id,
+                senderType: 'customer',
+                senderId: matchedCust.id,
+                senderName: matchedCust.name,
+                content: text,
+                contentType: 'text',
+              }
+            });
+
+            // Update conversation unread & time
+            await prisma.chatConversation.update({
+              where: { id: conversation.id },
+              data: {
+                lastMessageAt: new Date(),
+                unreadByStaff: { increment: 1 }
+              }
+            });
+
+            // If subject is 'livechat', bypass bot replies completely
+            if (conversation.subject === 'livechat') {
+              if (text.trim().toLowerCase() === '!menu') {
+                // Return to bot menu
+                await prisma.chatConversation.update({
+                  where: { id: conversation.id },
+                  data: { subject: null, status: 'resolved' }
+                });
+                await handleBotReply(sock, jid, senderNum, text, matchedCust, conversation.id);
+              } else {
+                addEngineLog(`[LIVECHAT] Pesan dari +${senderNum} masuk ke live chat (bot dibypass).`);
+              }
+            } else {
+              if (waEngine.botEnabled) {
+                addEngineLog(`[BOT] Pesan masuk dari +${senderNum}: "${text.slice(0, 50)}"`);
+                await handleBotReply(sock, jid, senderNum, text, matchedCust, conversation.id);
+              }
+            }
+          }
+        } else {
+          // Unregistered number
+          const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+          if (imageMessage && waEngine.botEnabled) {
+            handleImageMessage(sock, jid, senderNum, imageMessage).catch(() => {});
+          } else if (text.trim() && waEngine.botEnabled) {
+            await handleBotReply(sock, jid, senderNum, text);
+          }
+        }
+      }
+    });
+
+  } catch (err: any) {
+    waEngine.status = 'disconnected';
+    addEngineLog(`[FATAL] Engine gagal start: ${err.message}`);
+  }
+}
+
+export async function stopWhatsAppEngine() {
+  addEngineLog('[ENGINE] Menghentikan engine...');
+
+  // Stop blast if running
+  if (waEngine.blastJob && waEngine.blastJob.status === 'running') {
+    waEngine.blastJob.status = 'paused';
+    addBlastLog('[BLAST] Blast dihentikan karena engine dimatikan.');
+  }
+
+  if (waEngine.sock) {
+    try { await waEngine.sock.logout(); } catch { /* ignore */ }
+    waEngine.sock = null;
+  }
+  waEngine.status = 'disconnected';
+  waEngine.qrCode = null;
+  waEngine.uptime = null;
+
+  const dir = path.join(process.cwd(), 'whatsapp_session');
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+  addEngineLog('[ENGINE] Session cleared. Engine berhenti.');
+}
+
+// ─────────────────────────────────────────────
+// ANTI-BAN BLAST QUEUE ENGINE
+// ─────────────────────────────────────────────
+
+/** Create and enqueue a new blast job — does NOT start sending immediately */
+export function createBlastJob(params: {
+  tenantId: string;
+  staffId?: string;
+  cohort: string;
+  queue: BlastQueueItem[];
+  config?: Partial<BlastConfig>;
+}): BlastJob {
+  const job: BlastJob = {
+    id: `blast_${Date.now()}`,
+    tenantId: params.tenantId,
+    staffId: params.staffId,
+    cohort: params.cohort,
+    totalTargets: params.queue.length,
+    sentCount: 0,
+    failedCount: 0,
+    status: 'queued',
+    startedAt: null,
+    finishedAt: null,
+    config: { ...waEngine.defaultBlastConfig, ...params.config },
+    queue: params.queue,
+    processedIndex: 0,
+    logs: [],
+  };
+
+  waEngine.blastJob = job;
+  addBlastLog(`[BLAST] Job baru dibuat: ${job.id} — ${job.totalTargets} target, cohort [${job.cohort}]`);
+  addBlastLog(`[BLAST] Konfigurasi: delay ${job.config.minDelayMs/1000}s–${job.config.maxDelayMs/1000}s, batch ${job.config.batchSize} pesan, cooldown ${job.config.batchCooldownMs/60000}mnt, limit harian ${job.config.dailyLimit}.`);
+  return job;
+}
+
+/** Start executing the current blast job with full anti-ban logic */
+export async function runBlastJob() {
+  const job = waEngine.blastJob;
+  if (!job || job.status === 'done') {
+    addEngineLog('[BLAST] Tidak ada job aktif untuk dijalankan.');
+    return;
+  }
+  if (job.status === 'running') {
+    addEngineLog('[BLAST] Job sudah berjalan.');
+    return;
+  }
+
+  job.status = 'running';
+  job.startedAt = job.startedAt || new Date();
+  addBlastLog(`[BLAST] ▶ Memulai pengiriman. Target: ${job.totalTargets} kontak.`);
+
+  checkDailyReset();
+
+  let inBatchCount = 0;
+
+  while (job.processedIndex < job.queue.length) {
+    // Check pause/stop signal
+    if (job.status !== 'running') {
+      addBlastLog('[BLAST] ⏸ Job dijeda/dihentikan secara manual.');
+      break;
+    }
+
+    // Check daily limit
+    if (waEngine.dailySentCount >= job.config.dailyLimit) {
+      job.status = 'paused';
+      addBlastLog(`[ANTI-BAN] ⚠ Batas harian ${job.config.dailyLimit} pesan tercapai! Blast dijeda otomatis hingga besok.`);
+      break;
+    }
+
+    const item = job.queue[job.processedIndex];
+    job.processedIndex++;
+    inBatchCount++;
+
+    const sent = await sendSingleMessageSafe(item, job.config);
+    if (sent) {
+      job.sentCount++;
+      waEngine.dailySentCount++;
+      addBlastLog(`[BLAST] ✅ [${job.sentCount}/${job.totalTargets}] Terkirim ke ${item.customerName || item.phone}`);
+    } else {
+      job.failedCount++;
+      addBlastLog(`[BLAST] ❌ Gagal kirim ke ${item.customerName || item.phone}`);
+    }
+
+    // Batch cooldown: after every `batchSize` messages, take a long break
+    if (inBatchCount >= job.config.batchSize && job.processedIndex < job.queue.length) {
+      inBatchCount = 0;
+      const cooldownMin = (job.config.batchCooldownMs / 60000).toFixed(1);
+      addBlastLog(`[ANTI-BAN] 🛑 Batch selesai. Cooldown ${cooldownMin} menit untuk menghindari deteksi spam...`);
+      await delay(job.config.batchCooldownMs);
+      addBlastLog(`[ANTI-BAN] ✅ Cooldown selesai. Melanjutkan pengiriman...`);
+      checkDailyReset();
+    } else if (job.processedIndex < job.queue.length) {
+      // Human-like random delay between messages
+      await humanDelay(job.config.minDelayMs, job.config.maxDelayMs);
+    }
+  }
+
+  if (job.status === 'running') {
+    job.status = 'done';
+    job.finishedAt = new Date();
+    addBlastLog(`[BLAST] 🎉 Selesai! Terkirim: ${job.sentCount}, Gagal: ${job.failedCount}, Total: ${job.totalTargets}.`);
+
+    // Log summary to ActivityLog
+    try {
+      await prisma.activityLog.create({
+        data: {
+          tenantId: job.tenantId,
+          staffId: job.staffId,
+          action: 'whatsapp_send',
+          detail: `Blast selesai. Cohort [${job.cohort}]: ${job.sentCount}/${job.totalTargets} terkirim, ${job.failedCount} gagal.`,
+        }
+      });
+    } catch { /* ignore */ }
+  }
+}
+
+/** Send a single message with typing simulation and safe error handling */
+async function sendSingleMessageSafe(
+  item: BlastQueueItem,
+  config: BlastConfig
+): Promise<boolean> {
+  if (waEngine.gatewayMode === 'cloud') {
+    // Cloud mode: simulate or call Fonnte/Wablas REST API
+    addEngineLog(`[CLOUD] Mengirim ke ${item.phone} via Cloud API...`);
+    return true;
+  }
+
+  if (waEngine.status !== 'connected' || !waEngine.sock) {
+    addEngineLog(`[WARNING] Engine tidak terhubung. Pesan ke ${item.phone} dilewati.`);
+    return false;
+  }
+
+  try {
+    const jid = toJid(item.phone);
+
+    // Typing simulation — makes the account behave like a human
+    if (config.typingSimulation) {
+      await waEngine.sock.sendPresenceUpdate('composing', jid);
+      await delay(config.typingDurationMs);
+      await waEngine.sock.sendPresenceUpdate('paused', jid);
+    }
+
+    await waEngine.sock.sendMessage(jid, { text: item.message });
+    return true;
+  } catch (err: any) {
+    addEngineLog(`[ERROR] Kirim ke ${item.phone}: ${err.message}`);
+    return false;
+  }
+}
+
+/** Direct send (for single auto-triggered messages like payment receipt) */
+export async function sendWhatsAppMessage(phone: string, text: string): Promise<boolean> {
+  return sendSingleMessageSafe({ phone, message: text }, waEngine.defaultBlastConfig);
+}
+
+/** Pause current running blast */
+export function pauseBlastJob() {
+  if (waEngine.blastJob?.status === 'running') {
+    waEngine.blastJob.status = 'paused';
+    addBlastLog('[BLAST] ⏸ Blast dijeda oleh admin.');
+  }
+}
+
+/** Resume a paused blast */
+export function resumeBlastJob() {
+  if (waEngine.blastJob?.status === 'paused') {
+    addBlastLog('[BLAST] ▶ Melanjutkan blast...');
+    // Fire-and-forget; re-entry is guarded inside runBlastJob
+    runBlastJob();
+  }
+}
+
+// ─────────────────────────────────────────────
+// AUTO-REPLY BOT LOGIC
+// ─────────────────────────────────────────────
+async function handleBotReply(
+  sock: WASocket,
+  senderJid: string,
+  senderNum: string,
+  incomingText: string,
+  preMatchedCust?: any,
+  conversationId?: string
+) {
+  const msgText = incomingText.trim().toLowerCase();
+
+  try {
+    let matchedCust = preMatchedCust;
+    if (!matchedCust) {
+      matchedCust = await prisma.customer.findFirst({
+        where: { phone: { contains: senderNum.slice(-8) } },
+        include: { package: true }
+      });
+    }
+
+    if (!matchedCust) {
+      const reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem Light.Bill.\n\nSilakan hubungi Admin untuk melakukan registrasi layanan internet. Terima kasih!`;
+      await sendBotMessageWithPresence(sock, senderJid, reply);
+      return;
+    }
+
+    const custName = matchedCust.name;
+    const pppoeUser = matchedCust.pppoeUser ?? '-';
+    let reply = '';
+
+    try {
+      await prisma.activityLog.create({
+        data: { tenantId: matchedCust.tenantId, action: 'whatsapp_bot_received', detail: `+${senderNum}: "${incomingText}"` }
+      });
+    } catch { /* ignore */ }
+
+    if (msgText === '1' || msgText.includes('!status') || msgText.includes('status') || msgText.includes('koneksi')) {
+      const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
+      reply = `📡 *STATUS LAYANAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${matchedCust.package?.speed ?? '-'} Mbps*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* atau *!bayar* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
+
+    } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
+      const inv = await prisma.invoice.findFirst({
+        where: { customerId: matchedCust.id },
+        orderBy: { period: 'desc' }
+      });
+      if (inv) {
+        const lunas = inv.status === 'lunas';
+        reply = `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• ID Pelanggan: *${matchedCust.id}*\n• Periode Tagihan: *${inv.period}*\n• Total Tagihan: *Rp ${inv.amount.toLocaleString('id-ID')}*\n• Status Pembayaran: *${lunas ? '✅ LUNAS' : '❌ BELUM BAYAR'}*\n• Tanggal Jatuh Tempo: *${inv.dueDate.toLocaleDateString('id-ID')}*\n\n${lunas ? 'Terima kasih banyak! Pembayaran Anda sudah kami terima dan layanan aktif.' : 'Silakan melakukan pembayaran dengan mengetik *3* atau *!bayar* untuk link pembayaran instan.'}`;
+      } else {
+        reply = `Halo Kak *${custName}*, saat ini belum ada tagihan terdaftar di sistem untuk akun Anda.`;
+      }
+
+    } else if (msgText === '3' || msgText.includes('!bayar') || msgText.includes('bayar') || msgText.includes('pembayaran')) {
+      const inv = await prisma.invoice.findFirst({
+        where: { customerId: matchedCust.id, status: 'terbit' },
+        orderBy: { period: 'desc' }
+      });
+
+      if (!inv) {
+        reply = `Halo Kak *${custName}*,\n\nSemua tagihan Anda telah *Lunas*! Tidak ada pembayaran tertunda saat ini.\nTerima kasih telah berlangganan.`;
+      } else {
+        const payUrl = inv.paymentUrl || (inv.paymentToken ? `https://checkout.xendit.co/web/invoices/${inv.paymentToken}` : null);
+        
+        reply = `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${inv.period}*\n• Total: *Rp ${inv.amount.toLocaleString('id-ID')}*\n\n🔗 *Link Pembayaran Instan:* ${payUrl || 'Hubungi Admin untuk link bayar'}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* (Gopay, OVO, ShopeePay, Dana, dll) atau *Virtual Account* (Mandiri, BCA, BRI, BNI).\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_Catatan: Jika membayar via transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke nomor WhatsApp ini agar diverifikasi otomatis._`;
+      }
+
+    } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
+      const ticket = await prisma.ticket.create({
+        data: {
+          tenantId: matchedCust.tenantId,
+          customerId: matchedCust.id,
+          subject: `Laporan Gangguan via WA Bot: "${incomingText.slice(0, 50)}"`,
+          status: 'open',
+          priority: 'normal',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }
+      });
+      reply = `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${custName}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* #${ticket.id}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`;
+      try {
+        await prisma.activityLog.create({ data: { tenantId: matchedCust.tenantId, action: 'ticket_create', detail: `Tiket #${ticket.id} via WA Bot` } });
+      } catch { /* ignore */ }
+
+    } else if (msgText === '5' || msgText.includes('!chat') || msgText === 'chat') {
+      if (conversationId) {
+        await prisma.chatConversation.update({
+          where: { id: conversationId },
+          data: { subject: 'livechat' }
+        });
+      }
+      reply = `💬 *ESKALASI KE LIVE CHAT CS/TEKNISI*\n\nHalo Kak *${custName}*,\n\nAnda telah terhubung ke *Live Chat Portal Pelanggan*.\n\nSilakan ketik pesan Anda langsung di bawah. Tim customer service, kasir, atau teknisi kami akan segera membaca dan membalas di sini.\n\n_Ketik *!menu* kapan saja untuk mengakhiri live chat dan kembali ke menu bot otomatis._`;
+
+    } else if (msgText === '6' || msgText.includes('!restart') || msgText === 'restart') {
+      reply = `🔄 *RESTART KONEKSI PPPOE*\n\nHalo Kak *${custName}*,\n\nSedang memproses restart koneksi PPPoE Anda...`;
+      await sendBotMessageWithPresence(sock, senderJid, reply);
+      
+      let restartSuccess = false;
+      if (matchedCust.pppoeUser) {
+        try {
+          const custWithRouter = await prisma.customer.findUnique({
+            where: { id: matchedCust.id },
+            include: { router: true }
+          });
+          
+          if (custWithRouter && custWithRouter.router && custWithRouter.pppoeUser) {
+            const client = getRouterClient(custWithRouter.router);
+            await client.removePPPoEActiveConnection(custWithRouter.pppoeUser);
+            restartSuccess = true;
+          }
+        } catch (err: any) {
+          console.error('[BOT RESTART ERROR]', err);
+        }
+      }
+
+      if (restartSuccess) {
+        reply = `✅ *RESTART KONEKSI SUKSES*\n\nHalo Kak *${custName}*,\n\nSesi koneksi PPPoE *${pppoeUser}* berhasil di-restart di router MikroTik.\n\nONU/Modem Anda akan otomatis dial-in ulang dalam 10-30 detik. Silakan coba berselancar kembali.`;
+      } else {
+        reply = `❌ *RESTART KONEKSI GAGAL*\n\nHalo Kak *${custName}*,\n\nMohon maaf, kami gagal melakukan restart otomatis koneksi PPPoE Anda dari sistem.\n\nSilakan cabut kabel adaptor modem/ONU Anda selama 10 detik lalu pasang kembali untuk restart manual, atau ketik *5* untuk chat dengan CS/Teknisi kami.`;
+      }
+
+    } else if (msgText === '7' || msgText.includes('!voucher') || msgText === 'voucher') {
+      try {
+        const pkgs = await prisma.package.findMany({
+          where: { type: 'hotspot', isActive: true },
+          orderBy: { price: 'asc' }
+        });
+        
+        if (pkgs.length === 0) {
+          reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
+        } else {
+          let listStr = '';
+          pkgs.forEach((p: any, idx: number) => {
+            listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
+          });
+          
+          reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
+        }
+      } catch (err: any) {
+        reply = `Gagal memuat paket hotspot: ${err.message}`;
+      }
+
+    } else if (msgText.startsWith('!beli ') || msgText.startsWith('beli ')) {
+      const parts = msgText.split(' ');
+      const idx = parseInt(parts[1]) - 1;
+      
+      try {
+        const pkgs = await prisma.package.findMany({
+          where: { type: 'hotspot', isActive: true },
+          orderBy: { price: 'asc' }
+        });
+        
+        if (isNaN(idx) || idx < 0 || idx >= pkgs.length) {
+          reply = `❌ Nomor paket tidak valid. Ketik *!voucher* untuk melihat daftar paket hotspot yang tersedia.`;
+        } else {
+          const chosenPkg = pkgs[idx];
+          const tenant = await prisma.tenant.findFirst();
+          const router = await prisma.router.findFirst({ where: { tenantId: tenant?.id } });
+          
+          if (!tenant || !router) {
+            reply = `❌ Konfigurasi ISP belum lengkap. Hubungi admin.`;
+          } else {
+            const cleanPhone = senderNum.replace(/\D/g, '');
+            
+            let customer = await prisma.customer.findFirst({
+              where: { tenantId: tenant.id, pppoeUser: `hotspot-${cleanPhone}` }
+            });
+            if (!customer) {
+              customer = await prisma.customer.create({
+                data: {
+                  tenantId: tenant.id,
+                  routerId: router.id,
+                  packageId: chosenPkg.id,
+                  name: `Pelanggan Hotspot (${cleanPhone})`,
+                  pppoeUser: `hotspot-${cleanPhone}`,
+                  pppoePass: Math.random().toString(36).slice(-6),
+                  status: 'active',
+                  phone: cleanPhone
+                }
+              });
+            }
+
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            const uniqueOrderId = `HOT-${cleanPhone}-${Date.now()}`;
+
+            const invoice = await prisma.invoice.create({
+              data: {
+                tenantId: tenant.id,
+                customerId: customer.id,
+                period: currentMonth,
+                amount: chosenPkg.price,
+                status: 'terbit',
+                dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
+                notes: `HOTSPOT_VOUCHER:${chosenPkg.id}:${cleanPhone}:${router.id}`
+              }
+            });
+
+            let payUrl = '';
+            
+            if (tenant.paymentGateway === 'midtrans' && tenant.midtransServerKey) {
+              const authHeader = Buffer.from(tenant.midtransServerKey + ':').toString('base64');
+              const midtransUrl = tenant.midtransIsProduction
+                ? 'https://app.midtrans.com/snap/v1/transactions'
+                : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+              const response = await fetch(midtransUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Accept': 'application/json',
+                  'Authorization': `Basic ${authHeader}`
+                },
+                body: JSON.stringify({
+                  transaction_details: { order_id: uniqueOrderId, gross_amount: invoice.amount },
+                  customer_details: { first_name: customer.name, phone: cleanPhone },
+                  item_details: [{ id: invoice.id, price: invoice.amount, quantity: 1, name: `Voucher Hotspot ${chosenPkg.name}` }]
+                })
+              });
+
+              const data = await response.json();
+              if (response.ok && data.redirect_url) {
+                payUrl = data.redirect_url;
+                await prisma.invoice.update({
+                  where: { id: invoice.id },
+                  data: { paymentUrl: payUrl, paymentToken: data.token, externalId: uniqueOrderId }
+                });
+              }
+            } else if (tenant.paymentGateway === 'xendit' && tenant.xenditApiKey) {
+              const authHeader = Buffer.from(tenant.xenditApiKey + ':').toString('base64');
+              const response = await fetch('https://api.xendit.co/v2/invoices', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Basic ${authHeader}`
+                },
+                body: JSON.stringify({
+                  external_id: uniqueOrderId,
+                  amount: invoice.amount,
+                  description: `Voucher Hotspot: ${chosenPkg.name}`,
+                  customer: { given_names: customer.name, mobile_number: cleanPhone }
+                })
+              });
+
+              const data = await response.json();
+              if (response.ok && data.invoice_url) {
+                payUrl = data.invoice_url;
+                await prisma.invoice.update({
+                  where: { id: invoice.id },
+                  data: { paymentUrl: payUrl, paymentToken: data.id, externalId: uniqueOrderId }
+                });
+              }
+            }
+
+            if (payUrl) {
+              reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* Rp ${chosenPkg.price.toLocaleString('id-ID')}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
+            } else {
+              reply = `❌ Gagal menghubungi gerbang pembayaran online. Pastikan konfigurasi gerbang pembayaran tenant aktif dan valid.`;
+            }
+          }
+        }
+      } catch (err: any) {
+        reply = `❌ Terjadi kesalahan: ${err.message}`;
+      }
+
+    } else {
+      reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nSilakan pilih menu dengan mengetik angka atau perintah di bawah:\n\n*[1]* Cek Status Koneksi Internet & PPPoE\n*[2]* Cek Info Tagihan Terakhir\n*[3]* Pembayaran Instan (QRIS/VA) & Panduan Bayar\n*[4]* Lapor Gangguan Layanan (Buka Tiket)\n*[5]* Mulai Live Chat dengan CS/Teknisi\n*[6]* Restart Koneksi PPPoE Saya (*!restart*)\n*[7]* Beli Voucher Hotspot (*!voucher*)\n\nKetik angka *[1-7]* atau perintah langsung (misal: *!restart*, *!bayar*, *!chat*).\n\n_Bot aktif 24 jam._`;
+    }
+
+    if (reply) {
+      await sendBotMessageWithPresence(sock, senderJid, reply);
+      addEngineLog(`[BOT] Balasan terkirim ke +${senderNum}`);
+
+      try {
+        await prisma.activityLog.create({
+          data: { tenantId: matchedCust.tenantId, action: 'whatsapp_bot_replied', detail: `Bot → +${senderNum}: "${reply.slice(0, 50)}"` }
+        });
+      } catch { /* ignore */ }
+    }
+
+  } catch (err: any) {
+    addEngineLog(`[BOT ERROR] Gagal membalas +${senderNum}: ${err.message}`);
+  }
+}
+
+async function sendBotMessageWithPresence(sock: WASocket, senderJid: string, reply: string) {
+  const delayTime = Math.min(Math.max(reply.length * 20, 1000), 4000);
+  await sock.sendPresenceUpdate('composing', senderJid);
+  await delay(delayTime);
+  await sock.sendPresenceUpdate('paused', senderJid);
+  await sock.sendMessage(senderJid, { text: reply });
+}
+
+async function handleImageMessage(
+  sock: WASocket,
+  senderJid: string,
+  senderNum: string,
+  imageMessage: any,
+  conversationId?: string,
+  bypassOcrAndVerification = false
+) {
+  try {
+    // 1. Download media content
+    const stream = await downloadContentFromMessage(imageMessage, 'image');
+    let buffer = Buffer.from([]);
+    for await (const chunk of stream) {
+      buffer = Buffer.concat([buffer, chunk]);
+    }
+
+    // 2. Setup path under /public/uploads/receipts/[year]/[month]/
+    const now = new Date();
+    const year = now.getFullYear().toString();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    
+    const relativeDir = path.join('uploads', 'receipts', year, month);
+    const absoluteDir = path.join(process.cwd(), 'public', relativeDir);
+    
+    if (!fs.existsSync(absoluteDir)) {
+      fs.mkdirSync(absoluteDir, { recursive: true });
+    }
+    
+    const fileName = `${Date.now()}_${senderNum}.jpg`;
+    const absolutePath = path.join(absoluteDir, fileName);
+    const relativeUrl = `/${relativeDir}/${fileName}`.replace(/\\/g, '/'); // ensure forward slashes for URLs
+    
+    fs.writeFileSync(absolutePath, buffer);
+    addEngineLog(`[BOT] Gambar bukti bayar disimpan ke: ${absolutePath}`);
+
+    // 3. Query Customer first to retrieve Tenant specific OCR API Key
+    let matchedCust = await prisma.customer.findFirst({
+      where: { phone: { contains: senderNum.slice(-8) } },
+      include: { tenant: true }
+    });
+
+    if (conversationId && matchedCust) {
+      // Save image message to DB with actual relativeUrl
+      await prisma.chatMessage.create({
+        data: {
+          conversationId: conversationId,
+          senderType: 'customer',
+          senderId: matchedCust.id,
+          senderName: matchedCust.name,
+          content: relativeUrl,
+          contentType: 'image',
+        }
+      });
+    }
+
+    if (bypassOcrAndVerification) {
+      return;
+    }
+
+    if (!matchedCust) {
+      addEngineLog(`[BOT WARNING] Pengirim +${senderNum} mengirim gambar tetapi tidak terdaftar.`);
+      const reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem Light.Bill.\n\nSilakan hubungi Admin untuk mendaftarkan nomor WhatsApp Anda agar bukti transfer dapat diverifikasi secara otomatis. Terima kasih!`;
+      
+      await sock.sendPresenceUpdate('composing', senderJid);
+      await delay(1500);
+      await sock.sendPresenceUpdate('paused', senderJid);
+      await sock.sendMessage(senderJid, { text: reply });
+      return;
+    }
+
+    const tenantId = matchedCust.tenantId;
+    const ocrApiKey = matchedCust.tenant.ocrSpaceApiKey;
+
+    // 4. Perform OCR with tenant key
+    addEngineLog(`[BOT] Menjalankan OCR pada bukti bayar...`);
+    const { text: ocrText, amount: ocrAmount } = await performOcr(buffer, ocrApiKey);
+    addEngineLog(`[BOT] OCR Selesai. Est. nominal: Rp ${ocrAmount?.toLocaleString('id-ID') || 'Tidak terdeteksi'}`);
+
+    // 5. Query latest unpaid ('terbit') invoice
+    const unpaidInvoice = await prisma.invoice.findFirst({
+      where: {
+        customerId: matchedCust.id,
+        status: 'terbit'
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    // 6. Create ManualPaymentVerification in pending status
+    const verification = await prisma.manualPaymentVerification.create({
+      data: {
+        tenantId: tenantId,
+        customerId: matchedCust.id,
+        invoiceId: unpaidInvoice?.id || null,
+        imageUrl: relativeUrl,
+        senderPhone: senderNum,
+        extractedText: ocrText,
+        amount: ocrAmount,
+        status: 'pending'
+      }
+    });
+
+    // Log Activity
+    try {
+      await prisma.activityLog.create({
+        data: {
+          tenantId: tenantId,
+          action: 'manual_payment_pending',
+          detail: `Bukti bayar manual dari +${senderNum} (${matchedCust.name}) masuk antrean pending. ID: ${verification.id}`
+        }
+      });
+    } catch { /* ignore */ }
+
+    // 7. Send WhatsApp reply
+    const reply = `📑 *BUKTI PEMBAYARAN DITERIMA*\n\nHalo Kak *${matchedCust.name}*,\n\nTerima kasih! Bukti transfer Anda telah kami terima dan masuk ke dalam *antrean verifikasi manual*.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* Rp ${ocrAmount ? ocrAmount.toLocaleString('id-ID') : '-'}\n\n_Pemberitahuan peninjauan telah diteruskan ke Admin dan Kasir. Setelah diverifikasi sah, status tagihan Anda akan terupdate otomatis dan layanan diaktifkan. Mohon ditunggu._`;
+
+    await sock.sendPresenceUpdate('composing', senderJid);
+    await delay(2000);
+    await sock.sendPresenceUpdate('paused', senderJid);
+    await sock.sendMessage(senderJid, { text: reply });
+    addEngineLog(`[BOT] Balasan bukti bayar terkirim ke +${senderNum}`);
+
+  } catch (err: any) {
+    addEngineLog(`[BOT ERROR] Gagal menangani pesan gambar dari +${senderNum}: ${err.message}`);
+  }
+}

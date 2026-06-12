@@ -1,0 +1,24 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/bandwidth",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/auto-isolir",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/send-reminders",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/invoices",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/ont-health",
+      "schedule": "*/10 * * * *"
+    }
+  ]
+}

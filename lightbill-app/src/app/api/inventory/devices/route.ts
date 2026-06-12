@@ -1,0 +1,103 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { searchParams } = new URL(req.url);
+  const category = searchParams.get('category');
+  const status = searchParams.get('status');
+  const staffId = searchParams.get('staffId');
+  const customerId = searchParams.get('customerId');
+  const q = searchParams.get('q');
+
+  const whereClause: any = { tenantId: user.tenantId };
+  if (category) whereClause.category = category;
+  if (status) whereClause.status = status;
+  if (staffId) whereClause.staffId = staffId === 'null' ? null : staffId;
+  if (customerId) whereClause.customerId = customerId === 'null' ? null : customerId;
+  if (q) {
+    whereClause.OR = [
+      { sn: { contains: q } },
+      { macAddress: { contains: q } },
+      { brand: { contains: q } },
+      { model: { contains: q } },
+    ];
+  }
+
+  const devices = await prisma.deviceAsset.findMany({
+    where: whereClause,
+    include: {
+      staff: { select: { id: true, name: true } },
+      customer: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return Response.json(devices);
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin') {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const body = await req.json();
+  const { category, brand, model, items, supplier, purchaseDate, warrantyExpiry, notes } = body;
+
+  if (!category || !brand || !model || !items || !Array.isArray(items) || items.length === 0) {
+    return Response.json({ error: 'Missing required fields' }, { status: 400 });
+  }
+
+  const createdDevices = [];
+  const errors = [];
+
+  for (const item of items) {
+    if (!item.sn) {
+      errors.push(`Serial Number is required for all items.`);
+      continue;
+    }
+    const existing = await prisma.deviceAsset.findFirst({
+      where: { tenantId: user.tenantId, sn: item.sn.trim() },
+    });
+    if (existing) {
+      errors.push(`Serial Number ${item.sn} already exists.`);
+      continue;
+    }
+
+    const device = await prisma.deviceAsset.create({
+      data: {
+        tenantId: user.tenantId,
+        category,
+        brand,
+        model,
+        sn: item.sn.trim(),
+        macAddress: item.macAddress ? item.macAddress.trim() : null,
+        status: 'AVAILABLE',
+        supplier: supplier || null,
+        purchaseDate: purchaseDate ? new Date(purchaseDate) : null,
+        warrantyExpiry: warrantyExpiry ? new Date(warrantyExpiry) : null,
+        notes: notes || null,
+      },
+    });
+
+    await prisma.inventoryLog.create({
+      data: {
+        tenantId: user.tenantId,
+        assetType: 'DEVICE',
+        deviceAssetId: device.id,
+        action: 'ADDED',
+        actorId: user.id,
+        description: `Perangkat baru didaftarkan: ${brand} ${model} (SN: ${item.sn.trim()})`,
+      },
+    });
+
+    createdDevices.push(device);
+  }
+
+  return Response.json({ success: true, count: createdDevices.length, created: createdDevices, errors });
+}

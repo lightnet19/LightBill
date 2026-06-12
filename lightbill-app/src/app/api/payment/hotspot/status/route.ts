@@ -1,0 +1,68 @@
+import { NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const token = searchParams.get('token');
+
+    if (!token) {
+      return Response.json({ error: 'Token/externalId tagihan wajib dicantumkan.' }, { status: 400 });
+    }
+
+    // Find invoice by externalId or paymentToken
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        OR: [
+          { externalId: token },
+          { paymentToken: token }
+        ]
+      }
+    });
+
+    if (!invoice) {
+      return Response.json({ error: 'Transaksi tidak ditemukan.' }, { status: 404 });
+    }
+
+    if (invoice.status === 'lunas') {
+      // Find the generated voucher linked to this invoice
+      const voucher = await prisma.voucher.findFirst({
+        where: {
+          batch: {
+            comment: invoice.id
+          }
+        },
+        include: {
+          batch: true
+        }
+      });
+
+      if (!voucher) {
+        return Response.json({
+          success: true,
+          status: 'PAID',
+          message: 'Pembayaran sukses, namun sedang mencetak voucher. Coba lagi dalam 2 detik.'
+        });
+      }
+
+      return Response.json({
+        success: true,
+        status: 'PAID',
+        username: voucher.username,
+        password: voucher.password,
+        profileName: voucher.batch.profileName,
+        price: voucher.batch.price
+      });
+    }
+
+    return Response.json({
+      success: true,
+      status: 'PENDING',
+      message: 'Menunggu pembayaran dari pelanggan.'
+    });
+
+  } catch (err: any) {
+    console.error('[Hotspot Status Polling Error]', err);
+    return Response.json({ error: 'Kesalahan internal server.' }, { status: 500 });
+  }
+}

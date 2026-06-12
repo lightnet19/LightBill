@@ -1,0 +1,41 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getRouterClient } from '@/lib/mikrotik';
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const router = await prisma.router.findFirst({
+    where: { id: id, tenantId: user.tenantId },
+  });
+
+  if (!router) {
+    return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
+  }
+
+  try {
+    const client = getRouterClient(router);
+    const resources = await client.getSystemResource();
+
+    return Response.json({
+      success: true,
+      resources,
+    });
+  } catch (error: any) {
+    console.error(`[Router API Error] Failed to get system resource for router ID: ${id}`);
+    console.error(`  Router Name: ${router.name}`);
+    console.error(`  Host: ${router.host}:${router.port}`);
+    console.error(`  Version: ${router.version}`);
+    console.error(`  Bridge URL: ${router.bridgeUrl || 'N/A'}`);
+    console.error(`  Error Message: ${error.message}`);
+    console.error(`  Error Stack:`, error.stack || error);
+
+    return Response.json({
+      success: false,
+      error: error.message || 'Gagal mengambil data resource router.',
+    }, { status: 200 });
+  }
+}

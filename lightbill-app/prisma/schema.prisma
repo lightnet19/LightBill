@@ -1,0 +1,1133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  address   String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  staff                Staff[]
+  routers              Router[]
+  packages             Package[]
+  customers            Customer[]
+  invoices             Invoice[]
+  templates            Template[]
+  logs                 ActivityLog[]
+  tickets              Ticket[]
+  mitras               Mitra[]
+  vouchers             Voucher[]
+  voucherBatches       VoucherBatch[]
+  mitraTransactions    MitraTransaction[]
+  attendances          Attendance[]
+  technicianJobs       TechnicianJob[]
+  expenses             Expense[]
+  odcs                 Odc[]
+  odps                 Odp[]
+  verifications        ManualPaymentVerification[]
+  bandwidthLogs        BandwidthLog[]
+  sessionSnapshots     CustomerSessionSnapshot[]
+  monthlyUsages        MonthlyUsage[]
+  backupLogs           BackupLog[]
+  sessionHistories     CustomerSessionHistory[]
+  oltDevices           OltDevice[]
+  paymentGateway       String                      @default("none") // none, midtrans, xendit, tripay, duitku, simulator
+  midtransClientKey    String?
+  midtransServerKey    String?
+  midtransIsProduction Boolean                     @default(false)
+  xenditApiKey         String?
+  ocrSpaceApiKey       String?
+
+  // === TRIPAY ===
+  tripayApiKey       String?
+  tripayPrivateKey   String?
+  tripayMerchantCode String?
+
+  // === DUITKU ===
+  duitkuMerchantCode String?
+  duitkuApiKey       String?
+
+  // === SETTING BIAYA GATEWAY ===
+  chargeFeeToCustomer Boolean @default(false)
+  enablePPN           Boolean @default(false)
+  ppnRate             Float   @default(11.0)
+  ppnType             String  @default("exclusive")
+  enableAdminFee      Boolean @default(false)
+  adminFeeType        String  @default("flat")
+  adminFeeValue       Float   @default(0)
+  lnbServerUrl        String? // Override URL untuk script generator (optional)
+
+  // OLT Alert & History Config
+  oltAlertEnabled         Boolean @default(false)
+  oltAlertThresholdWarn   Float   @default(-26.0)
+  oltAlertThresholdCrit   Float   @default(-28.0)
+  oltAlertAdminPhones     String? // JSON array
+  oltAlertTechPhones      String? // JSON array
+  oltHistoryRetentionDays Int     @default(30)
+
+  ontStatusHistories   OntStatusHistory[]
+  registrations        CustomerRegistration[]
+  requireAdminApproval Boolean                @default(true)
+  chatConversations    ChatConversation[]
+
+  // Konfigurasi Notifikasi Multi-Channel
+  notificationRouting String               @default("wa_primary_telegram_fallback")
+  telegramBotToken    String?
+  telegramBotName     String?
+  emailProvider       String               @default("none") // none, smtp, resend
+  emailFromAddress    String?
+  emailSmtpHost       String?
+  emailSmtpPort       Int?
+  emailSmtpUser       String?
+  emailSmtpPass       String?
+  resendApiKey        String?
+  paymentTransactions PaymentTransaction[]
+
+  requireAssetHandover Boolean           @default(false)
+  deviceAssets         DeviceAsset[]
+  consumableStocks     ConsumableStock[]
+  inventoryLogs        InventoryLog[]
+  oltZtpProfiles       OltZtpProfile[]
+
+  // Konfigurasi HR & Payroll
+  payrollTicketSlaHours Int              @default(24)
+  payrollAttendanceMode String           @default("IN_ONLY") // IN_ONLY or IN_AND_OUT
+  payrollTaxDeduction   String           @default("MANUAL") // NONE, MANUAL, PERCENTAGE
+  payrollProfiles       PayrollProfile[]
+  payrolls              Payroll[]
+  incentiveLogs         IncentiveLog[]
+
+  // Konfigurasi AI Analytics & Churn
+  churnAlgorithmMode String              @default("HEURISTIC") // HEURISTIC or AI
+  churnAiApiKey      String?
+  financialForecasts FinancialForecast[]
+
+  // Konfigurasi Referral
+  referralEnabled              Boolean          @default(false)
+  referralRewardType           String           @default("flat") // flat, percentage
+  referralRewardValue          Float            @default(0)
+  referralRefereeRewardEnabled Boolean          @default(false)
+  referralRefereeRewardType    String           @default("flat") // flat, percentage
+  referralRefereeRewardValue   Float            @default(0)
+  referralRewards              ReferralReward[]
+
+  // SaaS metadata & Branding
+  isActive       Boolean       @default(true)
+  domain         String?       @unique
+  trialStartedAt DateTime      @default(now())
+  onboardedBy    String?
+  brandColor     String?       @default("#3b82f6")
+  faviconUrl     String?
+  loginBannerUrl String?
+  subscription   Subscription?
+}
+
+model Staff {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  username     String
+  passwordHash String
+  role         String   @default("admin") // owner, admin, noc, kasir, teknisi, reseller
+  avatar       String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant                 Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  logs                   ActivityLog[]
+  tickets                Ticket[]
+  attendances            Attendance[]
+  technicianJobs         TechnicianJob[]
+  verifications          ManualPaymentVerification[]
+  submittedRegistrations CustomerRegistration[]      @relation("SubmittedRegistrations")
+  reviewedRegistrations  CustomerRegistration[]      @relation("ReviewedRegistrations")
+  chatConversations      ChatConversation[]
+  deviceAssets           DeviceAsset[]
+  inventoryLogs          InventoryLog[]
+  payrollProfile         PayrollProfile?
+  payrolls               Payroll[]
+  incentiveLogs          IncentiveLog[]
+  mitra                  Mitra?
+
+  @@unique([tenantId, username])
+}
+
+model Router {
+  id             String    @id @default(cuid())
+  tenantId       String
+  name           String
+  host           String
+  port           Int       @default(443)
+  username       String
+  password       String
+  version        String    @default("v7") // v6, v7
+  bridgeUrl      String? // PHP bridge URL for v6
+  publicHost     String?
+  publicPort     Int?
+  vpnHost        String?
+  vpnPort        Int?
+  tunnelUrl      String?
+  connectionMode String    @default("auto") // auto | local | public | vpn | tunnel | simulation
+  location       String?
+  notes          String?
+  isOnline       Boolean   @default(false)
+  lastCheck      DateTime?
+  syncToken      String? // Token untuk endpoint sync-isolir DHCP
+
+  // RADIUS & Auth Settings
+  authMode     String  @default("local") // "local" (sync via API ke /ppp secret) atau "radius" (terpusat)
+  radiusSecret String? // Secret key untuk MikroTik & FreeRADIUS
+  nasIpAddress String? // IP Public/VPN MikroTik yang terhubung ke RADIUS
+  coaPort      Int     @default(3799) // Untuk pemutusan paksa (Change of Authorization)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant           Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customers        Customer[]
+  voucherBatches   VoucherBatch[]
+  bandwidthLogs    BandwidthLog[]
+  sessionHistories CustomerSessionHistory[]
+  registrations    CustomerRegistration[]
+  radiusSessions   RadiusSession[]
+  pingLogs         RouterPingLog[]
+  oltZtpProfiles   OltZtpProfile[]
+}
+
+model RouterPingLog {
+  id         String   @id @default(cuid())
+  routerId   String
+  status     String // online | offline | degraded
+  latency    Int // in ms
+  packetLoss Float // percentage (0 - 100)
+  createdAt  DateTime @default(now())
+
+  router Router @relation(fields: [routerId], references: [id], onDelete: Cascade)
+
+  @@index([routerId, createdAt])
+}
+
+model RadiusSession {
+  id         String @id @default(cuid())
+  tenantId   String
+  customerId String
+  routerId   String
+
+  sessionId  String  @unique // Acct-Session-Id dari RADIUS
+  framedIp   String? // IP yang didapat pelanggan
+  macAddress String? // Calling-Station-Id
+
+  startTime DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  stopTime  DateTime?
+
+  bytesIn  BigInt @default(0) // Acct-Input-Octets
+  bytesOut BigInt @default(0) // Acct-Output-Octets
+
+  status        String  @default("active") // "active", "closed"
+  isFupEnforced Boolean @default(false)
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  router   Router   @relation(fields: [routerId], references: [id])
+}
+
+model Package {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  speed        String // e.g., "10M/10M"
+  price        Int // in IDR
+  profileName  String // MikroTik PPP Profile name
+  type         String   @default("pppoe") // pppoe, hotspot, dhcp
+  validDays    Int      @default(30)
+  sharedUsers  Int      @default(1)
+  fupLimit     Int? // FUP Limit in GB (null means unlimited)
+  fupRateLimit String? // e.g. "2M/2M" after FUP hit
+  description  String?
+  isActive     Boolean  @default(true)
+  macLock      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customers      Customer[]
+  voucherBatches VoucherBatch[]
+  registrations  CustomerRegistration[]
+  oltZtpProfiles OltZtpProfile[]
+}
+
+model Customer {
+  id              String    @id @default(cuid())
+  tenantId        String
+  routerId        String
+  packageId       String
+  name            String
+  phone           String?
+  address         String?
+  lat             Float?
+  lng             Float?
+  pppoeUser       String?
+  pppoePass       String?
+  ipAddress       String?
+  macAddress      String?
+  status          String    @default("active") // active, isolir, nonaktif
+  suspendType     String? // null = normal/tagihan, 'sementara' = berhenti sementara oleh admin
+  paymentType     String    @default("pascabayar") // pascabayar, prabayar
+  idType          String?   @default("KTP") // KTP, SIM, PASSPORT
+  idNumber        String? // Identity number (optional)
+  billingMode     String    @default("FIXED_DATE") // FIXED_DATE, CYCLE
+  billingDayFixed Int       @default(1) // 1-28
+  activatedAt     DateTime? // anchor for CYCLE mode
+  installDate     DateTime  @default(now())
+  notes           String?
+  odpId           String?
+  odpPort         Int?
+  attenuation     Float? // e.g. cable attenuation in dBm
+  portalPassword  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Fitur Keringanan Pembayaran (Promise to Pay)
+  gracePeriodUntil     DateTime? // Batas akhir penangguhan isolir
+  gracePeriodReason    String? // Alasan tangguhan (misal: "Janji bayar dobel tgl 10")
+  gracePeriodCreatedAt DateTime? // Kapan tangguhan diberikan
+
+  tenant            Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  router            Router                      @relation(fields: [routerId], references: [id])
+  package           Package                     @relation(fields: [packageId], references: [id])
+  invoices          Invoice[]
+  tickets           Ticket[]
+  odp               Odp?                        @relation(fields: [odpId], references: [id], onDelete: SetNull)
+  verifications     ManualPaymentVerification[]
+  sessionSnapshot   CustomerSessionSnapshot?
+  monthlyUsages     MonthlyUsage[]
+  sessionHistories  CustomerSessionHistory[]
+  ontDevice         OntDevice?
+  registration      CustomerRegistration?
+  chatConversations ChatConversation[]
+  deviceAssets      DeviceAsset[]
+
+  // Kontak Notifikasi Fallback
+  email          String?
+  telegramChatId String?
+  telegramTokens TelegramLinkToken[]
+  radiusSessions RadiusSession[]
+
+  customerAnalytics CustomerAnalytics?
+
+  // Referral Fields
+  referralCode String?    @unique
+  referredById String?
+  referredBy   Customer?  @relation("CustomerReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals    Customer[] @relation("CustomerReferrals")
+
+  // Relations to ReferralReward
+  referrerRewards    ReferralReward[] @relation("ReferrerLinks")
+  refereeRewards     ReferralReward[] @relation("RefereeLinks")
+  beneficiaryRewards ReferralReward[] @relation("BeneficiaryRewards")
+}
+
+model Invoice {
+  id                String           @id @default(cuid())
+  tenantId          String
+  customerId        String
+  period            String // "2026-06"
+  amount            Int
+  baseAmount        Int?
+  taxRate           Float?
+  taxAmount         Int?
+  taxType           String?
+  adminFee          Int?
+  totalAmount       Int?
+  prorataFactor     Float?
+  prorataNote       String?
+  status            String           @default("draft") // draft, terbit, jatuh_tempo, lunas, batal
+  dueDate           DateTime
+  paidDate          DateTime?
+  paidAmount        Int?
+  method            String? // tunai, transfer, qris, ewallet
+  notes             String?
+  paymentUrl        String? // URL pembayaran eksternal
+  paymentToken      String? // Snap Token atau reference ID
+  externalId        String? // ID transaksi eksternal
+  bulkTransactionId String? // ID untuk menyatukan beberapa invoice dalam 1 bulk payment
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  discountAmount    Int              @default(0)
+  referralRewards   ReferralReward[]
+
+  tenant              Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer            Customer                    @relation(fields: [customerId], references: [id])
+  verifications       ManualPaymentVerification[]
+  paymentTransactions PaymentTransaction[]
+}
+
+model Template {
+  id        String   @id @default(cuid())
+  tenantId  String
+  title     String
+  content   String
+  type      String   @default("reminder") // invoice, reminder, isolir, aktivasi, custom
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  staffId   String?
+  action    String
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff? @relation(fields: [staffId], references: [id])
+}
+
+model Ticket {
+  id         String    @id @default(cuid())
+  tenantId   String
+  customerId String
+  staffId    String?
+  subject    String
+  category   String    @default("LAINNYA") // GANGGUAN, TAGIHAN, MUTASI, GANTI_PASSWORD, LAINNYA
+  status     String    @default("OPEN") // OPEN, IN_PROGRESS, PENDING, RESOLVED, CLOSED
+  priority   String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer        @relation(fields: [customerId], references: [id])
+  staff    Staff?          @relation(fields: [staffId], references: [id])
+  messages TicketMessage[]
+}
+
+model TicketMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  sender    String // staff name or "customer"
+  message   String
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model Mitra {
+  id             String   @id @default(cuid())
+  tenantId       String
+  name           String
+  phone          String?
+  address        String?
+  balance        Int      @default(0)
+  commissionRate Float    @default(0.10) // 10%
+  area           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  staffId        String?  @unique
+  slug           String?  @unique
+
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transactions MitraTransaction[]
+  batches      VoucherBatch[]
+  staff        Staff?             @relation(fields: [staffId], references: [id])
+}
+
+model VoucherBatch {
+  id          String   @id @default(cuid())
+  tenantId    String
+  routerId    String
+  packageId   String?
+  name        String
+  profileName String
+  price       Int
+  qty         Int
+  comment     String?
+  mitraId     String?
+  createdAt   DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  router   Router    @relation(fields: [routerId], references: [id])
+  package  Package?  @relation(fields: [packageId], references: [id])
+  mitra    Mitra?    @relation(fields: [mitraId], references: [id])
+  vouchers Voucher[]
+}
+
+model Voucher {
+  id        String    @id @default(cuid())
+  tenantId  String
+  batchId   String
+  username  String
+  password  String
+  status    String    @default("active") // active, used, expired
+  usedAt    DateTime?
+  usedBy    String? // MAC address or device name
+  createdAt DateTime  @default(now())
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batch  VoucherBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+}
+
+model MitraTransaction {
+  id          String   @id @default(cuid())
+  tenantId    String
+  mitraId     String
+  type        String // deposit, purchase, commission
+  amount      Int
+  description String?
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  mitra  Mitra  @relation(fields: [mitraId], references: [id], onDelete: Cascade)
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  tenantId  String
+  staffId   String
+  type      String // "in" (masuk) or "out" (pulang)
+  lat       Float?
+  lng       Float?
+  address   String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+}
+
+model TechnicianJob {
+  id          String    @id @default(cuid())
+  tenantId    String
+  staffId     String // Assigned technician
+  title       String // e.g., "Pemasangan Baru - Ibu Siti" or "Perbaikan Kabel Putus"
+  description String?
+  type        String    @default("install") // install, repair, maintenance
+  status      String    @default("pending") // pending, in_progress, completed, cancelled
+  lat         Float?
+  lng         Float?
+  address     String?
+  photoUrl    String? // Uploaded proof photo
+  notes       String? // Technician closing notes
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id])
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  tenantId    String
+  category    String // Gaji, Alat, Sewa Tiang, Listrik, Kantor, dll.
+  amount      Int
+  description String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model Odc {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  location  String?
+  lat       Float?
+  lng       Float?
+  capacity  Int      @default(48)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  odps   Odp[]
+}
+
+model Odp {
+  id        String   @id @default(cuid())
+  tenantId  String
+  odcId     String?
+  name      String
+  location  String?
+  lat       Float?
+  lng       Float?
+  capacity  Int      @default(8)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  odc       Odc?       @relation(fields: [odcId], references: [id], onDelete: SetNull)
+  customers Customer[]
+}
+
+model ManualPaymentVerification {
+  id            String  @id @default(cuid())
+  tenantId      String
+  customerId    String
+  invoiceId     String?
+  imageUrl      String
+  senderPhone   String
+  extractedText String?
+  amount        Float?
+  status        String  @default("pending") // pending, approved, rejected
+  notes         String?
+  verifiedById  String?
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoice    Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  verifiedBy Staff?   @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BandwidthLog {
+  id            String   @id @default(cuid())
+  routerId      String
+  tenantId      String
+  interfaceName String
+  rxBps         Float
+  txBps         Float
+  recordedAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  router Router @relation(fields: [routerId], references: [id], onDelete: Cascade)
+
+  @@index([routerId, recordedAt])
+}
+
+model CustomerSessionSnapshot {
+  id         String   @id @default(cuid())
+  customerId String   @unique
+  tenantId   String
+  sessionId  String // dari field .id ppp/active MikroTik
+  bytesIn    BigInt   @default(0) // bytes absolut pada snapshot terakhir
+  bytesOut   BigInt   @default(0)
+  polledAt   DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model MonthlyUsage {
+  id            String   @id @default(cuid())
+  customerId    String
+  tenantId      String
+  month         Int // 1–12
+  year          Int
+  totalBytesIn  BigInt   @default(0) // akumulasi download bulan ini (bytes)
+  totalBytesOut BigInt   @default(0) // akumulasi upload bulan ini (bytes)
+  updatedAt     DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, month, year])
+}
+
+model CronLog {
+  id         String   @id @default(cuid())
+  jobName    String
+  status     String // SUCCESS | FAILED
+  message    String?
+  durationMs Int
+  executedAt DateTime @default(now())
+}
+
+model BackupLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  modules   String // Array of strings in JSON format, e.g. '["customers", "invoices"]'
+  fileSize  Int // in bytes
+  status    String // 'success' | 'failed'
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model CustomerSessionHistory {
+  id             String    @id @default(cuid())
+  tenantId       String
+  customerId     String
+  routerId       String
+  sessionId      String? // ppp/active .id dari MikroTik
+  ipAddress      String?
+  macAddress     String?
+  bytesIn        BigInt    @default(0)
+  bytesOut       BigInt    @default(0)
+  connectedAt    DateTime  @default(now())
+  disconnectedAt DateTime?
+  terminateCause String?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  router   Router   @relation(fields: [routerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, connectedAt(sort: Desc)])
+}
+
+model OltDevice {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  vendor      String // e.g., "zte", "huawei", "vsol", "simulation"
+  model       String? // e.g., "C300", "C320", "MA5608T"
+  host        String
+  port        Int      @default(23)
+  username    String
+  password    String
+  enablePass  String? // enable password
+  protocol    String   @default("telnet") // telnet, ssh
+  connectMode String   @default("direct") // direct, vpn, bridge
+  vpnType     String? // L2TP, SSTP, etc.
+  vpnNotes    String?
+  agentUrl    String? // URL Bridge Agent
+  agentToken  String? // Token Bridge Agent (encrypted)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ontDevices     OntDevice[]
+  oltZtpProfiles OltZtpProfile[]
+}
+
+model OntDevice {
+  id             String    @id @default(cuid())
+  oltId          String
+  customerId     String?   @unique
+  sn             String? // Serial Number ONT
+  ponPort        String // Format: e.g. "1/1/1" atau "0/1/1"
+  onuId          Int?
+  onuType        String? // e.g., "F609", "F660"
+  vlan           Int?
+  lineProfile    String?
+  srvProfile     String?
+  rxPower        Float? // Live/cached RX optical power (dBm)
+  txPower        Float? // Live/cached TX optical power (dBm)
+  status         String    @default("offline") // online, offline, los
+  lastPolled     DateTime?
+  lastAlertLevel String? // normal, warning, critical, offline
+  lastAlertAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  olt             OltDevice          @relation(fields: [oltId], references: [id], onDelete: Cascade)
+  customer        Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  statusHistories OntStatusHistory[]
+}
+
+model OntStatusHistory {
+  id         String   @id @default(cuid())
+  tenantId   String
+  ontId      String
+  oltId      String
+  status     String // online, offline, los
+  rxPower    Float?
+  txPower    Float?
+  recordedAt DateTime @default(now())
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ont    OntDevice @relation(fields: [ontId], references: [id], onDelete: Cascade)
+
+  @@index([ontId, recordedAt(sort: Desc)])
+  @@index([tenantId, recordedAt])
+}
+
+model CustomerRegistration {
+  id          String  @id @default(cuid())
+  tenantId    String
+  submittedBy String? // staffId teknisi yang submit (null if self-registered)
+
+  // Data Calon Pelanggan
+  nameKtp  String // Nama sesuai KTP/KK (untuk dokumen resmi)
+  nickname String // Nama panggilan (basis PPPoE username)
+  phone    String
+  address  String
+  lat      Float?
+  lng      Float?
+  idType   String  @default("KTP") // KTP, SIM, PASSPORT
+  idNumber String // NIK (wajib — untuk generate username)
+  notes    String?
+  odpId    String?
+  odpPort  Int?
+
+  // Layanan
+  packageId String
+  routerId  String
+
+  // PPPoE Credentials (generated dari nickname+NIK)
+  pppoeUser String // e.g. "siti23456789"
+  pppoePass String // identik dengan pppoeUser
+
+  // Billing
+  billingMode     String @default("FIXED_DATE") // FIXED_DATE | CYCLE
+  billingDayFixed Int    @default(1) // 1–28
+  paymentType     String @default("pascabayar") // pascabayar | prabayar
+
+  // Status & Review
+  status          String    @default("pending") // pending | approved | rejected
+  reviewedBy      String? // staffId admin yang approve/reject
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  // Link ke Customer setelah disetujui
+  customerId   String? @unique
+  referralCode String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  submitter Staff?    @relation("SubmittedRegistrations", fields: [submittedBy], references: [id])
+  reviewer  Staff?    @relation("ReviewedRegistrations", fields: [reviewedBy], references: [id])
+  package   Package   @relation(fields: [packageId], references: [id])
+  router    Router    @relation(fields: [routerId], references: [id])
+  customer  Customer? @relation(fields: [customerId], references: [id])
+}
+
+model ChatConversation {
+  id               String   @id @default(cuid())
+  tenantId         String
+  customerId       String
+  assignedTo       String? // staffId staf yang menangani (nullable = unassigned)
+  channel          String   @default("web") // "web" | "whatsapp"
+  status           String   @default("open") // "open" | "resolved" | "closed"
+  subject          String? // Topik opsional (auto-fill dari konteks)
+  lastMessageAt    DateTime @default(now())
+  unreadByStaff    Int      @default(0) // Counter pesan belum dibaca oleh staf
+  unreadByCustomer Int      @default(0) // Counter pesan belum dibaca oleh pelanggan
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  staff    Staff?        @relation(fields: [assignedTo], references: [id])
+  messages ChatMessage[]
+
+  @@index([tenantId, status])
+  @@index([customerId])
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderType     String // "customer" | "staff" | "bot" | "system"
+  senderId       String? // customerId atau staffId
+  senderName     String? // Nama pengirim (untuk display)
+  content        String // Isi pesan teks
+  contentType    String   @default("text") // "text" | "image" | "file" | "action"
+  metadata       String? // JSON: url gambar, data tombol, dsb.
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model TelegramLinkToken {
+  id         String   @id @default(cuid())
+  customerId String
+  token      String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model PaymentTransaction {
+  id             String    @id @default(cuid())
+  tenantId       String
+  invoiceId      String
+  gateway        String // tripay | duitku | simulator
+  externalRef    String    @unique // Reference ID
+  paymentChannel String? // BRIVA | BNI_VA | BCA_VA | MANDIRI_VA | QRIS, dll
+  vaNumber       String? // Nomor Virtual Account
+  qrString       String? // QR Code string untuk QRIS
+  amount         Int // Nominal tagihan (nominal dasar)
+  fee            Int       @default(0) // Biaya gateway
+  totalPaid      Int // Total yang dibayar (amount + fee jika chargeFeeToCustomer = true)
+  status         String    @default("pending") // pending | paid | expired | failed
+  expiredAt      DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([externalRef])
+  @@index([invoiceId])
+}
+
+model DeviceAsset {
+  id             String    @id @default(cuid())
+  tenantId       String
+  category       String // ONT, ROUTER, SWITCH, OTHER
+  brand          String
+  model          String
+  sn             String // Serial Number - unique per tenant
+  macAddress     String?
+  status         String    @default("AVAILABLE") // AVAILABLE, BORROWED, INSTALLED, DAMAGED, IN_REPAIR, RETIRED
+  supplier       String?
+  purchaseDate   DateTime?
+  warrantyExpiry DateTime?
+  staffId        String?
+  customerId     String?
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff         Staff?         @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  inventoryLogs InventoryLog[]
+
+  @@unique([tenantId, sn])
+}
+
+model ConsumableStock {
+  id            String   @id @default(cuid())
+  tenantId      String
+  category      String // CABLE, SPLITTER, CONNECTOR, OTHER
+  name          String // e.g. "Kabel FO Dropcore 1 Core"
+  quantity      Float    @default(0.0)
+  unit          String // METER, ROLL, PCS
+  minStockLevel Float    @default(0.0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inventoryLogs InventoryLog[]
+}
+
+model InventoryLog {
+  id             String   @id @default(cuid())
+  tenantId       String
+  assetType      String // DEVICE, CONSUMABLE
+  deviceAssetId  String?
+  consumableId   String?
+  action         String // ADDED, BORROWED, RETURNED, INSTALLED, DAMAGED, REPAIRED, CONSUMED
+  quantityChange Float?
+  actorId        String // staffId admin/teknisi
+  referenceId    String? // e.g. ticketId or jobId
+  description    String?
+  createdAt      DateTime @default(now())
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deviceAsset DeviceAsset?     @relation(fields: [deviceAssetId], references: [id], onDelete: SetNull)
+  consumable  ConsumableStock? @relation(fields: [consumableId], references: [id], onDelete: SetNull)
+  actor       Staff            @relation(fields: [actorId], references: [id], onDelete: Cascade)
+}
+
+model OltZtpProfile {
+  id        String  @id @default(cuid())
+  tenantId  String
+  oltId     String
+  ponPort   String // e.g., "1/1/1", "1/2/1", atau "ALL"
+  isEnabled Boolean @default(true)
+
+  // Konfigurasi Kredensial & Jaringan PPPoE (SSID 1)
+  routerId    String // MikroTik tujuan untuk create PPPoE
+  packageId   String // Paket layanan default
+  vlanId      Int    @default(100)
+  lineProfile String @default("ZTP-LINE")
+  srvProfile  String @default("ZTP-SRV")
+  omciMode    String @default("router") // "router" | "bridge"
+
+  // Konfigurasi Multi-SSID / Hotspot (SSID 2)
+  enableHotspot Boolean @default(false)
+  hotspotVlanId Int? // VLAN khusus server Hotspot (e.g., 200)
+  hotspotSsid   String? // Nama WiFi Hotspot (e.g., "@wifi.id" atau "Light.Bill Hotspot")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  olt     OltDevice @relation(fields: [oltId], references: [id], onDelete: Cascade)
+  router  Router    @relation(fields: [routerId], references: [id])
+  package Package   @relation(fields: [packageId], references: [id])
+
+  @@unique([oltId, ponPort]) // Mencegah duplikasi aturan di port yang sama
+}
+
+model PayrollProfile {
+  id               String   @id @default(cuid())
+  tenantId         String
+  staffId          String   @unique
+  baseSalary       Float    @default(0)
+  dailyAllowance   Float    @default(0)
+  ticketIncentive  Float    @default(0)
+  installIncentive Float    @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+}
+
+model Payroll {
+  id             String   @id @default(cuid())
+  tenantId       String
+  staffId        String
+  period         String // e.g. "2026-06"
+  baseSalary     Float
+  totalAllowance Float
+  totalIncentive Float
+  totalDeduction Float
+  netSalary      Float
+  status         String   @default("DRAFT") // "DRAFT" | "PAID"
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, period])
+}
+
+model IncentiveLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  staffId     String
+  type        String // "TICKET_RESOLVED" | "INSTALLATION_DONE"
+  amount      Float
+  referenceId String // ticket ID or customer registration ID
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+}
+
+model CustomerAnalytics {
+  id               String   @id @default(cuid())
+  customerId       String   @unique
+  churnRiskScore   Float    @default(0)
+  riskFactors      String   @default("[]") // JSON string of reasons
+  lastCalculatedAt DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model FinancialForecast {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  projectedMonth     Int
+  projectedYear      Int
+  estimatedRevenue   Float
+  estimatedCustomers Int
+  aiNarrativeReport  String?
+  createdAt          DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, projectedMonth, projectedYear])
+}
+
+model ReferralReward {
+  id            String  @id @default(cuid())
+  tenantId      String
+  referrerId    String // Pelanggan yang memberikan kode
+  refereeId     String // Pelanggan baru yang mendaftar
+  beneficiaryId String // Siapa yang menerima diskon ini (bisa referrer atau referee)
+  invoiceId     String? // Invoice di mana diskon ini ditebus (REDEEMED)
+
+  status    String   @default("PENDING") // PENDING | REWARDED | REDEEMED
+  amount    Int // Nominal diskon yang dijanjikan (kalkulasi dari flat/persentase)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  referrer    Customer @relation("ReferrerLinks", fields: [referrerId], references: [id])
+  referee     Customer @relation("RefereeLinks", fields: [refereeId], references: [id])
+  beneficiary Customer @relation("BeneficiaryRewards", fields: [beneficiaryId], references: [id])
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+}
+
+model PlatformAdmin {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  username     String   @unique
+  passwordHash String
+  role         String   @default("super_admin") // super_admin, support
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  logs PlatformLog[]
+}
+
+model PlatformLog {
+  id         String   @id @default(cuid())
+  adminId    String?
+  action     String // "impersonate", "suspend", "delete", "create", etc.
+  targetId   String? // ID of the affected tenant or entity
+  targetType String? // "tenant", "user", etc.
+  details    String? // JSON string of details
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  admin PlatformAdmin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  tenantId           String    @unique
+  plan               String    @default("trial") // trial, starter, pro, enterprise
+  maxCustomers       Int       @default(50) // Batas pelanggan
+  maxStaff           Int       @default(3)
+  maxRouters         Int       @default(2)
+  monthlyPrice       Int       @default(0) // IDR
+  status             String    @default("active") // active, suspended, cancelled, trial
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime  @default(now())
+  currentPeriodEnd   DateTime?
+  lastPaymentAt      DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments SubscriptionPayment[]
+}
+
+model SubscriptionPayment {
+  id             String    @id @default(cuid())
+  subscriptionId String
+  amount         Int
+  method         String? // transfer, qris, va
+  status         String    @default("pending") // pending, paid, failed
+  period         String // "2026-07"
+  paidAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+}
+
+model PlatformAnnouncement {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  type      String   @default("info") // info, warning, maintenance
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}

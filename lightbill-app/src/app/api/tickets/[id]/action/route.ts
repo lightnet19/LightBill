@@ -1,0 +1,186 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const resolvedParams = await params;
+  const ticketId = resolvedParams.id;
+
+  try {
+    const { action, staffId, note } = await req.json();
+
+    if (!action) {
+      return NextResponse.json({ error: 'Aksi (action) harus ditentukan.' }, { status: 400 });
+    }
+
+    // Verify ticket exists
+    const ticket = await prisma.ticket.findFirst({
+      where: { id: ticketId, tenantId: user.tenantId },
+      include: {
+        customer: true,
+        tenant: true
+      }
+    });
+
+    if (!ticket) {
+      return NextResponse.json({ error: 'Tiket tidak ditemukan.' }, { status: 404 });
+    }
+
+    let updatedStatus = ticket.status;
+    let updatedStaffId = ticket.staffId;
+    let updatedResolvedAt = ticket.resolvedAt;
+    let logDetail = '';
+    let notificationText = '';
+    let notificationSubject = '';
+
+    // Action Workflow Logic
+    if (action === 'CLAIM') {
+      updatedStatus = 'IN_PROGRESS';
+      updatedStaffId = user.id;
+      logDetail = `Teknisi ${user.name} mengklaim tiket ini secara mandiri.`;
+      notificationSubject = 'Laporan Anda Sedang Diproses';
+      notificationText = `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${user.name}).\n\nTerima kasih atas kesabaran Anda.`;
+    } 
+    else if (action === 'ASSIGN') {
+      if (!staffId) {
+        return NextResponse.json({ error: 'Teknisi (staffId) harus ditentukan.' }, { status: 400 });
+      }
+      
+      const targetStaff = await prisma.staff.findFirst({
+        where: { id: staffId, tenantId: user.tenantId }
+      });
+      
+      if (!targetStaff) {
+        return NextResponse.json({ error: 'Teknisi tidak ditemukan.' }, { status: 404 });
+      }
+
+      updatedStatus = 'IN_PROGRESS';
+      updatedStaffId = staffId;
+      logDetail = `Admin ${user.name} menugaskan tiket ini kepada teknisi ${targetStaff.name}.`;
+      notificationSubject = 'Laporan Anda Sedang Diproses';
+      notificationText = `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${targetStaff.name}).\n\nTerima kasih atas kesabaran Anda.`;
+    } 
+    else if (action === 'RESOLVE') {
+      updatedStatus = 'RESOLVED';
+      updatedResolvedAt = new Date();
+      logDetail = `Tiket ditandai selesai (RESOLVED) oleh ${user.name}.`;
+      notificationSubject = 'Laporan Anda Telah Selesai';
+      notificationText = `✅ *LAPORAN SELESAI DITANGANI*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* telah dinyatakan SELESAI/RESOLVED oleh tim teknisi kami.\n\nSilakan cek kembali koneksi internet Anda. Terima kasih.`;
+
+      // Calculate SLA Incentive
+      const finalStaffId = ticket.staffId || user.id;
+      const durationMs = updatedResolvedAt.getTime() - ticket.createdAt.getTime();
+      const durationHours = durationMs / (1000 * 60 * 60);
+
+      const tenantConfig = await prisma.tenant.findUnique({
+        where: { id: user.tenantId },
+        select: { payrollTicketSlaHours: true }
+      });
+      const slaHours = tenantConfig?.payrollTicketSlaHours ?? 24;
+
+      if (durationHours <= slaHours && finalStaffId) {
+        const profile = await prisma.payrollProfile.findUnique({
+          where: { staffId: finalStaffId }
+        });
+        if (profile && profile.ticketIncentive > 0) {
+          const existingLog = await prisma.incentiveLog.findFirst({
+            where: {
+              tenantId: user.tenantId,
+              staffId: finalStaffId,
+              type: 'TICKET_RESOLVED',
+              referenceId: ticket.id
+            }
+          });
+          if (!existingLog) {
+            await prisma.incentiveLog.create({
+              data: {
+                tenantId: user.tenantId,
+                staffId: finalStaffId,
+                type: 'TICKET_RESOLVED',
+                amount: profile.ticketIncentive,
+                referenceId: ticket.id
+              }
+            });
+            logDetail += ` Insentif SLA Rp${profile.ticketIncentive.toLocaleString()} ditambahkan.`;
+          }
+        }
+      }
+    } 
+    else if (action === 'PENDING') {
+      updatedStatus = 'PENDING';
+      logDetail = `Tiket diubah ke status PENDING oleh ${user.name}. Alasan: ${note || '-'}`;
+    } 
+    else if (action === 'CLOSE') {
+      updatedStatus = 'CLOSED';
+      logDetail = `Tiket ditutup (CLOSED) oleh ${user.name}.`;
+    }
+    else {
+      return NextResponse.json({ error: `Aksi tidak dikenal: ${action}` }, { status: 400 });
+    }
+
+    // Update Ticket in DB
+    const updatedTicket = await prisma.ticket.update({
+      where: { id: ticket.id },
+      data: {
+        status: updatedStatus,
+        staffId: updatedStaffId,
+        resolvedAt: updatedResolvedAt,
+        updatedAt: new Date()
+      },
+      include: {
+        staff: {
+          select: {
+            id: true,
+            name: true,
+            role: true
+          }
+        }
+      }
+    });
+
+    // Create system message in ticket history if note was provided
+    if (note || logDetail) {
+      await prisma.ticketMessage.create({
+        data: {
+          ticketId: ticket.id,
+          sender: 'Sistem',
+          message: note ? `${logDetail} Info: ${note}` : logDetail,
+          createdAt: new Date()
+        }
+      });
+    }
+
+    // Log Activity
+    await prisma.activityLog.create({
+      data: {
+        tenantId: user.tenantId,
+        staffId: user.id,
+        action: `ticket_${action.toLowerCase()}`,
+        detail: `Tiket #${ticket.id} (${ticket.subject}) diubah lewat aksi ${action}. Detail: ${logDetail}`
+      }
+    });
+
+    // Send WhatsApp/Notification to customer if relevant
+    if (notificationText) {
+      await sendNotification(ticket.customerId, {
+        subject: notificationSubject,
+        text: notificationText
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      ticket: updatedTicket
+    });
+  } catch (err: any) {
+    console.error('[Admin Ticket Action Error]', err);
+    return NextResponse.json({ error: 'Gagal memproses aksi tiket.' }, { status: 500 });
+  }
+}

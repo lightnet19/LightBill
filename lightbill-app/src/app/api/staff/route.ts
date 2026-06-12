@@ -1,0 +1,237 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { hashSync } from 'bcryptjs';
+import { can, Action } from '@/lib/permissions';
+import { verifyStaffLimit, verifySubscriptionActive } from '@/lib/subscription-guard';
+
+export async function GET(request: Request) {
+  try {
+    const user = await getAuthUser(request as NextRequest);
+    if (!user) return unauthorized();
+
+    const subStatus = await verifySubscriptionActive(user.tenantId);
+    if (!subStatus.active) {
+      return NextResponse.json({ success: false, error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
+    }
+
+    if (!can(user.role, Action.VIEW_STAFF)) {
+      return NextResponse.json({ success: false, error: 'Akses ditolak' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const role = searchParams.get('role') || undefined;
+
+    const staffList = await prisma.staff.findMany({
+      where: {
+        tenantId: user.tenantId,
+        role: role ? role : undefined,
+      },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    return NextResponse.json({
+      success: true,
+      staff: staffList,
+    });
+  } catch (error: any) {
+    console.error('Error fetching staff:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Gagal memuat daftar karyawan.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthUser(request as NextRequest);
+    if (!user) return unauthorized();
+
+    const subStatus = await verifySubscriptionActive(user.tenantId);
+    if (!subStatus.active) {
+      return NextResponse.json({ success: false, error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
+    }
+
+    if (!can(user.role, Action.MANAGE_STAFF)) {
+      return NextResponse.json(
+        { success: false, error: 'Hanya Admin/Owner yang berhak mengelola karyawan.' },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json();
+    const { action = 'create', id, name, username, password, role, isActive } = body;
+
+    if (action === 'create') {
+      // Limit check before staff creation
+      const limitCheck = await verifyStaffLimit(user.tenantId);
+      if (!limitCheck.allowed) {
+        return NextResponse.json(
+          { success: false, error: `Limit karyawan terlampaui. Batas maksimal paket Anda adalah ${limitCheck.max} karyawan. Silakan upgrade paket Anda.` },
+          { status: 402 }
+        );
+      }
+
+      if (!name || !username || !password || !role) {
+        return NextResponse.json(
+          { success: false, error: 'Nama, username, password, dan role harus diisi.' },
+          { status: 400 }
+        );
+      }
+
+      // Check if username already exists for this tenant
+      const existing = await prisma.staff.findUnique({
+        where: {
+          tenantId_username: {
+            tenantId: user.tenantId,
+            username: username.toLowerCase().trim(),
+          },
+        },
+      });
+
+      if (existing) {
+        return NextResponse.json(
+          { success: false, error: 'Username sudah digunakan oleh karyawan lain.' },
+          { status: 400 }
+        );
+      }
+
+      const newStaff = await prisma.staff.create({
+        data: {
+          tenantId: user.tenantId,
+          name,
+          username: username.toLowerCase().trim(),
+          passwordHash: hashSync(password, 10),
+          role,
+          isActive: isActive !== undefined ? isActive : true,
+        },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'create_staff',
+          detail: `Menambahkan karyawan baru: ${name} (${role})`,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Sukses menambahkan karyawan "${name}".`,
+        staff: { id: newStaff.id, name: newStaff.name, username: newStaff.username, role: newStaff.role },
+      });
+    }
+
+    if (action === 'update') {
+      if (!id || !name || !username || !role) {
+        return NextResponse.json(
+          { success: false, error: 'ID, nama, username, dan role harus diisi.' },
+          { status: 400 }
+        );
+      }
+
+      // Check username clash
+      const clash = await prisma.staff.findFirst({
+        where: {
+          tenantId: user.tenantId,
+          username: username.toLowerCase().trim(),
+          NOT: { id },
+        },
+      });
+
+      if (clash) {
+        return NextResponse.json(
+          { success: false, error: 'Username sudah digunakan oleh karyawan lain.' },
+          { status: 400 }
+        );
+      }
+
+      const updateData: any = {
+        name,
+        username: username.toLowerCase().trim(),
+        role,
+        isActive: isActive !== undefined ? isActive : true,
+      };
+
+      if (password) {
+        updateData.passwordHash = hashSync(password, 10);
+      }
+
+      const updated = await prisma.staff.update({
+        where: { id },
+        data: updateData,
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'update_staff',
+          detail: `Mengubah data karyawan: ${name}`,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Sukses memperbarui data karyawan "${name}".`,
+        staff: { id: updated.id, name: updated.name, role: updated.role },
+      });
+    }
+
+    if (action === 'delete') {
+      if (!id) {
+        return NextResponse.json(
+          { success: false, error: 'ID karyawan harus diisi.' },
+          { status: 400 }
+        );
+      }
+
+      // Prevent self-deletion
+      if (id === user.id) {
+        return NextResponse.json(
+          { success: false, error: 'Anda tidak dapat menghapus akun Anda sendiri.' },
+          { status: 400 }
+        );
+      }
+
+      const deleted = await prisma.staff.delete({
+        where: { id },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'delete_staff',
+          detail: `Menghapus karyawan: ${deleted.name}`,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Sukses menghapus karyawan "${deleted.name}".`,
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, error: 'Action tidak dikenal.' },
+      { status: 400 }
+    );
+  } catch (error: any) {
+    console.error('Error modifying staff:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Gagal memproses data karyawan.' },
+      { status: 500 }
+    );
+  }
+}

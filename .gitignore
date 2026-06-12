@@ -1,0 +1,51 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# testing
+coverage/
+
+# production
+build/
+
+# next.js
+.next/
+out/
+
+# local databases
+*.db
+*.db-journal
+
+# env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Drafts and temporary files
+Draft/
+base64_design.txt
+lightbill-app/eng.traineddata
+lightbill-app/ind.traineddata
+lightbill-app/tsconfig.tsbuildinfo
+lightbill-app/dev.db

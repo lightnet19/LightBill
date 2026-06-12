@@ -1,0 +1,123 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getOltClient } from '@/lib/olt/OltClientFactory';
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string; ontId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { oltId, ontId } = await params;
+
+  // 1. Get database ONT and OLT record
+  const ont = await prisma.ontDevice.findFirst({
+    where: {
+      id: ontId,
+      oltId,
+      olt: { tenantId: user.tenantId },
+    },
+    include: {
+      olt: true,
+      customer: true,
+    },
+  });
+
+  if (!ont) {
+    return Response.json({ error: 'ONT not found' }, { status: 404 });
+  }
+
+  // 2. Poll live status from OLT client
+  const client = getOltClient(ont.olt);
+  try {
+    await client.connect();
+    const liveStatus = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
+    await client.disconnect();
+
+    // 3. Update database with live optical info
+    const updatedOnt = await prisma.ontDevice.update({
+      where: { id: ontId },
+      data: {
+        status: liveStatus.status,
+        rxPower: liveStatus.rxPower,
+        txPower: liveStatus.txPower,
+        lastPolled: new Date(),
+      },
+      include: {
+        customer: true,
+      },
+    });
+
+    return Response.json(updatedOnt);
+  } catch (error: any) {
+    try {
+      await client.disconnect();
+    } catch {}
+    // If physical fetch fails, return cached database info
+    return Response.json({
+      ...ont,
+      error: `Gagal memperbarui status live: ${error.message || 'koneksi error'}`
+    });
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string; ontId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+  const { oltId, ontId } = await params;
+
+  const ont = await prisma.ontDevice.findFirst({
+    where: {
+      id: ontId,
+      oltId,
+      olt: { tenantId: user.tenantId },
+    },
+    include: {
+      olt: true,
+    },
+  });
+
+  if (!ont) {
+    return Response.json({ error: 'ONT not found' }, { status: 404 });
+  }
+
+  // Delete physical registration on OLT
+  const client = getOltClient(ont.olt);
+  try {
+    await client.connect();
+    await client.deleteOnt(ont.ponPort, ont.onuId || 0);
+    await client.disconnect();
+  } catch (error: any) {
+    try {
+      await client.disconnect();
+    } catch {}
+    // If the physical OLT is offline or deletion fails, we still allow deleting from DB if requested,
+    // but standard behavior is to notify the user.
+    return Response.json({
+      error: `Gagal menghapus ONT di perangkat OLT fisik: ${error.message}`
+    }, { status: 500 });
+  }
+
+  // Delete from database
+  await prisma.ontDevice.delete({
+    where: { id: ontId },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: user.tenantId,
+      staffId: user.id,
+      action: 'ont_delete',
+      detail: `Menghapus ONT ${ont.sn} dari OLT ${ont.olt.name} (${ont.ponPort}:${ont.onuId})`,
+    },
+  });
+
+  return Response.json({ success: true });
+}

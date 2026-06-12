@@ -1,0 +1,118 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getOltClient } from '@/lib/olt/OltClientFactory';
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const { oltId } = await params;
+  const onts = await prisma.ontDevice.findMany({
+    where: { 
+      oltId, 
+      olt: { tenantId: user.tenantId } 
+    },
+    include: { 
+      customer: true 
+    },
+    orderBy: { 
+      ponPort: 'asc' 
+    },
+  });
+
+  return Response.json(onts);
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ oltId: string }> }
+) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+  const { oltId } = await params;
+  const body = await req.json();
+
+  const { sn, ponPort, onuId, onuType, vlan, lineProfile, srvProfile, customerId } = body;
+
+  if (!sn || !ponPort || onuId === undefined || !onuType || !vlan) {
+    return Response.json({ error: 'Missing required registration parameters' }, { status: 400 });
+  }
+
+  // 1. Get OLT configuration
+  const olt = await prisma.oltDevice.findUnique({
+    where: { id: oltId, tenantId: user.tenantId },
+  });
+
+  if (!olt) {
+    return Response.json({ error: 'OLT not found' }, { status: 404 });
+  }
+
+  // 2. Perform physical registration via OLT Client
+  const client = getOltClient(olt);
+  try {
+    await client.connect();
+    await client.registerOnt({
+      sn,
+      ponPort,
+      onuId: parseInt(onuId),
+      onuType,
+      vlan: parseInt(vlan),
+      lineProfile,
+      srvProfile,
+    });
+    
+    // Attempt to poll optical power immediately
+    let initialStatus = { status: 'online' as any, rxPower: null as any, txPower: null as any };
+    try {
+      initialStatus = await client.getOntStatus(ponPort, parseInt(onuId));
+    } catch {}
+
+    await client.disconnect();
+
+    // 3. Save to database
+    const ontDevice = await prisma.ontDevice.create({
+      data: {
+        oltId: olt.id,
+        customerId: customerId || null,
+        sn,
+        ponPort,
+        onuId: parseInt(onuId),
+        onuType,
+        vlan: parseInt(vlan),
+        lineProfile: lineProfile || null,
+        srvProfile: srvProfile || null,
+        status: initialStatus.status || 'online',
+        rxPower: initialStatus.rxPower,
+        txPower: initialStatus.txPower,
+        lastPolled: new Date(),
+      },
+      include: {
+        customer: true,
+      },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        tenantId: user.tenantId,
+        staffId: user.id,
+        action: 'ont_register',
+        detail: `Registrasi ONT ${sn} di OLT ${olt.name} (${ponPort}:${onuId})`,
+      },
+    });
+
+    return Response.json(ontDevice, { status: 201 });
+  } catch (error: any) {
+    try {
+      await client.disconnect();
+    } catch {}
+    return Response.json({
+      error: error.message || 'Gagal meregistrasikan ONT pada OLT perangkat fisik',
+    }, { status: 500 });
+  }
+}

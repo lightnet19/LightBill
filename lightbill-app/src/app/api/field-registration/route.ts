@@ -1,0 +1,266 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { generatePppoeCredentials } from '@/lib/pppoe-generator';
+import { approveRegistration } from '@/lib/field-registration-service';
+import { sendDirectNotification } from '@/lib/notification-service';
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const status = req.nextUrl.searchParams.get('status') || '';
+  const search = req.nextUrl.searchParams.get('search') || '';
+
+  const where: Record<string, any> = { tenantId: user.tenantId };
+  if (status) where.status = status;
+
+  // Role restriction: Technicians can only see their own submissions
+  if (user.role === 'teknisi') {
+    where.submittedBy = user.id;
+  }
+
+  if (search) {
+    where.OR = [
+      { nameKtp: { contains: search } },
+      { nickname: { contains: search } },
+      { phone: { contains: search } },
+      { pppoeUser: { contains: search } },
+    ];
+  }
+
+  try {
+    const registrations = await prisma.customerRegistration.findMany({
+      where,
+      include: {
+        package: { select: { id: true, name: true, price: true, speed: true } },
+        router: { select: { id: true, name: true } },
+        submitter: { select: { id: true, name: true } },
+        reviewer: { select: { id: true, name: true } },
+        customer: { select: { id: true, name: true, status: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return Response.json(registrations);
+  } catch (error: any) {
+    return Response.json({
+      success: false,
+      error: error.message || 'Gagal mengambil data registrasi.',
+    }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  // Only Admin and Teknisi can submit registrations
+  if (user.role !== 'admin' && user.role !== 'teknisi') {
+    return Response.json(
+      { error: 'Hanya Admin atau Teknisi Lapangan yang dapat mendaftarkan pelanggan baru.' },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const {
+      nameKtp,
+      nickname,
+      phone,
+      address,
+      lat,
+      lng,
+      idType,
+      idNumber,
+      notes,
+      odpId,
+      odpPort,
+      packageId,
+      routerId,
+      billingMode,
+      billingDayFixed,
+      paymentType,
+      referralCode,
+    } = body;
+
+    // Required fields validation
+    if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId || !routerId) {
+      return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
+    }
+
+    // Verify tenant exists
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: user.tenantId },
+    });
+    if (!tenant) {
+      return Response.json({ error: 'Tenant tidak ditemukan.' }, { status: 404 });
+    }
+
+    // Verify package and router exist
+    const selectedPackage = await prisma.package.findFirst({
+      where: { id: packageId, tenantId: user.tenantId },
+    });
+    if (!selectedPackage) {
+      return Response.json({ error: 'Paket layanan tidak ditemukan.' }, { status: 404 });
+    }
+
+    const selectedRouter = await prisma.router.findFirst({
+      where: { id: routerId, tenantId: user.tenantId },
+    });
+    if (!selectedRouter) {
+      return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
+    }
+
+    // Generate PPPoE Username & Password (identical)
+    const creds = generatePppoeCredentials(nickname, idNumber);
+    const pppoeUser = creds.username;
+    const pppoePass = creds.password;
+
+    // Check if PPPoE Username is already taken in Customer
+    const duplicateCustomer = await prisma.customer.findFirst({
+      where: { tenantId: user.tenantId, pppoeUser },
+    });
+    if (duplicateCustomer) {
+      return Response.json({
+        error: `Username PPPoE "${pppoeUser}" sudah digunakan oleh pelanggan lain. Hubungi admin untuk bantuan.`
+      }, { status: 400 });
+    }
+
+    // Check if there is already a pending registration with this username or KTP NIK
+    const duplicatePending = await prisma.customerRegistration.findFirst({
+      where: {
+        tenantId: user.tenantId,
+        status: 'pending',
+        OR: [
+          { pppoeUser },
+          { idNumber }
+        ]
+      }
+    });
+
+    if (duplicatePending) {
+      return Response.json({
+        error: `NIK "${idNumber}" atau Username "${pppoeUser}" memiliki pengajuan registrasi aktif yang masih pending.`
+      }, { status: 400 });
+    }
+
+    // Auto-approve vs Manual approval workflow
+    if (tenant.requireAdminApproval === false) {
+      // 1. Save as pending first in DB to get an ID
+      const registration = await prisma.customerRegistration.create({
+        data: {
+          tenantId: user.tenantId,
+          submittedBy: user.id,
+          nameKtp,
+          nickname,
+          phone,
+          address,
+          lat: lat ? parseFloat(lat) : null,
+          lng: lng ? parseFloat(lng) : null,
+          idType: idType || 'KTP',
+          idNumber,
+          notes,
+          odpId: odpId || null,
+          odpPort: odpPort ? parseInt(odpPort) : null,
+          packageId,
+          routerId,
+          pppoeUser,
+          pppoePass,
+          billingMode: billingMode || 'FIXED_DATE',
+          billingDayFixed: billingDayFixed ? parseInt(billingDayFixed) : 1,
+          paymentType: paymentType || 'pascabayar',
+          status: 'pending', // Will be approved in the next line
+          referralCode: referralCode || null,
+        }
+      });
+
+      // 2. Perform auto-approval activation
+      const approvedResult = await approveRegistration(
+        registration.id,
+        user.id, // Reviewed by the submitting user (or system admin context)
+        user.tenantId
+      );
+
+      return Response.json({
+        success: true,
+        message: 'Registrasi pelanggan baru berhasil diproses dan diaktifkan secara otomatis (Auto-Approve).',
+        registration: approvedResult.registration,
+        customer: approvedResult.customer,
+      }, { status: 201 });
+    }
+
+    // Manual Approval Path: Create pending registration
+    const registration = await prisma.customerRegistration.create({
+      data: {
+        tenantId: user.tenantId,
+        submittedBy: user.id,
+        nameKtp,
+        nickname,
+        phone,
+        address,
+        lat: lat ? parseFloat(lat) : null,
+        lng: lng ? parseFloat(lng) : null,
+        idType: idType || 'KTP',
+        idNumber,
+        notes,
+        odpId: odpId || null,
+        odpPort: odpPort ? parseInt(odpPort) : null,
+        packageId,
+        routerId,
+        pppoeUser,
+        pppoePass,
+        billingMode: billingMode || 'FIXED_DATE',
+        billingDayFixed: billingDayFixed ? parseInt(billingDayFixed) : 1,
+        paymentType: paymentType || 'pascabayar',
+        status: 'pending',
+        referralCode: referralCode || null,
+      },
+      include: {
+        package: { select: { name: true } },
+      }
+    });
+
+    // Notify admins of new pending registration via WhatsApp
+    const notifyNumbers: string[] = [];
+    if (tenant.phone) notifyNumbers.push(tenant.phone);
+    if (tenant.oltAlertAdminPhones) {
+      try {
+        const adminPhones = JSON.parse(tenant.oltAlertAdminPhones);
+        if (Array.isArray(adminPhones)) {
+          notifyNumbers.push(...adminPhones);
+        }
+      } catch (e) {}
+    }
+    const uniqueNotify = Array.from(new Set(notifyNumbers.filter(Boolean)));
+
+    if (uniqueNotify.length > 0) {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const detailLink = `${appUrl}/dashboard/registrasi`;
+      const adminMessage = `🔔 *PENDAFTARAN BARU (LAPANGAN)*\n\nHalo Admin, ada pendaftaran pelanggan baru oleh teknisi lapangan:\n\n• *Teknisi:* ${user.name}\n• *Pelanggan:* ${nameKtp}\n• *No. HP:* ${phone}\n• *Alamat:* ${address}\n• *Paket:* ${registration.package.name}\n• *PPPoE User:* \`${pppoeUser}\`\n\nSilakan tinjau dan setujui pendaftaran ini di dashboard:\n🔗 ${detailLink}`;
+
+      for (const phoneNum of uniqueNotify) {
+        sendDirectNotification(user.tenantId, { phone: phoneNum }, {
+          subject: 'PENDAFTARAN BARU (LAPANGAN)',
+          text: adminMessage
+        }).catch((err) => {
+          console.error(`[Notify Admin Reg] Gagal kirim notifikasi ke ${phoneNum}:`, err);
+        });
+      }
+    }
+
+    return Response.json({
+      success: true,
+      message: 'Registrasi pelanggan baru berhasil diajukan dan menunggu persetujuan admin.',
+      registration,
+    }, { status: 201 });
+
+  } catch (error: any) {
+    console.error('[Field Reg POST Error]', error);
+    return Response.json({
+      success: false,
+      error: error.message || 'Terjadi kesalahan internal sistem.',
+    }, { status: 500 });
+  }
+}

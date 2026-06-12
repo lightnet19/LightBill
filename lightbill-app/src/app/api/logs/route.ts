@@ -1,0 +1,80 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser } from '@/lib/auth';
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get('page') || '1', 10);
+    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const skip = (page - 1) * limit;
+
+    const actionFilter = searchParams.get('action');
+    const searchParam = searchParams.get('search');
+    const staffIdParam = searchParams.get('staffId');
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
+
+    const whereClause: any = {
+      tenantId: user.tenantId,
+    };
+
+    if (actionFilter && actionFilter !== 'ALL') {
+      whereClause.action = actionFilter;
+    }
+
+    if (staffIdParam) {
+      whereClause.staffId = staffIdParam;
+    }
+
+    if (searchParam) {
+      whereClause.detail = { contains: searchParam };
+    }
+
+    if (startDate || endDate) {
+      whereClause.createdAt = {};
+      if (startDate) {
+        whereClause.createdAt.gte = new Date(startDate);
+      }
+      if (endDate) {
+        whereClause.createdAt.lte = new Date(endDate);
+      }
+    }
+
+    const [logs, total] = await prisma.$transaction([
+      prisma.activityLog.findMany({
+        where: whereClause,
+        include: {
+          staff: {
+            select: { name: true, role: true },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.activityLog.count({ where: whereClause }),
+    ]);
+
+    return NextResponse.json({
+      logs,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error: any) {
+    console.error('Activity Logs API Error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch activity logs', details: error.message },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,78 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getOrCreateConversation } from '@/lib/chat-service';
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const url = new URL(req.url);
+  const status = url.searchParams.get('status') || 'open'; // open, resolved, closed, all
+
+  const where: any = {
+    tenantId: user.tenantId,
+  };
+
+  if (status !== 'all') {
+    where.status = status;
+  }
+
+  try {
+    const conversations = await prisma.chatConversation.findMany({
+      where,
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            status: true,
+            pppoeUser: true,
+          }
+        },
+        staff: {
+          select: {
+            id: true,
+            name: true,
+            role: true,
+          }
+        },
+        messages: {
+          orderBy: {
+            createdAt: 'desc',
+          },
+          take: 1,
+        }
+      },
+      orderBy: {
+        lastMessageAt: 'desc',
+      }
+    });
+
+    return NextResponse.json(conversations);
+  } catch (err: any) {
+    console.error('Error fetching conversations:', err);
+    return NextResponse.json({ error: 'Failed to fetch conversations', details: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  try {
+    const body = await req.json();
+    const { customerId, channel = 'web' } = body;
+
+    if (!customerId) {
+      return NextResponse.json({ error: 'customerId is required' }, { status: 400 });
+    }
+
+    const conversation = await getOrCreateConversation(user.tenantId, customerId, channel);
+    return NextResponse.json(conversation, { status: 201 });
+  } catch (err: any) {
+    console.error('Error creating conversation:', err);
+    return NextResponse.json({ error: 'Failed to create conversation', details: err.message }, { status: 500 });
+  }
+}

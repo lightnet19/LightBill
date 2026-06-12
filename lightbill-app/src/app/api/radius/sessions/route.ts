@@ -1,0 +1,216 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getRouterClient } from '@/lib/mikrotik';
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const sessions = await prisma.radiusSession.findMany({
+    where: {
+      tenantId: user.tenantId,
+      status: 'active',
+    },
+    include: {
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          pppoeUser: true,
+          package: {
+            select: {
+              id: true,
+              name: true,
+              speed: true,
+              fupLimit: true,
+              fupRateLimit: true,
+            },
+          },
+        },
+      },
+      router: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+    orderBy: {
+      startTime: 'desc',
+    },
+  });
+
+  const serializedSessions = sessions.map((s: any) => ({
+    ...s,
+    bytesIn: s.bytesIn.toString(),
+    bytesOut: s.bytesOut.toString(),
+  }));
+
+  return Response.json({ success: true, sessions: serializedSessions });
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  try {
+    const body = await req.json();
+    const { action, sessionId } = body;
+
+    if (!sessionId || !action) {
+      return Response.json({ error: 'Missing sessionId or action' }, { status: 400 });
+    }
+
+    const session = await prisma.radiusSession.findFirst({
+      where: {
+        sessionId: sessionId,
+        tenantId: user.tenantId,
+      },
+      include: {
+        customer: {
+          include: {
+            package: true,
+          },
+        },
+        router: true,
+      },
+    });
+
+    if (!session) {
+      return Response.json({ error: 'Session not found' }, { status: 404 });
+    }
+
+    const routerClient = getRouterClient(session.router);
+    const username = session.customer.pppoeUser || '';
+
+    if (action === 'kick') {
+      console.log(`🔌 [RADIUS Admin] Kicking session ${sessionId} for user ${username}`);
+      
+      // Attempt disconnection
+      try {
+        await routerClient.removePPPoEActiveConnection(username);
+      } catch (e) {
+        console.warn(`PPPoE disconnect failed:`, e);
+      }
+      try {
+        await routerClient.removeHotspotActiveConnection(username);
+      } catch (e) {
+        console.warn(`Hotspot disconnect failed:`, e);
+      }
+
+      // Mark session as closed in database
+      await prisma.radiusSession.update({
+        where: { sessionId: sessionId },
+        data: {
+          status: 'closed',
+          stopTime: new Date(),
+        },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'radius_kick',
+          detail: `Memutus paksa sesi RADIUS untuk pelanggan ${session.customer.name}`,
+        },
+      });
+
+      return Response.json({ success: true, message: 'Session disconnected successfully' });
+    }
+
+    if (action === 'enforce-fup') {
+      const fupRateLimit = session.customer.package?.fupRateLimit;
+      if (!fupRateLimit) {
+        return Response.json({ error: 'No FUP rate limit configured for this customer\'s package' }, { status: 400 });
+      }
+
+      console.log(`🚨 [RADIUS Admin] Manually enforcing FUP speed (${fupRateLimit}) for ${username}`);
+
+      // Update in DB
+      await prisma.radiusSession.update({
+        where: { sessionId: sessionId },
+        data: { isFupEnforced: true },
+      });
+
+      // Update on MikroTik
+      let applied = false;
+      try {
+        applied = await routerClient.changeSimpleQueueSpeed(username, fupRateLimit);
+      } catch (e: any) {
+        console.error(`MikroTik change queue speed failed:`, e);
+      }
+
+      if (!applied) {
+        // Fallback: Disconnect session to force re-auth
+        try {
+          await routerClient.removePPPoEActiveConnection(username);
+          await routerClient.removeHotspotActiveConnection(username);
+        } catch (e) {
+          console.warn(`Disconnection fallback failed:`, e);
+        }
+      }
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'radius_fup_enforce',
+          detail: `Memaksa limitasi FUP pada pelanggan ${session.customer.name}`,
+        },
+      });
+
+      return Response.json({ success: true, message: applied ? 'FUP speed limit enforced dynamically' : 'Session terminated to force FUP re-auth' });
+    }
+
+    if (action === 'reset-fup') {
+      const normalSpeed = session.customer.package?.speed;
+      if (!normalSpeed) {
+        return Response.json({ error: 'No speed limit configured for this customer\'s package' }, { status: 400 });
+      }
+
+      console.log(`✅ [RADIUS Admin] Manually resetting FUP speed to normal (${normalSpeed}) for ${username}`);
+
+      // Update in DB
+      await prisma.radiusSession.update({
+        where: { sessionId: sessionId },
+        data: { isFupEnforced: false },
+      });
+
+      // Update on MikroTik
+      let restored = false;
+      try {
+        restored = await routerClient.changeSimpleQueueSpeed(username, normalSpeed);
+      } catch (e: any) {
+        console.error(`MikroTik restore queue speed failed:`, e);
+      }
+
+      if (!restored) {
+        // Fallback: Disconnect session to force re-auth
+        try {
+          await routerClient.removePPPoEActiveConnection(username);
+          await routerClient.removeHotspotActiveConnection(username);
+        } catch (e) {
+          console.warn(`Disconnection fallback failed:`, e);
+        }
+      }
+
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'radius_fup_reset',
+          detail: `Mereset limitasi FUP ke normal untuk pelanggan ${session.customer.name}`,
+        },
+      });
+
+      return Response.json({ success: true, message: restored ? 'FUP speed limit reset to normal dynamically' : 'Session terminated to force normal speed re-auth' });
+    }
+
+    return Response.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err: any) {
+    console.error('RADIUS Sessions API error:', err);
+    return Response.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+  }
+}

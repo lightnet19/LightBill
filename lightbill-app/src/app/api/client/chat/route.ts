@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
+import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply } from '@/lib/chat-service';
+import prisma from '@/lib/prisma';
+
+export async function GET(req: NextRequest) {
+  const client = await getAuthClient(req);
+  if (!client) return unauthorizedClient();
+
+  try {
+    const conversation = await getOrCreateConversation(client.tenantId, client.id, 'web');
+    
+    // Fetch with full message list
+    const fullConversation = await prisma.chatConversation.findUnique({
+      where: { id: conversation.id },
+      include: {
+        messages: {
+          orderBy: {
+            createdAt: 'asc',
+          }
+        }
+      }
+    });
+
+    // Mark as read by customer
+    await markAsRead(conversation.id, 'customer');
+
+    return NextResponse.json({ success: true, conversation: fullConversation });
+  } catch (err: any) {
+    console.error('Error fetching client conversation:', err);
+    return NextResponse.json({ error: 'Gagal memuat percakapan.', details: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const client = await getAuthClient(req);
+  if (!client) return unauthorizedClient();
+
+  try {
+    const body = await req.json();
+    const { content, contentType = 'text', metadata } = body;
+
+    if (!content) {
+      return NextResponse.json({ error: 'Konten pesan wajib diisi.' }, { status: 400 });
+    }
+
+    const conversation = await getOrCreateConversation(client.tenantId, client.id, 'web');
+    
+    const message = await sendMessage(
+      conversation.id,
+      'customer',
+      client.id,
+      content,
+      contentType,
+      metadata
+    );
+
+    // If conversation is in bot mode (subject !== 'livechat'), run bot reply logic
+    if (conversation.subject !== 'livechat') {
+      await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
+    } else {
+      // If customer chats after staff resolved or if they type !menu to go back to bot
+      if (content.trim().toLowerCase() === '!menu') {
+        await prisma.chatConversation.update({
+          where: { id: conversation.id },
+          data: { subject: null, status: 'resolved' }
+        });
+        await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
+      }
+    }
+
+    return NextResponse.json({ success: true, message });
+  } catch (err: any) {
+    console.error('Error sending client message:', err);
+    return NextResponse.json({ error: 'Gagal mengirim pesan.', details: err.message }, { status: 500 });
+  }
+}

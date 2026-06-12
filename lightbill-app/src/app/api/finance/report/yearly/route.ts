@@ -1,0 +1,156 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+
+export async function GET(request: Request) {
+  try {
+    const user = await getAuthUser(request as NextRequest);
+    if (!user) return unauthorized();
+
+    const { searchParams } = new URL(request.url);
+    const yearParam = searchParams.get('year'); // e.g. "2026"
+    let year = new Date().getFullYear();
+
+    if (yearParam && /^\d{4}$/.test(yearParam)) {
+      year = parseInt(yearParam);
+    }
+
+    interface MonthDataItem {
+      monthName: string;
+      income: number;
+      expense: number;
+      profit: number;
+    }
+
+    const monthsData: MonthDataItem[] = [];
+    const monthNames = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'
+    ];
+
+    // Fetch all paid invoices for the entire year
+    const startDate = new Date(year, 0, 1, 0, 0, 0, 0);
+    const endDate = new Date(year, 11, 31, 23, 59, 59, 999);
+
+    const paidInvoices = await prisma.invoice.findMany({
+      where: {
+        tenantId: user.tenantId,
+        status: 'lunas',
+        paidDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      select: {
+        amount: true,
+        paidAmount: true,
+        paidDate: true,
+      },
+    });
+
+    const mitraPurchases = await prisma.mitraTransaction.findMany({
+      where: {
+        tenantId: user.tenantId,
+        type: 'purchase',
+        createdAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      select: {
+        amount: true,
+        createdAt: true,
+      },
+    });
+
+    const expenses = await prisma.expense.findMany({
+      where: {
+        tenantId: user.tenantId,
+        date: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      select: {
+        amount: true,
+        date: true,
+      },
+    });
+
+    // Helper to extract month index safely in Asia/Jakarta timezone (0-11)
+    const getMonthIndex = (date: Date) => {
+      try {
+        const formatter = new Intl.DateTimeFormat('id-ID', { month: 'numeric', timeZone: 'Asia/Jakarta' });
+        const formatted = formatter.format(date);
+        return parseInt(formatted) - 1;
+      } catch (e) {
+        return date.getMonth();
+      }
+    };
+
+    // Initialize 12 months array
+    for (let i = 0; i < 12; i++) {
+      monthsData.push({
+        monthName: monthNames[i],
+        income: 0,
+        expense: 0,
+        profit: 0,
+      });
+    }
+
+    // Populate invoices
+    paidInvoices.forEach((inv: any) => {
+      if (!inv.paidDate) return;
+      const mIdx = getMonthIndex(inv.paidDate);
+      if (mIdx >= 0 && mIdx < 12) {
+        monthsData[mIdx].income += inv.paidAmount || inv.amount;
+      }
+    });
+
+    // Populate mitra purchases
+    mitraPurchases.forEach((tx: any) => {
+      const mIdx = getMonthIndex(tx.createdAt);
+      if (mIdx >= 0 && mIdx < 12) {
+        monthsData[mIdx].income += Math.abs(tx.amount);
+      }
+    });
+
+    // Populate expenses
+    expenses.forEach((exp: any) => {
+      const mIdx = getMonthIndex(exp.date);
+      if (mIdx >= 0 && mIdx < 12) {
+        monthsData[mIdx].expense += exp.amount;
+      }
+    });
+
+    // Calculate profit for each month
+    monthsData.forEach((item: any) => {
+      item.profit = item.income - item.expense;
+    });
+
+    // Calculate total summary
+    const summary = monthsData.reduce((acc: any, curr: any) => {
+      acc.total_income += curr.income;
+      acc.total_expense += curr.expense;
+      acc.total_profit += curr.profit;
+      return acc;
+    }, {
+      total_income: 0,
+      total_expense: 0,
+      total_profit: 0
+    });
+
+    return NextResponse.json({
+      success: true,
+      year,
+      summary,
+      data: monthsData,
+    });
+  } catch (error: any) {
+    console.error('Error fetching yearly report:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Gagal memuat laporan keuangan tahunan.' },
+      { status: 500 }
+    );
+  }
+}

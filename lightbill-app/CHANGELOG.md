@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [4.0.0] - 2026-06-05
+
+### Added
+- **OLT Health Monitoring & Auto-Alert**: Automated polling of ONT optical status with warning and critical thresholds, sending alerts to administrators and technicians via WhatsApp Baileys integration.
+- **OLT GPON Multi-Vendor Integration**: Support for ZTE OLT (SSH/Telnet) and Simulation Mode, enabling discovery, registration, deletion, and remote reboot of ONT devices.
+- **Konektivitas OLT Multi-Mode**: Support for Local Direct, VPN Tunnel, and Bridge Agent connections to private OLT management interfaces.
+- **Hotspot MAC Lock**: Device-binding protection for hotspot users, automatically locking the MAC address of the first device that logs in.
+- **Identitas Pelanggan**: Document verification fields (KTP, SIM, Passport) to comply with ISP regulatory standards.
+- **Siklus Tagihan Fleksibel**: Support for Fixed Date (1-28) billing and Billing Cycle billing based on activation date, as well as Prepaid/Postpaid payment types.
+- **MikroTik Setup Guide & Script Generator**: Dynamic script generation for RouterOS v6/v7 to configure PPPoE profiles, web proxy redirections, and DHCP auto-sync list.
+- **Riwayat Sesi PPPoE**: Session logging detailing connected time, disconnected time, total bytes transferred, and termination reason, with client dashboard integration.
+- **Laporan Keuangan Lanjutan**: Monthly financial calendar matrices, hourly daily transaction summaries, and yearly income/expense charts.
+- **Backup & Restore**: Modules checklist to export database tables to ZIP/CSV formats and atomic import/restore mechanism.
+- **Activity Log & Syslog Viewer**: Complete audit log table of administrative actions and terminal-styled real-time MikroTik syslog streaming.
+- **Payment Gateway & OCR**: Webhook integrations for Midtrans & Xendit and manual transfer proof verification with OCR.Space API.
+
+### Changed
+- Refactored `BandwidthChart` and settings configurations to follow unified HSL CSS theme custom properties.
+- Optimized database models for `OntStatusHistory` with index optimization to speed up daily cleanup cron tasks.
+
+## [3.5.0] - 2026-05-15
+
+### Added
+- Leaflet.js interactive maps for ODP/ODC paths and customer placement.
+- WhatsApp dynamic messaging templates and H-3, H-1, H+1 billing reminder cron notifications.
+- Cash/Transfer toggle on income entry and daily bookkeeping exports to PDF.
+- Ticket support portal inside customer dashboard.

@@ -1,0 +1,86 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getRouterClient } from '@/lib/mikrotik';
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const router = await prisma.router.findFirst({
+    where: { id: id, tenantId: user.tenantId },
+  });
+
+  if (!router) {
+    return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
+  }
+
+  try {
+    const client = getRouterClient(router);
+    const rawActiveConnections = await client.getPPPoEActiveConnections();
+    const activeConnections = rawActiveConnections.map(conn => ({
+      ...conn,
+      bytesIn: conn.bytesIn !== undefined ? Number(conn.bytesIn) : undefined,
+      bytesOut: conn.bytesOut !== undefined ? Number(conn.bytesOut) : undefined,
+    }));
+
+    return Response.json({
+      success: true,
+      routerName: router.name,
+      activeConnections,
+    });
+  } catch (error: any) {
+    return Response.json({
+      success: false,
+      error: error.message || 'Gagal mengambil data koneksi aktif.',
+    }, { status: 200 });
+  }
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const router = await prisma.router.findFirst({
+    where: { id: id, tenantId: user.tenantId },
+  });
+
+  if (!router) {
+    return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
+  }
+
+  try {
+    const { name } = await req.json();
+    if (!name) {
+      return Response.json({ error: 'Username PPPoE aktif wajib diisi.' }, { status: 400 });
+    }
+
+    const client = getRouterClient(router);
+    const success = await client.removePPPoEActiveConnection(name);
+
+    if (!success) {
+      throw new Error('Gagal memutus koneksi aktif di router.');
+    }
+
+    await prisma.activityLog.create({
+      data: {
+        tenantId: user.tenantId,
+        staffId: user.id,
+        action: 'active_connection_disconnect',
+        detail: `Memutus koneksi PPPoE aktif untuk user ${name} pada router ${router.name}`,
+      },
+    });
+
+    return Response.json({
+      success: true,
+      message: `Koneksi aktif untuk ${name} berhasil diputus.`,
+    });
+  } catch (error: any) {
+    return Response.json({
+      success: false,
+      error: error.message || 'Gagal memutus koneksi aktif.',
+    }, { status: 200 });
+  }
+}

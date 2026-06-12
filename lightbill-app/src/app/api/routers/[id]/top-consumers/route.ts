@@ -1,0 +1,67 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id: routerId } = await params;
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const year = now.getFullYear();
+
+  try {
+    const usages = await prisma.monthlyUsage.findMany({
+      where: {
+        tenantId: user.tenantId,
+        month,
+        year,
+        customer: {
+          routerId: routerId,
+        },
+      },
+      include: {
+        customer: {
+          select: {
+            name: true,
+            pppoeUser: true,
+            package: {
+              select: {
+                name: true,
+              }
+            }
+          }
+        }
+      },
+    });
+
+    const formatted = usages.map((u: any) => {
+      const bytesIn = Number(u.totalBytesIn);
+      const bytesOut = Number(u.totalBytesOut);
+      const totalGiB = parseFloat(((bytesIn + bytesOut) / (1024 * 1024 * 1024)).toFixed(2));
+      const downloadGiB = parseFloat((bytesIn / (1024 * 1024 * 1024)).toFixed(2));
+      const uploadGiB = parseFloat((bytesOut / (1024 * 1024 * 1024)).toFixed(2));
+      return {
+        id: u.id,
+        customerId: u.customerId,
+        customerName: u.customer?.name || 'Unknown',
+        pppoeUser: u.customer?.pppoeUser || '-',
+        packageName: u.customer?.package?.name || 'No Package',
+        downloadGiB,
+        uploadGiB,
+        totalGiB,
+      };
+    });
+
+    formatted.sort((a: any, b: any) => b.totalGiB - a.totalGiB);
+
+    return Response.json({
+      success: true,
+      topConsumers: formatted.slice(0, 10),
+    });
+  } catch (error: any) {
+    console.error('[Top Consumers API Error]', error);
+    return Response.json({ error: error.message || 'Gagal mengambil data top konsumen.' }, { status: 500 });
+  }
+}

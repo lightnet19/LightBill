@@ -1,0 +1,1038 @@
+'use client';
+import { useEffect, useState, useCallback } from 'react';
+import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
+
+interface Registration {
+  id: string;
+  nameKtp: string;
+  nickname: string;
+  phone: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  idType: string;
+  idNumber: string;
+  notes: string | null;
+  odpId: string | null;
+  odpPort: number | null;
+  pppoeUser: string;
+  pppoePass: string;
+  billingMode: string;
+  billingDayFixed: number;
+  paymentType: string;
+  status: string;
+  rejectionReason: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  package: { id: string; name: string; price: number; speed: string };
+  router: { id: string; name: string };
+  submitter: { id: string; name: string };
+  reviewer: { id: string; name: string } | null;
+  customer: { id: string; name: string; status: string } | null;
+}
+
+interface RouterOption { id: string; name: string; }
+interface PackageOption { id: string; name: string; price: number; speed: string; }
+
+export default function RegistrasiPage() {
+  const [user, setUser] = useState<{ id: string; name: string; role: string; tenantId: string } | null>(null);
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [routers, setRouters] = useState<RouterOption[]>([]);
+  const [packages, setPackages] = useState<PackageOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [activeTab, setActiveTab] = useState<'pending' | 'all' | 'form' | 'config'>('pending');
+
+  // Tenant Config State
+  const [requireApproval, setRequireApproval] = useState(true);
+  const [configSaving, setConfigSaving] = useState(false);
+
+  // Form State
+  const [form, setForm] = useState({
+    nameKtp: '',
+    nickname: '',
+    phone: '',
+    address: '',
+    idType: 'KTP',
+    idNumber: '',
+    packageId: '',
+    routerId: '',
+    lat: '',
+    lng: '',
+    odpId: '',
+    odpPort: '',
+    billingMode: 'FIXED_DATE',
+    billingDayFixed: '1',
+    paymentType: 'pascabayar',
+    notes: '',
+    referralCode: '',
+  });
+
+  // Modals & Details
+  const [rejectingReg, setRejectingReg] = useState<Registration | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [approvedResult, setApprovedResult] = useState<{
+    customer: any;
+    registration: any;
+    invoice: any;
+  } | null>(null);
+
+  // Load User, Tenant settings & Lookup data
+  useEffect(() => {
+    const u = getUser();
+    setUser(u);
+
+    // If technician, default tab to form
+    if (u && u.role === 'teknisi') {
+      setActiveTab('form');
+    } else {
+      setActiveTab('pending');
+    }
+
+    const loadLookups = async () => {
+      try {
+        const [rRes, pRes, tRes] = await Promise.all([
+          apiFetch('/api/routers'),
+          apiFetch('/api/packages'),
+          apiFetch('/api/tenant')
+        ]);
+        if (rRes.ok && pRes.ok) {
+          const routersData = await rRes.json();
+          const packagesData = await pRes.json();
+          setRouters(routersData);
+          setPackages(packagesData);
+
+          // Set default selected router and package
+          if (routersData.length > 0) setForm(prev => ({ ...prev, routerId: routersData[0].id }));
+          if (packagesData.length > 0) setForm(prev => ({ ...prev, packageId: packagesData[0].id }));
+        }
+        if (tRes.ok) {
+          const tenantData = await tRes.json();
+          setRequireApproval(tenantData.requireAdminApproval ?? true);
+        }
+      } catch (err) {
+        console.error('Failed to load lookup data:', err);
+      }
+    };
+
+    loadLookups();
+  }, []);
+
+  // Fetch registrations based on filters
+  const loadRegistrations = useCallback(async () => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (filterStatus) params.set('status', filterStatus);
+
+    try {
+      const res = await apiFetch(`/api/field-registration?${params}`);
+      if (res.ok) {
+        setRegistrations(await res.json());
+      }
+    } catch (err) {
+      console.error('Failed to load registrations:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, filterStatus]);
+
+  useEffect(() => {
+    if (user) {
+      loadRegistrations();
+    }
+  }, [loadRegistrations, user]);
+
+  // GPS Geolocator helper
+  const handleGetLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setForm(prev => ({
+            ...prev,
+            lat: position.coords.latitude.toFixed(8),
+            lng: position.coords.longitude.toFixed(8)
+          }));
+        },
+        (error) => {
+          alert(`Gagal mengambil lokasi GPS: ${error.message}`);
+        }
+      );
+    } else {
+      alert('Browser tidak mendukung pendeteksi lokasi GPS.');
+    }
+  };
+
+  // Generate PPPoE credentials preview locally
+  const normalizeNickname = (name: string) => {
+    if (!name) return '';
+    return name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '')
+      .trim();
+  };
+
+  const getNikDigits = (nik: string) => {
+    if (!nik || nik.length < 12) return '';
+    return nik.substring(4, 12);
+  };
+
+  const pppoePreviewUser = normalizeNickname(form.nickname) && form.idNumber.length >= 12
+    ? `${normalizeNickname(form.nickname)}${getNikDigits(form.idNumber)}`
+    : '[Isi nama panggilan & NIK KTP untuk melihat pratinjau]';
+
+  // Submit new customer registration
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionLoading(true);
+
+    try {
+      const res = await apiFetch('/api/field-registration', {
+        method: 'POST',
+        body: JSON.stringify(form)
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        alert(data.message || 'Registrasi berhasil dikirim!');
+        
+        // Reset form
+        setForm(prev => ({
+          ...prev,
+          nameKtp: '',
+          nickname: '',
+          phone: '',
+          address: '',
+          idNumber: '',
+          lat: '',
+          lng: '',
+          odpId: '',
+          odpPort: '',
+          notes: '',
+          referralCode: '',
+        }));
+
+        // Switch to history tab
+        if (user?.role === 'teknisi') {
+          setActiveTab('all');
+        } else {
+          setActiveTab('pending');
+        }
+        loadRegistrations();
+      } else {
+        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+      }
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Process manual approval
+  const handleApprove = async (reg: Registration) => {
+    if (!confirm(`Setujui pendaftaran pelanggan "${reg.nameKtp}" dan buat akun PPPoE "${reg.pppoeUser}"?`)) return;
+    setActionLoading(true);
+    try {
+      const res = await apiFetch(`/api/field-registration/${reg.id}/approve`, {
+        method: 'POST'
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setApprovedResult({
+          customer: data.customer,
+          registration: data.registration,
+          invoice: data.invoice
+        });
+        loadRegistrations();
+      } else {
+        alert(`Gagal menyetujui: ${data.error || 'Terjadi kesalahan'}`);
+      }
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Process manual rejection
+  const handleRejectSubmit = async () => {
+    if (!rejectingReg) return;
+    if (!rejectionReason.trim()) {
+      alert('Alasan penolakan harus diisi.');
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const res = await apiFetch(`/api/field-registration/${rejectingReg.id}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: rejectionReason })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(data.message || 'Pendaftaran ditolak.');
+        setRejectingReg(null);
+        setRejectionReason('');
+        loadRegistrations();
+      } else {
+        alert(`Gagal menolak: ${data.error || 'Terjadi kesalahan'}`);
+      }
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Update Tenant settings
+  const handleSaveConfig = async () => {
+    setConfigSaving(true);
+    try {
+      const res = await apiFetch('/api/tenant', {
+        method: 'PUT',
+        body: JSON.stringify({ requireAdminApproval: requireApproval })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Pengaturan persetujuan registrasi berhasil disimpan.');
+      } else {
+        alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
+      }
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setConfigSaving(false);
+    }
+  };
+
+  // Copy receipt text to clipboard
+  const handleCopyReceipt = () => {
+    if (!approvedResult) return;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+    const loginLink = `${appUrl}/login/pelanggan`;
+    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${approvedResult.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${approvedResult.registration.pppoeUser}\`\n• *Password PPPoE:* \`${approvedResult.registration.pppoePass}\`\n• *Paket:* ${approvedResult.registration.pppoeUser} (Speed)\n• *Tagihan Pertama:* Rp ${(approvedResult.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID')})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
+
+    navigator.clipboard.writeText(message);
+    alert('Kopi teks aktivasi berhasil disalin ke clipboard!');
+  };
+
+  if (!user) return null;
+
+  const statusBadges: Record<string, React.ReactNode> = {
+    pending: <span className="badge badge-warning">⏳ Pending</span>,
+    approved: <span className="badge badge-success">🟢 Disetujui</span>,
+    rejected: <span className="badge badge-danger">🔴 Ditolak</span>,
+  };
+
+  return (
+    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      
+      {/* Tab Controls */}
+      <div className="tabs" style={{ display: 'flex', borderBottom: '1px solid var(--border)', gap: '8px' }}>
+        {user.role !== 'teknisi' && (
+          <button
+            className={`tab-btn ${activeTab === 'pending' ? 'active' : ''}`}
+            onClick={() => setActiveTab('pending')}
+            style={{
+              padding: '12px 20px',
+              fontWeight: 600,
+              fontSize: '14px',
+              background: 'none',
+              border: 'none',
+              borderBottom: activeTab === 'pending' ? '3px solid var(--primary)' : '3px solid transparent',
+              color: activeTab === 'pending' ? 'var(--primary)' : 'var(--muted)',
+              cursor: 'pointer',
+            }}
+          >
+            ⏳ Menunggu Persetujuan
+          </button>
+        )}
+        <button
+          className={`tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+          onClick={() => setActiveTab('all')}
+          style={{
+            padding: '12px 20px',
+            fontWeight: 600,
+            fontSize: '14px',
+            background: 'none',
+            border: 'none',
+            borderBottom: activeTab === 'all' ? '3px solid var(--primary)' : '3px solid transparent',
+            color: activeTab === 'all' ? 'var(--primary)' : 'var(--muted)',
+            cursor: 'pointer',
+          }}
+        >
+          📋 {user.role === 'teknisi' ? 'Riwayat Saya' : 'Semua Registrasi'}
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'form' ? 'active' : ''}`}
+          onClick={() => setActiveTab('form')}
+          style={{
+            padding: '12px 20px',
+            fontWeight: 600,
+            fontSize: '14px',
+            background: 'none',
+            border: 'none',
+            borderBottom: activeTab === 'form' ? '3px solid var(--primary)' : '3px solid transparent',
+            color: activeTab === 'form' ? 'var(--primary)' : 'var(--muted)',
+            cursor: 'pointer',
+          }}
+        >
+          ✍️ Form Registrasi
+        </button>
+        {user.role === 'admin' && (
+          <button
+            className={`tab-btn ${activeTab === 'config' ? 'active' : ''}`}
+            onClick={() => setActiveTab('config')}
+            style={{
+              padding: '12px 20px',
+              fontWeight: 600,
+              fontSize: '14px',
+              background: 'none',
+              border: 'none',
+              borderBottom: activeTab === 'config' ? '3px solid var(--primary)' : '3px solid transparent',
+              color: activeTab === 'config' ? 'var(--primary)' : 'var(--muted)',
+              cursor: 'pointer',
+            }}
+          >
+            ⚙️ Alur Persetujuan
+          </button>
+        )}
+      </div>
+
+      {/* SEARCH TOOLBAR (Only for pending / all history tabs) */}
+      {(activeTab === 'pending' || activeTab === 'all') && (
+        <div className="toolbar" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="toolbar-search" style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
+            <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }}>🔍</span>
+            <input
+              className="form-input"
+              placeholder="Cari nama pelanggan, NIK KTP, username PPPoE..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{ paddingLeft: '36px', width: '100%' }}
+            />
+          </div>
+          {activeTab === 'all' && (
+            <select
+              className="form-select"
+              style={{ width: '160px' }}
+              value={filterStatus}
+              onChange={e => setFilterStatus(e.target.value)}
+            >
+              <option value="">Semua Status</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Disetujui</option>
+              <option value="rejected">Ditolak</option>
+            </select>
+          )}
+          <button className="btn btn-primary" onClick={() => loadRegistrations()}>🔄 Refresh</button>
+        </div>
+      )}
+
+      {/* TAB CONTENTS */}
+      
+      {/* 1. TAB: PENDING (Admin / Cashier) */}
+      {activeTab === 'pending' && user.role !== 'teknisi' && (
+        <div className="card">
+          {loading ? (
+            <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat data registrasi pending...</div>
+          ) : (
+            <div className="table-container">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Pelanggan (KTP)</th>
+                    <th>WhatsApp / Alamat</th>
+                    <th>Kredensial PPPoE</th>
+                    <th>Paket / Router</th>
+                    <th>Staf Pengaju</th>
+                    <th>Tanggal Input</th>
+                    {user.role === 'admin' && <th style={{ width: '180px' }}>Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {registrations.filter(r => r.status === 'pending').length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center text-muted" style={{ padding: '40px' }}>
+                        Tidak ada pengajuan registrasi yang sedang menunggu persetujuan.
+                      </td>
+                    </tr>
+                  ) : (
+                    registrations.filter(r => r.status === 'pending').map(reg => (
+                      <tr key={reg.id}>
+                        <td>
+                          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{reg.nameKtp}</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>NIK: {reg.idNumber} ({reg.nickname})</div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{reg.phone}</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{reg.address}</div>
+                        </td>
+                        <td>
+                          <code style={{ background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: '4px', fontSize: '11px', border: '1px solid var(--border)' }}>
+                            {reg.pppoeUser}
+                          </code>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{reg.package.name}</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{reg.router.name}</div>
+                        </td>
+                        <td>
+                          <div className="text-sm">{reg.submitter.name}</div>
+                        </td>
+                        <td className="text-xs text-muted">
+                          {formatDateTime(reg.createdAt)}
+                        </td>
+                        {user.role === 'admin' && (
+                          <td>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                              <button
+                                className="btn btn-success btn-xs"
+                                onClick={() => handleApprove(reg)}
+                                disabled={actionLoading}
+                              >
+                                ✓ Setujui
+                              </button>
+                              <button
+                                className="btn btn-danger btn-xs"
+                                onClick={() => setRejectingReg(reg)}
+                                disabled={actionLoading}
+                              >
+                                ✗ Tolak
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 2. TAB: ALL HISTORY */}
+      {activeTab === 'all' && (
+        <div className="card">
+          {loading ? (
+            <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat data riwayat registrasi...</div>
+          ) : (
+            <div className="table-container">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Pelanggan (KTP)</th>
+                    <th>WhatsApp / Alamat</th>
+                    <th>PPPoE User</th>
+                    <th>Paket / Router</th>
+                    <th>Status</th>
+                    <th>Keterangan / Reviewer</th>
+                    <th>Tanggal Input</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {registrations.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center text-muted" style={{ padding: '40px' }}>
+                        Tidak ada riwayat registrasi yang ditemukan.
+                      </td>
+                    </tr>
+                  ) : (
+                    registrations.map(reg => (
+                      <tr key={reg.id}>
+                        <td>
+                          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{reg.nameKtp}</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>NIK: {reg.idNumber} ({reg.nickname})</div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{reg.phone}</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{reg.address}</div>
+                        </td>
+                        <td>
+                          <code style={{ background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: '4px', fontSize: '11px', border: '1px solid var(--border)' }}>
+                            {reg.pppoeUser}
+                          </code>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{reg.package.name}</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{reg.router.name}</div>
+                        </td>
+                        <td>
+                          {statusBadges[reg.status] || reg.status}
+                        </td>
+                        <td>
+                          {reg.status === 'rejected' && (
+                            <div className="text-xs text-danger" style={{ fontWeight: 600 }}>
+                              Alasan: {reg.rejectionReason}
+                            </div>
+                          )}
+                          {reg.status === 'approved' && reg.customer && (
+                            <div className="text-xs text-success" style={{ fontWeight: 600 }}>
+                              Pelanggan Aktif: {reg.customer.name}
+                            </div>
+                          )}
+                          {reg.reviewer && (
+                            <div className="text-xs text-muted" style={{ marginTop: '2px' }}>
+                              Reviewer: {reg.reviewer.name}
+                            </div>
+                          )}
+                          {reg.notes && (
+                            <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '2px' }}>
+                              Catatan: {reg.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="text-xs text-muted">
+                          {formatDateTime(reg.createdAt)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. TAB: FORM REGISTRASI */}
+      {activeTab === 'form' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '20px', maxWidth: '800px', margin: '0 auto', width: '100%' }}>
+          
+          <form onSubmit={handleRegisterSubmit} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '24px' }}>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Pendaftaran Pelanggan Baru</h3>
+            <p className="text-xs text-muted" style={{ marginTop: '-8px' }}>
+              Masukkan data calon pelanggan dengan lengkap. NIK dan nama panggilan akan otomatis digabungkan menjadi akun PPPoE modem.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Nama Sesuai KTP / KK *</label>
+                <input
+                  className="form-input"
+                  required
+                  placeholder="Contoh: Budi Santoso"
+                  value={form.nameKtp}
+                  onChange={e => setForm(prev => ({ ...prev, nameKtp: e.target.value }))}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Nama Panggilan (Satu Kata, Tanpa Spasi) *</label>
+                <input
+                  className="form-input"
+                  required
+                  placeholder="Contoh: budi"
+                  value={form.nickname}
+                  onChange={e => setForm(prev => ({ ...prev, nickname: e.target.value.replace(/\s+/g, '') }))}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Jenis Identitas *</label>
+                <select
+                  className="form-select"
+                  value={form.idType}
+                  onChange={e => setForm(prev => ({ ...prev, idType: e.target.value }))}
+                >
+                  <option value="KTP">KTP (NIK)</option>
+                  <option value="KK">Kartu Keluarga (KK)</option>
+                  <option value="SIM">SIM</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Nomor Identitas (Minimal 12 Karakter) *</label>
+                <input
+                  className="form-input"
+                  required
+                  placeholder="Contoh: 3273010203040005"
+                  value={form.idNumber}
+                  onChange={e => setForm(prev => ({ ...prev, idNumber: e.target.value.replace(/[^0-9]/g, '') }))}
+                />
+                <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>
+                  Digit ke 5 s/d 12 akan diambil untuk PPPoE user: <strong style={{ color: 'var(--primary)' }}>
+                    {form.idNumber.length >= 12 ? getNikDigits(form.idNumber) : 'Menunggu input...'}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Nomor WhatsApp Pelanggan *</label>
+                <input
+                  className="form-input"
+                  required
+                  placeholder="Contoh: 081234567890"
+                  value={form.phone}
+                  onChange={e => setForm(prev => ({ ...prev, phone: e.target.value.replace(/[^0-9]/g, '') }))}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Alamat Lengkap Pemasangan *</label>
+                <textarea
+                  className="form-input"
+                  required
+                  rows={2}
+                  placeholder="Nama jalan, RT/RW, nomor rumah, kelurahan..."
+                  value={form.address}
+                  onChange={e => setForm(prev => ({ ...prev, address: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            {/* GPS coordinates & ODP metadata */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Koordinat Lokasi GPS (Garis Lintang & Garis Bujur)</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    className="form-input"
+                    placeholder="Latitude (Contoh: -6.2088)"
+                    value={form.lat}
+                    onChange={e => setForm(prev => ({ ...prev, lat: e.target.value }))}
+                    style={{ flex: 1 }}
+                  />
+                  <input
+                    className="form-input"
+                    placeholder="Longitude (Contoh: 106.8456)"
+                    value={form.lng}
+                    onChange={e => setForm(prev => ({ ...prev, lng: e.target.value }))}
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleGetLocation}
+                    title="Ambil lokasi saat ini"
+                  >
+                    📍 Get
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">ODP & Port (Opsional)</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    className="form-input"
+                    placeholder="Nama ODP"
+                    value={form.odpId}
+                    onChange={e => setForm(prev => ({ ...prev, odpId: e.target.value }))}
+                    style={{ flex: 2 }}
+                  />
+                  <input
+                    className="form-input"
+                    type="number"
+                    placeholder="Port"
+                    value={form.odpPort}
+                    onChange={e => setForm(prev => ({ ...prev, odpPort: e.target.value }))}
+                    style={{ flex: 1 }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Router & Package Selection */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Pilih Paket Layanan *</label>
+                <select
+                  className="form-select"
+                  value={form.packageId}
+                  onChange={e => setForm(prev => ({ ...prev, packageId: e.target.value }))}
+                  required
+                >
+                  <option value="" disabled>Pilih paket...</option>
+                  {packages.map(p => (
+                    <option key={p.id} value={p.id}>{p.name} - {p.speed} ({formatRupiah(p.price)})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Pilih Router / NAS MikroTik *</label>
+                <select
+                  className="form-select"
+                  value={form.routerId}
+                  onChange={e => setForm(prev => ({ ...prev, routerId: e.target.value }))}
+                  required
+                >
+                  <option value="" disabled>Pilih router...</option>
+                  {routers.map(r => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Advanced Settings: Billing Config */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Metode Tagihan</label>
+                <select
+                  className="form-select"
+                  value={form.billingMode}
+                  onChange={e => setForm(prev => ({ ...prev, billingMode: e.target.value }))}
+                >
+                  <option value="FIXED_DATE">Tanggal Tetap Bulanan</option>
+                  <option value="MONTHLY">Berdasarkan Tanggal Aktivasi</option>
+                </select>
+              </div>
+
+              {form.billingMode === 'FIXED_DATE' && (
+                <div className="form-group">
+                  <label className="form-label">Tanggal Tagihan Tetap</label>
+                  <select
+                    className="form-select"
+                    value={form.billingDayFixed}
+                    onChange={e => setForm(prev => ({ ...prev, billingDayFixed: e.target.value }))}
+                  >
+                    {Array.from({ length: 28 }, (_, i) => i + 1).map(day => (
+                      <option key={day} value={day}>Tanggal {day}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">Sistem Pembayaran</label>
+                <select
+                  className="form-select"
+                  value={form.paymentType}
+                  onChange={e => setForm(prev => ({ ...prev, paymentType: e.target.value }))}
+                >
+                  <option value="pascabayar">Pascabayar (Bayar di Akhir Bulan)</option>
+                  <option value="prabayar">Prabayar (Bayar di Awal Bulan)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Kode Referral (Opsional)</label>
+                <input
+                  className="form-input"
+                  placeholder="Contoh: REF-XXXX-YYYY"
+                  value={form.referralCode}
+                  onChange={e => setForm(prev => ({ ...prev, referralCode: e.target.value.trim().toUpperCase() }))}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Catatan Tambahan (Opsional)</label>
+                <textarea
+                  className="form-input"
+                  rows={2}
+                  placeholder="Catatan pengerjaan, sisa kabel, kendala lapangan..."
+                  value={form.notes}
+                  onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            {/* ACCOUNT PREVIEW CARD */}
+            <div style={{
+              background: 'rgba(99, 102, 241, 0.06)',
+              border: '1px dashed var(--primary)',
+              borderRadius: '8px',
+              padding: '16px',
+              marginTop: '8px'
+            }}>
+              <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
+                🔑 Pratinjau Otomatis Akun PPPoE & Router
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
+                <div>Username PPPoE: <code style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{pppoePreviewUser}</code></div>
+                <div>Password PPPoE: <code style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{pppoePreviewUser}</code></div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ padding: '12px 20px', width: '100%', marginTop: '8px' }}
+              disabled={actionLoading}
+            >
+              {actionLoading ? 'Memproses Registrasi...' : 'Kirim Pendaftaran Pelanggan'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* 4. TAB: CONFIG (Admin Settings Toggle) */}
+      {activeTab === 'config' && user.role === 'admin' && (
+        <div style={{ maxWidth: '600px', margin: '0 auto', width: '100%' }}>
+          <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Konfigurasi Alur Registrasi</h3>
+            <p className="text-xs text-muted" style={{ marginTop: '-12px' }}>
+              Atur bagaimana pendaftaran pelanggan baru yang diinput oleh teknisi lapangan diproses oleh sistem.
+            </p>
+
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+              <input
+                type="checkbox"
+                id="requireApproval"
+                checked={requireApproval}
+                onChange={e => setRequireApproval(e.target.checked)}
+                style={{ width: '20px', height: '20px', cursor: 'pointer', marginTop: '2px' }}
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label htmlFor="requireApproval" style={{ fontWeight: 700, cursor: 'pointer' }}>
+                  Wajibkan Persetujuan Admin (Manual Approval)
+                </label>
+                <span className="text-xs text-muted">
+                  Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab "Menunggu Persetujuan". Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.
+                </span>
+              </div>
+            </div>
+
+            <button
+              className="btn btn-primary"
+              onClick={handleSaveConfig}
+              disabled={configSaving}
+              style={{ marginTop: '8px' }}
+            >
+              {configSaving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: REJECTION REASON */}
+      {rejectingReg && (
+        <div className="modal-backdrop" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 1000
+        }}>
+          <div className="modal card" style={{ width: '100%', maxWidth: '480px', padding: '24px' }}>
+            <h3 style={{ margin: 0, marginBottom: '12px', fontSize: '18px' }}>Tolak Pendaftaran Pelanggan</h3>
+            <p className="text-sm text-muted" style={{ marginBottom: '16px' }}>
+              Berikan alasan penolakan pendaftaran pelanggan <strong>{rejectingReg.nameKtp}</strong>. Alasan ini akan tercatat di riwayat.
+            </p>
+
+            <div className="form-group" style={{ marginBottom: '20px' }}>
+              <label className="form-label">Alasan Penolakan *</label>
+              <textarea
+                className="form-input"
+                required
+                rows={3}
+                placeholder="Contoh: Port ODP penuh / Lokasi di luar jangkauan kabel"
+                value={rejectionReason}
+                onChange={e => setRejectionReason(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <button className="btn btn-ghost" onClick={() => { setRejectingReg(null); setRejectionReason(''); }}>Batal</button>
+              <button className="btn btn-danger" onClick={handleRejectSubmit} disabled={actionLoading}>
+                {actionLoading ? 'Memproses...' : 'Tolak Registrasi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: APPROVED SUCCESS RECEIPT */}
+      {approvedResult && (
+        <div className="modal-backdrop" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.7)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 1000
+        }}>
+          <div className="modal card animate-in" style={{ width: '100%', maxWidth: '560px', padding: '24px', position: 'relative' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '20px' }}>
+              <div style={{ fontSize: '48px', color: 'var(--success)' }}>🎉</div>
+              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Pendaftaran Pelanggan Aktif!</h3>
+              <p className="text-sm text-muted text-center">
+                Data telah disinkronkan ke router MikroTik dan tagihan invoice perdana berhasil diterbitkan.
+              </p>
+            </div>
+
+            {/* PPPoE Credentials Details */}
+            <div style={{ background: 'var(--bg-card-hover)', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
+              <h4 style={{ margin: 0, fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>🔐 Kredensial PPPoE Modem</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <span className="text-xs text-muted">Username PPPoE</span>
+                  <div style={{ fontWeight: 700, fontSize: '14px' }}>`{approvedResult.registration.pppoeUser}`</div>
+                </div>
+                <div>
+                  <span className="text-xs text-muted">Password PPPoE</span>
+                  <div style={{ fontWeight: 700, fontSize: '14px' }}>`{approvedResult.registration.pppoePass}`</div>
+                </div>
+              </div>
+            </div>
+
+            {/* First Bill Info */}
+            <div style={{ background: 'var(--bg-card-hover)', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', marginBottom: '20px' }}>
+              <h4 style={{ margin: 0, fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>💵 Invoice Pertama Pelanggan</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <span className="text-xs text-muted">Total Tagihan (Prorata)</span>
+                  <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--success)' }}>
+                    {formatRupiah(approvedResult.invoice.totalAmount)}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-xs text-muted">Batas Tanggal Jatuh Tempo</span>
+                  <div style={{ fontWeight: 700, fontSize: '14px' }}>
+                    {new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID')}
+                  </div>
+                </div>
+              </div>
+              {approvedResult.invoice.prorataNote && (
+                <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '8px', borderTop: '1px solid var(--border)', paddingTop: '6px' }}>
+                  Catatan: {approvedResult.invoice.prorataNote}
+                </div>
+              )}
+            </div>
+
+            {/* WA Message Copy Preview */}
+            <div className="form-group" style={{ marginBottom: '24px' }}>
+              <label className="form-label">Teks Aktivasi WhatsApp (Dikirim ke Pelanggan)</label>
+              <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginBottom: '8px' }}>
+                Sistem telah otomatis menjadwalkan notifikasi ini ke nomor WhatsApp pelanggan.
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <button className="btn btn-ghost" onClick={() => handleCopyReceipt()}>
+                📋 Salin Teks
+              </button>
+              <button className="btn btn-primary" onClick={() => setApprovedResult(null)}>
+                Selesai
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

@@ -1,0 +1,436 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { User, Phone, MapPin, Award, CheckCircle, AlertCircle, Sparkles, Navigation } from 'lucide-react';
+import ThemeSwitcher from '@/components/ThemeSwitcher';
+
+interface PackageInfo {
+  id: string;
+  name: string;
+  price: number;
+  speed: string;
+}
+
+export default function PublicSelfRegistration() {
+  const params = useParams();
+  const router = useRouter();
+  const tenantSlug = params.tenantSlug as string;
+
+  const [tenantName, setTenantName] = useState('ISP Partner');
+  const [packages, setPackages] = useState<PackageInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+
+  // Form State
+  const [form, setForm] = useState({
+    nameKtp: '',
+    nickname: '',
+    phone: '',
+    idNumber: '',
+    address: '',
+    packageId: '',
+    referralCode: '',
+    lat: '',
+    lng: '',
+    notes: '',
+  });
+
+  // Fetch tenant packages
+  useEffect(() => {
+    const fetchInitData = async () => {
+      try {
+        const res = await fetch(`/api/public/${tenantSlug}/register`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          setError(data.error || 'Gagal memuat data registrasi ISP.');
+          setLoading(false);
+          return;
+        }
+
+        setTenantName(data.tenantName);
+        setPackages(data.packages);
+        
+        // Populate referral code if available
+        const urlParams = new URLSearchParams(window.location.search);
+        const refParam = urlParams.get('ref') || localStorage.getItem('lnb_referral_code') || '';
+        
+        setForm(prev => ({ 
+          ...prev, 
+          packageId: data.packages.length > 0 ? data.packages[0].id : '',
+          referralCode: refParam.toUpperCase()
+        }));
+      } catch (err) {
+        setError('Terjadi kesalahan koneksi saat mengambil data ISP.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchInitData();
+  }, [tenantSlug]);
+
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setForm(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleNicknameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Normalize nickname to letters and numbers only, lowercase
+    const normalized = e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    setForm(prev => ({ ...prev, nickname: normalized }));
+  };
+
+  const handleIdNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Normalize ID number to digits only
+    const normalized = e.target.value.replace(/[^0-9]/g, '').slice(0, 16);
+    setForm(prev => ({ ...prev, idNumber: normalized }));
+  };
+
+  const grabLocation = () => {
+    if (!navigator.geolocation) {
+      alert('Browser Anda tidak mendukung deteksi lokasi.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setForm(prev => ({
+          ...prev,
+          lat: position.coords.latitude.toFixed(6),
+          lng: position.coords.longitude.toFixed(6),
+        }));
+      },
+      () => {
+        alert('Gagal mendapatkan lokasi. Pastikan izin lokasi telah aktif.');
+      }
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    // Validations
+    if (!form.nameKtp || !form.nickname || !form.phone || !form.idNumber || !form.address || !form.packageId) {
+      setError('Harap isi semua kolom wajib.');
+      return;
+    }
+
+    if (form.idNumber.length < 16) {
+      setError('Nomor NIK KTP harus 16 digit.');
+      return;
+    }
+
+    setSubmitLoading(true);
+
+    try {
+      const res = await fetch(`/api/public/${tenantSlug}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || 'Terjadi kesalahan saat pendaftaran.');
+        setSubmitLoading(false);
+        return;
+      }
+
+      setSuccess(true);
+    } catch (err) {
+      setError('Gagal mengirim pendaftaran. Periksa koneksi internet Anda.');
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  // Generate preview of PPPoE Username
+  const pppoeUserPreview = form.nickname && form.idNumber
+    ? `${form.nickname.slice(0, 8)}.${form.idNumber.slice(-4)}`
+    : 'nickname.xxxx';
+
+  if (loading) {
+    return (
+      <div className="login-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+        <div className="card text-center" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', padding: '40px' }}>
+          <div className="spinner mb-16" style={{ margin: '0 auto 16px' }}></div>
+          <p className="text-muted">Memuat data registrasi {tenantName}...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (success) {
+    return (
+      <div className="login-page" style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+        <div className="login-bg-effect">
+          <div className="orb orb-1" />
+          <div className="orb orb-2" />
+        </div>
+
+        <div className="card text-center" style={{ width: '100%', maxWidth: '500px', background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', zIndex: 1 }}>
+          <CheckCircle className="mb-16" style={{ width: '64px', height: '64px', color: 'var(--success)', margin: '0 auto 16px' }} />
+          <h2 className="text-2xl font-bold mb-8">Pendaftaran Berhasil!</h2>
+          <p className="text-sm text-muted mb-24">
+            Pengajuan pendaftaran Anda di <strong>{tenantName}</strong> telah diterima dan sedang menunggu persetujuan admin.
+          </p>
+
+          <div className="p-16 rounded-md mb-24 text-left" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)' }}>
+            <p className="text-xs text-muted mb-4">Nama Pelanggan:</p>
+            <p className="font-semibold text-sm mb-12">{form.nameKtp}</p>
+
+            <p className="text-xs text-muted mb-4">Rencana Username PPPoE:</p>
+            <p className="font-mono text-sm mb-12" style={{ color: 'var(--primary-clr)' }}>{pppoeUserPreview}</p>
+
+            <p className="text-xs text-muted mb-4">No. WhatsApp:</p>
+            <p className="font-semibold text-sm mb-12">{form.phone}</p>
+
+            <p className="text-xs text-muted mb-4">Alamat Pemasangan:</p>
+            <p className="font-semibold text-sm text-muted mb-0">{form.address}</p>
+          </div>
+
+          <div className="flex flex-col gap-8">
+            <button
+              className="btn btn-primary"
+              onClick={() => router.push(`/bayar/${tenantSlug}`)}
+              style={{ width: '100%' }}
+            >
+              Kembali ke Portal Tagihan
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="login-page" style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', minHeight: '100vh', overflowY: 'auto' }}>
+      <div className="login-theme-wrapper" style={{ alignSelf: 'flex-end', marginBottom: '16px' }}>
+        <ThemeSwitcher />
+      </div>
+
+      <div className="login-bg-effect">
+        <div className="orb orb-1" />
+        <div className="orb orb-2" />
+        <div className="orb orb-3" />
+      </div>
+
+      <div style={{ width: '100%', maxWidth: '600px', zIndex: 1, margin: '0 auto 80px' }}>
+        <div className="card" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+          <div className="flex items-center gap-12 mb-20 pb-16" style={{ borderBottom: '1px solid var(--glass-border)' }}>
+            <div className="sidebar-brand-icon" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
+              ⚡
+            </div>
+            <div>
+              <h1 className="text-xl font-bold mb-0">Registrasi Mandiri</h1>
+              <p className="text-xs text-muted">Gabung Sebagai Pelanggan Baru di {tenantName}</p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="login-error mb-20 flex items-start gap-8" style={{ margin: '0 0 20px 0' }}>
+              <AlertCircle className="flex-shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-16">
+            <div className="grid-2 gap-16">
+              <div className="form-group">
+                <label className="form-label font-semibold flex items-center gap-6">
+                  <User style={{ width: '14px', height: '14px' }} />
+                  <span>Nama Lengkap (Sesuai KTP) <span className="text-danger">*</span></span>
+                </label>
+                <input
+                  name="nameKtp"
+                  className="form-input"
+                  placeholder="Contoh: Budi Santoso"
+                  value={form.nameKtp}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label font-semibold flex items-center gap-6">
+                  <User style={{ width: '14px', height: '14px' }} />
+                  <span>Nama Panggilan <span className="text-danger">*</span></span>
+                </label>
+                <input
+                  name="nickname"
+                  className="form-input"
+                  placeholder="Contoh: budi"
+                  value={form.nickname}
+                  onChange={handleNicknameChange}
+                  required
+                />
+                <span className="text-xxs text-muted block mt-4">Hanya huruf kecil dan angka.</span>
+              </div>
+            </div>
+
+            <div className="grid-2 gap-16">
+              <div className="form-group">
+                <label className="form-label font-semibold flex items-center gap-6">
+                  <Phone style={{ width: '14px', height: '14px' }} />
+                  <span>Nomor WhatsApp Aktif <span className="text-danger">*</span></span>
+                </label>
+                <input
+                  name="phone"
+                  className="form-input"
+                  placeholder="Contoh: 081234567890"
+                  value={form.phone}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label font-semibold flex items-center gap-6">
+                  <Award style={{ width: '14px', height: '14px' }} />
+                  <span>Nomor NIK KTP <span className="text-danger">*</span></span>
+                </label>
+                <input
+                  name="idNumber"
+                  className="form-input"
+                  placeholder="16 Digit Nomor KTP"
+                  value={form.idNumber}
+                  onChange={handleIdNumberChange}
+                  required
+                />
+                <span className="text-xxs text-muted block mt-4">Harus tepat 16 digit angka.</span>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label font-semibold flex items-center gap-6">
+                <MapPin style={{ width: '14px', height: '14px' }} />
+                <span>Alamat Lengkap Pemasangan <span className="text-danger">*</span></span>
+              </label>
+              <textarea
+                name="address"
+                className="form-input"
+                rows={3}
+                placeholder="Tuliskan nama jalan, RT/RW, nomor rumah, kelurahan, kecamatan"
+                value={form.address}
+                onChange={handleInputChange}
+                required
+              />
+            </div>
+
+            <div className="grid-2 gap-16">
+              <div className="form-group">
+                <label className="form-label font-semibold">Paket Layanan Yang Diinginkan <span className="text-danger">*</span></label>
+                <select
+                  name="packageId"
+                  className="form-input"
+                  value={form.packageId}
+                  onChange={handleInputChange}
+                  required
+                >
+                  {packages.map(pkg => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} - {pkg.speed} (Rp {pkg.price.toLocaleString('id-ID')}/bln)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label font-semibold flex items-center gap-6">
+                  <Sparkles style={{ width: '14px', height: '14px', color: 'var(--warning)' }} />
+                  <span>Kode Referral (Opsional)</span>
+                </label>
+                <input
+                  name="referralCode"
+                  className="form-input text-primary-clr font-bold"
+                  placeholder="Contoh: REF-XXXX-YYYY"
+                  value={form.referralCode}
+                  onChange={e => setForm(prev => ({ ...prev, referralCode: e.target.value.trim().toUpperCase() }))}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label font-semibold">Koordinat Lokasi Pemasangan (Opsional)</label>
+              <div className="flex gap-8">
+                <div style={{ flex: 1 }}>
+                  <input
+                    name="lat"
+                    className="form-input"
+                    placeholder="Latitude (Garis Lintang)"
+                    value={form.lat}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <input
+                    name="lng"
+                    className="form-input"
+                    placeholder="Longitude (Garis Bujur)"
+                    value={form.lng}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={grabLocation}
+                  className="btn btn-secondary flex items-center gap-6"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  <Navigation style={{ width: '14px', height: '14px' }} />
+                  <span>Dapatkan Lokasi</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label font-semibold">Catatan Tambahan (Opsional)</label>
+              <textarea
+                name="notes"
+                className="form-input"
+                rows={2}
+                placeholder="Catatan detail penunjuk arah rumah, warna cat rumah, dsb..."
+                value={form.notes}
+                onChange={handleInputChange}
+              />
+            </div>
+
+            {/* PREVIEW ACCOUNT */}
+            <div className="p-16 rounded-md" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px dashed var(--glass-border)' }}>
+              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-8">Informasi Akun Internet Anda Nanti</h3>
+              <div className="flex justify-between items-center text-xs">
+                <span>Rencana Username PPPoE:</span>
+                <span className="font-mono font-bold text-primary-clr">{pppoeUserPreview}</span>
+              </div>
+            </div>
+
+            <div className="flex gap-12 mt-12">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => router.push(`/bayar/${tenantSlug}`)}
+                style={{ flex: 1 }}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={submitLoading}
+                style={{ flex: 2 }}
+              >
+                {submitLoading ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,183 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getRouterClient } from '@/lib/mikrotik';
+
+export async function POST(req: NextRequest) {
+  // Authentication check
+  const authHeader = req.headers.get('authorization');
+  const secretParam = req.nextUrl.searchParams.get('secret');
+  
+  if (process.env.CRON_SECRET) {
+    const isAuthorized = 
+      (authHeader === `Bearer ${process.env.CRON_SECRET}`) || 
+      (secretParam === process.env.CRON_SECRET);
+      
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+  }
+
+  const startTime = Date.now();
+  const summary: any[] = [];
+
+  try {
+    // 1. Get all routers
+    const routers = await prisma.router.findMany();
+
+    for (const router of routers) {
+      let routerOnline = false;
+      let activeSessionsCount = 0;
+      let updatedClientsCount = 0;
+      
+      try {
+        const routerClient = getRouterClient(router);
+        
+        // Check router connectivity (ping)
+        routerOnline = await routerClient.ping();
+        
+        // Update router online status in DB
+        await prisma.router.update({
+          where: { id: router.id },
+          data: {
+            isOnline: routerOnline,
+            lastCheck: new Date(),
+          },
+        });
+
+        if (routerOnline) {
+          // Fetch active connections
+          const activeConnections = await routerClient.getPPPoEActiveConnections();
+          activeSessionsCount = activeConnections.length;
+
+          // Fetch all customers for this router who have pppoeUser
+          const customers = await prisma.customer.findMany({
+            where: {
+              routerId: router.id,
+              pppoeUser: { not: null },
+            },
+          });
+
+          // Create a lookup for active connections by name/pppoeUser
+          const activeMap = new Map<string, any>();
+          for (const conn of activeConnections) {
+            if (conn.name) {
+              activeMap.set(conn.name.toLowerCase(), conn);
+            }
+          }
+
+          const now = new Date();
+          const currentMonth = now.getMonth() + 1;
+          const currentYear = now.getFullYear();
+
+          for (const customer of customers) {
+            const username = customer.pppoeUser!.toLowerCase();
+            const activeConn = activeMap.get(username);
+
+            if (activeConn) {
+              // Current bytes from router
+              const currentBytesIn = activeConn.bytesIn || BigInt(0);   // upload
+              const currentBytesOut = activeConn.bytesOut || BigInt(0); // download
+              const activeSessionId = activeConn.id || '';
+
+              // Get last session snapshot for this customer
+              const snapshot = await prisma.customerSessionSnapshot.findUnique({
+                where: { customerId: customer.id },
+              });
+
+              let deltaIn: bigint = BigInt(0);
+              let deltaOut: bigint = BigInt(0);
+
+              if (snapshot && snapshot.sessionId === activeSessionId) {
+                // Same session, calculate delta
+                deltaIn = BigInt(currentBytesIn) - BigInt(snapshot.bytesIn);
+                deltaOut = BigInt(currentBytesOut) - BigInt(snapshot.bytesOut);
+
+                // Handle overflow or reset in the same session
+                if (deltaIn < BigInt(0)) deltaIn = BigInt(currentBytesIn);
+                if (deltaOut < BigInt(0)) deltaOut = BigInt(currentBytesOut);
+              } else {
+                // Different session or first snapshot
+                deltaIn = BigInt(currentBytesIn);
+                deltaOut = BigInt(currentBytesOut);
+              }
+
+              // Only accumulate if there is positive delta
+              if (deltaIn > BigInt(0) || deltaOut > BigInt(0)) {
+                // Update MonthlyUsage
+                // totalBytesIn represents Download -> deltaOut (bytesOut)
+                // totalBytesOut represents Upload -> deltaIn (bytesIn)
+                await prisma.monthlyUsage.upsert({
+                  where: {
+                    customerId_month_year: {
+                      customerId: customer.id,
+                      month: currentMonth,
+                      year: currentYear,
+                    },
+                  },
+                  create: {
+                    customerId: customer.id,
+                    tenantId: customer.tenantId,
+                    month: currentMonth,
+                    year: currentYear,
+                    totalBytesIn: deltaOut,
+                    totalBytesOut: deltaIn,
+                  },
+                  update: {
+                    totalBytesIn: { increment: deltaOut },
+                    totalBytesOut: { increment: deltaIn },
+                  },
+                });
+
+                updatedClientsCount++;
+              }
+
+              // Upsert customer session snapshot
+              await prisma.customerSessionSnapshot.upsert({
+                where: { customerId: customer.id },
+                create: {
+                  customerId: customer.id,
+                  tenantId: customer.tenantId,
+                  sessionId: activeSessionId,
+                  bytesIn: currentBytesIn,
+                  bytesOut: currentBytesOut,
+                  polledAt: now,
+                },
+                update: {
+                  sessionId: activeSessionId,
+                  bytesIn: currentBytesIn,
+                  bytesOut: currentBytesOut,
+                  polledAt: now,
+                },
+              });
+            }
+          }
+        }
+      } catch (err: any) {
+        console.error(`Error processing router ${router.name}:`, err);
+      }
+
+      summary.push({
+        routerId: router.id,
+        routerName: router.name,
+        online: routerOnline,
+        activeSessions: activeSessionsCount,
+        updatedClients: updatedClientsCount,
+      });
+    }
+
+    const duration = Date.now() - startTime;
+    return NextResponse.json({
+      success: true,
+      durationMs: duration,
+      summary,
+    });
+  } catch (err: any) {
+    console.error('[Cron Bandwidth Error]', err);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+// Allow GET for easy browser/cron triggering in development
+export async function GET(req: NextRequest) {
+  return POST(req);
+}

@@ -1,0 +1,234 @@
+import prisma from '@/lib/prisma';
+import { getRouterClient } from '@/lib/mikrotik';
+import { buildInvoiceBreakdown } from '@/lib/billing';
+import { sendNotification } from '@/lib/notification-service';
+import { processReferral } from '@/lib/referral-service';
+
+export interface ApproveResult {
+  customer: any;
+  registration: any;
+  invoice: any;
+}
+
+/**
+ * Approve a field technician registration, provision MikroTik, calculate prorata,
+ * create customer & invoice atomically inside a transaction, and dispatch WhatsApp notifications.
+ */
+export async function approveRegistration(
+  registrationId: string,
+  reviewedByStaffId: string,
+  tenantId: string
+): Promise<ApproveResult> {
+  // 1. Get the registration details
+  const reg = await prisma.customerRegistration.findFirst({
+    where: { id: registrationId, tenantId, status: 'pending' },
+    include: { tenant: true, router: true, package: true }
+  });
+
+  if (!reg) {
+    throw new Error('Registrasi tidak ditemukan atau sudah diproses sebelumnya.');
+  }
+
+  // 2. Duplicate checking for PPPoE Username
+  if (reg.pppoeUser) {
+    const duplicateCustomer = await prisma.customer.findFirst({
+      where: { tenantId, pppoeUser: reg.pppoeUser }
+    });
+    if (duplicateCustomer) {
+      throw new Error(`Username PPPoE "${reg.pppoeUser}" sudah digunakan oleh pelanggan lain.`);
+    }
+  }
+
+  // 3. Atomically perform all DB operations
+  const result = await prisma.$transaction(async (tx: any) => {
+    // A. Create the Customer
+    const newCustomer = await tx.customer.create({
+      data: {
+        tenantId,
+        routerId: reg.routerId,
+        packageId: reg.packageId,
+        name: reg.nameKtp, // Official KTP name
+        phone: reg.phone,
+        address: reg.address,
+        lat: reg.lat,
+        lng: reg.lng,
+        idType: reg.idType,
+        idNumber: reg.idNumber,
+        pppoeUser: reg.pppoeUser,
+        pppoePass: reg.pppoePass,
+        status: 'active',
+        paymentType: reg.paymentType,
+        billingMode: reg.billingMode,
+        billingDayFixed: reg.billingDayFixed,
+        activatedAt: new Date(),
+        notes: reg.notes || `Registrasi Teknisi: ${reg.nickname}`,
+        odpId: reg.odpId,
+        odpPort: reg.odpPort,
+      }
+    });
+
+    // B. Update CustomerRegistration status
+    const updatedReg = await tx.customerRegistration.update({
+      where: { id: registrationId },
+      data: {
+        status: 'approved',
+        reviewedBy: reviewedByStaffId,
+        reviewedAt: new Date(),
+        customerId: newCustomer.id
+      }
+    });
+
+    // Process Referral if referralCode is present in registration
+    let refereeDiscountAmount = 0;
+    if (reg.referralCode) {
+      const refResult = await processReferral(tx, newCustomer.id, reg.referralCode);
+      if (refResult) {
+        refereeDiscountAmount = refResult.refereeDiscountAmount;
+      }
+    }
+
+    // C. Calculate & Create prorata/initial invoice
+    const currentPeriod = new Date().toISOString().slice(0, 7); // YYYY-MM
+    
+    // Read invoice options from Tenant configuration
+    const isTaxEnabled = reg.tenant.enablePPN;
+    const invoiceOptions = {
+      enableProrata: true,
+      enableTax: isTaxEnabled,
+      taxRate: reg.tenant.ppnRate,
+      taxType: reg.tenant.ppnType as 'inclusive' | 'exclusive',
+      enableAdminFee: reg.tenant.enableAdminFee,
+      adminFeeType: reg.tenant.adminFeeType as 'flat' | 'percent',
+      adminFeeValue: reg.tenant.adminFeeValue
+    };
+
+    const breakdown = buildInvoiceBreakdown(
+      reg.package.price,
+      new Date(), // activation date is now
+      currentPeriod,
+      invoiceOptions
+    );
+
+    // Apply Referee Discount if any
+    let discountAmount = 0;
+    let finalTotalAmount = breakdown.totalAmount;
+    if (refereeDiscountAmount > 0) {
+      discountAmount = Math.min(refereeDiscountAmount, breakdown.totalAmount);
+      finalTotalAmount = Math.max(0, breakdown.totalAmount - discountAmount);
+    }
+
+    // Due date: 5 days from now
+    const dueDate = new Date();
+    dueDate.setDate(dueDate.getDate() + 5);
+
+    const newInvoice = await tx.invoice.create({
+      data: {
+        tenantId,
+        customerId: newCustomer.id,
+        period: currentPeriod,
+        amount: reg.package.price,
+        baseAmount: breakdown.baseAmount,
+        taxRate: breakdown.taxRate,
+        taxAmount: breakdown.taxAmount,
+        taxType: breakdown.taxType,
+        adminFee: breakdown.adminFee,
+        totalAmount: finalTotalAmount,
+        discountAmount: discountAmount,
+        prorataFactor: breakdown.prorataFactor,
+        prorataNote: breakdown.prorataNote,
+        status: 'terbit',
+        dueDate,
+      }
+    });
+
+    // If Referee Discount was applied, mark the reward as REDEEMED
+    if (discountAmount > 0) {
+      await tx.referralReward.updateMany({
+        where: {
+          tenantId,
+          refereeId: newCustomer.id,
+          beneficiaryId: newCustomer.id,
+          status: 'REWARDED'
+        },
+        data: {
+          status: 'REDEEMED',
+          invoiceId: newInvoice.id
+        }
+      });
+    }
+
+    // D. Create Activity Log
+    await tx.activityLog.create({
+      data: {
+        tenantId,
+        staffId: reviewedByStaffId,
+        action: 'field_reg_approved',
+        detail: `Menyetujui registrasi teknisi untuk pelanggan ${reg.nameKtp} (PPPoE: ${reg.pppoeUser})`
+      }
+    });
+
+    // E. Calculate Installation Incentive for Submitter
+    if (reg.submittedBy) {
+      const profile = await tx.payrollProfile.findUnique({
+        where: { staffId: reg.submittedBy }
+      });
+      if (profile && profile.installIncentive > 0) {
+        // Double check to prevent duplicate incentive log for this registration ID
+        const existingIncentive = await tx.incentiveLog.findFirst({
+          where: {
+            tenantId,
+            staffId: reg.submittedBy,
+            type: 'INSTALLATION_DONE',
+            referenceId: reg.id
+          }
+        });
+        if (!existingIncentive) {
+          await tx.incentiveLog.create({
+            data: {
+              tenantId,
+              staffId: reg.submittedBy,
+              type: 'INSTALLATION_DONE',
+              amount: profile.installIncentive,
+              referenceId: reg.id
+            }
+          });
+        }
+      }
+    }
+
+    return { customer: newCustomer, registration: updatedReg, invoice: newInvoice };
+  });
+
+  // 4. Provision MikroTik Router (Out-of-transaction for resilience)
+  try {
+    const client = getRouterClient(reg.router);
+    await client.createPPPoESecret({
+      name: reg.pppoeUser,
+      password: reg.pppoePass,
+      service: 'pppoe',
+      profile: reg.package.profileName || 'default',
+      disabled: false,
+      comment: `TechReg: ${reg.nameKtp}`
+    });
+  } catch (err: any) {
+    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${err.message}`);
+    // We do not roll back DB transaction because user is already created
+  }
+
+  // 5. Send WhatsApp Notification to Customer
+  if (result.customer.phone) {
+    // Dynamic login link based on tenant config or standard path
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const loginLink = `${appUrl}/login/pelanggan`;
+    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${result.invoice.dueDate.toLocaleDateString('id-ID')})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
+
+    sendNotification(result.customer.id, {
+      subject: 'AKUN INTERNET AKTIF',
+      text: message
+    }).catch((err) => {
+      console.error('[Approve Reg] Gagal mengirim notifikasi ke customer:', err);
+    });
+  }
+
+  return result;
+}

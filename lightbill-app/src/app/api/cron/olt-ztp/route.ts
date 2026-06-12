@@ -1,0 +1,332 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { getRouterClient } from '@/lib/mikrotik';
+import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
+import { sendTelegramMessage } from '@/lib/telegram-engine';
+
+export async function POST(req: NextRequest) {
+  // Authentication check
+  const authHeader = req.headers.get('authorization');
+  const secretParam = req.nextUrl.searchParams.get('secret');
+  
+  if (process.env.CRON_SECRET) {
+    const isAuthorized = 
+      (authHeader === `Bearer ${process.env.CRON_SECRET}`) || 
+      (secretParam === process.env.CRON_SECRET);
+      
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+  }
+
+  const startTime = Date.now();
+  const summary: any[] = [];
+  let totalProcessed = 0;
+  let totalSuccess = 0;
+
+  try {
+    // 1. Get all active OLT devices
+    const olts = await prisma.oltDevice.findMany({
+      where: { isActive: true },
+      include: {
+        tenant: true,
+      },
+    });
+
+    for (const olt of olts) {
+      const client = getOltClient(olt);
+      let connected = false;
+      
+      try {
+        await client.connect();
+        connected = true;
+        
+        const unconfigured = await client.getUnconfiguredOnts();
+        
+        for (const ont of unconfigured) {
+          totalProcessed++;
+          
+          // Check if this ONT SN is already registered in DB
+          const existingOnt = await prisma.ontDevice.findFirst({
+            where: { sn: ont.sn },
+          });
+          
+          if (existingOnt) {
+            summary.push({
+              sn: ont.sn,
+              status: 'SKIPPED',
+              reason: 'ONT serial number already registered in database.',
+            });
+            continue;
+          }
+
+          // Fetch ZTP Profiles for this OLT
+          const profiles = await prisma.oltZtpProfile.findMany({
+            where: { oltId: olt.id, isEnabled: true },
+            include: {
+              router: true,
+              package: true,
+            },
+          });
+
+          // Match by PON port specifically, or fallback to 'ALL'
+          const profile = profiles.find((p: any) => p.ponPort === ont.ponPort) || 
+                          profiles.find((p: any) => p.ponPort === 'ALL');
+
+          if (!profile) {
+            summary.push({
+              sn: ont.sn,
+              status: 'SKIPPED',
+              reason: `No active ZTP profile matching PON port ${ont.ponPort} or 'ALL'.`,
+            });
+            continue;
+          }
+
+          // Allocate ONU ID on this PON port (1-128 range, first available)
+          const registeredOnPon = await prisma.ontDevice.findMany({
+            where: { oltId: olt.id, ponPort: ont.ponPort },
+            select: { onuId: true },
+          });
+          const usedOnuIds = new Set(registeredOnPon.map((o: any) => o.onuId).filter((id: any) => id !== null));
+          let nextOnuId = 1;
+          while (usedOnuIds.has(nextOnuId)) {
+            nextOnuId++;
+          }
+
+          // Generate PPPoE Credentials
+          const pppoeUser = `ztp_${ont.sn.toLowerCase()}`;
+          const pppoePass = Math.random().toString(36).slice(-8);
+
+          // We will attempt ZTP registration.
+          // Since we want database and physical network components to be in sync,
+          // we use try/catch to clean up if any steps fail.
+          let createdCustomer: any = null;
+          let createdOntDevice: any = null;
+          let createdMikrotikSecret = false;
+          let registeredPhysicalOnt = false;
+
+          try {
+            // Step A: Create Customer record in 'pending_ztp' status
+            createdCustomer = await prisma.customer.create({
+              data: {
+                tenantId: profile.tenantId,
+                routerId: profile.routerId,
+                packageId: profile.packageId,
+                name: `ZTP-${ont.sn}`,
+                pppoeUser,
+                pppoePass,
+                status: 'pending_ztp',
+                billingMode: 'FIXED_DATE',
+                billingDayFixed: 1,
+                paymentType: 'pascabayar',
+                notes: `ZTP Auto-provisioned on OLT ${olt.name} PON ${ont.ponPort}`,
+              },
+            });
+
+            // Step B: Create OntDevice record in database
+            createdOntDevice = await prisma.ontDevice.create({
+              data: {
+                oltId: olt.id,
+                customerId: createdCustomer.id,
+                sn: ont.sn,
+                ponPort: ont.ponPort,
+                onuId: nextOnuId,
+                onuType: 'F609', // Default type
+                vlan: profile.vlanId,
+                lineProfile: profile.lineProfile,
+                srvProfile: profile.srvProfile,
+                status: 'online',
+              },
+            });
+
+            // Step C: Provision PPPoE Secret on MikroTik Router
+            const routerClient = getRouterClient(profile.router);
+            const routerSuccess = await routerClient.createPPPoESecret({
+              name: pppoeUser,
+              password: pppoePass,
+              service: 'pppoe',
+              profile: profile.package.profileName || 'default',
+              comment: `ZTP for ${createdCustomer.name}`,
+              disabled: false,
+            });
+
+            if (!routerSuccess) {
+              throw new Error(`Failed to create PPPoE secret on router ${profile.router.name}`);
+            }
+            createdMikrotikSecret = true;
+
+            // Step D: Register and configure physical ONT on the OLT
+            await client.registerOnt({
+              sn: ont.sn,
+              ponPort: ont.ponPort,
+              onuId: nextOnuId,
+              onuType: 'F609',
+              vlan: profile.vlanId,
+              lineProfile: profile.lineProfile,
+              srvProfile: profile.srvProfile,
+              omciMode: profile.omciMode as 'router' | 'bridge',
+              pppoeUser,
+              pppoePass,
+              enableHotspot: profile.enableHotspot,
+              hotspotVlan: profile.hotspotVlanId || undefined,
+              hotspotSsid: profile.hotspotSsid || undefined,
+            });
+            registeredPhysicalOnt = true;
+
+            totalSuccess++;
+            summary.push({
+              sn: ont.sn,
+              status: 'PROVISIONED',
+              onuId: nextOnuId,
+              pppoeUser,
+              router: profile.router.name,
+            });
+
+            // Step E: Send Notifications to Admins
+            const timestampStr = new Date().toLocaleString('id-ID', {
+              timeZone: 'Asia/Jakarta',
+              dateStyle: 'medium',
+              timeStyle: 'medium',
+            });
+
+            const alertText = `🌐 *ZTP ENGINE: REGISTERED ONT* 🌐\n\nONT baru telah berhasil didaftarkan secara otomatis!\n\n• *Serial Number:* \`${ont.sn}\`\n• *OLT:* *${olt.name}*\n• *Port PON:* \`${ont.ponPort}\`\n• *ONU ID:* \`${nextOnuId}\`\n• *PPPoE User:* \`${pppoeUser}\`\n• *VLAN:* \`${profile.vlanId}\`\n• *Hotspot:* ${profile.enableHotspot ? `🟢 Aktif (${profile.hotspotSsid}, VLAN ${profile.hotspotVlanId})` : '🔴 Nonaktif'}\n• *Waktu:* ${timestampStr}\n\nPendaftaran di MikroTik router *${profile.router.name}* sukses. Silakan lakukan aktivasi pelanggan melalui dashboard.`;
+
+            // WhatsApp notifications
+            const phones: string[] = [];
+            if (olt.tenant.phone) phones.push(olt.tenant.phone);
+            if (olt.tenant.oltAlertAdminPhones) {
+              try {
+                const parsed = JSON.parse(olt.tenant.oltAlertAdminPhones);
+                if (Array.isArray(parsed)) {
+                  for (const num of parsed) {
+                    if (num && !phones.includes(num)) {
+                      phones.push(num);
+                    }
+                  }
+                }
+              } catch {}
+            }
+
+            for (const phone of phones) {
+              try {
+                await sendWhatsAppMessage(phone, alertText);
+              } catch (waErr: any) {
+                console.error(`[ZTP Cron] WA alert failed for ${phone}:`, waErr.message);
+              }
+            }
+
+            // Telegram notifications
+            const telegramChatId = process.env.TELEGRAM_NOC_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
+            if (telegramChatId && olt.tenant.telegramBotToken) {
+              try {
+                await sendTelegramMessage(olt.tenant.id, telegramChatId, alertText);
+              } catch (tgErr: any) {
+                console.error(`[ZTP Cron] Telegram alert failed:`, tgErr.message);
+              }
+            }
+
+            // Log activity
+            await prisma.activityLog.create({
+              data: {
+                tenantId: olt.tenantId,
+                action: 'olt_ztp_success',
+                detail: `ONT ${ont.sn} registered on OLT ${olt.name} (PON ${ont.ponPort}, ONU ${nextOnuId})`,
+              },
+            });
+
+          } catch (provError: any) {
+            console.error(`[ZTP Cron] Provisioning failed for ONT ${ont.sn}:`, provError);
+            
+            // Rollback/cleanup:
+            if (createdMikrotikSecret) {
+              try {
+                const routerClient = getRouterClient(profile.router);
+                await routerClient.deletePPPoESecret(pppoeUser);
+              } catch (cleanErr: any) {
+                console.error(`[ZTP Cleanup] Failed to delete PPPoE secret:`, cleanErr.message);
+              }
+            }
+            if (createdOntDevice) {
+              try {
+                await prisma.ontDevice.delete({ where: { id: createdOntDevice.id } });
+              } catch (cleanErr: any) {
+                console.error(`[ZTP Cleanup] Failed to delete OntDevice:`, cleanErr.message);
+              }
+            }
+            if (createdCustomer) {
+              try {
+                await prisma.customer.delete({ where: { id: createdCustomer.id } });
+              } catch (cleanErr: any) {
+                console.error(`[ZTP Cleanup] Failed to delete Customer:`, cleanErr.message);
+              }
+            }
+
+            summary.push({
+              sn: ont.sn,
+              status: 'FAILED',
+              reason: provError.message || provError,
+            });
+          }
+        }
+
+      } catch (oltError: any) {
+        console.error(`[ZTP Cron] Failed processing OLT ${olt.name}:`, oltError.message);
+        summary.push({
+          olt: olt.name,
+          status: 'ERROR',
+          reason: oltError.message,
+        });
+      } finally {
+        if (connected) {
+          try {
+            await client.disconnect();
+          } catch {}
+        }
+      }
+    }
+
+    const duration = Date.now() - startTime;
+    const summaryMessage = `Processed ${totalProcessed} ONTs on active OLTs. Successfully provisioned: ${totalSuccess}.`;
+
+    // Log the Cron Job run
+    await prisma.cronLog.create({
+      data: {
+        jobName: 'olt-ztp',
+        status: 'SUCCESS',
+        message: summaryMessage,
+        durationMs: duration,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      durationMs: duration,
+      processed: totalProcessed,
+      successCount: totalSuccess,
+      summary,
+    });
+
+  } catch (err: any) {
+    console.error('[OLT ZTP Cron Error]', err);
+    
+    // Log failed Cron Job run
+    try {
+      await prisma.cronLog.create({
+        data: {
+          jobName: 'olt-ztp',
+          status: 'FAILED',
+          message: err.message || 'Unknown main loop error',
+          durationMs: Date.now() - startTime,
+        },
+      });
+    } catch {}
+
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+// Allow GET request for manual testing / invocation
+export async function GET(req: NextRequest) {
+  return POST(req);
+}

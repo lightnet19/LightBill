@@ -1,0 +1,215 @@
+import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ tenantSlug: string }> }
+) {
+  const { tenantSlug } = await params;
+  
+  const rateLimitKey = getRateLimitKey(req, 'public_checkout');
+  const rateLimitResult = checkRateLimit(rateLimitKey, 10, 60000); // 10 checkouts per minute
+  if (!rateLimitResult.success) {
+    return Response.json(
+      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
+      { 
+        status: 429,
+        headers: {
+          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
+        }
+      }
+    );
+  }
+
+  try {
+    const { customerId, invoiceIds } = await req.json();
+
+    if (!customerId || !invoiceIds || !Array.isArray(invoiceIds) || invoiceIds.length === 0) {
+      return Response.json({ error: 'ID Pelanggan dan daftar tagihan (invoiceIds) diperlukan.' }, { status: 400 });
+    }
+
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug: tenantSlug }
+    });
+
+    if (!tenant) {
+      return Response.json({ error: 'ISP (Tenant) tidak ditemukan.' }, { status: 404 });
+    }
+
+    if (tenant.paymentGateway === 'none') {
+      return Response.json({ error: 'Fitur pembayaran online belum diaktifkan oleh admin ISP.' }, { status: 400 });
+    }
+
+    // Find customer within this tenant
+    const customer = await prisma.customer.findFirst({
+      where: {
+        tenantId: tenant.id,
+        id: customerId
+      }
+    });
+
+    if (!customer) {
+      return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+    }
+
+    // Fetch all unpaid invoices of this customer to validate sequential payment rules
+    const allUnpaidInvoices = await prisma.invoice.findMany({
+      where: {
+        customerId: customer.id,
+        tenantId: tenant.id,
+        status: { in: ['terbit', 'jatuh_tempo'] }
+      },
+      orderBy: {
+        period: 'asc'
+      }
+    });
+
+    if (allUnpaidInvoices.length === 0) {
+      return Response.json({ error: 'Tidak ada tagihan aktif yang perlu dibayar.' }, { status: 400 });
+    }
+
+    // Validate that the selection matches the sequential order
+    // Specifically, if they select N invoices, it MUST be the oldest N unpaid invoices.
+    const selectedIdsSet = new Set(invoiceIds);
+    const expectedUnpaidCount = invoiceIds.length;
+    
+    // Take the oldest expectedUnpaidCount invoices from allUnpaidInvoices
+    const expectedInvoicesToPay = allUnpaidInvoices.slice(0, expectedUnpaidCount);
+    const expectedIds = expectedInvoicesToPay.map((inv: any) => inv.id);
+
+    const isValidSequence = expectedIds.every((id: any) => selectedIdsSet.has(id));
+    if (!isValidSequence) {
+      return Response.json({ 
+        error: 'Urutan pembayaran tidak valid. Anda harus membayar tagihan bulan sebelumnya terlebih dahulu.' 
+      }, { status: 400 });
+    }
+
+    // Fetch the actual details of selected invoices
+    const selectedInvoices = allUnpaidInvoices.filter((inv: any) => selectedIdsSet.has(inv.id));
+    
+    // Double check that we found all of them
+    if (selectedInvoices.length !== invoiceIds.length) {
+      return Response.json({ error: 'Beberapa tagihan terpilih tidak valid atau sudah dibayar.' }, { status: 400 });
+    }
+
+    // Calculate total amount
+    const totalAmount = selectedInvoices.reduce((sum: number, inv: any) => sum + (inv.totalAmount ?? inv.amount), 0);
+    const uniqueOrderId = `INV-G-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    let paymentUrl = '';
+    let paymentToken = '';
+
+    // Midtrans Integration
+    if (tenant.paymentGateway === 'midtrans') {
+      if (!tenant.midtransServerKey) {
+        return Response.json({ error: 'Konfigurasi server key Midtrans tidak lengkap.' }, { status: 500 });
+      }
+
+      const authHeader = Buffer.from(tenant.midtransServerKey + ':').toString('base64');
+      const midtransUrl = tenant.midtransIsProduction
+        ? 'https://app.midtrans.com/snap/v1/transactions'
+        : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+      const response = await fetch(midtransUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Basic ${authHeader}`
+        },
+        body: JSON.stringify({
+          transaction_details: {
+            order_id: uniqueOrderId,
+            gross_amount: totalAmount
+          },
+          customer_details: {
+            first_name: customer.name,
+            phone: customer.phone || undefined,
+            billing_address: {
+              address: customer.address || undefined
+            }
+          },
+          item_details: selectedInvoices.map((inv: any) => ({
+            id: inv.id,
+            price: inv.totalAmount ?? inv.amount,
+            quantity: 1,
+            name: `Tagihan Internet Periode ${inv.period}`
+          }))
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok || data.error_messages) {
+        console.error('[Checkout Midtrans Error]', data);
+        return Response.json({ error: 'Gagal menghubungi server Midtrans.' }, { status: 500 });
+      }
+
+      paymentUrl = data.redirect_url;
+      paymentToken = data.token;
+    } 
+    // Xendit Integration
+    else if (tenant.paymentGateway === 'xendit') {
+      if (!tenant.xenditApiKey) {
+        return Response.json({ error: 'Konfigurasi API key Xendit tidak lengkap.' }, { status: 500 });
+      }
+
+      const authHeader = Buffer.from(tenant.xenditApiKey + ':').toString('base64');
+
+      const response = await fetch('https://api.xendit.co/v2/invoices', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Basic ${authHeader}`
+        },
+        body: JSON.stringify({
+          external_id: uniqueOrderId,
+          amount: totalAmount,
+          description: `Tagihan Internet Light.Bill - ${customer.name}`,
+          customer: {
+            given_names: customer.name,
+            mobile_number: customer.phone || undefined
+          },
+          success_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}/sukses?customerId=${customer.id}&invoiceIds=${selectedInvoices.map((i: any) => i.id).join(',')}`,
+          failure_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}?customerId=${customer.id}`
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok || data.error_code) {
+        console.error('[Checkout Xendit Error]', data);
+        return Response.json({ error: 'Gagal menghubungi server Xendit.' }, { status: 500 });
+      }
+
+      paymentUrl = data.invoice_url;
+      paymentToken = data.id;
+    } else {
+      return Response.json({ error: 'Konfigurasi gerbang pembayaran tidak dikenal.' }, { status: 400 });
+    }
+
+    // Save token & URL to all selected invoices
+    await prisma.invoice.updateMany({
+      where: {
+        id: { in: invoiceIds },
+        tenantId: tenant.id
+      },
+      data: {
+        paymentUrl,
+        paymentToken,
+        externalId: uniqueOrderId
+      }
+    });
+
+    return Response.json({
+      success: true,
+      gateway: tenant.paymentGateway,
+      token: paymentToken,
+      paymentUrl,
+      totalAmount
+    });
+
+  } catch (err: any) {
+    console.error('[Public Checkout API Global Error]', err);
+    return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
+  }
+}
