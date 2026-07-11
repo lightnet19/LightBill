@@ -506,7 +506,7 @@ export default function HotspotPage() {
                 }}>
                   {/* Voucher Logo Header */}
                   <div style={{ display: 'flex', alignItems: 'center', borderBottom: '2px dashed #94a3b8', paddingBottom: '8px', marginBottom: '8px', gap: '8px' }}>
-                    <img src="/Logo Light.Bill.png" alt="Logo" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
+                    <img src="/Logo Light.Net.png" alt="Logo" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
                     <div>
                       <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Light.Bill</div>
                       <div style={{ fontSize: '8px', color: '#64748b' }}>ISP Hotspot Portal</div>

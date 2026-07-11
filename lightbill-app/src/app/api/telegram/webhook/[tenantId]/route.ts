@@ -8,7 +8,9 @@ export async function POST(
   try {
     const { tenantId } = await params;
     const body = await request.json();
-    console.log(`[Telegram Webhook - ${tenantId}] Received body:`, JSON.stringify(body, null, 2));
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[Telegram Webhook - ${tenantId}] Received body:`, JSON.stringify(body, null, 2));
+    }
 
     const message = body.message;
     if (!message || !message.text) {

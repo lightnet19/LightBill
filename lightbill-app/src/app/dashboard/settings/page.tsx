@@ -231,6 +231,20 @@ export default function SettingsPage() {
     setError('');
     setSuccess('');
 
+    // Validasi nilai persentase reward referral
+    if (settings.referralEnabled) {
+      if (settings.referralRewardType === 'percentage' && (settings.referralRewardValue < 0 || settings.referralRewardValue > 100)) {
+        setError('Nilai reward persentase pengajak harus di antara 0% dan 100%.');
+        setSaving(false);
+        return;
+      }
+      if (settings.referralRefereeRewardEnabled && settings.referralRefereeRewardType === 'percentage' && (settings.referralRefereeRewardValue < 0 || settings.referralRefereeRewardValue > 100)) {
+        setError('Nilai reward persentase pelanggan baru harus di antara 0% dan 100%.');
+        setSaving(false);
+        return;
+      }
+    }
+
     try {
       const res = await apiFetch('/api/tenant', {
         method: 'PUT',

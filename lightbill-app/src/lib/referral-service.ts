@@ -3,7 +3,13 @@ import { sendNotification, sendDirectNotification } from '@/lib/notification-ser
 
 /**
  * Generates a unique, URL-friendly referral code for a customer.
- * Example format: REF-SITI-ABCD
+ * Format: LNB-[NAME]-[RANDOM] (e.g., LNB-AHMA-AB3K)
+ * 
+ * UNIQUENESS POLICY:
+ * Referral codes are globally unique (via @unique constraint in schema).
+ * Since Light.Bill is single-tenant self-hosted, global uniqueness
+ * is equivalent to per-tenant uniqueness in normal operation.
+ * No composite unique index is needed.
  */
 export async function generateReferralCode(customerName: string): Promise<string> {
   const cleanName = customerName
@@ -14,7 +20,7 @@ export async function generateReferralCode(customerName: string): Promise<string
   let attempts = 0;
   while (attempts < 10) {
     const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
-    const code = `REF-${cleanName}-${randomStr}`;
+    const code = `LNB-${cleanName}-${randomStr}`;
     const exists = await prisma.customer.findUnique({
       where: { referralCode: code }
     });
@@ -22,7 +28,7 @@ export async function generateReferralCode(customerName: string): Promise<string
     attempts++;
   }
   // Fallback
-  return `REF-${Date.now().toString(36).toUpperCase()}`;
+  return `LNB-${Date.now().toString(36).toUpperCase()}`;
 }
 
 /**

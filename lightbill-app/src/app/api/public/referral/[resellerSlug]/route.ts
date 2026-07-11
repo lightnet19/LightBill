@@ -15,18 +15,14 @@ export async function GET(
     const CleanSlug = resellerSlug.trim().toLowerCase();
     const mitra = await prisma.mitra.findFirst({
       where: {
-        slug: {
-          equals: CleanSlug,
-          mode: 'insensitive'
-        }
+        slug: CleanSlug
       },
       include: {
         tenant: {
           select: {
             name: true,
             slug: true,
-            logo: true,
-            brandColor: true
+            logo: true
           }
         }
       }
@@ -45,7 +41,7 @@ export async function GET(
       resellerName: mitra.name,
       tenantName: mitra.tenant.name,
       tenantSlug: mitra.tenant.slug,
-      brandColor: mitra.tenant.brandColor || '#3b82f6',
+      brandColor: '#3b82f6',
       logo: mitra.tenant.logo || null
     });
   } catch (error: any) {

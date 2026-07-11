@@ -1,7 +1,7 @@
 # 🗺️ Roadmap Pengembangan Light.Bill
 
-> Platform Billing & Network Management ISP Multi-Tenant
-> Terakhir diperbarui: **2026-06-04** | Basis: Analisis kesenjangan vs RadBooX v3.3.6
+> Platform Billing & Network Management ISP Single-Tenant Self-Hosted
+> Terakhir diperbarui: **2026-07-11** | Basis: Revert ke Single-Tenant Self-Hosted
 
 ---
 
@@ -11,7 +11,7 @@ Light.Bill telah **melampaui** RadBooX di sejumlah area penting. Keunggulan ini 
 
 | Aspek | RadBooX v3.3.6 | Light.Bill |
 |---|---|---|
-| Arsitektur | Cloud SaaS berbayar, legacy | Self-hosted, multi-tenant, modern Next.js |
+| Arsitektur | Cloud SaaS berbayar, legacy | Self-hosted, single-tenant, modern Next.js (SQLite / PostgreSQL) |
 | Monitoring Bandwidth | ❌ Tidak ada | ✅ Real-time delta + histori 12 bulan (Recharts) |
 | Verifikasi Bukti Bayar | ❌ Manual | ✅ OCR Space + WhatsApp auto-approve |
 | Portal Pelanggan | ❌ Tidak ada | ✅ Client dashboard mandiri + top-up mandiri |
@@ -475,6 +475,22 @@ npm install csv-stringify archiver
 
 ---
 
+## ✅ Fase AK — Production Hardening & Open-Source Readiness (SELESAI)
+
+**Estimasi:** — (Selesai)  
+**Dasar:** Mengamankan platform untuk deployment produksi publik, membatasi visual demo, dan menyiapkan repositori open-source dengan lisensi & dokumentasi standar.
+
+### Target Deliverables:
+- [x] **Session Hardening** — Cookie `lnb_token` dikonfigurasi `httpOnly: true`.
+- [x] **Demo Mode Isolation** — Menyembunyikan kredensial login & tombol demo berdasarkan `NEXT_PUBLIC_DEMO_MODE`.
+- [x] **Fail-Fast Startup Check** — Memastikan system secrets (`NEXTAUTH_SECRET`, `JWT_SECRET`, `ENCRYPTION_KEY`) terdefinisi di environment produksi.
+- [x] **Cron Authorization** — Mengamankan rute API otomatis cron menggunakan library tersentralisasi `verifyCronRequest` berbasis `CRON_SECRET`.
+- [x] **Logging Sanitization** — Membatasi output detail transaksi/pesan di webhook Telegram & Pembayaran pada `NODE_ENV === 'production'`.
+- [x] **Open-Source Prep** — Lisensi MIT, `.env.example`, panduan kontribusi (`CONTRIBUTING.md`), dan perombakan panduan deploy (`README.md`).
+
+---
+
+
 ## 📊 Status Infrastruktur Hardware
 
 | Komponen | Detail | Status |
@@ -522,7 +538,8 @@ graph TD
     AG["✅ Fase AG: Modul Penggajian & Insentif Teknisi (HR & Payroll)"]
     AH["✅ Fase AH: AI-Driven Analytics & Churn Rate Prediction"]
     AI["✅ Fase AI: Sistem Afiliasi / Referral Otomatis"]
-    AJ["✅ Sprint 6 / Fase AJ: Platform Security, Rate Limiting & Auditing"]
+    AJ["✅ Fase AJ: Revert to Single-Tenant Self-Hosted Setup"]
+    AK["✅ Fase AK: Production Hardening & Open-Source Readiness"]
 
     G --> J
     H --> J
@@ -548,10 +565,12 @@ graph TD
     AB --> AC
     AC --> AD
     AD --> AE
+    AE --> AF
     AF --> AG
     AG --> AH
     AH --> AI
     AI --> AJ
+    AJ --> AK
 ```
 
 ## 📋 Tracker Progress Fase Aktif
@@ -571,7 +590,6 @@ graph TD
 | P | Integrasi OLT GPON (Sprint 2: Huawei+VSOL) | — | ✅ Selesai |
 | Q | Konektivitas OLT Multi-Mode (Direct/VPN/Bridge) | — | ✅ Selesai |
 | R | OLT Health Monitoring & Auto-Alert | — | ✅ Selesai |
-| S | Changelog & Version History | — | ✅ Selesai |
 | T | Registrasi Pelanggan oleh Teknisi (Field Registration) | — | ✅ Selesai |
 | X | Live Chat & WhatsApp Bot Interaktif | — | ✅ Selesai |
 | Y | Notifikasi Multi-Channel (Telegram & Email Fallback) | — | ✅ Selesai |
@@ -585,5 +603,6 @@ graph TD
 | AG | Modul Penggajian & Insentif Teknisi (HR & Payroll) | — | ✅ Selesai |
 | AH | AI-Driven Analytics & Churn Rate Prediction | — | ✅ Selesai |
 | AI | Sistem Afiliasi / Referral Otomatis | — | ✅ Selesai |
-| AJ | Sprint 6: Platform Security, Rate Limiting & Auditing | — | ✅ Selesai |
+| AJ | Revert to Single-Tenant Self-Hosted Setup | — | ✅ Selesai |
+| AK | Production Hardening & Open-Source Readiness | — | ✅ Selesai |
 | **Total** | | — | |

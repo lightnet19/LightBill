@@ -62,10 +62,7 @@ export async function GET(request: Request) {
     const referralCount = await prisma.customerRegistration.count({
       where: {
         tenantId: mitra.tenantId,
-        referralCode: {
-          equals: mitra.slug || '',
-          mode: 'insensitive'
-        },
+        referralCode: mitra.slug || '',
         status: 'approved'
       }
     });
@@ -74,10 +71,7 @@ export async function GET(request: Request) {
     const referredCustomers = await prisma.customerRegistration.findMany({
       where: {
         tenantId: mitra.tenantId,
-        referralCode: {
-          equals: mitra.slug || '',
-          mode: 'insensitive'
-        },
+        referralCode: mitra.slug || '',
         status: 'approved'
       },
       select: {

@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
   if (!client) return unauthorizedClient();
@@ -34,7 +36,8 @@ export async function GET(req: NextRequest) {
             phone: true,
             address: true,
             paymentGateway: true,
-            midtransClientKey: true
+            midtransClientKey: true,
+            referralEnabled: true
           }
         },
         invoices: {

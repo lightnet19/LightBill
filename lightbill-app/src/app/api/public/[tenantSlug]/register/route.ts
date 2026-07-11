@@ -11,9 +11,15 @@ export async function GET(
   const { tenantSlug } = await params;
   
   try {
-    const tenant = await prisma.tenant.findUnique({
+    let tenant = await prisma.tenant.findUnique({
       where: { slug: tenantSlug }
     });
+
+    if (!tenant) {
+      tenant = await prisma.tenant.findUnique({
+        where: { id: tenantSlug }
+      });
+    }
 
     if (!tenant) {
       return Response.json({ error: 'ISP (Tenant) tidak ditemukan.' }, { status: 404 });
@@ -62,9 +68,15 @@ export async function POST(
   }
 
   try {
-    const tenant = await prisma.tenant.findUnique({
+    let tenant = await prisma.tenant.findUnique({
       where: { slug: tenantSlug }
     });
+
+    if (!tenant) {
+      tenant = await prisma.tenant.findUnique({
+        where: { id: tenantSlug }
+      });
+    }
 
     if (!tenant) {
       return Response.json({ error: 'ISP (Tenant) tidak ditemukan.' }, { status: 404 });

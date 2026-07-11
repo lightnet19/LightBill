@@ -19,19 +19,7 @@ if (databaseUrl.startsWith('file:') || databaseUrl.startsWith('sqlite:')) {
 async function main() {
   console.log('🌱 Seeding Light.Bill database...');
 
-  // Create PlatformAdmin (Super Admin)
-  const superadmin = await prisma.platformAdmin.upsert({
-    where: { username: 'superadmin' },
-    update: {},
-    create: {
-      name: 'Super Administrator',
-      email: 'superadmin@lightbill.my.id',
-      username: 'superadmin',
-      passwordHash: hashSync('superadmin123', 10),
-      role: 'super_admin',
-    },
-  });
-  console.log('  ✅ PlatformAdmin:', superadmin.username);
+
 
   // Create Tenant
   const tenant = await prisma.tenant.upsert({
@@ -473,7 +461,6 @@ async function main() {
   console.log('  ✅ Activity Logs: 8 entries');
 
   console.log('\n🎉 Seeding complete! Login credentials:');
-  console.log('   Super Admin: superadmin / superadmin123');
   console.log('   Admin      : admin / admin123');
   console.log('   Kasir      : kasir / kasir123');
   console.log('   Teknisi    : teknisi / teknisi123');

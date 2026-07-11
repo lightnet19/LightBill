@@ -184,6 +184,45 @@ export async function PUT(req: NextRequest) {
     if (referralRefereeRewardType !== undefined) updateData.referralRefereeRewardType = referralRefereeRewardType;
     if (referralRefereeRewardValue !== undefined) updateData.referralRefereeRewardValue = parseFloat(referralRefereeRewardValue) || 0;
 
+    // Validate referral percentage settings
+    if (
+      updateData.referralEnabled !== undefined ||
+      updateData.referralRewardType !== undefined ||
+      updateData.referralRewardValue !== undefined ||
+      updateData.referralRefereeRewardEnabled !== undefined ||
+      updateData.referralRefereeRewardType !== undefined ||
+      updateData.referralRefereeRewardValue !== undefined
+    ) {
+      const currentTenant = await prisma.tenant.findUnique({
+        where: { id: user.tenantId },
+        select: {
+          referralEnabled: true,
+          referralRewardType: true,
+          referralRewardValue: true,
+          referralRefereeRewardEnabled: true,
+          referralRefereeRewardType: true,
+          referralRefereeRewardValue: true
+        }
+      });
+      if (currentTenant) {
+        const finalEnabled = updateData.referralEnabled !== undefined ? updateData.referralEnabled : currentTenant.referralEnabled;
+        const finalRewardType = updateData.referralRewardType !== undefined ? updateData.referralRewardType : currentTenant.referralRewardType;
+        const finalRewardVal = updateData.referralRewardValue !== undefined ? updateData.referralRewardValue : currentTenant.referralRewardValue;
+        const finalRefereeEnabled = updateData.referralRefereeRewardEnabled !== undefined ? updateData.referralRefereeRewardEnabled : currentTenant.referralRefereeRewardEnabled;
+        const finalRefereeType = updateData.referralRefereeRewardType !== undefined ? updateData.referralRefereeRewardType : currentTenant.referralRefereeRewardType;
+        const finalRefereeVal = updateData.referralRefereeRewardValue !== undefined ? updateData.referralRefereeRewardValue : currentTenant.referralRefereeRewardValue;
+
+        if (finalEnabled) {
+          if (finalRewardType === 'percentage' && (finalRewardVal < 0 || finalRewardVal > 100)) {
+            return Response.json({ error: 'Nilai reward persentase pengajak harus di antara 0% dan 100%.' }, { status: 400 });
+          }
+          if (finalRefereeEnabled && finalRefereeType === 'percentage' && (finalRefereeVal < 0 || finalRefereeVal > 100)) {
+            return Response.json({ error: 'Nilai reward persentase pelanggan baru harus di antara 0% dan 100%.' }, { status: 400 });
+          }
+        }
+      }
+    }
+
     if (oltAlertAdminPhones !== undefined) {
       const arr = oltAlertAdminPhones.split(',').map((p: string) => p.trim()).filter(Boolean);
       updateData.oltAlertAdminPhones = JSON.stringify(arr);

@@ -37,14 +37,14 @@ export const prisma = prismaBase.$extends({
             .toUpperCase();
           
           let attempts = 0;
-          let code = `REF-${cleanName}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+          let code = `LNB-${cleanName}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
           while (attempts < 10) {
             const exists = await prismaBase.customer.findUnique({
               where: { referralCode: code }
             });
             if (!exists) break;
             const newRandom = Math.random().toString(36).substring(2, 6).toUpperCase();
-            code = `REF-${cleanName}-${newRandom}`;
+            code = `LNB-${cleanName}-${newRandom}`;
             attempts++;
           }
           args.data.referralCode = code;

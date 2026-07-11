@@ -58,7 +58,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     const u = getUser();
     if (!u) { router.push('/'); return; }
     if (u.role === 'reseller') {
-      router.push(`/t/${u.tenantSlug || 'demo'}/reseller`);
+      router.push('/reseller');
       return;
     }
     setUser(u);
@@ -260,7 +260,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     items: section.items.filter(isItemVisible)
   })).filter(section => section.items.length > 0);
 
-  const normalizedPathname = pathname.replace(/^\/t\/[^\/]+/, '') || '/';
+  const normalizedPathname = pathname;
 
   const pageTitle = (() => {
     for (const section of visibleSections) {
@@ -320,7 +320,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)} />
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <img src="/Logo Light.Bill.png" alt="Light.Bill Logo" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
+          <img src="/Logo Light.Net.png" alt="Light.Bill Logo" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
           <div className="sidebar-brand-text">
             <h1 style={{ fontSize: '15px', fontWeight: 800, margin: 0 }}>Light.Bill</h1>
             <span style={{ fontSize: '11px' }}>{user.tenantName}</span>
@@ -332,7 +332,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               <div className="sidebar-section-title">{section.section}</div>
               {section.items.map(item => {
                 const isActive = normalizedPathname === item.href || (item.href !== '/dashboard' && normalizedPathname.startsWith(item.href));
-                const targetHref = user.tenantSlug ? `/t/${user.tenantSlug}${item.href}` : item.href;
+                const targetHref = item.href;
                 return (
                   <button key={item.href}
                     className={`sidebar-link ${isActive ? 'active' : ''}`}

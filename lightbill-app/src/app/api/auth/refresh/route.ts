@@ -15,35 +15,20 @@ export async function POST(req: NextRequest) {
     }
 
     let newToken = '';
-    if (payload.type === 'platform') {
-      const admin = await prisma.platformAdmin.findUnique({
-        where: { id: payload.id }
-      });
-      if (!admin || !admin.isActive) {
-        return NextResponse.json({ error: 'Admin is inactive' }, { status: 401 });
-      }
-      newToken = await signToken({
-        id: admin.id,
-        username: admin.username,
-        role: admin.role,
-        type: 'platform'
-      }, '24h');
-    } else {
-      const staff = await prisma.staff.findFirst({
-        where: { id: payload.id, tenantId: payload.tenantId, isActive: true },
-        include: { tenant: true }
-      });
-      if (!staff || !staff.tenant.isActive) {
-        return NextResponse.json({ error: 'User or tenant is inactive' }, { status: 401 });
-      }
-      newToken = await signToken({
-        id: staff.id,
-        username: staff.username,
-        role: staff.role,
-        tenantId: staff.tenantId,
-        type: 'staff'
-      }, '12h');
+    const staff = await prisma.staff.findFirst({
+      where: { id: payload.id, tenantId: payload.tenantId, isActive: true },
+      include: { tenant: true }
+    });
+    if (!staff) {
+      return NextResponse.json({ error: 'User is inactive or not found' }, { status: 401 });
     }
+    newToken = await signToken({
+      id: staff.id,
+      username: staff.username,
+      role: staff.role,
+      tenantId: staff.tenantId,
+      type: 'staff'
+    }, '12h');
 
     return NextResponse.json({ token: newToken });
   } catch (error) {

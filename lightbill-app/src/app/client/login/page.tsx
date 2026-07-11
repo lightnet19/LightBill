@@ -98,40 +98,42 @@ export default function ClientLoginPage() {
           </button>
         </form>
 
-        <div className="login-demo" style={{ marginTop: '20px', paddingTop: '16px' }}>
-          <p style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)' }}>
-            Gunakan Akun Demo Pelanggan
-          </p>
-          <div className="login-demo-grid" style={{ gridTemplateColumns: '1fr', gap: '6px', marginTop: '10px' }}>
-            <button 
-              className="login-demo-btn" 
-              type="button" 
-              onClick={() => fillDemo('cust-001', '081234567001')}
-              style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
-            >
-              <span>👤 Ahmad Fauzi (Active)</span>
-              <span className="badge badge-active" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
-            </button>
-            <button 
-              className="login-demo-btn" 
-              type="button" 
-              onClick={() => fillDemo('cust-008', '081234567008')}
-              style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
-            >
-              <span>👤 Joko Widodo (Isolir)</span>
-              <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
-            </button>
-            <button 
-              className="login-demo-btn" 
-              type="button" 
-              onClick={() => fillDemo('cust-009', '081234567009')}
-              style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
-            >
-              <span>👤 Kartika Sari (Isolir)</span>
-              <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
-            </button>
+        {process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && (
+          <div className="login-demo" style={{ marginTop: '20px', paddingTop: '16px' }}>
+            <p style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)' }}>
+              Gunakan Akun Demo Pelanggan
+            </p>
+            <div className="login-demo-grid" style={{ gridTemplateColumns: '1fr', gap: '6px', marginTop: '10px' }}>
+              <button 
+                className="login-demo-btn" 
+                type="button" 
+                onClick={() => fillDemo('cust-001', '081234567001')}
+                style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
+              >
+                <span>👤 Ahmad Fauzi (Active)</span>
+                <span className="badge badge-active" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
+              </button>
+              <button 
+                className="login-demo-btn" 
+                type="button" 
+                onClick={() => fillDemo('cust-008', '081234567008')}
+                style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
+              >
+                <span>👤 Joko Widodo (Isolir)</span>
+                <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
+              </button>
+              <button 
+                className="login-demo-btn" 
+                type="button" 
+                onClick={() => fillDemo('cust-009', '081234567009')}
+                style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
+              >
+                <span>👤 Kartika Sari (Isolir)</span>
+                <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div style={{ textAlign: 'center', marginTop: '24px' }}>
           <a href="/" style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'underline' }}>

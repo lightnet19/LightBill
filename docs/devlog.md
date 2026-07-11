@@ -993,3 +993,190 @@ Log pengembangan ini melacak semua perubahan, perbaikan bug, integrasi arsitektu
 ### 🧪 Kestabilan & Hasil Build
 - **TypeScript Check**: Terverifikasi sukses tanpa kesalahan tipe.
 - **Build Produksi**: Berhasil diselesaikan dengan status **Exit Code 0** (sukses penuh).
+
+---
+
+## [2026-06-13] Hotfix: Resolusi Koneksi Database & Verifikasi E2E Penuh
+
+### 🐛 Root Cause & Analisis
+
+Ditemukan **blocker kritis** yang mencegah seluruh flow autentikasi dan registrasi berjalan di environment lokal:
+
+1. **Ketidaksesuaian Provider Database**: `prisma/schema.prisma` menggunakan `provider = "postgresql"` namun tidak ada PostgreSQL service yang berjalan di lokal. `DATABASE_URL` di `.env` mengarah ke `file:./dev.db` (SQLite), menyebabkan konflik adapter.
+2. **Prisma 7 Breaking Change**: Prisma v7 tidak lagi mendukung properti `url` di blok `datasource` schema — koneksi URL harus dipassing langsung via constructor adapter, bukan via schema file. Memanggil `new PrismaClient()` tanpa adapter valid melempar `PrismaClientInitializationError`.
+3. **Tidak Ada Database Service Aktif**: Seluruh endpoint API (`/api/auth/login`, `/api/platform/register`, `/api/platform/lookup-tenant`) mengembalikan **HTTP 500** karena koneksi database gagal total.
+
+### 🔧 Perbaikan yang Diterapkan
+
+1. **Ganti Provider ke SQLite (`prisma/schema.prisma`)**:
+   - Mengubah `provider = "postgresql"` menjadi `provider = "sqlite"`.
+   - Menghapus properti `url` dari blok `datasource` (sesuai breaking change Prisma 7).
+
+2. **Install SQLite Adapter**:
+   ```bash
+   npm install @prisma/adapter-better-sqlite3 better-sqlite3 --save-dev
+   ```
+
+3. **Dynamic Adapter Selection (`src/lib/prisma.ts` & `prisma/seed.ts`)**:
+   - Implementasi logika kondisional: jika `DATABASE_URL` diawali `file:` atau `sqlite:` → gunakan `PrismaBetterSqlite3`; jika dimulai `postgresql://` → gunakan `PrismaPg`.
+   - Desain ini memastikan **zero-change deployment** ke Supabase/PostgreSQL production tanpa modifikasi kode.
+   ```typescript
+   if (databaseUrl.startsWith('file:') || databaseUrl.startsWith('sqlite:')) {
+     const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+     prismaBase = new PrismaClient({ adapter });
+   } else {
+     const pool = new Pool({ connectionString: databaseUrl });
+     const adapter = new PrismaPg(pool);
+     prismaBase = new PrismaClient({ adapter });
+   }
+   ```
+
+4. **Re-generate & Re-push Schema**:
+   ```bash
+   npx prisma generate   # ✅ Exit code 0
+   npx prisma db push    # ✅ SQLite "dev.db" in sync
+   npx tsx prisma/seed.ts  # ✅ Seeding complete
+   ```
+
+5. **Seed Berhasil** — Database terisi penuh dengan data demo:
+   - PlatformAdmin: `superadmin`
+   - Tenant: `Light.Bill ISP`
+   - Staff: `admin`, `kasir`, `teknisi`
+   - 3 Router, 5 Paket, 1 ODC + 3 ODP
+   - 20 Pelanggan demo, 15 Invoice demo
+   - 8 Activity Log entries
+
+### ✅ Hasil Verifikasi E2E — Semua PASS
+
+Seluruh checklist E2E berhasil diverifikasi secara live via browser:
+
+| Test Case | Hasil |
+|-----------|-------|
+| Super Admin login (`superadmin / superadmin123`) | ✅ PASS |
+| Dashboard Super Admin (3 ISP, 21 pelanggan, 6 router) | ✅ PASS |
+| Halaman Audit Log Platform (`/superadmin/logs`) | ✅ PASS |
+| Halaman Pengumuman Platform (`/superadmin/announcements`) | ✅ PASS |
+| Tenant lookup (`/t/light.bill-isp/login`) — tidak 500 lagi | ✅ PASS |
+| Tenant Admin login (`admin / admin123`) | ✅ PASS |
+| Banner "Pemeliharaan Server" tampil di dashboard tenant | ✅ PASS |
+| Dismiss banner — banner hilang dari UI | ✅ PASS |
+| Registrasi tenant baru "Net Test ISP" | ✅ PASS — redirect ke login portal baru |
+
+### 📝 Catatan Arsitektur Penting
+
+- **Middleware rewrite** berfungsi normal: `/t/[slug]/dashboard` → di-rewrite internal ke `/dashboard` dengan JWT verification dan header injection (`x-tenant-id`).
+- **Registrasi multi-tenant** sepenuhnya fungsional — tenant baru langsung dapat login via URL slug mereka.
+- **Environment duality**: Codebase kini mendukung SQLite (dev lokal) dan PostgreSQL (production Supabase/VPS) tanpa modifikasi file apapun, cukup dengan mengubah `DATABASE_URL` di `.env`.
+
+### 🧪 Kestabilan & Git
+
+- **Production Build**: Terverifikasi sukses (`npm run build` — Exit Code 0) sebelum sesi ini dimulai.
+- **Git Commit**: Seluruh perubahan Sprint 1–6 beserta hotfix adapter dikompres dan di-commit ke repository lokal.
+  - Commit: `fix: resolve database connection - switch to SQLite adapter for local dev`
+  - Total: 183+ file di-track (full codebase initial commit).
+
+---
+
+## [2026-07-11] Sprint 7: Revert to Single-Tenant Self-Hosted Setup
+
+### 🛠️ Fitur & Penyederhanaan Baru
+1. **Penyederhanaan Arsitektur**:
+   - Menghapus fungsionalitas multi-tenant/SaaS dan merampingkan platform menjadi single-tenant self-hosted.
+   - Menghapus folder superadmin (`src/app/superadmin/`), path routing tenant (`src/app/t/`), dan platform-wide APIs (`src/app/api/platform/`).
+   - Menyederhanaan NextAuth JWT Payload dan middleware untuk otentikasi single-tenant.
+   - Landing page (`src/app/page.tsx`) langsung mengarah (redirect) ke halaman login utama `/login`.
+2. **Skema Database & Seeding Mandiri**:
+   - Menghapus model SaaS (`PlatformAdmin`, `PlatformLog`, `Subscription`, `PlatformAnnouncement`).
+   - Menyederhanakan model `Tenant` untuk menyimpan pengaturan dasar ISP tunggal, menggunakan default `tenantId` bernilai `'default'` untuk menjaga kompatibilitas kueri tanpa perubahan skema yang destruktif.
+   - Memperbarui `prisma/seed.ts` untuk memfokuskan seeding pada ISP default dan 5 peran staf utama (Owner, Admin, NOC, Kasir, Teknisi) ditambah staf dengan fungsi Reseller.
+3. **Pembaruan Dokumentasi Perencanaan**:
+   - Menghapus `SAAS_ARCHITECTURE.md` dan menggantinya dengan `ARCHITECTURE.md` yang merinci arsitektur single-tenant self-hosted, dual-database (SQLite & PostgreSQL), role matrix, dan rate-limiting yang disederhanakan.
+    - Memperbarui `devplan.md` dan `ROADMAP.md` untuk mencerminkan status terbaru sistem single-tenant.
+
+### 👥 Migrasi Portal Reseller & Audit Navigasi Dashboard
+1. **Migrasi Halaman Portal Reseller**:
+   - Memindahkan seluruh sub-halaman portal reseller (`vouchers`, `referral`, `deposit`) dari path dinamis `/t/[slug]/reseller` ke path root absolut `/reseller`.
+   - Menghapus seluruh dependensi hook `useParams` dan pembacaan token `tenantSlug` di client components.
+   - Memperbaiki kesalahan parsing sintaksis pada halaman `vouchers/page.tsx`, `referral/page.tsx`, dan `deposit/page.tsx` dengan memulihkan deklarasi komponen fungsi React.
+2. **Audit Navigasi Dashboard & Sidebar**:
+   - Melakukan audit menyeluruh pada file `src/app/dashboard/layout.tsx`.
+   - Menghapus prefix path multi-tenant `/t/[slug]` dari seluruh item tautan sidebar menu dashboard, menjamin integrasi navigasi root-level yang lancar.
+   - Memperbaiki aturan redirect berbasis role: jika pengguna memiliki role `reseller`, login diarahkan langsung ke `/reseller` secara absolut.
+
+### 🧪 Verifikasi & Uji Kompilasi Sukses
+1. **Pemeriksaan Kompilasi TypeScript**:
+   - Menjalankan `npx tsc --noEmit` untuk menguji keselarasan tipe data.
+   - Hasil: Kompilasi tipe data sukses penuh dengan **0 error**.
+2. **Next.js Production Build**:
+   - Menjalankan perintah `npm run build` di bawah folder `lightbill-app/`.
+   - Hasil: Next.js berhasil menghasilkan build produksi yang optimal (Static & Server-rendered dynamic pages) dengan status sukses penuh (**Exit Code 0**). All paths resolved to the root directory structure correctly.
+
+### 🎨 Pembaruan Aset Logo & Konfigurasi Tab Icon (Favicon)
+1. **Pembaruan Path Logo**:
+   - Mengubah referensi berkas `/Logo Light.Bill.png` menjadi `/Logo Light.Net.png` pada halaman Login (`src/app/login/page.tsx`), Sidebar Dashboard (`src/app/dashboard/layout.tsx`), Sidebar Reseller (`src/app/reseller/layout.tsx`), generator voucher (`src/app/dashboard/hotspot/page.tsx`), serta skrip pengujian E2E (`scratch/test-e2e-payment.ts`). Hal ini dikarenakan logo default yang ada di folder public adalah `Logo Light.Net.png`.
+2. **Konfigurasi metadata.icons (Tab Icon)**:
+   - Menambahkan pengaturan `icons` pada objek `metadata` di root layout (`src/app/layout.tsx`) agar browser tab secara otomatis memuat `/Logo Light.Net.png` sebagai tab icon (favicon).
+3. **Uji Validasi Build**:
+   - Menjalankan tsc dan build ulang untuk memastikan tidak ada pemutusan referensi aset atau kesalahan sintaksis, menghasilkan build produksi yang sukses.
+
+---
+
+## [2026-07-11] Sprint 8: Referral System Integration, Validation & Stabilization
+
+### 🛠️ Fitur, Validasi & Kestabilan Baru
+1. **Pencegahan Kebocoran Data Lintas-Tenant (Cross-Tenant Leakage Protection)**:
+   - Menambahkan filter keamanan `tenantId` pada kueri rewards di `/api/client/referral/route.ts` untuk memastikan pelanggan hanya dapat mengakses data reward yang berkaitan dengan penyewa (tenant) mereka sendiri.
+2. **Validasi Batasan Reward Persentase**:
+   - Menambahkan pemeriksaan ketat (skala 0% s/d 100%) baik pada sisi klien (`src/app/dashboard/settings/page.tsx`) maupun pada sisi backend (`src/app/api/tenant/route.ts`).
+   - Mencegah input bernilai negatif atau melebihi 100% yang dapat merusak integritas perhitungan diskon tagihan.
+3. **Penyempurnaan Penanganan Fallback Slug & Registrasi Broken Links**:
+   - Menambahkan fallback lookup berbasis ID penyewa di endpoint `/api/public/[tenantSlug]/register/route.ts` untuk memulihkan dan meresolusi pendaftaran jika parameter slug kosong atau tidak valid, menghindari broken links (halaman 404).
+4. **Pembersihan Data Demo & Orphan Rewards**:
+   - Mengembangkan dan mengeksekusi skrip pembersihan database `scripts/cleanup-orphan-rewards.js` (dan versi TypeScript-nya) untuk mengidentifikasi dan menghapus data *referral reward* sisa dari pengujian *development* yang tidak sinkron dengan data pelanggan aktif.
+5. **Standardisasi Branding & Kode Referensi**:
+   - Mengubah prefix kode referral default dari `REF-` menjadi `LNB-` (singkatan dari LightNet Billing) di generator `src/lib/referral-service.ts`.
+   - Melengkapi JSDoc untuk menegaskan bahwa unikitas kode bersifat global di database karena skema arsitektur aplikasi bersifat single-tenant self-hosted.
+6. **Keamanan Endpoint Uji Produksi**:
+   - Membatasi eksekusi rute uji debug `/api/test-referral` hanya pada lingkungan development, dengan penolakan respons HTTP 403 Forbidden di lingkungan produksi (`NODE_ENV === 'production'`).
+   - Menambahkan file endpoint uji tersebut ke dalam `.gitignore` untuk mencegah kebocoran parameter pengujian.
+
+### 🧪 Kestabilan & Hasil Build
+- **TypeScript Check**: Terverifikasi sukses tanpa kesalahan tipe (`npx tsc --noEmit` bersih).
+- **Build Produksi**: Berhasil diselesaikan dengan status **Exit Code 0** (sukses penuh).
+
+## [2026-07-11] Fase 36: Production Hardening & Open-Source Readiness
+
+### 🛠️ Perubahan & Penguatan Keamanan
+1. **Cookie Session Hardening**:
+   - Mengubah konfigurasi cookie `lnb_token` menjadi `httpOnly: true` di rute login staff `/api/auth/login`. Langkah ini melindungi session token dari eksploitasi serangan Cross-Site Scripting (XSS).
+
+2. **Isolasi Akun Demo (Demo Mode)**:
+   - Menambahkan filter kondisional berbasis variabel lingkungan `NEXT_PUBLIC_DEMO_MODE` pada form login staff (`/login`) dan portal login pelanggan (`/client/login`). 
+   - Kredensial dan tombol demo secara otomatis disembunyikan dan dinonaktifkan di lingkungan produksi agar tidak dieksploitasi publik.
+
+3. **Startup Fail-Fast Environment Validation**:
+   - Menambahkan mekanisme pertahanan proaktif saat aplikasi berjalan di lingkungan produksi (`NODE_ENV === 'production'`).
+   - Aplikasi Next.js akan langsung crash (*fail-fast*) dengan melempar error informatif jika parameter kunci `NEXTAUTH_SECRET`, `JWT_SECRET`, dan `ENCRYPTION_KEY` tidak di-set di environment.
+
+4. **Sistem Autentikasi Cron Sentinel (`lib/cron-auth.ts`)**:
+   - Membangun modul verifikasi tersentralisasi `verifyCronRequest` yang menerapkan strategi keamanan *fail-secure* (tolak request dengan status 500 jika server secret kosong, atau status 401 jika secret tidak cocok).
+   - Mendukung penyerahan kredensial cron baik melalui header `Authorization: Bearer <secret>` maupun query string parameter `?secret=<secret>`.
+   - Merefaktor 5 rute cron aktif (`bandwidth`, `invoices`, `network-ping`, `olt-ztp`, `ont-health`) untuk mengadopsi filter pengamanan `verifyCronRequest`.
+
+5. **Pembersihan Log Produksi (Logging Sanitization)**:
+   - Membatasi pencatatan data payload sensitif pada webhook Telegram (`/api/telegram/webhook/[tenantId]`) dan webhook pembayaran (`/api/payment/webhook`) menggunakan pengecekan `process.env.NODE_ENV !== 'production'`, guna mencegah kebocoran informasi pribadi (PII) atau kunci enkripsi ke system logs server produksi.
+
+### 📦 Open-Source Readiness & Infrastruktur
+1. **Pembaruan Konfigurasi Vercel Cron**:
+   - Sinkronisasi file `vercel.json` dengan membersihkan task cron usang (`auto-isolir`, `send-reminders`) dan mendaftarkan rute pemantauan aktif (`network-ping` & `olt-ztp`).
+
+2. **Dokumentasi Publik Komprehensif**:
+   - **MIT License**: Menerbitkan file `LICENSE` resmi di root repository.
+   - **Template Environtment (`.env.example`)**: Menyusun daftar variabel konfigurasi aman dan petunjuk deskripsi kegunaannya untuk mempermudah setup server baru.
+   - **Panduan Kontribusi (`CONTRIBUTING.md`)**: Menyusun alur kontribusi git branch, setup basis data SQLite lokal, seeding, dan simulasi API MikroTik.
+   - **Panduan Pemasangan (`README.md`)**: Merombak total isi README dengan menyertakan arsitektur lengkap, petunjuk deployment ke Vercel/VPS, batasan free-tier cron Vercel, dan troubleshooting database.
+
+### 🧪 Kestabilan & Hasil Build
+- **TypeScript Check**: Terverifikasi sukses tanpa kesalahan tipe (`npx tsc --noEmit` bersih).
+- **Build Produksi**: Berhasil diselesaikan dengan status **Exit Code 0** (sukses penuh).
+

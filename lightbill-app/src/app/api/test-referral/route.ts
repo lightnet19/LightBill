@@ -4,6 +4,10 @@ import { processReferral, unlockReferralRewards, applyAccumulatedReferralDiscoun
 
 export async function GET(req: NextRequest) {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ error: 'Forbidden in production' }, { status: 403 });
+    }
+
     const logs: string[] = [];
     const addLog = (msg: string) => {
       console.log(msg);

@@ -2,20 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 
+import { verifyCronRequest } from '@/lib/cron-auth';
+
+export const dynamic = 'force-dynamic';
+
 export async function POST(req: NextRequest) {
-  // Authentication check
-  const authHeader = req.headers.get('authorization');
-  const secretParam = req.nextUrl.searchParams.get('secret');
-  
-  if (process.env.CRON_SECRET) {
-    const isAuthorized = 
-      (authHeader === `Bearer ${process.env.CRON_SECRET}`) || 
-      (secretParam === process.env.CRON_SECRET);
-      
-    if (!isAuthorized) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
+  const authError = verifyCronRequest(req);
+  if (authError) return authError;
 
   const startTime = Date.now();
   const summary: any[] = [];

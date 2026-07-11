@@ -28,7 +28,11 @@ export async function POST(req: NextRequest) {
   }
   try {
     const body = await req.json();
-    console.log('[Payment Webhook Received]', body);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('[Payment Webhook Received]', body);
+    } else {
+      console.log(`[Payment Webhook] Received webhook payload: keys=[${Object.keys(body || {}).join(',')}]`);
+    }
 
     // Identify which gateway triggered this webhook
     let gateway: 'midtrans' | 'xendit' | null = null;

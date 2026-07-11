@@ -1,7 +1,7 @@
 # Rencana Pengembangan (Development Plan) — Light.Bill
 
 > Dokumen teknis detail sprint-by-sprint untuk tim pengembang.  
-> **Terakhir diperbarui:** 2026-06-05  
+> **Terakhir diperbarui:** 2026-07-11  
 > **Basis update:** Analisis kesenjangan fitur vs RadBooX v3.3.6  
 > **Status build produksi:** ✅ Next.js 16.2.6 / Turbopack — VERIFIED
 
@@ -13,9 +13,9 @@
 |---|---|---|
 | **Framework** | Next.js 16.2.6 (App Router) | Turbopack untuk dev, build produksi terverifikasi |
 | **Bahasa** | TypeScript | Strict mode aktif |
-| **ORM** | Prisma 7 (better-sqlite3 adapter) | SQLite lokal / Turso cloud |
-| **Database** | SQLite (`dev.db`) / Turso (production) | Multi-tenant via `tenantId` |
-| **Autentikasi** | NextAuth.js (Credentials Provider) | Session isolasi per-tenant |
+| **ORM** | Prisma 7 (better-sqlite3 / pg adapter) | SQLite lokal / PostgreSQL cloud |
+| **Database** | SQLite (`dev.db`) / Neon PostgreSQL (production) | Single-tenant self-hosted |
+| **Autentikasi** | NextAuth.js (Credentials Provider) | Session & Role-Based Auth |
 | **Styling** | Vanilla CSS + CSS Custom Properties (HSL) | Dark theme premium, glassmorphism |
 | **Chart** | Recharts | Bandwidth, Revenue, Monthly Matrix |
 | **Peta** | Leaflet.js / OpenStreetMap | ODP/ODC topology map |
@@ -36,7 +36,7 @@
 Light.Bill/
 ├── docs/                         # Dokumen perencanaan
 │   ├── devplan.md               # ← file ini
-│   ├── implementation_plan.md   # Rencana implementasi detail per fase
+│   ├── ARCHITECTURE.md          # Arsitektur sistem & detail peran
 │   └── ROADMAP.md               # Roadmap publik & tracker progress
 │
 └── lightbill-app/            # Aplikasi Next.js utama
@@ -56,12 +56,12 @@ Light.Bill/
     │   │   │   ├── payment/     # Xendit + Midtrans webhook
     │   │   │   ├── whatsapp/    # WA gateway + blast
     │   │   │   ├── cron/        # Cron handlers (invoice, isolir, reminder, bandwidth)
-    │   │   │   ├── backup/      # [BARU] Export ZIP + Import CSV
-    │   │   │   ├── finance/     # [BARU] Report daily/monthly API
-    │   │   │   ├── logs/        # [BARU] Activity log query API
-    │   │   │   └── settings/    # [BARU] Setup guide script generator
+    │   │   │   ├── backup/      # Export ZIP + Import CSV
+    │   │   │   ├── finance/     # Report daily/monthly API
+    │   │   │   ├── logs/        # Activity log query API
+    │   │   │   └── settings/    # Setup guide script generator
     │   │   │
-    │   │   ├── auth/            # Halaman login / logout
+    │   │   ├── login/           # Halaman login / logout
     │   │   ├── client/          # Portal pelanggan mandiri
     │   │   │   └── dashboard/
     │   │   └── dashboard/       # Dashboard admin
@@ -72,18 +72,18 @@ Light.Bill/
     │   │       ├── paket/       # Paket kecepatan internet
     │   │       ├── billing/     # Invoice & pembayaran
     │   │       ├── finance/     # Pembukuan kas + laporan
-    │   │       │   └── laporan/ # [BARU] Matrix, Daily, Yearly report
+    │   │       │   └── laporan/ # Matrix, Daily, Yearly report
     │   │       ├── monitor/     # Real-time PPPoE + bandwidth
     │   │       │   └── traffic/ # Traffic interface + leaderboard
     │   │       ├── network/     # ODP, ODC, topology map
     │   │       ├── staff/       # Staf, absensi, job order
     │   │       ├── mitra/       # Reseller / keagenan
     │   │       ├── whatsapp/    # Template & gateway management
-    │   │       ├── logs/        # [BARU] Activity log & router syslog
+    │   │       ├── logs/        # Activity log & router syslog
     │   │       └── settings/    # Tenant settings
-    │   │           ├── backup/  # [BARU] Backup & restore
-    │   │           ├── setup-guide/ # [BARU] MikroTik script generator
-    │   │           └── changelog/   # [BARU] Version history
+    │   │           ├── backup/  # Backup & restore
+    │   │           ├── setup-guide/ # MikroTik script generator
+    │   │           └── changelog/   # Version history
     │   │
     │   ├── components/          # Reusable UI components
     │   │   ├── BandwidthChart.tsx
@@ -113,8 +113,8 @@ Light.Bill/
 - [x] Prisma ORM + SQLite setup + seed data demo
 - [x] Komponen sidebar, header, KPI cards
 
-#### Sprint 1.2: Autentikasi Multi-Tenant
-- [x] NextAuth.js Credentials Provider dengan isolasi `tenantId`
+#### Sprint 1.2: Autentikasi Single-Tenant
+- [x] NextAuth.js Credentials Provider dengan role-based access control
 - [x] Halaman login premium dengan animasi
 - [x] Dashboard overview dengan Recharts revenue chart
 
@@ -434,10 +434,10 @@ model Customer {
 
 **Estimasi:** 1 hari kerja | **Gap vs RadBooX:** Keamanan binding akun ke perangkat (MAC Lock)
 
-- [ ] Tambah field `macLock: Boolean` ke model `Package` di `prisma/schema.prisma`
-- [ ] Frontend UI & API: Tambahkan toggle checkbox "Wajibkan MAC Lock" di form tambah/edit Paket (`src/app/dashboard/paket/page.tsx` & `/api/packages/route.ts`)
-- [ ] Backend API: Cek paket saat generate batch voucher, lalu sisipkan tag `macLock: true` pada `comment` di `/ip/hotspot/user` MikroTik jika aktif
-- [ ] MikroTik Setup: Buat panduan/generator script `on-login` di Hotspot Profile untuk otomatis set `mac-address` pada login pertama jika komentar user berisi `macLock`
+- [x] Tambah field `macLock: Boolean` ke model `Package` di `prisma/schema.prisma`
+- [x] Frontend UI & API: Tambahkan toggle checkbox "Wajibkan MAC Lock" di form tambah/edit Paket (`src/app/dashboard/paket/page.tsx` & `/api/packages/route.ts`)
+- [x] Backend API: Cek paket saat generate batch voucher, lalu sisipkan tag `macLock: true` pada `comment` di `/ip/hotspot/user` MikroTik jika aktif
+- [x] MikroTik Setup: Buat panduan/generator script `on-login` di Hotspot Profile untuk otomatis set `mac-address` pada login pertama jika komentar user berisi `macLock`
 
 ---
 
@@ -445,9 +445,9 @@ model Customer {
 
 **Estimasi:** 1 hari kerja | **Gap vs RadBooX:** Transparansi update ke tenant
 
-- [ ] Buat `CHANGELOG.md` di root project — format Keep a Changelog, mulai versi awal
-- [ ] Halaman `/dashboard/settings/changelog` yang parsing dan render CHANGELOG.md
-- [ ] Badge per entri: NEW (hijau) / FIX (biru) / IMPROVE (kuning) / SECURITY (merah)
+- [x] Buat `CHANGELOG.md` di root project — format Keep a Changelog, mulai versi awal
+- [x] Halaman `/dashboard/settings/changelog` yang parsing dan render CHANGELOG.md
+- [x] Badge per entri: NEW (hijau) / FIX (biru) / IMPROVE (kuning) / SECURITY (merah)
 
 ---
 
@@ -505,23 +505,23 @@ LNB di Vercel (cloud) ──HTTPS──▶ OLT Bridge Agent (lokal) ──SSH/Te
 
 ### Sprint 18.1: Schema Database & Fondasi Library (0.5 + 2 hari)
 
-- [ ] **Prisma Schema** — Tambah 2 model baru:
+- [x] **Prisma Schema** — Tambah 2 model baru:
   - `OltDevice`: kredensial OLT (`id`, `tenantId`, `name`, `vendor`, `model`, `host`, `port`, `username` (encrypted), `password` (encrypted), `protocol`, `enablePass?`, `isActive`)
   - `OntDevice`: pemetaan ONT↔Pelanggan (`id`, `oltId`, `customerId?` @unique, `sn?`, `ponPort`, `onuId?`, `onuType?`, `vlan?`, `lineProfile?`, `srvProfile?`, `rxPower?`, `txPower?`, `status`, `lastPolled?`)
   - Relasi: `Tenant → OltDevice[]`, `Customer → OntDevice?`
   - Eksekusi: `npx prisma db push` + `npx prisma generate`
-- [ ] **`src/lib/olt/types.ts`** — Definisi Interface:
+- [x] **`src/lib/olt/types.ts`** — Definisi Interface:
   - `OltClient` interface: `connect()`, `disconnect()`, `ping()`, `getSystemInfo()`, `getUnconfiguredOnts()`, `registerOnt()`, `deleteOnt()`, `getOntStatus()`, `getOntStatusBulk()`, `rebootOnt()`
   - Tipe data: `UnconfiguredOnt`, `OntStatusInfo`, `OntRegisterParams`, `OltSystemInfo`
-- [ ] **`src/lib/olt/TelnetSession.ts`** — Wrapper `telnet-client`:
+- [x] **`src/lib/olt/TelnetSession.ts`** — Wrapper `telnet-client`:
   - `sendCommand(cmd): Promise<string>` — kirim + tunggu prompt + return output
   - Prompt pattern auto-detect: `ZXAN#`, `MA5608T#`, `gpon-olt#`, `>`
   - Serial command queue, timeout 10 detik
-- [ ] **`src/lib/olt/SshSession.ts`** — Wrapper `ssh2` (interactive shell):
+- [x] **`src/lib/olt/SshSession.ts`** — Wrapper `ssh2` (interactive shell):
   - `sendCommand(cmd): Promise<string>` dengan prompt detection
   - Lebih aman dari Telnet, direkomendasikan untuk OLT modern
-- [ ] **`src/lib/olt/drivers/SimulationOltClient.ts`** — Dummy driver untuk dev/demo
-- [ ] **`src/lib/olt/OltClientFactory.ts`** — Factory function `getOltClient(olt: OltDevice)` yang switch berdasarkan `olt.vendor`
+- [x] **`src/lib/olt/drivers/SimulationOltClient.ts`** — Dummy driver untuk dev/demo
+- [x] **`src/lib/olt/OltClientFactory.ts`** — Factory function `getOltClient(olt: OltDevice)` yang switch berdasarkan `olt.vendor`
 
 **Dependensi Baru:**
 ```bash
@@ -531,7 +531,7 @@ npm install -D @types/ssh2
 
 ### Sprint 18.2: ZTE Driver (Prioritas 1) — 2 hari
 
-- [ ] **`src/lib/olt/drivers/ZteOltClient.ts`**:
+- [x] **`src/lib/olt/drivers/ZteOltClient.ts`**:
   - Login via Telnet/SSH → prompt `ZXAN>` → `enable` → prompt `ZXAN#`
   - `getUnconfiguredOnts()`: kirim `show gpon onu uncfg` → parse REGEX tabel SN + OnuIndex
   - `registerOnt(params)`: `conf t` → `interface gpon-olt_{ponPort}` → `onu {onuId} type {onuType} sn {sn}` → `exit` → `wr`
@@ -543,37 +543,37 @@ npm install -D @types/ssh2
 
 ### Sprint 18.3: API Routes — 1.5 hari
 
-- [ ] **`src/app/api/olt/route.ts`** — GET (list OLT) + POST (tambah OLT, encrypt credentials)
-- [ ] **`src/app/api/olt/[oltId]/route.ts`** — GET (detail) + PUT (update) + DELETE (hapus cascade)
-- [ ] **`src/app/api/olt/[oltId]/test/route.ts`** — POST: `connect()` → `ping()` → `getSystemInfo()` → return hasil
-- [ ] **`src/app/api/olt/[oltId]/discovery/route.ts`** — GET: `getUnconfiguredOnts()` → return list SN+port
-- [ ] **`src/app/api/olt/[oltId]/ont/route.ts`** — GET (list ONT dari DB) + POST (register ONT baru: `registerOnt()` + simpan DB)
-- [ ] **`src/app/api/olt/[oltId]/ont/[ontId]/route.ts`** — GET (detail + live status) + DELETE (`deleteOnt()` + hapus DB)
-- [ ] **`src/app/api/olt/[oltId]/ont/[ontId]/reboot/route.ts`** — POST: `rebootOnt()`
-- [ ] **`src/app/api/olt/[oltId]/ont/status/route.ts`** — GET: `getOntStatusBulk()` → update cache `rxPower` + `status` di DB
+- [x] **`src/app/api/olt/route.ts`** — GET (list OLT) + POST (tambah OLT, encrypt credentials)
+- [x] **`src/app/api/olt/[oltId]/route.ts`** — GET (detail) + PUT (update) + DELETE (hapus cascade)
+- [x] **`src/app/api/olt/[oltId]/test/route.ts`** — POST: `connect()` → `ping()` → `getSystemInfo()` → return hasil
+- [x] **`src/app/api/olt/[oltId]/discovery/route.ts`** — GET: `getUnconfiguredOnts()` → return list SN+port
+- [x] **`src/app/api/olt/[oltId]/ont/route.ts`** — GET (list ONT dari DB) + POST (register ONT baru: `registerOnt()` + simpan DB)
+- [x] **`src/app/api/olt/[oltId]/ont/[ontId]/route.ts`** — GET (detail + live status) + DELETE (`deleteOnt()` + hapus DB)
+- [x] **`src/app/api/olt/[oltId]/ont/[ontId]/reboot/route.ts`** — POST: `rebootOnt()`
+- [x] **`src/app/api/olt/[oltId]/ont/status/route.ts`** — GET: `getOntStatusBulk()` → update cache `rxPower` + `status` di DB
 
 ### Sprint 18.4: Dashboard UI — 2 hari
 
-- [ ] **`src/app/dashboard/network/olt/page.tsx`** — OLT Manager:
+- [x] **`src/app/dashboard/network/olt/page.tsx`** — OLT Manager:
   - Tabel: Nama | Vendor | Model | IP | Protocol | ONT Terdaftar | Status Koneksi | Aksi
   - Modal tambah/edit OLT (semua field, password masked)
   - Tombol "Test Koneksi" → badge hijau (sistem info) / merah (error)
   - Sidebar tambah sub-item "OLT Management"
-- [ ] **`src/app/dashboard/network/olt/[oltId]/page.tsx`** — ONT Manager:
+- [x] **`src/app/dashboard/network/olt/[oltId]/page.tsx`** — ONT Manager:
   - Panel kiri: System Info live (hostname, version, uptime, suhu jika ada)
   - Panel kanan: Tabel ONT: PON Port | ONU ID | SN | Pelanggan | RX Power | Status | Aksi
   - Badge RX Power: 🟢 Hijau (>-25 dBm), 🟡 Kuning (-25 s/d -27), 🔴 Merah (<-27 dBm), ⚠️ LOS
   - Tombol **"🔍 Scan ONT Baru"** → modal daftar unconfigured ONTs → tombol "Register" per ONT
   - Tombol **"📊 Refresh Status"** → poll live status semua ONT
-- [ ] **`src/app/dashboard/layout.tsx`** — Tambah sub-menu "OLT Management" di bagian Network
+- [x] **`src/app/dashboard/layout.tsx`** — Tambah sub-menu "OLT Management" di bagian Network
 
 ### Sprint 18.5: Auto-Provisioning & Customer Integration — 1.5 hari
 
-- [ ] **`src/app/api/customers/route.ts`** *[MODIFY]*:
+- [x] **`src/app/api/customers/route.ts`** *[MODIFY]*:
   - POST handler: setelah berhasil create PPPoE secret, cek `body.ontSn` + `body.oltId`
   - Jika ada → fetch `OltDevice` dari DB → `getOltClient(olt).registerOnt(params)` → simpan `OntDevice` ke DB dengan relasi ke Customer
   - Error pada registerOnt tidak membatalkan pembuatan pelanggan (non-blocking, log warning)
-- [ ] **`src/app/dashboard/pelanggan/page.tsx`** *[MODIFY]*:
+- [x] **`src/app/dashboard/pelanggan/page.tsx`** *[MODIFY]*:
   - Section opsional **"ONT Binding"** di form tambah pelanggan:
     - Dropdown pilih OLT aktif
     - Tombol "🔍 Scan ONT Baru" → fetch `/api/olt/[id]/discovery` → tampilkan list SN + PON Port
@@ -587,7 +587,7 @@ npm install -D @types/ssh2
 
 ### Sprint 18.6: Huawei Driver (Prioritas 2) — 1.5 hari
 
-- [ ] **`src/lib/olt/drivers/HuaweiOltClient.ts`**:
+- [x] **`src/lib/olt/drivers/HuaweiOltClient.ts`**:
   - Login → `enable` → `config`
   - `getUnconfiguredOnts()`: `display ont autofind all` → parse tabel SN + slot/port
   - `registerOnt(params)`: `interface gpon 0/{slot}` → `ont add {port} {id} sn-auth {sn} omci ont-lineprofile-id {lp} ont-srvprofile-id {sp}`
@@ -598,7 +598,7 @@ npm install -D @types/ssh2
 
 ### Sprint 18.7: VSOL Driver (Prioritas 3) — 1 hari
 
-- [ ] **`src/lib/olt/drivers/VsolOltClient.ts`**:
+- [x] **`src/lib/olt/drivers/VsolOltClient.ts`**:
   - Login → `enable`
   - `getUnconfiguredOnts()`: `show onu auto-find` → parse SN + port
   - `registerOnt(params)`: `interface gpon-olt 0/{port}` → `onu add {id} sn {sn}` → bind profile
@@ -701,42 +701,42 @@ npx prisma migrate deploy
 
 ### Sprint 19.1: Schema & Backend Core (~2 hari)
 
-- [ ] **`prisma/schema.prisma`** — Tambah field ke model `OltDevice`:
+- [x] **`prisma/schema.prisma`** — Tambah field ke model `OltDevice`:
   - `connectMode String @default("direct")` — `"direct"` | `"vpn"` | `"bridge"`
   - `vpnType String?` — `"openvpn"` | `"wireguard"` | `"ipsec"` | `"other"`
   - `vpnNotes String?` — catatan bebas konfigurasi VPN (informatif, tidak operasional)
   - `agentUrl String?` — URL Bridge Agent, mis. `https://bridge-site-a.light.bill.id`
   - `agentToken String?` — Bearer token — **AES-256-GCM encrypted**
-- [ ] Jalankan `npx prisma db push` + `npx prisma generate`
+- [x] Jalankan `npx prisma db push` + `npx prisma generate`
 
-- [ ] **`src/lib/olt/BridgeSession.ts`** — [NEW]:
+- [x] **`src/lib/olt/BridgeSession.ts`** — [NEW]:
   - Implementasi interface session yang sama dengan `TelnetSession`/`SshSession`
   - `sendCommand(cmd): Promise<string>` — POST ke `agentUrl/api/olt-proxy/command`
   - `sendCommands(cmds): Promise<string[]>` — batch untuk efisiensi
   - Bearer token auth, timeout 30 detik, error handling HTTP non-200
   - **Driver ZTE/Huawei/VSOL tidak perlu diubah sama sekali**
 
-- [ ] **`src/lib/olt/OltClientFactory.ts`** — [MODIFY]:
+- [x] **`src/lib/olt/OltClientFactory.ts`** — [MODIFY]:
   ```
   connectMode === 'bridge'      → new BridgeSession(agentUrl, agentToken, host, ...)
   connectMode === 'direct'|'vpn' → new TelnetSession atau SshSession (identik)
   Vendor mapping tetap sama: ZTE → ZteOltClient, dst.
   ```
 
-- [ ] **`src/app/api/olt/route.ts`** — [MODIFY] POST handler:
+- [x] **`src/app/api/olt/route.ts`** — [MODIFY] POST handler:
   - Terima `connectMode`, `vpnType`, `vpnNotes`, `agentUrl`, `agentToken`
   - Enkripsi `agentToken` via `crypto.ts` sebelum simpan ke DB
   - GET: kembalikan semua field kecuali `agentToken` plaintext
 
-- [ ] **`src/app/api/olt/[oltId]/route.ts`** — [MODIFY] PUT handler:
+- [x] **`src/app/api/olt/[oltId]/route.ts`** — [MODIFY] PUT handler:
   - Update field mode; re-encrypt jika `agentToken` berubah
 
-- [ ] **`src/app/api/olt/[oltId]/test/route.ts`** — [MODIFY]:
+- [x] **`src/app/api/olt/[oltId]/test/route.ts`** — [MODIFY]:
   - Response tambah: `{ connectMode, agentLatencyMs?, oltLatencyMs?, systemInfo }`
 
 ### Sprint 19.2: UI Dashboard (~1.5 hari)
 
-- [ ] **`src/app/dashboard/olt/page.tsx`** — [MODIFY]:
+- [x] **`src/app/dashboard/olt/page.tsx`** — [MODIFY]:
   - Tambah selector tab mode di modal Tambah/Edit OLT:
     - `🟢 Mode 1: Direct | 🔵 Mode 2: VPN | 🟠 Mode 3: Bridge Agent`
   - Form kondisional per mode terpilih:
@@ -747,7 +747,7 @@ npx prisma migrate deploy
   - Tabel OLT: tambah kolom **Mode** dengan badge 🟢/🔵/🟠
   - Halaman detail OLT: tampilkan mode + info koneksi (untuk Mode 2 tampilkan tipe VPN; Mode 3 tampilkan URL agen)
 
-- [ ] **Modal Panduan Bridge Agent** — [NEW inline modal]:
+- [x] **Modal Panduan Bridge Agent** — [NEW inline modal]:
   - Tab 3 opsi instalasi: `npm global`, `Docker`, `Cloudflare Tunnel`
   - Token: auto-generate UUID, tombol copy
   - Instruksi verifikasi `curl http://localhost:7800/health`
@@ -757,42 +757,42 @@ npx prisma migrate deploy
 
 Bridge Agent adalah **aplikasi Node.js terpisah** — bisa jadi repo tersendiri atau subdirektori di monorepo.
 
-- [ ] **`olt-bridge-agent/`** — inisialisasi package Node.js + Fastify/Express:
+- [x] **`olt-bridge-agent/`** — inisialisasi package Node.js + Fastify/Express:
   - `GET /health` — return `{ status: "ok", version, oltHost }` tanpa autentikasi
   - `POST /api/olt-proxy/command` — terima batch commands, buka Telnet/SSH ke OLT, return output
   - `GET /api/olt-proxy/test` — test konektivitas ke OLT tanpa mengirim command
 
-- [ ] **Keamanan Agent**:
+- [x] **Keamanan Agent**:
   - Bearer token auth (token di-hash bcrypt saat startup)
   - Rate limiting (max 10 req/detik per IP)
   - CORS hanya dari IP server LNB (opsional, tapi direkomendasikan)
   - Timeout koneksi OLT: 15 detik
 
-- [ ] **Deployment**:
+- [x] **Deployment**:
   - `npm install -g light.bill-olt-bridge` + CLI entry point
   - `Dockerfile` untuk deployment Docker
   - README dengan 3 opsi: npm, Docker, Cloudflare Tunnel
 
-- [ ] **Cloudflare Tunnel Support** (opsional tapi direkomendasikan):
+- [x] **Cloudflare Tunnel Support** (opsional tapi direkomendasikan):
   - Dokumentasi integrasi dengan `cloudflared tunnel --url http://localhost:7800`
   - URL yang digenerate Cloudflare langsung bisa didaftarkan sebagai `agentUrl` di LNB
 
 ### Sprint 19.4: Testing & Dokumentasi (~1 hari)
 
-- [ ] **Unit Test `BridgeSession.ts`**:
+- [x] **Unit Test `BridgeSession.ts`**:
   - Mock HTTP server lokal
   - Test `sendCommand` sukses dan error (HTTP 401, 500, timeout)
   - Test `sendCommands` batch
 
-- [ ] **Integration Test Mode 3 E2E**:
+- [x] **Integration Test Mode 3 E2E**:
   - Jalankan agen lokal di port 7800
-  - Tambah OLT mode Bridge di UI (dengan `host=localhost:23` di sisi agen dan vendor SIMULATION)
+  - Tambah OLT mode Bridge di UI (dengan `host=localhost:23` di sisi agen and vendor SIMULATION)
   - Test discovery, register, status, reboot via agen
   - Verifikasi latency `agentLatencyMs` muncul di response test koneksi
 
-- [ ] **Build Verification**: `npm run build` — exit code 0
-- [ ] **Type Check**: `npx tsc --noEmit` — zero errors
-- [ ] Update `devlog.md` dengan entri Fase 19
+- [x] **Build Verification**: `npm run build` — exit code 0
+- [x] **Type Check**: `npx tsc --noEmit` — zero errors
+- [x] Update `devlog.md` dengan entri Fase 19
 
 ### Verification Plan Fase 19
 
@@ -1238,36 +1238,59 @@ Bridge Agent adalah **aplikasi Node.js terpisah** — bisa jadi repo tersendiri 
 - [x] **`/client/dashboard`** — Panel "Program Afiliasi / Ajak Teman" menampilkan kode referral unik pelanggan, link registrasi otomatis (`?ref=KODE`), widget share WA, rekapitulasi komisi pending/aktif.
 - [x] **`/daftar/[tenantSlug]`** & Form Registrasi — Input "Kode Referral (Opsional)" opsional di formulir pendaftaran.
 
+### Sprint 34.5: Validasi, Keamanan & Stabilisasi Produksi (~0.5 hari)
+- [x] Pencegahan kebocoran data lintas-tenant dengan filter `tenantId` pada kueri rewards.
+- [x] Pembatasan dan validasi reward persentase 0-100% pada klien dan backend.
+- [x] Implementasi fallback lookup berbasis ID penyewa untuk mencegah broken links pendaftaran.
+- [x] Otomatisasi pembersihan data orphan rewards via skrip pembersihan database.
+- [x] Standardisasi branding kode referral menggunakan prefix `LNB-`.
+- [x] Pengamanan endpoint pengujian `/api/test-referral` di lingkungan produksi.
+
 ---
 
-## ✅ Fase 35 — Sprint 6: Platform Security, Rate Limiting & Auditing (SELESAI)
+## ✅ Fase 35 — Revert to Single-Tenant Self-Hosted Setup (SELESAI)
 
 **Estimasi:** — (Selesai)
 
-### Sprint 35.1: Platform-wide Rate Limiting (~1 hari)
-- [x] **`src/lib/rate-limit.ts`**:
-  - Implementasikan fungsi `getRateLimitKey` untuk mendeteksi key berdasarkan JWT Payload, `x-tenant-id` header, tenant slug di URL API, dan IP address sebagai fallback.
-  - Tambahkan in-memory rate limiting check.
-- [x] Terapkan pembatasan request pada endpoint berikut:
-  - `/api/auth/login` (Maksimal 10 request per menit)
-  - `/api/platform/register` (Maksimal 5 request per menit)
-  - `/api/platform/lookup-tenant` (Maksimal 30 request per menit)
-  - `/api/public/check-slug` (Maksimal 30 request per menit)
+### Sprint 35.1: Clean up SaaS Pages & APIs
+- [x] Hapus halaman Super Admin (`src/app/superadmin/`) dan routing multi-tenant (`src/app/t/`).
+- [x] Hapus pricing, self-registration, dan platform API routes (`src/app/api/platform/`).
+- [x] Hapus script subscription checks, cron subscription-check, dan helper libraries (`subscription-guard.ts`, `platform-log.ts`, `auth-platform.ts`, `plans.ts`).
 
-### Sprint 35.2: Immutable Platform Audit Log (~1 hari)
-- [x] **`prisma/schema.prisma`**:
-  - Tambahkan model `PlatformLog` dan relasi ke `PlatformAdmin`.
-- [x] **`src/lib/platform-log.ts`**:
-  - Buat helper `logPlatformAction` untuk mencatat aktivitas secara aman dan immutable di tabel `PlatformLog`.
-- [x] Integrasikan audit logging di:
-  - `/api/platform/tenants` (Penciptaan tenant baru)
-  - `/api/platform/tenants/[id]` (Update status, penangguhan, aktivasi, dan penghapusan)
-  - `/api/platform/announcements` (CRUD pengumuman global platform)
+### Sprint 35.2: Simplify Database Schema & Seeding
+- [x] Hapus model SaaS (`PlatformAdmin`, `PlatformLog`, `Subscription`, `PlatformAnnouncement`) dari `schema.prisma`.
+- [x] Hapus field SaaS dari model `Tenant` (seperti `isActive`, `domain`, dll.) tapi pertahankan data tenant dasar.
+- [x] Update `prisma/seed.ts` untuk mengisi default tenant data dan staf (admin, kasir, teknisi, noc, reseller).
+- [x] Sync database lokal SQLite (`npx prisma db push`).
 
-### Sprint 35.3: Dokumentasi Arsitektur SaaS & Finalisasi (~1 hari)
-- [x] Buat dokumen arsitektur komprehensif `/docs/SAAS_ARCHITECTURE.md` yang merinci pemetaan role (7 level), isolasi row-level data tenant, rate-limiting, subscription guard, dan arsitektur audit log.
+### Sprint 35.3: Refactor Auth, Middleware & UI
+- [x] Sederhanakan `src/middleware.ts` menjadi auth guard murni (redirect unauthenticated user ke `/login`).
+- [x] Sederhanakan JWT Payload dan otentikasi di `src/lib/auth.ts` (menghapus subscription check dan PlatformAdmin).
+- [x] Ubah landing page (`src/app/page.tsx`) untuk langsung me-redirect ke `/login`.
+- [x] Sederhanakan `/login` agar hanya menerima username & password langsung (tanpa tenant slug).
 - [x] Verifikasi build produksi (`npm run build`) sukses tanpa error.
 
+---
 
+## ✅ Fase 36 — Production Hardening & Open-Source Readiness (SELESAI)
 
+**Estimasi:** 2 hari kerja | **Prioritas:** Kritis (Fase Rilis)
 
+### Sprint 36.1: Security & Session Hardening
+- [x] **Cookie Security**: Mengaktifkan `httpOnly: true` pada session cookie `lnb_token` untuk proteksi terhadap XSS session hijacking.
+- [x] **Demo Mode Isolation**: Menutup akun demo default di produksi. Menambahkan check `NEXT_PUBLIC_DEMO_MODE` untuk menyembunyikan/menonaktifkan kredensial demo pada form login admin dan pelanggan.
+- [x] **Fail-Fast Startup Validation**: Menambahkan validasi startup pada `lib/jwt.ts` dan `lib/crypto.ts` untuk menghentikan aplikasi secara eksplisit dengan error message yang informatif jika `NEXTAUTH_SECRET` atau `ENCRYPTION_KEY` tidak di-set di lingkungan produksi.
+
+### Sprint 36.2: Cron Authorization & Failsafe API
+- [x] **Helper `verifyCronRequest`**: Membuat library `lib/cron-auth.ts` dengan strategi *fail-secure* (tolak 500 jika secret kosong, tolak 401 jika secret salah). Menerima token via header `Authorization` maupun query param `?secret=`.
+- [x] **Refactoring Cron Endpoints**: Memperbarui kelima rute API cron (`bandwidth`, `invoices`, `network-ping`, `olt-ztp`, `ont-health`) agar menggunakan helper `verifyCronRequest`.
+- [x] **Vercel Cron Sync**: Menyinkronkan `vercel.json` dengan menghapus ghost entries (`auto-isolir`, `send-reminders`) dan menambahkan rute aktif (`network-ping`, `olt-ztp`).
+
+### Sprint 36.3: Logging Sanitization
+- [x] **Conditional Logging**: Mengubah logging detail payload sensitif pada webhook pembayaran (`/api/payment/webhook`) dan webhook Telegram (`/api/telegram/webhook/[tenantId]`) agar hanya aktif jika `NODE_ENV !== 'production'`, guna mencegah kebocoran PII/kredensial ke server log.
+
+### Sprint 36.4: Open-Source Documentation
+- [x] **MIT License**: Membuat file `LICENSE` MIT di root repository.
+- [x] **Template Environment**: Membuat `lightbill-app/.env.example` sebagai referensi konfigurasi aman untuk kontributor.
+- [x] **Contributing Guide**: Membuat `CONTRIBUTING.md` yang merinci setup lokal (SQLite + seeder + simulasi MikroTik) dan git workflow.
+- [x] **README Overhaul**: Memperbarui `README.md` dengan badge, rincian arsitektur modul (Billing, OLT, RADIUS, dll.), instruksi deployment Vercel/VPS, dan batasan free-tier cron.

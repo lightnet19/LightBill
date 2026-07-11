@@ -67,8 +67,8 @@ async function runE2ETest() {
     // Create base64 client token
     const clientToken = Buffer.from(`client_${customer.id}:${tenant.id}`).toString('base64');
     
-    // Read a dummy file from public/Logo Light.Bill.png
-    const sampleImagePath = path.join(process.cwd(), 'public', 'Logo Light.Bill.png');
+    // Read a dummy file from public/Logo Light.Net.png
+    const sampleImagePath = path.join(process.cwd(), 'public', 'Logo Light.Net.png');
     if (!fs.existsSync(sampleImagePath)) {
       throw new Error(`Sample image not found at ${sampleImagePath}`);
     }

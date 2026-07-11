@@ -3,17 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { getAuthUser, unauthorized } from '@/lib/auth';
 import { hashSync } from 'bcryptjs';
 import { can, Action } from '@/lib/permissions';
-import { verifyStaffLimit, verifySubscriptionActive } from '@/lib/subscription-guard';
 
 export async function GET(request: Request) {
   try {
     const user = await getAuthUser(request as NextRequest);
     if (!user) return unauthorized();
-
-    const subStatus = await verifySubscriptionActive(user.tenantId);
-    if (!subStatus.active) {
-      return NextResponse.json({ success: false, error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
-    }
 
     if (!can(user.role, Action.VIEW_STAFF)) {
       return NextResponse.json({ success: false, error: 'Akses ditolak' }, { status: 403 });
@@ -56,11 +50,6 @@ export async function POST(request: Request) {
     const user = await getAuthUser(request as NextRequest);
     if (!user) return unauthorized();
 
-    const subStatus = await verifySubscriptionActive(user.tenantId);
-    if (!subStatus.active) {
-      return NextResponse.json({ success: false, error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
-    }
-
     if (!can(user.role, Action.MANAGE_STAFF)) {
       return NextResponse.json(
         { success: false, error: 'Hanya Admin/Owner yang berhak mengelola karyawan.' },
@@ -72,15 +61,6 @@ export async function POST(request: Request) {
     const { action = 'create', id, name, username, password, role, isActive } = body;
 
     if (action === 'create') {
-      // Limit check before staff creation
-      const limitCheck = await verifyStaffLimit(user.tenantId);
-      if (!limitCheck.allowed) {
-        return NextResponse.json(
-          { success: false, error: `Limit karyawan terlampaui. Batas maksimal paket Anda adalah ${limitCheck.max} karyawan. Silakan upgrade paket Anda.` },
-          { status: 402 }
-        );
-      }
-
       if (!name || !username || !password || !role) {
         return NextResponse.json(
           { success: false, error: 'Nama, username, password, dan role harus diisi.' },

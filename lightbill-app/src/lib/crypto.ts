@@ -1,5 +1,15 @@
 import crypto from 'crypto';
 
+function assertEncryptionKey() {
+  if (process.env.NODE_ENV === 'production' && !process.env.ENCRYPTION_KEY) {
+    throw new Error(
+      '[Light.Bill FATAL] ENCRYPTION_KEY tidak di-set!\n' +
+      'Set ENCRYPTION_KEY di environment variables hosting Anda.\n' +
+      'Generate dengan run command: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
+    );
+  }
+}
+
 // Use a 32-byte encryption key from environment variables, or derive one from a secure fallback
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY 
   ? crypto.createHash('sha256').update(process.env.ENCRYPTION_KEY).digest()
@@ -9,6 +19,7 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12; // 12 bytes for GCM
 
 export function encrypt(text: string): string {
+  assertEncryptionKey();
   if (!text) return '';
   const iv = crypto.randomBytes(IV_LENGTH);
   const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
@@ -23,6 +34,7 @@ export function encrypt(text: string): string {
 }
 
 export function decrypt(cipherText: string): string {
+  assertEncryptionKey();
   if (!cipherText) return '';
   try {
     const parts = cipherText.split(':');

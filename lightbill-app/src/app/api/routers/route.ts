@@ -3,17 +3,11 @@ import prisma from '@/lib/prisma';
 import { getAuthUser, unauthorized } from '@/lib/auth';
 import { encrypt, decrypt } from '@/lib/crypto';
 import { can, Action } from '@/lib/permissions';
-import { verifyRouterLimit, verifySubscriptionActive } from '@/lib/subscription-guard';
 
 
 export async function GET(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) return unauthorized();
-
-  const subStatus = await verifySubscriptionActive(user.tenantId);
-  if (!subStatus.active) {
-    return Response.json({ error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
-  }
 
   if (!can(user.role, Action.VIEW_NETWORK)) {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
@@ -33,20 +27,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) return unauthorized();
-
-  const subStatus = await verifySubscriptionActive(user.tenantId);
-  if (!subStatus.active) {
-    return Response.json({ error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
-  }
-
   if (!can(user.role, Action.MANAGE_NETWORK)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const body = await req.json();
 
-  // Limit check before router creation
-  const limitCheck = await verifyRouterLimit(user.tenantId);
-  if (!limitCheck.allowed) {
-    return Response.json({ error: `Limit router terlampaui. Batas maksimal paket Anda adalah ${limitCheck.max} router. Silakan upgrade paket Anda.` }, { status: 402 });
-  }
   const encryptedPassword = encrypt(body.password);
   const router = await prisma.router.create({
     data: { 
@@ -82,11 +65,6 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) return unauthorized();
-
-  const subStatus = await verifySubscriptionActive(user.tenantId);
-  if (!subStatus.active) {
-    return Response.json({ error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
-  }
 
   if (!can(user.role, Action.MANAGE_NETWORK)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const body = await req.json();
@@ -124,11 +102,6 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) return unauthorized();
-
-  const subStatus = await verifySubscriptionActive(user.tenantId);
-  if (!subStatus.active) {
-    return Response.json({ error: 'Layanan ISP Anda ditangguhkan (suspended). Silakan hubungi Super Admin untuk mengaktifkan kembali.' }, { status: 402 });
-  }
 
   if (!can(user.role, Action.MANAGE_NETWORK)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const { id } = await req.json();

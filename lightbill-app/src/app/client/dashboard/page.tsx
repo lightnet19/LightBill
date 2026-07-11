@@ -20,7 +20,9 @@ import {
   MapPin, 
   Phone,
   Signal,
-  Activity
+  Activity,
+  Gift,
+  Copy
 } from 'lucide-react';
 
 interface CustomerPackage {
@@ -54,6 +56,8 @@ interface Tenant {
   phone: string;
   address: string;
   paymentGateway: string;
+  referralEnabled?: boolean;
+  slug?: string;
 }
 
 interface Customer {
@@ -144,8 +148,29 @@ export default function ClientDashboardPage() {
 
   // UI States
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'billing' | 'tickets' | 'profile' | 'sessions'>('billing');
+  const [activeTab, setActiveTab] = useState<'billing' | 'tickets' | 'profile' | 'sessions' | 'referral'>('billing');
   const [refreshing, setRefreshing] = useState(false);
+
+  // Referral states
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [tenantSlug, setTenantSlug] = useState<string | null>(null);
+  const [referralStats, setReferralStats] = useState<{
+    pendingAmount: number;
+    activeAmount: number;
+    redeemedAmount: number;
+    totalReferralsCount: number;
+  } | null>(null);
+  const [referralRewards, setReferralRewards] = useState<any[]>([]);
+  const [referralSettings, setReferralSettings] = useState<{
+    referralEnabled: boolean;
+    referralRewardType: string;
+    referralRewardValue: number;
+    referralRefereeRewardEnabled: boolean;
+    referralRefereeRewardType: string;
+    referralRefereeRewardValue: number;
+  } | null>(null);
+  const [copiedReferralCode, setCopiedReferralCode] = useState(false);
+  const [copiedReferralLink, setCopiedReferralLink] = useState(false);
 
   // Payment states
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -339,6 +364,13 @@ export default function ClientDashboardPage() {
         console.error('Failed to fetch monthly usage:', usageErr);
       }
 
+      // Fetch referral data
+      try {
+        await fetchReferralData(authToken);
+      } catch (refErr) {
+        console.error('Failed to fetch referral data:', refErr);
+      }
+
       setLoading(false);
       setRefreshing(false);
     } catch (err) {
@@ -347,6 +379,43 @@ export default function ClientDashboardPage() {
       setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  const fetchReferralData = async (authToken: string) => {
+    try {
+      const res = await fetch('/api/client/referral', {
+        headers: {
+          'Authorization': `Bearer ${authToken}`
+        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setReferralCode(data.referralCode);
+          setTenantSlug(data.tenantSlug);
+          setReferralSettings(data.tenantSettings);
+          setReferralStats(data.stats);
+          setReferralRewards(data.rewards || []);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching referral data:', err);
+    }
+  };
+
+  const handleCopyReferralCode = () => {
+    if (!referralCode) return;
+    navigator.clipboard.writeText(referralCode);
+    setCopiedReferralCode(true);
+    setTimeout(() => setCopiedReferralCode(false), 2000);
+  };
+
+  const handleCopyReferralLink = () => {
+    if (!referralCode || !tenantSlug) return;
+    const refLink = `${window.location.origin}/daftar/${tenantSlug}?ref=${referralCode}`;
+    navigator.clipboard.writeText(refLink);
+    setCopiedReferralLink(true);
+    setTimeout(() => setCopiedReferralLink(false), 2000);
   };
 
   const fetchTelegramPairing = async () => {
@@ -879,6 +948,15 @@ export default function ClientDashboardPage() {
           >
             <Activity size={15} /> Riwayat Koneksi
           </button>
+          {customer?.tenant?.referralEnabled && (
+            <button 
+              className={`tab-btn ${activeTab === 'referral' ? 'active' : ''}`}
+              onClick={() => setActiveTab('referral')}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+            >
+              <Gift size={15} /> Program Referral
+            </button>
+          )}
         </div>
       </section>
 
@@ -1421,6 +1499,225 @@ export default function ClientDashboardPage() {
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* 5. REFERRAL TAB */}
+        {activeTab === 'referral' && (
+          <div className="space-y-24 max-w-4xl mx-auto">
+            {/* Banner Promo */}
+            <div className="card" style={{
+              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.08), rgba(99, 132, 255, 0.08))',
+              border: '1px solid rgba(168, 85, 247, 0.2)',
+              borderRadius: '12px',
+              padding: '24px',
+              position: 'relative',
+              overflow: 'hidden'
+            }}>
+              <div style={{ position: 'relative', zIndex: 1 }}>
+                <h3 className="text-xl font-bold flex items-center gap-8 mb-8" style={{ color: 'var(--primary-clr)', margin: 0 }}>
+                  <Gift style={{ color: '#f59e0b' }} /> Bagikan Internet, Dapatkan Diskon Tagihan!
+                </h3>
+                <p className="text-sm text-muted leading-relaxed" style={{ maxWidth: '600px', margin: '8px 0 0 0' }}>
+                  Undang teman, keluarga, atau tetangga Anda untuk berlangganan internet.
+                  {referralSettings?.referralEnabled && (
+                    <>
+                      {' '}Anda akan mendapatkan potongan tagihan sebesar{' '}
+                      <strong>
+                        {referralSettings.referralRewardType === 'flat'
+                          ? `Rp ${referralSettings.referralRewardValue.toLocaleString('id-ID')}`
+                          : `${referralSettings.referralRewardValue}%`
+                        }
+                      </strong>
+                      {' '}untuk setiap teman yang mendaftar dan melunasi tagihan pertama mereka.
+                      {referralSettings.referralRefereeRewardEnabled && (
+                        <>
+                          {' '}Selain itu, teman yang Anda undang juga akan mendapatkan diskon langsung sebesar{' '}
+                          <strong>
+                            {referralSettings.referralRefereeRewardType === 'flat'
+                              ? `Rp ${referralSettings.referralRefereeRewardValue.toLocaleString('id-ID')}`
+                              : `${referralSettings.referralRefereeRewardValue}%`
+                            }
+                          </strong>
+                          {' '}pada tagihan pertama mereka!
+                        </>
+                      )}
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {/* Sharing Tools */}
+            <div className="grid md:grid-cols-2 gap-16">
+              {/* Code Card */}
+              <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
+                <h4 className="text-sm font-semibold text-secondary mb-12 flex items-center gap-6" style={{ margin: '0 0 12px 0' }}>
+                  <span>Kode Referral Anda</span>
+                </h4>
+                <p className="text-xs text-muted mb-16" style={{ margin: '0 0 16px 0' }}>Teman Anda dapat memasukkan kode ini secara manual saat mendaftar di form pendaftaran.</p>
+                <div className="flex items-center gap-8">
+                  <div className="font-mono text-lg font-bold px-16 py-8 rounded bg-input border flex-1 text-center" style={{ letterSpacing: '2px', background: 'var(--bg-input)', borderColor: 'var(--border-color)', padding: '8px 16px' }}>
+                    {referralCode || 'Membuat kode...'}
+                  </div>
+                  <button 
+                    className="btn btn-secondary flex items-center gap-6"
+                    onClick={handleCopyReferralCode}
+                    disabled={!referralCode}
+                    style={{ height: '42px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    {copiedReferralCode ? (
+                      <>
+                        <CheckCircle size={14} style={{ color: '#10b981' }} />
+                        <span>Disalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Link Card */}
+              <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
+                <h4 className="text-sm font-semibold text-secondary mb-12 flex items-center gap-6" style={{ margin: '0 0 12px 0' }}>
+                  <span>Link Pendaftaran Langsung</span>
+                </h4>
+                <p className="text-xs text-muted mb-16" style={{ margin: '0 0 16px 0' }}>Bagikan link ini. Kode referral akan terisi secara otomatis saat mereka membuka halaman pendaftaran.</p>
+                <div className="flex items-center gap-8">
+                  <input
+                    type="text"
+                    readOnly
+                    value={referralCode && tenantSlug ? `${window.location.origin}/daftar/${tenantSlug}?ref=${referralCode}` : 'Memuat link...'}
+                    className="form-input font-mono text-xs flex-1"
+                    style={{ height: '42px', background: 'var(--bg-input)', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '0 12px' }}
+                  />
+                  <button 
+                    className="btn btn-primary flex items-center gap-6"
+                    onClick={handleCopyReferralLink}
+                    disabled={!referralCode || !tenantSlug}
+                    style={{ height: '42px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    {copiedReferralLink ? (
+                      <>
+                        <CheckCircle size={14} />
+                        <span>Disalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} />
+                        <span>Salin Link</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* KPI Stats */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-16" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Total Teman Diundang</span>
+                <h3 className="text-xl font-bold" style={{ margin: 0, fontSize: '20px' }}>{referralStats?.totalReferralsCount || 0} orang</h3>
+              </div>
+              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Menunggu (Pending)</span>
+                <h3 className="text-xl font-bold text-warning" style={{ margin: 0, fontSize: '20px', color: '#f59e0b' }}>Rp {(referralStats?.pendingAmount || 0).toLocaleString('id-ID')}</h3>
+              </div>
+              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Siap Digunakan (Rewarded)</span>
+                <h3 className="text-xl font-bold text-success" style={{ margin: 0, fontSize: '20px', color: '#10b981' }}>Rp {(referralStats?.activeAmount || 0).toLocaleString('id-ID')}</h3>
+              </div>
+              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Sudah Diklaim (Redeemed)</span>
+                <h3 className="text-xl font-bold text-info" style={{ margin: 0, fontSize: '20px', color: '#3b82f6' }}>Rp {(referralStats?.redeemedAmount || 0).toLocaleString('id-ID')}</h3>
+              </div>
+            </div>
+
+            {/* Referral History */}
+            <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
+              <div className="flex justify-between items-center mb-16 pb-12" style={{ borderBottom: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px' }}>
+                <h3 className="font-semibold text-base" style={{ margin: 0 }}>Riwayat Referral & Reward Anda</h3>
+                <span className="text-xs text-muted">Diskon otomatis terpotong saat tagihan baru terbit</span>
+              </div>
+
+              {referralRewards.length === 0 ? (
+                <div className="text-center py-32 text-muted" style={{ textAlign: 'center', padding: '32px 0' }}>
+                  <p className="mb-0 text-sm" style={{ margin: 0 }}>Belum ada riwayat referral.</p>
+                </div>
+              ) : (
+                <div className="table-container">
+                  <table className="data-table" style={{ fontSize: '13px', width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Tanggal</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Tipe / Deskripsi</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Hubungan</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Nilai Diskon</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Status Reward</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {referralRewards.map((reward) => {
+                        const isUserBeneficiary = reward.beneficiaryId === customer?.id;
+                        let desc = '';
+                        let relationText = '';
+
+                        if (isUserBeneficiary) {
+                          if (reward.referrerId === customer?.id) {
+                            desc = `Bonus mengajak: ${reward.referee?.name || 'Pelanggan Baru'}`;
+                            relationText = 'Pengundang (Anda)';
+                          } else {
+                            desc = 'Bonus pendaftaran baru';
+                            relationText = 'Diundang (Teman)';
+                          }
+                        } else {
+                          desc = `Bonus untuk teman: ${reward.referee?.name || 'Pelanggan Baru'}`;
+                          relationText = 'Pengundang (Anda)';
+                        }
+
+                        return (
+                          <tr key={reward.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                            <td style={{ padding: '8px 12px' }}>
+                              <div className="font-semibold">{new Date(reward.createdAt).toLocaleDateString('id-ID')}</div>
+                            </td>
+                            <td style={{ padding: '8px 12px' }}>
+                              <div className="font-semibold">{desc}</div>
+                            </td>
+                            <td style={{ padding: '8px 12px' }}>
+                              <span className="text-xs text-muted">{relationText}</span>
+                            </td>
+                            <td style={{ padding: '8px 12px' }}>
+                              <span className="font-mono font-bold text-primary-clr" style={{ color: 'var(--primary-clr)' }}>Rp {reward.amount.toLocaleString('id-ID')}</span>
+                            </td>
+                            <td style={{ padding: '8px 12px' }}>
+                              {reward.status === 'PENDING' && (
+                                <span className="badge badge-isolir" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
+                                  ⌛ MENUNGGU BAYAR
+                                </span>
+                              )}
+                              {reward.status === 'REWARDED' && (
+                                <span className="badge badge-lunas" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
+                                  ✨ SIAP DIGUNAKAN
+                                </span>
+                              )}
+                              {reward.status === 'REDEEMED' && (
+                                <span className="badge badge-draft" style={{ background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
+                                  ✅ SUDAH TERPOTONG
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

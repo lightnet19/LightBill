@@ -121,15 +121,7 @@ model Tenant {
   referralRefereeRewardValue   Float            @default(0)
   referralRewards              ReferralReward[]
 
-  // SaaS metadata & Branding
-  isActive       Boolean       @default(true)
-  domain         String?       @unique
-  trialStartedAt DateTime      @default(now())
-  onboardedBy    String?
-  brandColor     String?       @default("#3b82f6")
-  faviconUrl     String?
-  loginBannerUrl String?
-  subscription   Subscription?
+
 }
 
 model Staff {
@@ -1063,71 +1055,4 @@ model ReferralReward {
   invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 }
 
-model PlatformAdmin {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  username     String   @unique
-  passwordHash String
-  role         String   @default("super_admin") // super_admin, support
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
 
-  logs PlatformLog[]
-}
-
-model PlatformLog {
-  id         String   @id @default(cuid())
-  adminId    String?
-  action     String // "impersonate", "suspend", "delete", "create", etc.
-  targetId   String? // ID of the affected tenant or entity
-  targetType String? // "tenant", "user", etc.
-  details    String? // JSON string of details
-  ipAddress  String?
-  createdAt  DateTime @default(now())
-
-  admin PlatformAdmin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
-}
-
-model Subscription {
-  id                 String    @id @default(cuid())
-  tenantId           String    @unique
-  plan               String    @default("trial") // trial, starter, pro, enterprise
-  maxCustomers       Int       @default(50) // Batas pelanggan
-  maxStaff           Int       @default(3)
-  maxRouters         Int       @default(2)
-  monthlyPrice       Int       @default(0) // IDR
-  status             String    @default("active") // active, suspended, cancelled, trial
-  trialEndsAt        DateTime?
-  currentPeriodStart DateTime  @default(now())
-  currentPeriodEnd   DateTime?
-  lastPaymentAt      DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  payments SubscriptionPayment[]
-}
-
-model SubscriptionPayment {
-  id             String    @id @default(cuid())
-  subscriptionId String
-  amount         Int
-  method         String? // transfer, qris, va
-  status         String    @default("pending") // pending, paid, failed
-  period         String // "2026-07"
-  paidAt         DateTime?
-  createdAt      DateTime  @default(now())
-
-  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
-}
-
-model PlatformAnnouncement {
-  id        String   @id @default(cuid())
-  title     String
-  content   String
-  type      String   @default("info") // info, warning, maintenance
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-}
