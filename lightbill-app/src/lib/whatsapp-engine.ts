@@ -1,6 +1,7 @@
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
+  fetchLatestBaileysVersion,
   WASocket,
   delay,
   downloadContentFromMessage,
@@ -181,10 +182,23 @@ export async function startWhatsAppEngine() {
     const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
     addEngineLog('[ENGINE] Credentials storage dimuat.');
 
+    // Fetch latest WA Web version — Baileys' bundled default goes stale and
+    // WhatsApp rejects it with CB:failure 405 (see GitHub issue #1).
+    let waVersion: [number, number, number];
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      waVersion = latest.version;
+      addEngineLog(`[ENGINE] Menggunakan versi WA Web ${waVersion.join('.')} (terbaru).`);
+    } catch {
+      waVersion = [2, 3000, 1043857760];
+      addEngineLog('[ENGINE] Gagal fetch versi terbaru, pakai fallback [2,3000,1043857760].');
+    }
+
     const sock = makeWASocket({
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: false,
+      version: waVersion,
     });
 
     waEngine.sock = sock;
