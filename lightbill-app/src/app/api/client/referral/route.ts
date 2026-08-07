@@ -89,18 +89,18 @@ export async function GET(req: NextRequest) {
     });
 
     // 4. Calculate stats (only rewards where user is the beneficiary)
-    const beneficiaryRewards = rewards.filter(r => r.beneficiaryId === customer!.id);
+    const beneficiaryRewards = rewards.filter((r: { beneficiaryId: string }) => r.beneficiaryId === customer!.id);
     const pendingAmount = beneficiaryRewards
-      .filter(r => r.status === 'PENDING')
-      .reduce((sum, r) => sum + r.amount, 0);
+      .filter((r: { status: string }) => r.status === 'PENDING')
+      .reduce((sum: number, r: { amount: number }) => sum + r.amount, 0);
     const activeAmount = beneficiaryRewards
-      .filter(r => r.status === 'REWARDED')
-      .reduce((sum, r) => sum + r.amount, 0);
+      .filter((r: { status: string }) => r.status === 'REWARDED')
+      .reduce((sum: number, r: { amount: number }) => sum + r.amount, 0);
     const redeemedAmount = beneficiaryRewards
-      .filter(r => r.status === 'REDEEMED')
-      .reduce((sum, r) => sum + r.amount, 0);
+      .filter((r: { status: string }) => r.status === 'REDEEMED')
+      .reduce((sum: number, r: { amount: number }) => sum + r.amount, 0);
 
-    const totalReferralsCount = rewards.filter(r => r.referrerId === customer!.id).length;
+    const totalReferralsCount = rewards.filter((r: { referrerId: string }) => r.referrerId === customer!.id).length;
 
     return NextResponse.json({
       success: true,

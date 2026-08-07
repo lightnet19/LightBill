@@ -154,7 +154,7 @@ export async function POST(request: Request) {
     const isMacLocked = pkg.macLock ?? false;
 
     // 1. Transaction to write records and deduct balance
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: any) => {
       // A. Create batch
       const batch = await tx.voucherBatch.create({
         data: {
