@@ -730,7 +730,7 @@ export default function RoutersPage() {
 
                 <div className="form-group">
                   <label className="form-label">URL Cloudflare Tunnel</label>
-                  <input className="form-input" value={form.tunnelUrl} onChange={e => setForm({ ...form, tunnelUrl: e.target.value })} placeholder="https://router-tunnel.lightbill.my.id" />
+                  <input className="form-input" value={form.tunnelUrl} onChange={e => setForm({ ...form, tunnelUrl: e.target.value })} placeholder="https://router-tunnel.your-lightbill-domain.com" />
                 </div>
               </div>
 

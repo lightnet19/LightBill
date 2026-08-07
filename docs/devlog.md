@@ -369,7 +369,7 @@ Log pengembangan ini melacak semua perubahan, perbaikan bug, integrasi arsitektu
 
 2. **Analisis Firewall (`backup-firewall.rsc`)**:
    * Ditemukan bahwa **tidak ada rule `accept` yang mengizinkan koneksi ke port 8728** dari interface WAN maupun VPN.
-   * Rule-rule yang aktif hanya mengizinkan: ZeroTier UDP 9993, Winbox 8291 (dari IP `10.10.3.2`), dan traffic PPPoE lokal.
+   * Rule-rule yang aktif hanya mengizinkan: ZeroTier UDP 9993, Winbox 8291 (dari IP `10.10.3.X`), dan traffic PPPoE lokal.
    * Rule `defconf` bawaan untuk accept & drop WAN semuanya di-`disabled=yes`.
 
 3. **Root Cause Sesungguhnya — Ditemukan via `console-dump.txt`**:

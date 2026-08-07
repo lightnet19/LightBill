@@ -7,8 +7,8 @@
 | Aspek | Keputusan |
 |-------|-----------|
 | **Database** | PostgreSQL via **Supabase** (free tier) |
-| **Domain** | `lightbill.my.id` — routing berbasis **path** (`/t/{slug}/`) |
-| **Tenant URL** | `lightbill.my.id/t/namaISP/dashboard` |
+| **Domain** | `your-lightbill-domain.com` — routing berbasis **path** (`/t/{slug}/`) |
+| **Tenant URL** | `your-lightbill-domain.com/t/namaISP/dashboard` |
 | **Migrasi Data** | **Fresh start** — tidak ada data lama yang perlu dimigrasikan |
 | **Pricing** | Dummy CRUD dulu — 3 paket hardcoded, nanti bisa diubah |
 | **Prioritas** | Sprint 1 → 6 sesuai urutan rekomendasi |
@@ -123,7 +123,7 @@
 DATABASE_URL="postgresql://postgres.[ref]:[password]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
 DIRECT_URL="postgresql://postgres.[ref]:[password]@aws-0-ap-southeast-1.supabase.com:5432/postgres"
 JWT_SECRET="your-super-secret-jwt-key-min-32-chars"
-NEXT_PUBLIC_APP_URL="https://lightbill.my.id"
+NEXT_PUBLIC_APP_URL="https://your-lightbill-domain.com"
 ```
 
 **Prisma datasource update:**
@@ -430,14 +430,14 @@ sequenceDiagram
 
 **URL Structure:**
 ```
-lightbill.my.id/                    → Landing page publik
-lightbill.my.id/register            → Self-registration ISP baru
-lightbill.my.id/login               → Login Super Admin
-lightbill.my.id/superadmin/         → Super Admin dashboard
-lightbill.my.id/t/{slug}/login      → Login ISP tenant
-lightbill.my.id/t/{slug}/dashboard  → Dashboard ISP
-lightbill.my.id/t/{slug}/billing    → Billing ISP
-lightbill.my.id/ref/{slug}          → Referral reseller publik
+your-lightbill-domain.com/                    → Landing page publik
+your-lightbill-domain.com/register            → Self-registration ISP baru
+your-lightbill-domain.com/login               → Login Super Admin
+your-lightbill-domain.com/superadmin/         → Super Admin dashboard
+your-lightbill-domain.com/t/{slug}/login      → Login ISP tenant
+your-lightbill-domain.com/t/{slug}/dashboard  → Dashboard ISP
+your-lightbill-domain.com/t/{slug}/billing    → Billing ISP
+your-lightbill-domain.com/ref/{slug}          → Referral reseller publik
 ```
 
 #### [MODIFY] Login page & dashboard layout
@@ -592,7 +592,7 @@ const customers = await prisma.customer.findMany({
 | Pertanyaan | Jawaban |
 |------------|---------|
 | Database hosting | ✅ **Supabase** (free tier) |
-| Domain strategy | ✅ **Path-based**: `lightbill.my.id/t/{slug}/` |
+| Domain strategy | ✅ **Path-based**: `your-lightbill-domain.com/t/{slug}/` |
 | Migrasi data | ✅ **Fresh start** |
 | Pricing model | ✅ **Dummy CRUD** — 3 paket hardcoded, bisa di-edit Super Admin |
 | Prioritas | ✅ **Sprint 1→6** sesuai rekomendasi |

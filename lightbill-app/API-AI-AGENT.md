@@ -13,7 +13,7 @@ AI_API_KEY="your-random-secret-key"
 Then send the key in the `X-AI-Key` header on every request:
 
 ```bash
-curl https://lightbill.my.id/api/customers \
+curl https://your-lightbill-domain.com/api/customers \
   -H "X-AI-Key: your-random-secret-key"
 ```
 
@@ -31,14 +31,14 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 
 | Purpose | Command |
 |---|---|
-| List customers | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/customers` |
-| Dashboard stats | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/dashboard` |
-| List invoices | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/invoices` |
-| List routers | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/routers` |
-| WhatsApp status | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/whatsapp` |
-| Packages | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/packages` |
-| Finance report | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/finance/report/monthly` |
-| OLT health | `curl -H "X-AI-Key: KEY" https://lightbill.my.id/api/olt/health` |
+| List customers | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/customers` |
+| Dashboard stats | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/dashboard` |
+| List invoices | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/invoices` |
+| List routers | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/routers` |
+| WhatsApp status | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/whatsapp` |
+| Packages | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/packages` |
+| Finance report | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/finance/report/monthly` |
+| OLT health | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/olt/health` |
 
 ## API Routes Overview (124 routes)
 
@@ -104,7 +104,7 @@ pip install lightbill-mcp-server
 ### Configure (run.sh)
 
 ```bash
-export LIGHTBILL_BASE_URL="https://lightbill.my.id"
+export LIGHTBILL_BASE_URL="https://your-lightbill-domain.com"
 export LIGHTBILL_API_KEY="your-ai-api-key"   # same key as AI_API_KEY
 ```
 

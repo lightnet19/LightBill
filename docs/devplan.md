@@ -478,7 +478,7 @@ LNB Server ── VPN Tunnel (WireGuard/OpenVPN/Tailscale) ── Router Cabang 
 ```
 - OLT di lokasi berbeda (gedung/kota lain) terhubung via VPN ke jaringan LNB
 - Dari perspektif kode **identik dengan Mode 1** — hanya beda `host` IP (VPN IP OLT)
-- Admin isi `host: "10.8.0.5"` (VPN IP) dan `notes: "OLT Cabang via WireGuard"`
+- Admin isi `host: "10.8.0.X"` (VPN IP) dan `notes: "OLT Cabang via WireGuard"`
 - VPN harus sudah dikonfigurasi secara terpisah di infrastruktur ISP
 
 #### MODE 3: OLT Bridge Agent ⭐ (Untuk Vercel Cloud Deployment — Opsional)
