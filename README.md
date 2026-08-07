@@ -250,6 +250,52 @@ Tambahkan baris berikut ke crontab:
 
 ---
 
+## 🤖 AI Agent API & MCP Integration
+
+Light.Bill punya API lengkap (124+ routes) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
+
+### AI Agent API Key (`X-AI-Key`)
+
+Set `AI_API_KEY` di `.env`, lalu panggil endpoint mana pun dengan header `X-AI-Key` — tanpa flow login JWT:
+
+```bash
+curl -H "X-AI-Key: your-ai-api-key" https://your-lightbill-domain.com/api/customers
+curl -H "X-AI-Key: your-ai-api-key" https://your-lightbill-domain.com/api/dashboard
+curl -H "X-AI-Key: your-ai-api-key" https://your-lightbill-domain.com/api/whatsapp
+```
+
+📄 Dokumentasi lengkap: **[API-AI-AGENT.md](lightbill-app/API-AI-AGENT.md)**
+
+### MCP Server (134 tools)
+
+| Sumber | Link |
+|---|---|
+| **PyPI** | [lightbill-mcp-server](https://pypi.org/project/lightbill-mcp-server/) |
+| **GitHub** | [lightnet19/lightbill-mcp-server](https://github.com/lightnet19/lightbill-mcp-server) |
+| **MCP Registry** | `io.github.lightnet19/lightbill-mcp-server` |
+
+```bash
+pip install lightbill-mcp-server
+```
+
+Contoh kemampuan via MCP:
+
+| Task | Tool |
+|---|---|
+| List / add / edit / delete customers | `lb_list_customers`, `lb_customer_create`, `lb_customer_update`, `lb_customer_delete` |
+| Manage staff | `lb_staff_create`, `lb_staff_update`, `lb_staff_delete` |
+| MikroTik router CRUD + monitor | `lb_router_create`, `lb_router_traffic`, `lb_router_resource` |
+| OLT / ONT management | `lb_olt_create`, `lb_olt_ont_reboot`, `lb_olt_ztp_create` |
+| Confirm cash payment (auto-reactivate) | `lb_invoice_mark_paid` |
+| Approve / reject transfer proof | `lb_payment_verification_approve`, `lb_payment_verification_reject` |
+| Set payment gateway (Tripay/Duitku/Midtrans) | `lb_payment_gateway_set` |
+| WhatsApp status / send | `lb_whatsapp_status`, `lb_whatsapp_send` |
+| Inventory borrow / install | `lb_inventory_borrow`, `lb_inventory_install` |
+
+> ⚠️ Aksi destruktif (delete) & berdampak layanan (reboot ONT, kick radius) sebaiknya dikonfirmasi manusia.
+
+---
+
 ## 🔒 Keamanan
 
 Light.Bill dirancang dengan prinsip **Security by Default**:
