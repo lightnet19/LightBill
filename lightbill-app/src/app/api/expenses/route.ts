@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_FINANCIALS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category') || undefined;
@@ -33,8 +35,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.MANAGE_EXPENSES);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { action = 'create', id, category, amount, description, date } = body;

@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireRole } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ batchId: string }> }
 ) {
-  const guard = await requireRole(request, ['admin', 'kasir']);
+  const guard = await requireStaff(request, Action.MANAGE_HOTSPOT);
   if (!guard.ok) return guard.response;
 
   try {

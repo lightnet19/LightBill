@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff, requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
   const packages = await prisma.package.findMany({
     where: { tenantId: user.tenantId },
     include: { _count: { select: { customers: true } } },
@@ -14,9 +16,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
   const body = await req.json();
   const pkg = await prisma.package.create({
     data: { 
@@ -37,9 +39,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
   const body = await req.json();
   const pkg = await prisma.package.update({
     where: { id: body.id, tenantId: user.tenantId },
@@ -61,9 +63,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
   const { id } = await req.json();
   await prisma.package.delete({ where: { id, tenantId: user.tenantId } });
   return Response.json({ success: true });

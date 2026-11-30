@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_PAYROLL);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
 
   const tenant = await prisma.tenant.findUnique({
     where: { id: user.tenantId },
@@ -27,12 +26,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_PAYROLL);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
 
   try {
     const body = await req.json();

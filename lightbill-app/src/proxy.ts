@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyToken } from '@/lib/jwt';
 
-export async function middleware(request: NextRequest) {
+/**
+ * Page access guard for the staff dashboard and reseller portal.
+ * API routes enforce their own authorization (src/lib/route-policy.ts).
+ */
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isDashboard = pathname.startsWith('/dashboard');
@@ -29,20 +33,6 @@ export async function middleware(request: NextRequest) {
     if (isDashboard && decoded.role === 'reseller') {
       return NextResponse.redirect(new URL('/reseller', request.url));
     }
-
-    const requestHeaders = new Headers(request.headers);
-    if (decoded.tenantId) {
-      requestHeaders.set('x-tenant-id', decoded.tenantId);
-    }
-    if (decoded.id) {
-      requestHeaders.set('x-user-id', decoded.id);
-    }
-
-    return NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      },
-    });
   }
 
   return NextResponse.next();

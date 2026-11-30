@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const [
     totalCustomers,

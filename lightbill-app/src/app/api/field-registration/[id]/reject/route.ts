@@ -1,21 +1,17 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.APPROVE_REGISTRATION);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   // Only Admin can reject registrations manually
-  if (user.role !== 'admin') {
-    return Response.json(
-      { error: 'Hanya Admin yang dapat menolak pendaftaran pelanggan baru.' },
-      { status: 403 }
-    );
-  }
 
   const { id } = await params;
 

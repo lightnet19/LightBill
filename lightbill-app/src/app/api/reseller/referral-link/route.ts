@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireReseller } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user || user.role !== 'reseller') {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireReseller(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const mitra = await prisma.mitra.findUnique({
       where: { staffId: user.id }
@@ -29,10 +28,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user || user.role !== 'reseller') {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireReseller(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const mitra = await prisma.mitra.findUnique({
       where: { staffId: user.id }

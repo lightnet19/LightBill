@@ -1,22 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized, forbidden } from '@/lib/auth';
+import { forbidden, requireAnyStaff } from '@/lib/auth';
+import { Action, can, ROLE_RANK, type Role } from '@/lib/permissions';
 import { parse } from 'csv-parse/sync';
 import AdmZip from 'adm-zip';
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireAnyStaff(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
-    // Restore can overwrite or wipe business data: owner only. Installations
-    // without an active owner account fall back to admin (seed data has none).
-    const role = (user.role || '').toLowerCase();
-    if (role !== 'owner') {
+    // Restore can overwrite or wipe business data: RESTORE_BACKUP (owner only).
+    // Installations without an active owner account fall back to admin, since
+    // the default seed data has no owner.
+    if (!can(user, Action.RESTORE_BACKUP)) {
       const ownerExists = await prisma.staff.count({
         where: { tenantId: user.tenantId, role: 'owner', isActive: true },
       });
-      if (role !== 'admin' || ownerExists > 0) return forbidden();
+      const isAdminLevel = (ROLE_RANK[user.role as Role] ?? 0) >= ROLE_RANK.admin;
+      if (!isAdminLevel || ownerExists > 0 || user.actorType === 'ai-agent') return forbidden();
     }
 
     const formData = await request.formData();

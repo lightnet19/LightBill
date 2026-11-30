@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.RECORD_ATTENDANCE);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { searchParams } = new URL(request.url);
-    const staffId = searchParams.get('staffId') || undefined;
+    // Staff without VIEW_ALL_ATTENDANCE only see their own attendance.
+    const staffId = can(user, Action.VIEW_ALL_ATTENDANCE)
+      ? searchParams.get('staffId') || undefined
+      : user.id;
 
     const attendances = await prisma.attendance.findMany({
       where: {
@@ -38,8 +43,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.RECORD_ATTENDANCE);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { type, lat, lng, address } = body;

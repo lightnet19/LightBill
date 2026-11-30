@@ -1,13 +1,15 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const status = req.nextUrl.searchParams.get('status') || '';
   const period = req.nextUrl.searchParams.get('period') || '';
@@ -60,8 +62,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -357,8 +360,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -453,9 +457,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role === 'teknisi') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const { id } = await req.json();

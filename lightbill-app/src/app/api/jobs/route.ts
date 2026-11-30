@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_JOBS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { searchParams } = new URL(request.url);
-    const staffId = searchParams.get('staffId') || undefined;
+    // Staff without MANAGE_JOBS only see jobs assigned to them.
+    const staffId = can(user, Action.MANAGE_JOBS)
+      ? searchParams.get('staffId') || undefined
+      : user.id;
     const status = searchParams.get('status') || undefined;
 
     const jobs = await prisma.technicianJob.findMany({
@@ -40,11 +45,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_JOBS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { action = 'create', id, staffId, title, description, type, lat, lng, address, notes, photoUrl, status } = body;
+
+    if ((action === 'create' || action === 'delete') && !can(user, Action.MANAGE_JOBS)) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
 
     if (action === 'create') {
       if (!staffId || !title || !type) {
@@ -100,8 +110,16 @@ export async function POST(request: Request) {
         if (photoUrl) updateData.photoUrl = photoUrl;
       }
 
+      const existingJob = await prisma.technicianJob.findFirst({ where: { id, tenantId: user.tenantId } });
+      if (!existingJob) {
+        return NextResponse.json({ success: false, error: 'Tugas tidak ditemukan.' }, { status: 404 });
+      }
+      if (existingJob.staffId !== user.id && !can(user, Action.MANAGE_JOBS)) {
+        return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+      }
+
       const job = await prisma.technicianJob.update({
-        where: { id },
+        where: { id: existingJob.id },
         data: updateData,
         include: { staff: true },
       });
@@ -130,8 +148,12 @@ export async function POST(request: Request) {
         );
       }
 
+      const existing = await prisma.technicianJob.findFirst({ where: { id, tenantId: user.tenantId } });
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Tugas tidak ditemukan.' }, { status: 404 });
+      }
       const deleted = await prisma.technicianJob.delete({
-        where: { id },
+        where: { id: existing.id },
       });
 
       await prisma.activityLog.create({

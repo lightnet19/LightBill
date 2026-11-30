@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
 
 export async function GET(
   req: NextRequest,
@@ -9,19 +9,8 @@ export async function GET(
 ) {
   const { tenantSlug } = await params;
   
-  const rateLimitKey = getRateLimitKey(req, 'public_invoices');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 30, 60000); // 30 requests per minute
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'public_invoices', 30, 60000);
+  if (limited) return limited;
 
   try {
     const tenant = await prisma.tenant.findUnique({

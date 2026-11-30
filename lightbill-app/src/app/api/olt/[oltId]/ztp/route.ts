@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   
@@ -49,11 +51,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   
@@ -162,11 +162,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const { searchParams } = new URL(req.url);

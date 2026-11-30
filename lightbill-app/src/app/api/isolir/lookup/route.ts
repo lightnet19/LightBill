@@ -1,29 +1,24 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/client-ip';
 
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     
-    // Parameter ?ip= hanya untuk debug di luar produksi; di produksi IP selalu
-    // diambil dari header request agar orang lain tidak bisa mencari IP pelanggan.
-    let clientIp = process.env.NODE_ENV !== 'production' ? searchParams.get('ip') : null;
+    const limited = await limitByIp(req, 'isolir-lookup', 30, 60_000);
+    if (limited) return limited;
+
+    // Parameter ?ip= hanya untuk debug di luar produksi. Di produksi IP diambil
+    // dari header proxy tepercaya (lib/client-ip.ts) agar tidak bisa dipalsukan.
+    let clientIp: string | null = process.env.NODE_ENV !== 'production' ? searchParams.get('ip') : null;
     if (!clientIp) {
-      const forwardedFor = req.headers.get('x-forwarded-for');
-      if (forwardedFor) {
-        clientIp = forwardedFor.split(',')[0].trim();
-      } else {
-        clientIp = req.headers.get('x-real-ip');
-      }
+      const trusted = getClientIp(req);
+      clientIp = trusted === 'unknown' ? null : trusted;
     }
 
     const searchQuery = searchParams.get('query')?.trim();
-
-    const limit = checkRateLimit(`isolir-lookup:${clientIp || 'unknown'}`, 30, 60_000);
-    if (!limit.success) {
-      return Response.json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' }, { status: 429 });
-    }
 
     // 1. Cari berdasarkan IP terlebih dahulu
     let customer = null;

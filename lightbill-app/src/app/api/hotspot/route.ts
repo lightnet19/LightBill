@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireRole } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
-const HOTSPOT_ROLES = ['admin', 'kasir'];
 const MAX_VOUCHER_QTY = 1000;
 import { getRouterClient } from '@/lib/mikrotik';
 
@@ -28,7 +28,7 @@ function generateRandomString(length: number, type: string): string {
 
 export async function GET(request: Request) {
   try {
-    const guard = await requireRole(request, HOTSPOT_ROLES);
+    const guard = await requireStaff(request, Action.MANAGE_HOTSPOT);
     if (!guard.ok) return guard.response;
     const tenantId = guard.user.tenantId;
 
@@ -75,7 +75,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const guard = await requireRole(request, HOTSPOT_ROLES);
+    const guard = await requireStaff(request, Action.MANAGE_HOTSPOT);
     if (!guard.ok) return guard.response;
     const tenantId = guard.user.tenantId;
 

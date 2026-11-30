@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { limitByIp, isRateLimited, recordFailure, resetRateLimit } from '@/lib/rate-limit';
 import { phonesMatch } from '@/lib/phone';
 import { signClientToken } from '@/lib/auth-client';
 
@@ -24,12 +24,12 @@ export async function POST(req: NextRequest) {
     // Clean inputs
     const cleanIdentifier = identifier.trim();
 
-    // Brute-force protection: per account identifier (cannot be spoofed by the
-    // client) and per source address.
-    const ip = (req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown').trim();
-    const idLimit = checkRateLimit(`client-login:id:${cleanIdentifier.toLowerCase()}`, 5, WINDOW_MS);
-    const ipLimit = checkRateLimit(`client-login:ip:${ip}`, 20, WINDOW_MS);
-    if (!idLimit.success || !ipLimit.success) {
+    // Brute-force protection: all attempts per trusted client IP, and failed
+    // attempts per account identifier (cannot be spoofed by the client).
+    const limited = await limitByIp(req, 'client-login', 20, WINDOW_MS);
+    if (limited) return limited;
+    const accountKey = `client-login:id:${cleanIdentifier.toLowerCase()}`;
+    if (await isRateLimited(accountKey, 5)) {
       return NextResponse.json(
         { error: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' },
         { status: 429 }
@@ -52,8 +52,10 @@ export async function POST(req: NextRequest) {
     // Verify the full phone number after normalization (0812..., +62812..., 62812...).
     // Same response for unknown customer and wrong phone to prevent enumeration.
     if (!customer || !phonesMatch(phone, customer.phone)) {
+      await recordFailure(accountKey, WINDOW_MS);
       return NextResponse.json({ error: INVALID_CREDENTIALS }, { status: 401 });
     }
+    await resetRateLimit(accountKey);
 
     // Signed, expiring client session token (see lib/auth-client.ts)
     const token = await signClientToken(customer.id, customer.tenantId);

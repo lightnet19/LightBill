@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff, requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { searchParams } = new URL(req.url);
   const period = searchParams.get('period'); // YYYY-MM
@@ -28,7 +30,7 @@ export async function GET(req: NextRequest) {
     },
   };
 
-  if (user.role !== 'admin') {
+  if (!can(user, Action.MANAGE_PAYROLL)) {
     whereClause.staffId = user.id;
   } else {
     // If admin is viewing, they can optionally filter by staffId

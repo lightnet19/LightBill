@@ -5,38 +5,41 @@ import { getUser } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { Action, can } from '@/lib/permissions';
 
+// Menu visibility mirrors API permissions (src/lib/permissions.ts). Items
+// with `actions` are shown when the user holds any of them; items without
+// `actions` are visible to every staff member.
 const NAV_ITEMS = [
   { section: 'Menu Utama', items: [
-    { href: '/dashboard', label: 'Dashboard', icon: '📊', allowedRoles: ['owner', 'admin', 'noc', 'kasir', 'teknisi'] },
-    { href: '/dashboard/pelanggan', label: 'Pelanggan', icon: '👥', action: Action.VIEW_CUSTOMERS, allowedRoles: ['owner', 'admin', 'kasir', 'teknisi'] },
-    { href: '/dashboard/billing', label: 'Billing & Tagihan', icon: '💳', action: Action.VIEW_BILLING, allowedRoles: ['owner', 'admin', 'kasir'] },
-    { href: '/dashboard/registrasi', label: 'Registrasi Lapangan', icon: '📝', allowedRoles: ['owner', 'admin', 'kasir', 'teknisi'] },
-    { href: '/dashboard/monitor', label: 'Monitor Koneksi', icon: '📡', action: Action.MONITOR_NETWORK, allowedRoles: ['owner', 'admin', 'noc'] },
+    { href: '/dashboard', label: 'Dashboard', icon: '📊' },
+    { href: '/dashboard/pelanggan', label: 'Pelanggan', icon: '👥', actions: [Action.VIEW_CUSTOMERS] },
+    { href: '/dashboard/billing', label: 'Billing & Tagihan', icon: '💳', actions: [Action.VIEW_BILLING] },
+    { href: '/dashboard/registrasi', label: 'Registrasi Lapangan', icon: '📝', actions: [Action.SUBMIT_REGISTRATION, Action.APPROVE_REGISTRATION] },
+    { href: '/dashboard/monitor', label: 'Monitor Koneksi', icon: '📡', actions: [Action.MONITOR_NETWORK] },
   ]},
   { section: 'Jaringan', items: [
-    { href: '/dashboard/routers', label: 'Router Manager', icon: '🔧', action: Action.VIEW_NETWORK, allowedRoles: ['owner', 'admin', 'noc'] },
-    { href: '/dashboard/olt', label: 'OLT Manager', icon: '⚡', action: Action.MANAGE_NETWORK, allowedRoles: ['owner', 'admin', 'noc'] },
-    { href: '/dashboard/paket', label: 'Paket Layanan', icon: '📦', action: Action.VIEW_NETWORK, allowedRoles: ['owner', 'admin'] },
-    { href: '/dashboard/hotspot', label: 'Hotspot & Voucher', icon: '📶', allowedRoles: ['owner', 'admin', 'kasir'] },
-    { href: '/dashboard/network', label: 'Network & ODP', icon: '🕸️', action: Action.VIEW_NETWORK, allowedRoles: ['owner', 'admin', 'noc'] },
+    { href: '/dashboard/routers', label: 'Router Manager', icon: '🔧', actions: [Action.VIEW_NETWORK] },
+    { href: '/dashboard/olt', label: 'OLT Manager', icon: '⚡', actions: [Action.MANAGE_NETWORK] },
+    { href: '/dashboard/paket', label: 'Paket Layanan', icon: '📦', actions: [Action.MANAGE_BILLING] },
+    { href: '/dashboard/hotspot', label: 'Hotspot & Voucher', icon: '📶', actions: [Action.MANAGE_HOTSPOT] },
+    { href: '/dashboard/network', label: 'Network & ODP', icon: '🕸️', actions: [Action.VIEW_NETWORK] },
   ]},
   { section: 'Komunikasi', items: [
-    { href: '/dashboard/livechat', label: 'Live Chat', icon: '💬', allowedRoles: ['owner', 'admin', 'kasir'] },
-    { href: '/dashboard/tickets', label: 'Helpdesk Tickets', icon: '🎫', action: Action.VIEW_TICKETS, allowedRoles: ['owner', 'admin', 'noc', 'kasir', 'teknisi'] },
-    { href: '/dashboard/whatsapp', label: 'WhatsApp Blast', icon: '🚀', allowedRoles: ['owner', 'admin'] },
-    { href: '/dashboard/templates', label: 'Template Pesan', icon: '📝', allowedRoles: ['owner', 'admin'] },
+    { href: '/dashboard/livechat', label: 'Live Chat', icon: '💬', actions: [Action.USE_LIVECHAT] },
+    { href: '/dashboard/tickets', label: 'Helpdesk Tickets', icon: '🎫', actions: [Action.VIEW_TICKETS] },
+    { href: '/dashboard/whatsapp', label: 'WhatsApp Blast', icon: '🚀', actions: [Action.MANAGE_MESSAGING] },
+    { href: '/dashboard/templates', label: 'Template Pesan', icon: '📝', actions: [Action.MANAGE_MESSAGING] },
   ]},
   { section: 'Laporan & Staf', items: [
-    { href: '/dashboard/finance', label: 'Pembukuan Kas', icon: '💵', action: Action.VIEW_FINANCIALS, allowedRoles: ['owner', 'admin', 'kasir'] },
-    { href: '/dashboard/finance/verifikasi', label: 'Verifikasi Bukti Bayar', icon: '📑', action: Action.VERIFY_PAYMENTS, allowedRoles: ['owner', 'admin', 'kasir'] },
-    { href: '/dashboard/analytics', label: 'Analitik & Prediksi Churn', icon: '📈', allowedRoles: ['owner', 'admin'] },
-    { href: '/dashboard/inventory', label: 'Stok & Inventaris', icon: '🗃️', action: Action.VIEW_INVENTORY, allowedRoles: ['owner', 'admin', 'noc'] },
-    { href: '/dashboard/staff', label: 'Karyawan & Absensi', icon: '👷', action: Action.VIEW_STAFF, allowedRoles: ['owner', 'admin', 'teknisi'] },
-    { href: '/dashboard/payroll', label: 'Penggajian & Insentif', icon: '💸', action: Action.MANAGE_PAYROLL, allowedRoles: ['owner', 'admin'] },
-    { href: '/dashboard/logs', label: 'Log Aktivitas', icon: '📜', allowedRoles: ['owner', 'admin', 'noc'] },
-    { href: '/dashboard/settings/setup-guide', label: 'Setup Guide & Isolir', icon: '🛠️', action: Action.MANAGE_SETTINGS, allowedRoles: ['owner', 'admin'] },
-    { href: '/dashboard/settings/changelog', label: 'Changelog Sistem', icon: '📜', action: Action.MANAGE_SETTINGS, allowedRoles: ['owner', 'admin'] },
-    { href: '/dashboard/settings', label: 'Pengaturan ISP', icon: '⚙️', action: Action.MANAGE_SETTINGS, allowedRoles: ['owner', 'admin'] },
+    { href: '/dashboard/finance', label: 'Pembukuan Kas', icon: '💵', actions: [Action.VIEW_FINANCIALS] },
+    { href: '/dashboard/finance/verifikasi', label: 'Verifikasi Bukti Bayar', icon: '📑', actions: [Action.VERIFY_PAYMENTS] },
+    { href: '/dashboard/analytics', label: 'Analitik & Prediksi Churn', icon: '📈', actions: [Action.VIEW_ANALYTICS] },
+    { href: '/dashboard/inventory', label: 'Stok & Inventaris', icon: '🗃️', actions: [Action.VIEW_INVENTORY] },
+    { href: '/dashboard/staff', label: 'Karyawan & Absensi', icon: '👷', actions: [Action.VIEW_STAFF, Action.RECORD_ATTENDANCE] },
+    { href: '/dashboard/payroll', label: 'Penggajian & Insentif', icon: '💸', actions: [Action.MANAGE_PAYROLL] },
+    { href: '/dashboard/logs', label: 'Log Aktivitas', icon: '📜', actions: [Action.VIEW_LOGS] },
+    { href: '/dashboard/settings/setup-guide', label: 'Setup Guide & Isolir', icon: '🛠️', actions: [Action.MANAGE_NETWORK] },
+    { href: '/dashboard/settings/changelog', label: 'Changelog Sistem', icon: '📜', actions: [Action.MANAGE_SETTINGS] },
+    { href: '/dashboard/settings', label: 'Pengaturan ISP', icon: '⚙️', actions: [Action.MANAGE_SETTINGS] },
   ]},
 ];
 
@@ -245,15 +248,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   if (!user) return null;
 
-  const isItemVisible = (item: any) => {
-    if (item.allowedRoles && !item.allowedRoles.includes(user.role?.toLowerCase())) {
-      return false;
-    }
-    if (item.action && !can(user.role, item.action)) {
-      return false;
-    }
-    return true;
-  };
+  const isItemVisible = (item: { actions?: Action[] }) =>
+    !item.actions || item.actions.some((action) => can(user.role, action));
 
   const visibleSections = NAV_ITEMS.map(section => ({
     ...section,

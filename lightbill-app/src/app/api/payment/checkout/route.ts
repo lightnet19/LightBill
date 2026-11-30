@@ -1,25 +1,16 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { limitByIp } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
-  const rateLimitKey = getRateLimitKey(req, 'checkout');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 10, 60000);
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'checkout', 10, 60000);
+  if (limited) return limited;
 
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const { invoiceId } = await req.json();

@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireRole } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
-const MITRA_ROLES = ['admin', 'kasir'];
 const MAX_DEPOSIT = 100_000_000;
 
 export async function GET(request: Request) {
   try {
-    const guard = await requireRole(request, MITRA_ROLES);
+    const guard = await requireStaff(request, Action.MANAGE_MITRA);
     if (!guard.ok) return guard.response;
     const user = guard.user;
     const tenantId = user.tenantId;
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const guard = await requireRole(request, MITRA_ROLES);
+    const guard = await requireStaff(request, Action.MANAGE_MITRA);
     if (!guard.ok) return guard.response;
     const user = guard.user;
     const tenantId = user.tenantId;

@@ -1,12 +1,15 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { getRouterClient } from '@/lib/mikrotik';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_CUSTOMERS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const search = req.nextUrl.searchParams.get('search') || '';
   const status = req.nextUrl.searchParams.get('status') || '';
@@ -60,12 +63,13 @@ export async function GET(req: NextRequest) {
     },
     orderBy: { name: 'asc' },
   });
-  return Response.json(customers);
+  return Response.json(redactCustomer(customers, user));
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_CUSTOMERS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const body = await req.json();
 
@@ -108,16 +112,13 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer });
+    return Response.json({ success: true, customer: redactCustomer(customer, user) });
   }
 
   if (body.action === 'set_grace_period') {
     const { customerId, gracePeriodUntil, gracePeriodReason } = body;
     
     // Validasi otorisasi
-    if (user.role !== 'admin' && user.role !== 'kasir') {
-      return Response.json({ error: 'Hanya Admin atau Kasir yang dapat memberikan tangguhan pembayaran.' }, { status: 403 });
-    }
 
     const customer = await prisma.customer.update({
       where: { id: customerId, tenantId: user.tenantId },
@@ -140,14 +141,11 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer });
+    return Response.json({ success: true, customer: redactCustomer(customer, user) });
   }
 
   if (body.action === 'suspend_temporary') {
     const { customerId, reason } = body;
-    if (user.role !== 'admin' && user.role !== 'kasir') {
-      return Response.json({ error: 'Hanya Admin atau Kasir yang dapat memproses berhenti sementara.' }, { status: 403 });
-    }
 
     const customer = await prisma.customer.findUnique({
       where: { id: customerId, tenantId: user.tenantId },
@@ -205,14 +203,11 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer: updatedCustomer });
+    return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user) });
   }
 
   if (body.action === 'reactivate_from_suspend') {
     const { customerId } = body;
-    if (user.role !== 'admin' && user.role !== 'kasir') {
-      return Response.json({ error: 'Hanya Admin atau Kasir yang dapat mengaktifkan kembali layanan.' }, { status: 403 });
-    }
 
     const customer = await prisma.customer.findUnique({
       where: { id: customerId, tenantId: user.tenantId },
@@ -252,7 +247,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer: updatedCustomer });
+    return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user) });
   }
 
   const status = body.status || 'active';
@@ -290,12 +285,13 @@ export async function POST(req: NextRequest) {
   }
 
   await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_create', detail: `Menambah pelanggan ${customer.name}` } });
-  return Response.json(customer, { status: 201 });
+  return Response.json(redactCustomer(customer, user), { status: 201 });
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_CUSTOMERS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const body = await req.json();
 
@@ -307,6 +303,13 @@ export async function PUT(req: NextRequest) {
     return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
   }
 
+  // Callers who cannot see secret fields cannot change them either (their edit
+  // form never received the current values). An empty password never
+  // overwrites the stored one.
+  const canSecrets = can(user, Action.VIEW_CUSTOMER_SECRETS);
+  const pppoePass = canSecrets && body.pppoePass ? body.pppoePass : undefined;
+  const idNumber = canSecrets ? body.idNumber : undefined;
+
   let activatedAt = existingCustomer.activatedAt;
   if (body.status === 'active' && !existingCustomer.activatedAt) {
     activatedAt = new Date();
@@ -317,24 +320,24 @@ export async function PUT(req: NextRequest) {
     data: {
       routerId: body.routerId, packageId: body.packageId, name: body.name,
       phone: body.phone, address: body.address, lat: body.lat, lng: body.lng,
-      pppoeUser: body.pppoeUser, pppoePass: body.pppoePass,
+      pppoeUser: body.pppoeUser, pppoePass,
       ipAddress: body.ipAddress, macAddress: body.macAddress,
       status: body.status, paymentType: body.paymentType, notes: body.notes,
-      idType: body.idType, idNumber: body.idNumber,
+      idType: body.idType, idNumber,
       billingMode: body.billingMode,
       billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
       activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
     },
     include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
   });
-  return Response.json(customer);
+  return Response.json(redactCustomer(customer, user));
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_CUSTOMERS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (user.role === 'teknisi') return Response.json({ error: 'Forbidden' }, { status: 403 });
   const { id } = await req.json();
   await prisma.customer.delete({ where: { id, tenantId: user.tenantId } });
   return Response.json({ success: true });

@@ -1,14 +1,12 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
 import { can, Action } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (!can(user.role, Action.MANAGE_SETTINGS)) {
-    return Response.json({ error: 'Hanya Admin/Owner yang diizinkan melihat konfigurasi.' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_SETTINGS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const tenant = await prisma.tenant.findUnique({
@@ -88,11 +86,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (!can(user.role, Action.MANAGE_SETTINGS)) {
-    return Response.json({ error: 'Hanya Admin/Owner yang diizinkan memperbarui konfigurasi.' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_SETTINGS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();

@@ -1,11 +1,13 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 import { encrypt, decrypt } from '@/lib/crypto';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const olts = await prisma.oltDevice.findMany({
     where: { tenantId: user.tenantId },
@@ -13,21 +15,23 @@ export async function GET(req: NextRequest) {
     orderBy: { name: 'asc' },
   });
 
+  // Device credentials only for VIEW_DEVICE_CREDENTIALS.
+  const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
   const decryptedOlts = olts.map((o: any) => ({
     ...o,
     username: decrypt(o.username),
-    password: decrypt(o.password),
-    enablePass: o.enablePass ? decrypt(o.enablePass) : null,
-    agentToken: o.agentToken ? decrypt(o.agentToken) : null,
+    password: showCredentials ? decrypt(o.password) : undefined,
+    enablePass: showCredentials && o.enablePass ? decrypt(o.enablePass) : null,
+    agentToken: showCredentials && o.agentToken ? decrypt(o.agentToken) : null,
   }));
 
   return Response.json(decryptedOlts);
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const body = await req.json();
 

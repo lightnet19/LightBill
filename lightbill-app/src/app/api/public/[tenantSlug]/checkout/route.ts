@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
 
 export async function POST(
   req: NextRequest,
@@ -8,19 +8,8 @@ export async function POST(
 ) {
   const { tenantSlug } = await params;
   
-  const rateLimitKey = getRateLimitKey(req, 'public_checkout');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 10, 60000); // 10 checkouts per minute
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'public_checkout', 10, 60000);
+  if (limited) return limited;
 
   try {
     const { customerId, invoiceIds } = await req.json();

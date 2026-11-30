@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getServerBaseUrl } from '@/lib/server-url';
 import crypto from 'crypto';
 
@@ -10,8 +11,9 @@ export async function GET(
 ) {
   try {
     const { routerId } = await params;
-    const user = await getAuthUser(req);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const router = await prisma.router.findFirst({
       where: { id: routerId, tenantId: user.tenantId },

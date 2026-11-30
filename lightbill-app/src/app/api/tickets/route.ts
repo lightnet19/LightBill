@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { checkAndNotifySlaBreaches } from '@/lib/sla-monitor';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_TICKETS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   // Trigger SLA breach checks in the background
   checkAndNotifySlaBreaches().catch((err) => {
@@ -101,8 +103,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_TICKETS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const { customerId, subject, category, priority, message } = await req.json();
@@ -136,7 +139,8 @@ export async function POST(req: NextRequest) {
       data: {
         tenantId: user.tenantId,
         customerId: customerId,
-        staffId: user.role === 'teknisi' || user.role === 'admin' ? user.id : null,
+        // Field staff and administrators who open a ticket become its first assignee.
+        staffId: ['teknisi', 'admin', 'owner'].includes(user.role) ? user.id : null,
         subject: subject.trim(),
         category: ticketCategory,
         status: 'OPEN',

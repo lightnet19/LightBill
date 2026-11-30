@@ -1,108 +1,136 @@
-import { NextRequest } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getClientIp } from '@/lib/client-ip';
 
-interface RateLimitRecord {
-  count: number;
-  resetTime: number;
+/**
+ * Fixed-window rate limiter.
+ *
+ * Keys are built only from values the client cannot choose freely: the
+ * trusted client IP (lib/client-ip.ts) or an account identifier. Storage is
+ * selected with RATE_LIMIT_STORE:
+ *   memory (default) - per process; fine for a single VPS/PM2 instance
+ *   db               - shared through the database; use on serverless or
+ *                      when running several instances
+ */
+export interface RateLimitResult {
+  success: boolean;
+  limit: number;
+  remaining: number;
+  reset: number;
 }
 
-const cache = new Map<string, RateLimitRecord>();
+interface Bucket { count: number; resetAt: number }
 
-export function getRateLimitKey(req: NextRequest, prefix: string): string {
-  // 1. Check for x-tenant-id header (from middleware)
-  const tenantIdHeader = req.headers.get('x-tenant-id');
-  if (tenantIdHeader) {
-    return `${prefix}:tenant:${tenantIdHeader}`;
-  }
-
-  // 2. Try to get token from headers or cookies and extract tenantId
-  let token = '';
-  const authHeader = req.headers.get('authorization');
-  if (authHeader?.startsWith('Bearer ')) {
-    token = authHeader.substring(7);
-  } else {
-    token = req.cookies.get('lnb_token')?.value || '';
-  }
-
-  if (token) {
-    try {
-      const parts = token.split('.');
-      if (parts.length === 3) {
-        const payload = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
-        if (payload?.tenantId) {
-          return `${prefix}:tenant:${payload.tenantId}`;
-        }
-      }
-    } catch (e) {
-      // Ignore decode error
-    }
-  }
-
-  // 3. Try to parse tenantSlug from public API paths
-  const pathname = req.nextUrl.pathname;
-  const match = pathname.match(/^\/api\/public\/([^\/]+)/);
-  if (match && match[1] !== 'invoice' && match[1] !== 'check-slug') {
-    return `${prefix}:tenant:${match[1]}`;
-  }
-
-  // 4. Fallback to IP-based rate limiting
-  const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
-  return `${prefix}:ip:${ip}`;
+interface RateLimitStore {
+  get(key: string): Promise<Bucket | null>;
+  increment(key: string, windowMs: number): Promise<Bucket>;
+  reset(key: string): Promise<void>;
 }
 
-// Simple, robust in-memory rate limiter based on sliding/fixed window
-export function checkRateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now();
-  
-  // Periodic cleanup to avoid memory leaks
-  if (cache.size > 2000) {
-    for (const [k, v] of cache.entries()) {
-      if (now > v.resetTime) {
-        cache.delete(k);
-      }
+class MemoryStore implements RateLimitStore {
+  private buckets = new Map<string, Bucket>();
+
+  private sweep(now: number) {
+    if (this.buckets.size < 5000) return;
+    for (const [k, v] of this.buckets) if (v.resetAt <= now) this.buckets.delete(k);
+  }
+
+  async get(key: string) {
+    const b = this.buckets.get(key);
+    if (!b || b.resetAt <= Date.now()) return null;
+    return { ...b };
+  }
+
+  async increment(key: string, windowMs: number) {
+    const now = Date.now();
+    this.sweep(now);
+    let b = this.buckets.get(key);
+    if (!b || b.resetAt <= now) {
+      b = { count: 0, resetAt: now + windowMs };
+      this.buckets.set(key, b);
     }
+    b.count += 1;
+    return { ...b };
   }
 
-  const record = cache.get(key);
+  async reset(key: string) {
+    this.buckets.delete(key);
+  }
+}
 
-  if (!record) {
-    const newRecord: RateLimitRecord = {
-      count: 1,
-      resetTime: now + windowMs,
-    };
-    cache.set(key, newRecord);
-    return {
-      success: true,
-      limit,
-      remaining: limit - 1,
-      reset: newRecord.resetTime,
-    };
+class DbStore implements RateLimitStore {
+  async get(key: string) {
+    const row = await prisma.rateLimitBucket.findUnique({ where: { key } });
+    if (!row || row.resetAt.getTime() <= Date.now()) return null;
+    return { count: row.count, resetAt: row.resetAt.getTime() };
   }
 
-  if (now > record.resetTime) {
-    record.count = 1;
-    record.resetTime = now + windowMs;
-    return {
-      success: true,
-      limit,
-      remaining: limit - 1,
-      reset: record.resetTime,
-    };
+  async increment(key: string, windowMs: number) {
+    const now = Date.now();
+    const row = await prisma.rateLimitBucket.findUnique({ where: { key } });
+    if (!row || row.resetAt.getTime() <= now) {
+      const resetAt = new Date(now + windowMs);
+      const saved = await prisma.rateLimitBucket.upsert({
+        where: { key },
+        create: { key, count: 1, resetAt },
+        update: { count: 1, resetAt },
+      });
+      return { count: saved.count, resetAt: saved.resetAt.getTime() };
+    }
+    const saved = await prisma.rateLimitBucket.update({
+      where: { key },
+      data: { count: { increment: 1 } },
+    });
+    return { count: saved.count, resetAt: saved.resetAt.getTime() };
   }
 
-  if (record.count >= limit) {
-    return {
-      success: false,
-      limit,
-      remaining: 0,
-      reset: record.resetTime,
-    };
+  async reset(key: string) {
+    await prisma.rateLimitBucket.deleteMany({ where: { key } });
   }
+}
 
-  record.count += 1;
-  return {
-    success: true,
-    limit,
-    remaining: limit - record.count,
-    reset: record.resetTime,
-  };
+const globalStore = globalThis as unknown as { __lnbRateLimitStore?: RateLimitStore };
+function store(): RateLimitStore {
+  if (!globalStore.__lnbRateLimitStore) {
+    globalStore.__lnbRateLimitStore = process.env.RATE_LIMIT_STORE === 'db' ? new DbStore() : new MemoryStore();
+  }
+  return globalStore.__lnbRateLimitStore;
+}
+
+/** Count one request against `key` and report whether it is within `limit`. */
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+  const b = await store().increment(key, windowMs);
+  return { success: b.count <= limit, limit, remaining: Math.max(0, limit - b.count), reset: b.resetAt };
+}
+
+/** Report whether `key` has already reached `limit`, without counting a request. */
+export async function isRateLimited(key: string, limit: number): Promise<boolean> {
+  const b = await store().get(key);
+  return !!b && b.count >= limit;
+}
+
+/** Record a failed attempt (e.g. wrong password) against `key`. */
+export async function recordFailure(key: string, windowMs: number): Promise<void> {
+  await store().increment(key, windowMs);
+}
+
+/** Clear `key`, e.g. after a successful login. */
+export async function resetRateLimit(key: string): Promise<void> {
+  await store().reset(key);
+}
+
+/** Standard 429 response. */
+export function tooManyRequests(result: Pick<RateLimitResult, 'reset'>, message = 'Batas request terlampaui. Silakan coba beberapa saat lagi.') {
+  return Response.json(
+    { error: message },
+    { status: 429, headers: { 'Retry-After': Math.max(1, Math.ceil((result.reset - Date.now()) / 1000)).toString() } }
+  );
+}
+
+/**
+ * Per-IP limit for an endpoint. Returns a 429 response when exceeded,
+ * otherwise null.
+ */
+export async function limitByIp(req: Request, prefix: string, limit: number, windowMs: number): Promise<Response | null> {
+  const result = await rateLimit(`${prefix}:ip:${getClientIp(req)}`, limit, windowMs);
+  return result.success ? null : tooManyRequests(result);
 }

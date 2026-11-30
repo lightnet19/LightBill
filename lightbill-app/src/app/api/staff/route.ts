@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
 import { hashSync } from 'bcryptjs';
 import { can, Action } from '@/lib/permissions';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_STAFF);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
-    if (!can(user.role, Action.VIEW_STAFF)) {
-      return NextResponse.json({ success: false, error: 'Akses ditolak' }, { status: 403 });
-    }
 
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role') || undefined;
@@ -47,15 +45,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.MANAGE_STAFF);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
-    if (!can(user.role, Action.MANAGE_STAFF)) {
-      return NextResponse.json(
-        { success: false, error: 'Hanya Admin/Owner yang berhak mengelola karyawan.' },
-        { status: 403 }
-      );
-    }
 
     const body = await request.json();
     const { action = 'create', id, name, username, password, role, isActive } = body;

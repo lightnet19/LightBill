@@ -1,22 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
 import { getRouterClient } from '@/lib/mikrotik';
 import { sendNotification } from '@/lib/notification-service';
 import { unlockReferralRewards } from '@/lib/referral-service';
-import { can, Action } from '@/lib/permissions';
+import { Action } from '@/lib/permissions';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request);
-    if (!user) return unauthorized();
-
-    if (!can(user.role, Action.VERIFY_PAYMENTS)) {
-      return NextResponse.json(
-        { success: false, error: 'Aksi ditolak! Anda tidak memiliki izin untuk melihat verifikasi pembayaran.' },
-        { status: 403 }
-      );
-    }
+    const guard = await requireStaff(request, Action.VERIFY_PAYMENTS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const verifications = await prisma.manualPaymentVerification.findMany({
       where: { tenantId: user.tenantId },
@@ -48,16 +42,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request);
-    if (!user) return unauthorized();
-
-    // ONLY ADMIN AND KASIR CAN VERIFY (checked via VERIFY_PAYMENTS action)
-    if (!can(user.role, Action.VERIFY_PAYMENTS)) {
-      return NextResponse.json(
-        { success: false, error: 'Aksi ditolak! Hanya Admin dan Kasir yang dapat melakukan verifikasi pembayaran.' },
-        { status: 403 }
-      );
-    }
+    const guard = await requireStaff(request, Action.VERIFY_PAYMENTS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { verificationId, action, notes } = body;

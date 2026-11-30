@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized, forbidden } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { stringify } from 'csv-stringify/sync';
 import * as archiverModule from 'archiver';
 const archiver = (archiverModule.default || archiverModule) as any;
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
-    if (!['owner', 'admin'].includes((user.role || '').toLowerCase())) return forbidden();
+    const guard = await requireStaff(request, Action.EXPORT_BACKUP);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { modules, startDate, endDate } = body;

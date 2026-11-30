@@ -1,21 +1,10 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
-  const rateLimitKey = getRateLimitKey(req, 'hotspot-checkout');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 10, 60000);
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'hotspot-checkout', 10, 60000);
+  if (limited) return limited;
   try {
     const body = await req.json();
     let { tenantId, phone, packageId, routerId } = body;

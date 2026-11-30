@@ -1056,3 +1056,12 @@ model ReferralReward {
 }
 
 
+
+// Shared rate-limit counters (used when RATE_LIMIT_STORE=db)
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}

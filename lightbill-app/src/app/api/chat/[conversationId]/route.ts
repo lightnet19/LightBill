@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { sendMessage, markAsRead, closeConversation } from '@/lib/chat-service';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ conversationId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.USE_LIVECHAT);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { conversationId } = await params;
 
@@ -62,8 +64,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ conversationId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.USE_LIVECHAT);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { conversationId } = await params;
 
@@ -95,8 +98,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ conversationId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.USE_LIVECHAT);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { conversationId } = await params;
 
