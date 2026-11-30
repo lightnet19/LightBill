@@ -5,9 +5,6 @@ import ThemeSwitcher from '@/components/ThemeSwitcher';
 interface CustomerData {
   id: string;
   name: string;
-  pppoeUser: string | null;
-  phone: string | null;
-  address: string | null;
   packageName: string;
   packageSpeed: string;
 }

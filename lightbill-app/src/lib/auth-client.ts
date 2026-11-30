@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { signToken, verifyToken } from '@/lib/jwt';
 
 export interface AuthClient {
   id: string;
@@ -8,23 +9,31 @@ export interface AuthClient {
   tenantId: string;
 }
 
+const CLIENT_TOKEN_TYPE = 'client';
+const CLIENT_TOKEN_TTL = '30d';
+
+/**
+ * Issue a signed customer-portal token. The payload is typed so a client token
+ * can never be accepted as a staff token and vice versa (staff tokens carry
+ * type 'staff' and are resolved against the Staff table).
+ */
+export async function signClientToken(customerId: string, tenantId: string): Promise<string> {
+  return signToken({ type: CLIENT_TOKEN_TYPE, cid: customerId, tid: tenantId }, CLIENT_TOKEN_TTL);
+}
+
 export async function getAuthClient(request: Request): Promise<AuthClient | null> {
   const authHeader = request.headers.get('authorization');
   if (!authHeader?.startsWith('Bearer ')) return null;
   try {
-    const token = authHeader.slice(7);
-    const decoded = Buffer.from(token, 'base64').toString();
-    if (!decoded.startsWith('client_')) return null;
-    
-    // Format is client_customerId:tenantId
-    const [clientPart, tenantId] = decoded.split(':');
-    const customerId = clientPart.replace('client_', '');
-    
+    const payload = await verifyToken(authHeader.slice(7));
+    if (!payload || payload.type !== CLIENT_TOKEN_TYPE) return null;
+    if (typeof payload.cid !== 'string' || typeof payload.tid !== 'string') return null;
+
     const customer = await prisma.customer.findFirst({
-      where: { id: customerId, tenantId },
+      where: { id: payload.cid, tenantId: payload.tid },
     });
     if (!customer) return null;
-    
+
     return {
       id: customer.id,
       name: customer.name,

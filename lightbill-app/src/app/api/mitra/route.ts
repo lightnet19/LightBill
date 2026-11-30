@@ -1,11 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireRole } from '@/lib/auth';
+
+const MITRA_ROLES = ['admin', 'kasir'];
+const MAX_DEPOSIT = 100_000_000;
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    const tenantId = user?.tenantId || (await prisma.tenant.findFirst())?.id || '';
+    const guard = await requireRole(request, MITRA_ROLES);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
+    const tenantId = user.tenantId;
 
     const mitras = await prisma.mitra.findMany({
       where: { tenantId },
@@ -34,8 +39,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    const tenantId = user?.tenantId || (await prisma.tenant.findFirst())?.id || '';
+    const guard = await requireRole(request, MITRA_ROLES);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
+    const tenantId = user.tenantId;
 
     const body = await request.json();
     const {
@@ -117,6 +124,7 @@ export async function POST(request: Request) {
       await prisma.activityLog.create({
         data: {
           tenantId,
+          staffId: user.id,
           action: 'create_mitra',
           detail: `Menambahkan mitra baru: ${name} (Username: ${username || 'tanpa akun login'}, Area: ${area || '-'})`,
         },
@@ -130,17 +138,24 @@ export async function POST(request: Request) {
     }
 
     if (action === 'deposit') {
-      if (!id || amount <= 0) {
+      const depAmount = Number(amount);
+      if (!id || !Number.isInteger(depAmount) || depAmount <= 0 || depAmount > MAX_DEPOSIT) {
         return NextResponse.json(
           { success: false, error: 'Data deposit tidak valid.' },
           { status: 400 }
         );
       }
 
-      const depAmount = parseInt(amount);
+      const target = await prisma.mitra.findFirst({ where: { id, tenantId } });
+      if (!target) {
+        return NextResponse.json(
+          { success: false, error: 'Mitra tidak ditemukan.' },
+          { status: 404 }
+        );
+      }
 
       const mitra = await prisma.mitra.update({
-        where: { id },
+        where: { id: target.id },
         data: {
           balance: { increment: depAmount },
         },
@@ -159,6 +174,7 @@ export async function POST(request: Request) {
       await prisma.activityLog.create({
         data: {
           tenantId,
+          staffId: user.id,
           action: 'mitra_deposit',
           detail: `Top Up saldo mitra ${mitra.name}: Rp ${depAmount.toLocaleString('id-ID')}`,
         },
@@ -179,8 +195,16 @@ export async function POST(request: Request) {
         );
       }
 
+      const existingMitra = await prisma.mitra.findFirst({ where: { id, tenantId } });
+      if (!existingMitra) {
+        return NextResponse.json(
+          { success: false, error: 'Mitra tidak ditemukan.' },
+          { status: 404 }
+        );
+      }
+
       const mitra = await prisma.mitra.update({
-        where: { id },
+        where: { id: existingMitra.id },
         data: {
           name,
           phone,
@@ -193,6 +217,7 @@ export async function POST(request: Request) {
       await prisma.activityLog.create({
         data: {
           tenantId,
+          staffId: user.id,
           action: 'edit_mitra',
           detail: `Mengubah data mitra: ${name}`,
         },

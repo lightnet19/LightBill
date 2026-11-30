@@ -1,12 +1,14 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     
-    // Ambil IP dari query parameter (untuk bypass/debug) atau request headers
-    let clientIp = searchParams.get('ip');
+    // Parameter ?ip= hanya untuk debug di luar produksi; di produksi IP selalu
+    // diambil dari header request agar orang lain tidak bisa mencari IP pelanggan.
+    let clientIp = process.env.NODE_ENV !== 'production' ? searchParams.get('ip') : null;
     if (!clientIp) {
       const forwardedFor = req.headers.get('x-forwarded-for');
       if (forwardedFor) {
@@ -17,6 +19,11 @@ export async function GET(req: NextRequest) {
     }
 
     const searchQuery = searchParams.get('query')?.trim();
+
+    const limit = checkRateLimit(`isolir-lookup:${clientIp || 'unknown'}`, 30, 60_000);
+    if (!limit.success) {
+      return Response.json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' }, { status: 429 });
+    }
 
     // 1. Cari berdasarkan IP terlebih dahulu
     let customer = null;
@@ -78,9 +85,6 @@ export async function GET(req: NextRequest) {
       customer: {
         id: customer.id,
         name: customer.name,
-        pppoeUser: customer.pppoeUser,
-        phone: customer.phone,
-        address: customer.address,
         packageName: customer.package.name,
         packageSpeed: customer.package.speed,
       },

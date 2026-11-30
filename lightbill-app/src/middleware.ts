@@ -16,7 +16,7 @@ export async function middleware(request: NextRequest) {
     }
 
     const decoded = await verifyToken(token);
-    if (!decoded) {
+    if (!decoded || decoded.type !== 'staff') {
       return NextResponse.redirect(new URL('/login?error=session_invalid', request.url));
     }
 

@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-11-30
+
+### Security
+- Memperketat otorisasi pada beberapa endpoint API (manajemen mitra, voucher hotspot, backup & restore, statistik router).
+- Token sesi portal pelanggan kini ditandatangani dan memiliki masa berlaku; sesi lama otomatis berakhir dan pelanggan perlu login ulang.
+- Login portal pelanggan memverifikasi nomor WhatsApp secara penuh dan dibatasi jumlah percobaannya.
+- Simulator pembayaran dinonaktifkan secara default di produksi.
+- Mengurangi data pribadi pelanggan pada endpoint publik.
+- **Semua pengguna disarankan segera memperbarui** dan merotasi `NEXTAUTH_SECRET`, `CRON_SECRET`, serta `AI_API_KEY`.
+
+### Changed
+- Impor `staff.csv` pada fitur restore dinonaktifkan sementara.
+- Restore backup hanya untuk role `owner` (atau `admin` bila belum ada akun owner aktif); ekspor backup untuk `owner`/`admin`.
+
+### Removed
+- Endpoint pengujian internal `/api/test-referral`.
+
 ## [4.0.0] - 2026-06-05
 
 ### Added

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { getAuthUser, unauthorized, forbidden } from '@/lib/auth';
 import { parse } from 'csv-parse/sync';
 import AdmZip from 'adm-zip';
 
@@ -8,6 +8,16 @@ export async function POST(request: Request) {
   try {
     const user = await getAuthUser(request as NextRequest);
     if (!user) return unauthorized();
+
+    // Restore can overwrite or wipe business data: owner only. Installations
+    // without an active owner account fall back to admin (seed data has none).
+    const role = (user.role || '').toLowerCase();
+    if (role !== 'owner') {
+      const ownerExists = await prisma.staff.count({
+        where: { tenantId: user.tenantId, role: 'owner', isActive: true },
+      });
+      if (role !== 'admin' || ownerExists > 0) return forbidden();
+    }
 
     const formData = await request.formData();
     const file = formData.get('file') as File;
@@ -49,6 +59,15 @@ export async function POST(request: Request) {
       });
     } else {
       return NextResponse.json({ error: 'Unsupported file format. Please upload .zip or .csv file' }, { status: 400 });
+    }
+
+    // Staff import is disabled until it can validate roles and password hashes
+    // (security remediation phase 1, item P1-8).
+    if (filesToProcess.some(f => f.name.toLowerCase().split('/').pop() === 'staff.csv')) {
+      return NextResponse.json(
+        { error: 'Impor data staf (staff.csv) dinonaktifkan sementara. Hapus staff.csv dari file backup lalu ulangi.' },
+        { status: 400 }
+      );
     }
 
     if (filesToProcess.length === 0) {

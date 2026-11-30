@@ -181,6 +181,7 @@ CRON_SECRET="ganti-dengan-string-acak-32-karakter"
 # === MODE APLIKASI ===
 NEXT_PUBLIC_DEMO_MODE="true"                    # false di produksi
 MIKROTIK_SIMULATION="true"                      # false untuk koneksi router nyata
+# ENABLE_PAYMENT_SIMULATOR="true"               # simulator pembayaran; default aktif di dev, NONAKTIF di produksi
 ```
 
 ---

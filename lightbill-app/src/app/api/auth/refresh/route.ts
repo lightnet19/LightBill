@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     }
     const token = authHeader.slice(7);
     const payload = await verifyToken(token);
-    if (!payload) {
+    if (!payload || payload.type !== 'staff' || typeof payload.id !== 'string' || !payload.id) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 

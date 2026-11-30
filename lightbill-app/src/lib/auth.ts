@@ -69,7 +69,9 @@ export async function getAuthUser(request: Request): Promise<AuthUser | null> {
     const token = authHeader.slice(7);
     
     const payload = await verifyToken(token);
-    if (!payload) return null;
+    // Only staff tokens are accepted here. Customer-portal tokens are signed
+    // with the same key but carry type 'client' and no staff id.
+    if (!payload || payload.type !== 'staff' || typeof payload.id !== 'string' || !payload.id) return null;
 
     const staff = await prisma.staff.findFirst({
       where: { id: payload.id, isActive: true },
@@ -95,4 +97,27 @@ export async function getAuthUser(request: Request): Promise<AuthUser | null> {
 
 export function unauthorized() {
   return Response.json({ error: 'Unauthorized' }, { status: 401 });
+}
+
+export function forbidden() {
+  return Response.json({ error: 'Forbidden' }, { status: 403 });
+}
+
+export type RoleGuardResult =
+  | { ok: true; user: AuthUser }
+  | { ok: false; response: Response };
+
+/**
+ * Interim role guard (security remediation phase 0).
+ * Requires a logged-in staff member whose role is in `roles`.
+ * `owner` is always allowed. To be replaced by permission-based guards.
+ */
+export async function requireRole(request: Request, roles: string[]): Promise<RoleGuardResult> {
+  const user = await getAuthUser(request);
+  if (!user) return { ok: false, response: unauthorized() };
+  const role = (user.role || '').toLowerCase();
+  if (role !== 'owner' && !roles.includes(role)) {
+    return { ok: false, response: forbidden() };
+  }
+  return { ok: true, user };
 }

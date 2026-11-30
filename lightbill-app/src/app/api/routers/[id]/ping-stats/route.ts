@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getAuthUser, unauthorized } from '@/lib/auth';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const user = await getAuthUser(req);
+  if (!user) return unauthorized();
+
   try {
     const { id: routerId } = await params;
 
     // Check if router exists
-    const router = await prisma.router.findUnique({
-      where: { id: routerId },
+    const router = await prisma.router.findFirst({
+      where: { id: routerId, tenantId: user.tenantId },
     });
 
     if (!router) {

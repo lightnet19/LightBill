@@ -1,18 +1,22 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireRole } from '@/lib/auth';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ batchId: string }> }
 ) {
+  const guard = await requireRole(request, ['admin', 'kasir']);
+  if (!guard.ok) return guard.response;
+
   try {
     const { batchId } = await params;
 
-    const batch = await prisma.voucherBatch.findUnique({
-      where: { id: batchId },
+    const batch = await prisma.voucherBatch.findFirst({
+      where: { id: batchId, tenantId: guard.user.tenantId },
       include: {
         package: true,
-        router: true,
+        router: { select: { id: true, name: true } },
         mitra: true,
         vouchers: {
           orderBy: { username: 'asc' },
