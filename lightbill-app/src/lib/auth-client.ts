@@ -17,8 +17,8 @@ const CLIENT_TOKEN_TTL = '30d';
  * can never be accepted as a staff token and vice versa (staff tokens carry
  * type 'staff' and are resolved against the Staff table).
  */
-export async function signClientToken(customerId: string, tenantId: string): Promise<string> {
-  return signToken({ type: CLIENT_TOKEN_TYPE, cid: customerId, tid: tenantId }, CLIENT_TOKEN_TTL);
+export async function signClientToken(customerId: string, tenantId: string, version = 0): Promise<string> {
+  return signToken({ type: CLIENT_TOKEN_TYPE, cid: customerId, tid: tenantId, ver: version }, CLIENT_TOKEN_TTL);
 }
 
 export async function getAuthClient(request: Request): Promise<AuthClient | null> {
@@ -33,6 +33,8 @@ export async function getAuthClient(request: Request): Promise<AuthClient | null
       where: { id: payload.cid, tenantId: payload.tid },
     });
     if (!customer) return null;
+    // Revoked by bumping Customer.clientTokenVersion (e.g. phone number changed).
+    if ((typeof payload.ver === 'number' ? payload.ver : 0) !== customer.clientTokenVersion) return null;
 
     return {
       id: customer.id,

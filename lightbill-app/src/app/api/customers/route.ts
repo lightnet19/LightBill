@@ -310,6 +310,12 @@ export async function PUT(req: NextRequest) {
   const pppoePass = canSecrets && body.pppoePass ? body.pppoePass : undefined;
   const idNumber = canSecrets ? body.idNumber : undefined;
 
+  // Changing the login phone number or deactivating the customer ends their
+  // customer-portal sessions.
+  const revokePortalSessions =
+    (body.phone !== undefined && body.phone !== existingCustomer.phone) ||
+    (body.status === 'nonaktif' && existingCustomer.status !== 'nonaktif');
+
   let activatedAt = existingCustomer.activatedAt;
   if (body.status === 'active' && !existingCustomer.activatedAt) {
     activatedAt = new Date();
@@ -327,6 +333,7 @@ export async function PUT(req: NextRequest) {
       billingMode: body.billingMode,
       billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
       activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
+      ...(revokePortalSessions ? { clientTokenVersion: { increment: 1 } } : {}),
     },
     include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
   });

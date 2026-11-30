@@ -131,6 +131,7 @@ model Staff {
   username     String
   passwordHash String
   role         String   @default("admin") // owner, admin, noc, kasir, teknisi, reseller
+  tokenVersion Int      @default(0) // bumped to revoke all sessions
   avatar       String?
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
@@ -287,6 +288,7 @@ model Customer {
   odpPort         Int?
   attenuation     Float? // e.g. cable attenuation in dBm
   portalPassword  String?
+  clientTokenVersion Int @default(0) // bumped to revoke customer-portal sessions
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

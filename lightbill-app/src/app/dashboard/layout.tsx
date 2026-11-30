@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getUser } from '@/lib/api';
+import { getUser, logout } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { Action, can } from '@/lib/permissions';
 
@@ -240,9 +240,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     };
   }, [user, seenPendingIds, seenPendingRegIds]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('lnb_token');
-    localStorage.removeItem('lnb_user');
+  const handleLogout = async () => {
+    await logout();
     router.push('/');
   };
 

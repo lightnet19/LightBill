@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { compareSync } from 'bcryptjs';
-import { signToken } from '@/lib/jwt';
+import { issueStaffToken, STAFF_COOKIE, staffCookieOptions } from '@/lib/staff-session';
 import { limitByIp, isRateLimited, recordFailure, resetRateLimit } from '@/lib/rate-limit';
 
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
@@ -44,14 +44,7 @@ export async function POST(req: NextRequest) {
     await resetRateLimit(accountKey);
 
     // Generate JWT token
-    const token = await signToken({
-      id: staff.id,
-      username: staff.username,
-      role: staff.role,
-      tenantId: staff.tenantId,
-      tenantSlug: staff.tenant.slug,
-      type: 'staff'
-    }, '12h');
+    const token = await issueStaffToken(staff);
 
     // Buat log login
     await prisma.activityLog.create({
@@ -78,13 +71,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    response.cookies.set('lnb_token', token, {
-      path: '/',
-      httpOnly: true,
-      maxAge: 60 * 60 * 12, // 12 hours
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production'
-    });
+    response.cookies.set(STAFF_COOKIE, token, staffCookieOptions(60 * 60 * 12));
 
     return response;
   } catch (error) {

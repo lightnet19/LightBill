@@ -102,6 +102,10 @@ export async function getAuthUser(request: Request): Promise<AuthUser | null> {
       }
     });
     if (!staff) return null;
+    // Sessions are revoked by bumping Staff.tokenVersion (logout everywhere,
+    // password/role change, deactivation). Tokens issued before versioning
+    // carry no `ver` and count as version 0.
+    if ((typeof payload.ver === 'number' ? payload.ver : 0) !== staff.tokenVersion) return null;
 
     return {
       id: staff.id,

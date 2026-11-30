@@ -28,6 +28,21 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
   return res;
 }
 
+/** End the staff session: clears the HttpOnly cookie server-side and local storage. */
+export async function logout(): Promise<void> {
+  const token = getToken();
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    // Ignore network errors; local state is cleared regardless.
+  }
+  localStorage.removeItem('lnb_token');
+  localStorage.removeItem('lnb_user');
+}
+
 export function formatRupiah(amount: number): string {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(amount);
 }

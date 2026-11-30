@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     await resetRateLimit(accountKey);
 
     // Signed, expiring client session token (see lib/auth-client.ts)
-    const token = await signClientToken(customer.id, customer.tenantId);
+    const token = await signClientToken(customer.id, customer.tenantId, customer.clientTokenVersion);
 
     return NextResponse.json({
       success: true,
