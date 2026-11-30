@@ -3,8 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { stringify } from 'csv-stringify/sync';
-import * as archiverModule from 'archiver';
-const archiver = (archiverModule.default || archiverModule) as any;
+import { ZipArchive } from 'archiver';
 
 export async function POST(request: Request) {
   try {
@@ -19,7 +18,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'At least one module must be selected' }, { status: 400 });
     }
 
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    // archiver v8 has no default export or factory function; use the class.
+    const archive = new ZipArchive({ zlib: { level: 9 } });
     const chunks: any[] = [];
     archive.on('data', (chunk: any) => chunks.push(chunk));
     

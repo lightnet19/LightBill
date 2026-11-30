@@ -15,7 +15,7 @@
     "@prisma/client": "^7.8.0",
     "@types/qrcode": "^1.5.6",
     "@whiskeysockets/baileys": "^7.0.0-rc13",
-    "adm-zip": "^0.5.17",
+    "adm-zip": "^0.6.1",
     "archiver": "^8.0.0",
     "bcryptjs": "^3.0.3",
     "csv-parse": "^6.2.1",
@@ -42,7 +42,6 @@
   "devDependencies": {
     "@prisma/adapter-better-sqlite3": "^7.8.0",
     "@types/adm-zip": "^0.5.8",
-    "@types/archiver": "^7.0.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.0",

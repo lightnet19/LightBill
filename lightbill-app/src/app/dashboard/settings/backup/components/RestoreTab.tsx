@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { Upload, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { getToken, getUser } from '@/lib/api';
 
 interface RestoreStats {
   processedFiles: string[];
@@ -17,6 +17,7 @@ export default function RestoreTab() {
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'add' | 'overwrite' | 'reset'>('add');
   const [autoInvoice, setAutoInvoice] = useState(false);
+  const [restoreStaffPasswords, setRestoreStaffPasswords] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -58,11 +59,13 @@ export default function RestoreTab() {
       return;
     }
 
+    let confirmSlug = '';
     if (mode === 'reset') {
-      const confirmReset = window.confirm(
-        'PERINGATAN KRITIS: Opsi "Reset" akan menghapus seluruh data yang ada pada modul yang sedang Anda impor sebelum memulihkan data baru. Tindakan ini tidak dapat dibatalkan.\n\nApakah Anda yakin ingin melanjutkan?'
-      );
-      if (!confirmReset) return;
+      const tenantSlug: string = getUser()?.tenantSlug || '';
+      confirmSlug = window.prompt(
+        `PERINGATAN KRITIS: Opsi "Reset" akan menghapus seluruh data yang ada pada modul yang sedang Anda impor sebelum memulihkan data baru. Tindakan ini tidak dapat dibatalkan.\n\nKetik slug ISP Anda (${tenantSlug}) untuk melanjutkan:`
+      ) || '';
+      if (!confirmSlug) return;
     }
 
     setLoading(true);
@@ -74,15 +77,16 @@ export default function RestoreTab() {
     formData.append('file', file);
     formData.append('mode', mode);
     formData.append('autoInvoice', String(autoInvoice));
+    formData.append('restoreStaffPasswords', String(restoreStaffPasswords));
+    if (confirmSlug) formData.append('confirm', confirmSlug);
 
     try {
       // Form-data request doesn't need content-type header, fetch handles boundary automatically
       // We pass the raw fetch options to custom apiFetch by not stringifying
       const res = await fetch('/api/backup/restore', {
         method: 'POST',
-        headers: {
-          // Token is fetched in layout/auth or cookies, let's make sure it handles auth via cookies
-        },
+        // FormData sets its own multipart Content-Type, so apiFetch (JSON) is not used here.
+        headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
         body: formData,
       });
 
@@ -256,6 +260,25 @@ export default function RestoreTab() {
               </label>
               <span className="text-xs text-muted leading-relaxed mt-4 block">
                 Jika diaktifkan, sistem akan otomatis membuat tagihan berstatus **DRAFT** bulan berjalan untuk setiap pelanggan baru yang berhasil diimpor.
+              </span>
+            </div>
+          </div>
+
+          {/* Staff password option */}
+          <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <input
+              type="checkbox"
+              id="restore-staff-passwords"
+              checked={restoreStaffPasswords}
+              onChange={e => setRestoreStaffPasswords(e.target.checked)}
+              style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+            />
+            <div>
+              <label htmlFor="restore-staff-passwords" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
+                Pulihkan Password Karyawan dari Backup
+              </label>
+              <span className="text-xs text-muted leading-relaxed mt-4 block">
+                Hanya untuk file backup yang Anda buat sendiri. Jika tidak dicentang, akun karyawan dari staff.csv dibuat nonaktif dengan password acak dan harus diatur ulang. Akun owner tidak pernah diimpor.
               </span>
             </div>
           </div>
