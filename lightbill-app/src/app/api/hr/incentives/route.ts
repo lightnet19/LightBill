@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireAnyStaff, requireStaff } from '@/lib/auth';
+import { requireAnyStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {

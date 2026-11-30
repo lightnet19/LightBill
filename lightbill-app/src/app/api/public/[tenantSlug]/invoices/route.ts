@@ -1,7 +1,17 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
-import { limitByIp } from '@/lib/rate-limit';
+import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
+import { normalizeIdPhone } from '@/lib/phone';
+
+const NO_MATCH = 'Data pelanggan tidak cocok. Periksa ID/username dan 4 digit terakhir nomor HP.';
+const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+
+/** "Ahmad Fauzi Rahman" -> "Ahmad F**** R*****" */
+function maskName(name: string): string {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return [first, ...rest.map(w => w[0] + '*'.repeat(Math.max(1, w.length - 1)))].join(' ');
+}
 
 export async function GET(
   req: NextRequest,
@@ -46,8 +56,28 @@ export async function GET(
       }
     });
 
-    if (!customer) {
-      return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+    // Second factor: the last 4 digits of the registered phone number, or an
+    // invoice ID of this customer (the payment success page holds those; they
+    // are unguessable and only given to the payer). Failed attempts are
+    // limited per identifier so the 4 digits cannot be brute-forced.
+    const failureKey = `public-invoices:${tenant.id}:${customerId.toLowerCase()}`;
+    if (await isRateLimited(failureKey, 5)) {
+      return Response.json({ error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' }, { status: 429 });
+    }
+    const phone4 = (req.nextUrl.searchParams.get('phone4') || '').replace(/\D/g, '');
+    const invoiceIds = (req.nextUrl.searchParams.get('invoiceIds') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 20);
+    let verified = false;
+    if (customer) {
+      const stored = normalizeIdPhone(customer.phone);
+      if (phone4.length === 4 && stored && stored.endsWith(phone4)) {
+        verified = true;
+      } else if (invoiceIds.length > 0) {
+        verified = (await prisma.invoice.count({ where: { id: { in: invoiceIds }, customerId: customer.id } })) > 0;
+      }
+    }
+    if (!customer || !verified) {
+      await recordFailure(failureKey, FAILURE_WINDOW_MS);
+      return Response.json({ error: NO_MATCH }, { status: 404 });
     }
 
     // Fetch all invoices for priority calculation
@@ -67,7 +97,7 @@ export async function GET(
       success: true,
       customer: {
         id: customer.id,
-        name: customer.name,
+        name: maskName(customer.name),
         status: customer.status,
         suspendType: customer.suspendType,
         packageName: customer.package?.name || '-',

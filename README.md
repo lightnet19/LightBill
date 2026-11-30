@@ -182,6 +182,15 @@ CRON_SECRET="ganti-dengan-string-acak-32-karakter"
 NEXT_PUBLIC_DEMO_MODE="true"                    # false di produksi
 MIKROTIK_SIMULATION="true"                      # false untuk koneksi router nyata
 # ENABLE_PAYMENT_SIMULATOR="true"               # simulator pembayaran; default aktif di dev, NONAKTIF di produksi
+
+# === PROXY & RATE LIMIT ===
+TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depan app (Nginx/Cloudflare); 0 jika tanpa proxy
+# TRUSTED_IP_HEADER="x-real-ip"                 # alternatif: header IP klien dari proxy (cf-connecting-ip, x-vercel-forwarded-for)
+# RATE_LIMIT_STORE="db"                         # "memory" (default, 1 proses) atau "db" (Vercel / multi-instance)
+
+# === AI AGENT API (opsional) ===
+# AI_API_KEY="..."                              # aktifkan header X-AI-Key
+# AI_API_PERMISSIONS=""                         # kosong = read-only; "*" = semua izin admin; atau daftar izin dipisah koma
 ```
 
 ---
@@ -257,7 +266,7 @@ Light.Bill punya API lengkap (124+ routes) dan **MCP Server resmi** — sehingga
 
 ### AI Agent API Key (`X-AI-Key`)
 
-Set `AI_API_KEY` di `.env`, lalu panggil endpoint mana pun dengan header `X-AI-Key` — tanpa flow login JWT:
+Set `AI_API_KEY` di `.env`, lalu panggil endpoint dengan header `X-AI-Key` — tanpa flow login JWT. Secara default kunci ini **read-only**; berikan izin tambahan lewat `AI_API_PERMISSIONS` (lihat dokumentasi di bawah):
 
 ```bash
 curl -H "X-AI-Key: your-ai-api-key" https://your-lightbill-domain.com/api/customers
@@ -373,7 +382,8 @@ Kami sangat menyambut kontribusi dari siapapun! Untuk memulai:
 
 1. **Fork** repositori ini.
 2. Buat branch baru: `git checkout -b feat/fitur-baru`
-3. Lakukan perubahan, pastikan build bersih: `npm run build`
+3. Lakukan perubahan, pastikan test dan build lulus: `npm test` dan `npm run build`.
+   Setiap route API baru wajib memakai guard (`requireStaff`, dll.) dan didaftarkan di `src/lib/route-policy.ts` — test otomatis akan gagal bila tidak.
 4. **Pull Request** ke branch `main`
 
 Baca panduan lengkap di **[CONTRIBUTING.md](CONTRIBUTING.md)**.

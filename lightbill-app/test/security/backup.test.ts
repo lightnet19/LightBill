@@ -35,7 +35,7 @@ describe('BUG-01 backup export', () => {
     const buf = Buffer.from(await res.arrayBuffer());
     const names = new AdmZip(buf).getEntries().map((e) => e.entryName).sort();
     expect(names).toEqual(['customers.csv', 'invoices.csv', 'packages.csv', 'routers.csv']);
-    const r = await restore(form(new File([buf], 'backup.zip')));
+    const r = await restore(form(new File([new Uint8Array(buf)], 'backup.zip')));
     expect(r.status).toBe(200);
     expect(r.json.errors).toEqual([]);
     expect(r.json.created).toBe(0); // everything already exists
@@ -104,13 +104,13 @@ describe('P1-8 reset mode and archive limits', () => {
     const zip = new AdmZip();
     zip.addFile('../../etc/evil.sh', Buffer.from('rm -rf /'));
     zip.addFile('notes.txt', Buffer.from('hello'));
-    const r = await restore(form(new File([zip.toBuffer()], 'backup.zip')));
+    const r = await restore(form(new File([new Uint8Array(zip.toBuffer())], 'backup.zip')));
     expect(r.status).toBe(400); // no known CSV files
   });
   it('rejects oversized entries', async () => {
     const zip = new AdmZip();
     zip.addFile('customers.csv', Buffer.alloc(51 * 1024 * 1024, 'a'));
-    const r = await restore(form(new File([zip.toBuffer()], 'backup.zip')));
+    const r = await restore(form(new File([new Uint8Array(zip.toBuffer())], 'backup.zip')));
     expect(r.status).toBe(400);
   });
   it('rejects CSV files with unknown names', async () => {

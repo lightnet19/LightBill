@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Otorisasi berbasis izin (permission) untuk seluruh 123 route API, terdokumentasi di `src/lib/route-policy.ts` dan diverifikasi test otomatis.
+- Data rahasia pelanggan (password PPPoE, nomor identitas), kredensial perangkat, dan data pairing WhatsApp hanya untuk role yang berwenang.
+- Sesi dapat dicabut: logout dari semua perangkat, serta otomatis saat password/role/status staf atau nomor HP pelanggan berubah. Logout kini menghapus cookie sesi.
+- Pembatasan percobaan login berdasarkan IP tepercaya dan per akun; konfigurasi `TRUSTED_PROXY_HOPS` / `TRUSTED_IP_HEADER`.
+- Aturan pengelolaan staf: role hanya dapat diberikan di bawah peringkat pemberi, owner aktif terakhir dilindungi, panjang password minimum.
+- Restore backup memvalidasi data staf dan membatasi ukuran/isi arsip.
+- Pencarian tagihan publik (`/bayar`) memerlukan 4 digit terakhir nomor HP terdaftar.
+
+### Breaking Changes
+- **AI Agent API key kini read-only secara default.** Atur `AI_API_PERMISSIONS` (mis. `*`) agar integrasi MCP/n8n dapat mengubah data.
+- Beberapa role kehilangan akses yang sebelumnya terbuka (mis. reseller/teknisi ke modul admin). Tinjau role staf setelah upgrade.
+- Halaman `/bayar` meminta 4 digit terakhir nomor HP pelanggan.
+- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, dan tabel `RateLimitBucket` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
+
+### Fixed
+- Ekspor backup gagal di build produksi.
+- Form restore backup tidak mengirim token sehingga selalu ditolak.
+- Role `owner` tertolak di sejumlah endpoint yang hanya memeriksa role `admin`.
+
+### Changed
+- `middleware.ts` diganti `proxy.ts` (konvensi Next.js 16).
+- Menu dashboard mengikuti izin API.
+- Ditambahkan test otomatis (`npm test`) dan workflow CI.
+
 ## [4.0.1] - 2026-11-30
 
 ### Security

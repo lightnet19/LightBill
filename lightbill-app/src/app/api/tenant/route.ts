@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
-import { can, Action } from '@/lib/permissions';
+import { Action } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_SETTINGS);

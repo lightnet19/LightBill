@@ -137,7 +137,7 @@ describe('SEC-H04 data-leaking endpoints', () => {
     expect(r.status).toBe(401);
   });
   it('public invoices expose no internal references', async () => {
-    const r = await call(publicInvoices.GET, `/api/public/test-isp/invoices?customerId=${FX.customerPppoe}`, {
+    const r = await call(publicInvoices.GET, `/api/public/test-isp/invoices?customerId=${FX.customerPppoe}&phone4=0001`, {
       params: { tenantSlug: 'test-isp' }, headers: { 'x-forwarded-for': '192.0.2.50' },
     });
     expect(r.status).toBe(200);

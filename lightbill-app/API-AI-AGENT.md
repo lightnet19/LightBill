@@ -1,6 +1,6 @@
 # Light.Bill AI Agent API
 
-Light.Bill exposes a full REST API (124+ routes under `/api/*`). AI agents (Hermes/ARKA, n8n, custom scripts) can call any admin endpoint using a dedicated **AI API Key** — no JWT login flow needed.
+Light.Bill exposes a full REST API (123 routes under `/api/*`). AI agents (Hermes/ARKA, n8n, custom scripts) can call admin endpoints using a dedicated **AI API Key** — no JWT login flow needed — within the permissions granted to the key.
 
 ## Authentication
 
@@ -17,9 +17,24 @@ curl https://your-lightbill-domain.com/api/customers \
   -H "X-AI-Key: your-random-secret-key"
 ```
 
-- The key resolves to the **first active admin staff** of the first tenant — same privilege as an admin login.
+- The key acts as the **first active admin** of the ISP, limited to the permissions in `AI_API_PERMISSIONS` (see below).
 - If `AI_API_KEY` is not set, the feature is **disabled** and normal JWT auth applies.
-- Wrong/missing key → `401 Unauthorized`.
+- Wrong/missing key → `401 Unauthorized`; a permission the key does not hold → `403 Forbidden`.
+
+### Permissions (`AI_API_PERMISSIONS`)
+
+By default the key is **read-only**: it holds every `VIEW_*` permission plus `MONITOR_NETWORK`, except `VIEW_CUSTOMER_SECRETS` and `VIEW_DEVICE_CREDENTIALS`. Grant more explicitly:
+
+```env
+# read-only (default)
+AI_API_PERMISSIONS=""
+# selected permissions (names from src/lib/permissions.ts)
+AI_API_PERMISSIONS="VIEW_CUSTOMERS,VIEW_BILLING,MANAGE_BILLING,VERIFY_PAYMENTS"
+# every admin permission
+AI_API_PERMISSIONS="*"
+```
+
+Owner-only actions (payment-gateway credentials, backup restore) are never available to the key. The policy of every endpoint is listed in `src/lib/route-policy.ts`.
 
 ### Generate a key
 
@@ -40,7 +55,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 | Finance report | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/finance/report/monthly` |
 | OLT health | `curl -H "X-AI-Key: KEY" https://your-lightbill-domain.com/api/olt/health` |
 
-## API Routes Overview (124 routes)
+## API Routes Overview (123 routes)
 
 ### Auth
 - `POST /api/auth/login` — JWT login (username/password)

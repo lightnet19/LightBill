@@ -62,7 +62,8 @@ export default function PaymentSuccessPortal() {
 
   const fetchBillingData = async () => {
     try {
-      const res = await fetch(`/api/public/${tenantSlug}/invoices?customerId=${encodeURIComponent(customerId)}`);
+      // The paid invoice IDs from the payment redirect prove access to this customer's bills.
+      const res = await fetch(`/api/public/${tenantSlug}/invoices?customerId=${encodeURIComponent(customerId)}&invoiceIds=${encodeURIComponent(invoiceIdsString)}`);
       const data = await res.json();
 
       if (!res.ok) {

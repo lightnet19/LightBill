@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { forbidden, requireAnyStaff } from '@/lib/auth';
 import { Action, can, ROLE_RANK, type Role } from '@/lib/permissions';
