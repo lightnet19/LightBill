@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       ticket: fullTicket
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Create Ticket API Error]', err);
     return NextResponse.json({ error: 'Gagal membuat tiket gangguan.' }, { status: 500 });
   }

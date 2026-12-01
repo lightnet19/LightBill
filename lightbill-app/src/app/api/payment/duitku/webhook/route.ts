@@ -6,7 +6,7 @@ import { parseAmount } from '@/lib/payment/verify';
 
 export async function POST(req: NextRequest) {
   try {
-    let fields: any = {};
+    let fields: Record<string, string> = {};
     const contentType = req.headers.get('content-type') || '';
     
     if (contentType.includes('application/x-www-form-urlencoded')) {
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json(result);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Duitku Webhook Global Exception]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

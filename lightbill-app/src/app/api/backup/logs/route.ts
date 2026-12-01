@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json(logs);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching backup logs:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

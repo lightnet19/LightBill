@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       message: ticketMessage
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Send Message API Error]', err);
     return NextResponse.json({ error: 'Gagal mengirim pesan balasan.' }, { status: 500 });
   }

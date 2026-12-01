@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
-import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
+import { sendNotification } from '@/lib/notification-service';
 
 export async function POST(
   req: NextRequest,
@@ -181,7 +181,7 @@ export async function POST(
       success: true,
       ticket: updatedTicket
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Ticket Action Error]', err);
     return NextResponse.json({ error: 'Gagal memproses aksi tiket.' }, { status: 500 });
   }

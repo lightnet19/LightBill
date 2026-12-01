@@ -2,7 +2,7 @@ import { Telnet } from 'telnet-client';
 import { assertCliSafe } from './validate';
 
 export class TelnetSession {
-  private connection: any;
+  private connection: Telnet;
   private host: string;
   private port: number;
   private shellPrompt: string | RegExp;
@@ -48,7 +48,7 @@ export class TelnetSession {
   async disconnect(): Promise<void> {
     try {
       await this.connection.end();
-    } catch (err) {
+    } catch {
       // ignore
     }
   }

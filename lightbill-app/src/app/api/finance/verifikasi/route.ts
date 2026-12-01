@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({ success: true, verifications });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching verifications:', error);
     return serverError(error, 'api/finance/verifikasi', 'Gagal memuat antrean verifikasi.');
   }
@@ -192,7 +192,7 @@ export async function POST(request: Request) {
       });
     }
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error processing verification action:', error);
     return serverError(error, 'api/finance/verifikasi', 'Gagal memproses aksi verifikasi.');
   }

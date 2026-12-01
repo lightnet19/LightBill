@@ -5,6 +5,8 @@ import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 
 // Helper to calculate heuristic churn score
+type ChurnMetrics = Parameters<typeof calculateHeuristicChurn>[0];
+
 function calculateHeuristicChurn(metrics: {
   hasOnt: boolean;
   rxPower: number | null;
@@ -81,7 +83,7 @@ function calculateHeuristicChurn(metrics: {
 }
 
 // Helper to call OpenAI API for churn analysis
-async function calculateAiChurnOpenAI(apiKey: string, customerName: string, metrics: any) {
+async function calculateAiChurnOpenAI(apiKey: string, customerName: string, metrics: ChurnMetrics) {
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -127,7 +129,7 @@ ${JSON.stringify(metrics, null, 2)}`,
 }
 
 // Helper to call Gemini API for churn analysis
-async function calculateAiChurnGemini(apiKey: string, customerName: string, metrics: any) {
+async function calculateAiChurnGemini(apiKey: string, customerName: string, metrics: ChurnMetrics) {
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const response = await fetch(url, {
@@ -264,13 +266,11 @@ export async function POST(req: NextRequest) {
 
     for (const cust of customers) {
       // 1. Late invoices count
-      const lateInvoicesCount = cust.invoices.filter(
-        (inv: any) => inv.paidDate && inv.dueDate && new Date(inv.paidDate) > new Date(inv.dueDate)
+      const lateInvoicesCount = cust.invoices.filter((inv) => inv.paidDate && inv.dueDate && new Date(inv.paidDate) > new Date(inv.dueDate)
       ).length;
 
       // 2. Overdue unpaid invoice
-      const hasUnpaidOverdueInvoice = cust.invoices.some(
-        (inv: any) => inv.status !== 'lunas' && inv.status !== 'batal' && new Date(inv.dueDate) < now
+      const hasUnpaidOverdueInvoice = cust.invoices.some((inv) => inv.status !== 'lunas' && inv.status !== 'batal' && new Date(inv.dueDate) < now
       );
 
       // 3. Disconnect count & downtime in last 7 days
@@ -278,7 +278,7 @@ export async function POST(req: NextRequest) {
       let totalDowntimeMinutes = 0;
       let lastDisconnectTime: Date | null = null;
 
-      cust.sessionHistories.forEach((sess: any) => {
+      cust.sessionHistories.forEach((sess) => {
         if (sess.disconnectedAt) {
           disconnectCount++;
           lastDisconnectTime = new Date(sess.disconnectedAt);
@@ -327,7 +327,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Save/Upsert result
-      const analytics = await prisma.customerAnalytics.upsert({
+      await prisma.customerAnalytics.upsert({
         where: { customerId: cust.id },
         update: {
           churnRiskScore: calcResult.churnRiskScore,
@@ -354,7 +354,7 @@ export async function POST(req: NextRequest) {
       count: results.length,
       results,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/analytics/churn', 'Internal Server Error');
   }
 }

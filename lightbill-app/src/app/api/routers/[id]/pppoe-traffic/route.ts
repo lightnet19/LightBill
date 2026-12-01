@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 interface TrafficSample {
   bytesIn: number;  // upload
@@ -91,12 +92,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         'Cache-Control': 'public, max-age=8, s-maxage=8, stale-while-revalidate=4',
       }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[PPPoE Traffic API Error] Failed to get active connections traffic for router ID: ${id}`);
-    console.error(`  Error Message: ${error.message}`);
+    console.error(`  Error Message: ${errorMessage(error)}`);
     return Response.json({
       success: false,
-      error: error.message || 'Gagal mengambil data monitoring trafik PPPoE.',
+      error: errorMessage(error) || 'Gagal mengambil data monitoring trafik PPPoE.',
     }, { status: 502 });
   }
 }

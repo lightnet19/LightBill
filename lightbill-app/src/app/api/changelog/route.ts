@@ -13,11 +13,13 @@ export async function GET() {
     const content = fs.readFileSync(changelogPath, 'utf-8');
     const lines = content.split('\n');
 
-    const versions: any[] = [];
-    let currentVersion: any = null;
+    type Section = 'added' | 'changed' | 'fixed' | 'deprecated' | 'removed' | 'security' | 'breaking';
+    type Version = { version: string; date: string } & Record<Section, string[]>;
+    const versions: Version[] = [];
+    let currentVersion: Version | null = null;
     let currentSection: string | null = null;
 
-    for (let line of lines) {
+    for (const line of lines) {
       const trimmedLine = line.trim();
       if (!trimmedLine) continue;
 
@@ -55,8 +57,9 @@ export async function GET() {
       // Match bullet points: - Item or * Item
       if ((trimmedLine.startsWith('-') || trimmedLine.startsWith('*')) && currentVersion && currentSection) {
         const itemText = trimmedLine.replace(/^[-*]\s+/, '');
-        if (currentVersion[currentSection]) {
-          currentVersion[currentSection].push(itemText);
+        const list = currentVersion[currentSection as Section];
+        if (list) {
+          list.push(itemText);
         }
       }
     }
@@ -66,7 +69,7 @@ export async function GET() {
     }
 
     return NextResponse.json({ versions });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Failed to parse CHANGELOG.md:', error);
     return serverError(error, 'api/changelog');
   }

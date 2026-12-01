@@ -59,7 +59,6 @@ export async function GET(
       });
     }
 
-    const isV6 = router.version === 'v6';
 
     const scripts = [
       {
@@ -135,7 +134,7 @@ export async function GET(
       lnbHost,
       scripts,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Setup Guide API Error]:', error);
     return Response.json({ error: 'Terjadi kesalahan pada server.' }, { status: 500 });
   }

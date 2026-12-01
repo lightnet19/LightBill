@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get('status') || '';
   const search = req.nextUrl.searchParams.get('search') || '';
 
-  const where: Record<string, any> = { tenantId: user.tenantId };
+  const where: Prisma.CustomerRegistrationWhereInput = { tenantId: user.tenantId };
   if (status) where.status = status;
 
   // Only approvers see every submission; everyone else sees their own.
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
     });
 
     return Response.json(registrations);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/field-registration', 'Gagal mengambil data registrasi.');
   }
 }
@@ -227,7 +228,7 @@ export async function POST(req: NextRequest) {
         if (Array.isArray(adminPhones)) {
           notifyNumbers.push(...adminPhones);
         }
-      } catch (e) {}
+      } catch {}
     }
     const uniqueNotify = Array.from(new Set(notifyNumbers.filter(Boolean)));
 
@@ -252,7 +253,7 @@ export async function POST(req: NextRequest) {
       registration,
     }, { status: 201 });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Field Reg POST Error]', error);
     return serverError(error, 'api/field-registration', 'Terjadi kesalahan internal sistem.');
   }

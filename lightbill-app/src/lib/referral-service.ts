@@ -1,4 +1,4 @@
-import prisma from '@/lib/prisma';
+import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
 
 /**
@@ -36,7 +36,7 @@ export async function generateReferralCode(customerName: string): Promise<string
  * Creates the referred relationship and the pending ReferralReward entries.
  */
 export async function processReferral(
-  tx: any, // Prisma Transaction client
+  tx: PrismaTx, // Prisma Transaction client
   customerId: string,
   referralCodeRaw: string | null | undefined
 ): Promise<{ refereeDiscountAmount: number } | null> {
@@ -207,7 +207,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
         // Calculate commission based on Mitra's commission rate
         const commAmount = Math.round(invoice.amount * mitra.commissionRate);
         if (commAmount > 0) {
-          await prisma.$transaction(async (tx: any) => {
+          await prisma.$transaction(async (tx) => {
             await tx.mitra.update({
               where: { id: mitra.id },
               data: { balance: { increment: commAmount } }
@@ -247,7 +247,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
  * Returns the total accumulated discount.
  */
 export async function applyAccumulatedReferralDiscounts(
-  tx: any, // Prisma Transaction client
+  tx: PrismaTx, // Prisma Transaction client
   customerId: string,
   tenantId: string,
   invoiceId: string,
@@ -266,7 +266,7 @@ export async function applyAccumulatedReferralDiscounts(
     return { discountAmount: 0, finalAmount: billAmount };
   }
 
-  const totalDiscount = rewardedRewards.reduce((sum: number, r: any) => sum + r.amount, 0);
+  const totalDiscount = rewardedRewards.reduce((sum: number, r) => sum + r.amount, 0);
   const discountApplied = Math.min(totalDiscount, billAmount);
   const finalAmount = Math.max(0, billAmount - discountApplied);
 

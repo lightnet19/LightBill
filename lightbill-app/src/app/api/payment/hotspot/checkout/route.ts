@@ -8,7 +8,8 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   try {
     const body = await req.json();
-    let { tenantId, phone, packageId, routerId } = body;
+    const { phone, packageId } = body;
+    let { tenantId, routerId } = body;
 
     // Default tenant if not specified
     if (!tenantId) {
@@ -223,7 +224,7 @@ export async function POST(req: NextRequest) {
       invoiceId: invoice.id,
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Hotspot Checkout Error]', err);
     return Response.json({ error: 'Kesalahan server internal.' }, { status: 500 });
   }

@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const unreadCount = await getUnreadCountForStaff(user.tenantId);
     return NextResponse.json({ unreadCount });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error fetching unread count:', err);
     return NextResponse.json({ error: 'Failed to fetch unread count' }, { status: 500 });
   }

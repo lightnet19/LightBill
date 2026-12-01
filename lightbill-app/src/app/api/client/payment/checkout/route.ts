@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     let baseDate = new Date(invoice.dueDate);
     
     if (monthsToAdvance > 0) {
-      let [yearStr, monthStr] = invoice.period.split('-');
+      const [yearStr, monthStr] = invoice.period.split('-');
       let currentYear = parseInt(yearStr);
       let currentMonth = parseInt(monthStr);
 
@@ -327,7 +327,7 @@ export async function POST(req: NextRequest) {
           paymentUrl: `/invoice/${invoice.id}?ref=${tx.externalRef}`,
           transaction: tx
         });
-      } catch (err: any) {
+      } catch (err) {
         return serverError(err, 'api/client/payment/checkout', 'Gagal membuat transaksi Tripay.');
       }
     }
@@ -381,14 +381,14 @@ export async function POST(req: NextRequest) {
           paymentUrl: tx.paymentUrl || `/invoice/${invoice.id}?ref=${tx.externalRef}`,
           transaction: tx
         });
-      } catch (err: any) {
+      } catch (err) {
         return serverError(err, 'api/client/payment/checkout', 'Gagal membuat transaksi Duitku.');
       }
     }
 
     return Response.json({ error: 'Konfigurasi gerbang pembayaran tidak dikenal.' }, { status: 400 });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Checkout API Global Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

@@ -13,7 +13,7 @@ async function runJob(req: NextRequest) {
   if (authError) return authError;
 
   const startTime = Date.now();
-  const summary: any[] = [];
+  const summary: Record<string, unknown>[] = [];
 
   try {
     // 1. Get all routers
@@ -53,7 +53,7 @@ async function runJob(req: NextRequest) {
           });
 
           // Create a lookup for active connections by name/pppoeUser
-          const activeMap = new Map<string, any>();
+          const activeMap = new Map<string, (typeof activeConnections)[number]>();
           for (const conn of activeConnections) {
             if (conn.name) {
               activeMap.set(conn.name.toLowerCase(), conn);
@@ -147,7 +147,7 @@ async function runJob(req: NextRequest) {
             }
           }
         }
-      } catch (err: any) {
+      } catch (err) {
         console.error(`Error processing router ${router.name}:`, err);
       }
 
@@ -166,7 +166,7 @@ async function runJob(req: NextRequest) {
       durationMs: duration,
       summary,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Cron Bandwidth Error]', err);
     return serverError(err, 'api/cron/bandwidth');
   }

@@ -51,19 +51,19 @@ export async function GET(request: Request) {
     });
 
     // Calculations
-    const invoiceIncome = paidInvoices.reduce((acc: number, curr: any) => acc + (curr.paidAmount || curr.amount), 0);
+    const invoiceIncome = paidInvoices.reduce((acc: number, curr) => acc + (curr.paidAmount || curr.amount), 0);
     // Note: Mitra transactions purchases amounts are stored as negative (e.g. -45000), let's absolute it
-    const hotspotIncome = mitraPurchases.reduce((acc: number, curr: any) => acc + Math.abs(curr.amount), 0);
+    const hotspotIncome = mitraPurchases.reduce((acc: number, curr) => acc + Math.abs(curr.amount), 0);
     const totalIncome = invoiceIncome + hotspotIncome;
 
-    const totalExpense = expenses.reduce((acc: number, curr: any) => acc + curr.amount, 0);
+    const totalExpense = expenses.reduce((acc: number, curr) => acc + curr.amount, 0);
     const netProfit = totalIncome - totalExpense;
 
     // Monthly breakdown (last 6 months)
     const monthlyData: Record<string, { income: number; expense: number; profit: number }> = {};
 
     // Group invoices
-    paidInvoices.forEach((inv: any) => {
+    paidInvoices.forEach((inv) => {
       const date = inv.paidDate || inv.paidDate || new Date();
       const monthKey = new Date(date).toLocaleString('id-ID', { month: 'short', year: 'numeric' });
       if (!monthlyData[monthKey]) {
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
     });
 
     // Group hotspot purchases
-    mitraPurchases.forEach((tx: any) => {
+    mitraPurchases.forEach((tx) => {
       const monthKey = new Date(tx.createdAt).toLocaleString('id-ID', { month: 'short', year: 'numeric' });
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
     });
 
     // Group expenses
-    expenses.forEach((exp: any) => {
+    expenses.forEach((exp) => {
       const monthKey = new Date(exp.date).toLocaleString('id-ID', { month: 'short', year: 'numeric' });
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
@@ -96,14 +96,14 @@ export async function GET(request: Request) {
       income: data.income,
       expense: data.expense,
       profit: data.income - data.expense,
-    })).sort((a: any, b: any) => {
+    })).sort((a, b) => {
       // Very simple sorting helper by date parsing
       return new Date(a.name).getTime() - new Date(b.name).getTime();
     });
 
     // Expenses by Category
     const categoryData: Record<string, number> = {};
-    expenses.forEach((exp: any) => {
+    expenses.forEach((exp) => {
       categoryData[exp.category] = (categoryData[exp.category] || 0) + exp.amount;
     });
 
@@ -124,27 +124,27 @@ export async function GET(request: Request) {
       chartData,
       categoryBreakdown,
       rawIncomes: [
-        ...paidInvoices.map((inv: any) => ({
+        ...paidInvoices.map((inv) => ({
           source: 'PPPoE Billing',
           name: inv.customer.name,
           amount: inv.paidAmount || inv.amount,
           date: inv.paidDate || new Date(),
         })),
-        ...mitraPurchases.map((tx: any) => ({
+        ...mitraPurchases.map((tx) => ({
           source: 'Hotspot Reseller',
           name: tx.mitra.name,
           amount: Math.abs(tx.amount),
           date: tx.createdAt,
         })),
-      ].sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime()),
-      rawExpenses: expenses.map((exp: any) => ({
+      ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+      rawExpenses: expenses.map((exp) => ({
         category: exp.category,
         description: exp.description,
         amount: exp.amount,
         date: exp.date,
-      })).sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+      })).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching financial reports:', error);
     return serverError(error, 'api/finance', 'Gagal memuat laporan keuangan.');
   }

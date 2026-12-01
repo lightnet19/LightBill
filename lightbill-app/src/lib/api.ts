@@ -44,6 +44,8 @@ function maybeRefreshSession() {
 /** Redirect to the login page after the server rejected the session. */
 export function handleUnauthorized(): never {
   clearLocalSession();
+  // Full reload on purpose: drops all client state of the expired session.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.href = '/login';
   throw new Error('Unauthorized');
 }

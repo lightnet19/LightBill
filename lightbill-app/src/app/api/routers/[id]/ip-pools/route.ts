@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,18 +27,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       success: true,
       pools,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[Router API Error] Failed to get IP pools for router ID: ${id}`);
     console.error(`  Router Name: ${router.name}`);
     console.error(`  Host: ${router.host}:${router.port}`);
     console.error(`  Version: ${router.version}`);
     console.error(`  Bridge URL: ${router.bridgeUrl || 'N/A'}`);
-    console.error(`  Error Message: ${error.message}`);
-    console.error(`  Error Stack:`, error.stack || error);
+    console.error(`  Error Message: ${errorMessage(error)}`);
+    console.error(`  Error Stack:`, error instanceof Error ? error.stack : error);
 
     return Response.json({
       success: false,
-      error: error.message || 'Gagal mengambil data IP pool router.',
+      error: errorMessage(error) || 'Gagal mengambil data IP pool router.',
     }, { status: 502 });
   }
 }

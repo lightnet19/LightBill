@@ -30,16 +30,16 @@ export async function POST(request: Request) {
 
     // archiver v8 has no default export or factory function; use the class.
     const archive = new ZipArchive({ zlib: { level: 9 } });
-    const chunks: any[] = [];
-    archive.on('data', (chunk: any) => chunks.push(chunk));
+    const chunks: Buffer[] = [];
+    archive.on('data', (chunk: Buffer) => chunks.push(chunk));
     
     const bufferPromise = new Promise<Buffer>((resolve, reject) => {
       archive.on('end', () => resolve(Buffer.concat(chunks)));
-      archive.on('error', (err: any) => reject(err));
+      archive.on('error', (err: Error) => reject(err));
     });
 
-    const serializeRow = (row: any) => {
-      const result: any = {};
+    const serializeRow = (row: Record<string, unknown>) => {
+      const result: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(row)) {
         if (value instanceof Date) {
           result[key] = value.toISOString();
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     };
 
     // Filter range for date-specific tables
-    const dateRangeQuery: any = {};
+    const dateRangeQuery: { gte?: Date; lte?: Date } = {};
     if (startDate) {
       dateRangeQuery.gte = new Date(startDate);
     }
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
 
     // Process each module
     for (const mod of modules) {
-      let data: any[] = [];
+      let data: Record<string, unknown>[] = [];
       let csvName = '';
 
       switch (mod) {
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
       `modul: ${modules.join(', ')}${includeStaffPasswords ? ' (termasuk hash password staf)' : ''}`);
     const filename = `lnb-backup-${new Date().toISOString().slice(0, 10)}.zip`;
 
-    return new NextResponse(zipBuffer as any, {
+    return new NextResponse(new Uint8Array(zipBuffer), {
       status: 200,
       headers: {
         'Content-Type': 'application/zip',
@@ -160,7 +160,7 @@ export async function POST(request: Request) {
       },
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('Backup export error:', error);
     return serverError(error, 'api/backup/export', 'Backup failed');
   }

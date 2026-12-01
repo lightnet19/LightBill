@@ -4,6 +4,7 @@ import { requireReseller } from '@/lib/auth';
 import { getRouterClient } from '@/lib/mikrotik';
 import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 class InsufficientBalanceError extends Error {}
 
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
       hotspotPackages,
       routers
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Reseller Batches GET Error]', error);
     return serverError(error, 'api/reseller/purchase-voucher', 'Gagal memuat data voucher.');
   }
@@ -144,7 +145,7 @@ export async function POST(request: Request) {
     // concurrent purchases cannot overdraw it, then write the batch.
     let result: { batchId: string; vouchers: { username: string; password: string }[] };
     try {
-    result = await prisma.$transaction(async (tx: any) => {
+    result = await prisma.$transaction(async (tx) => {
       const debit = await tx.mitra.updateMany({
         where: { id: mitra.id, balance: { gte: netPrice } },
         data: { balance: { decrement: netPrice } }
@@ -250,8 +251,8 @@ export async function POST(request: Request) {
         });
       }
 
-    } catch (err: any) {
-      console.warn(`[Reseller Purchase MikroTik Error] Gagal push user ke MikroTik: ${err.message}`);
+    } catch (err) {
+      console.warn(`[Reseller Purchase MikroTik Error] Gagal push user ke MikroTik: ${errorMessage(err)}`);
     }
 
     return NextResponse.json({
@@ -260,7 +261,7 @@ export async function POST(request: Request) {
       batchId: result.batchId
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Reseller Purchase Voucher Error]', error);
     return serverError(error, 'api/reseller/purchase-voucher', 'Gagal memproses pembelian voucher.');
   }

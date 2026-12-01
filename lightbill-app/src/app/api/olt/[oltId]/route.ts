@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -45,7 +46,7 @@ export async function PUT(
   const { oltId } = await params;
   const body = await req.json();
 
-  const dataToUpdate: any = {
+  const dataToUpdate: Prisma.OltDeviceUpdateInput = {
     name: body.name,
     vendor: body.vendor,
     model: body.model || null,

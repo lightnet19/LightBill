@@ -5,6 +5,7 @@ import { performOcr } from '@/lib/ocr';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from '@/lib/receipt-storage';
 import { sendNotification } from '@/lib/notification-service';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { errorMessage } from '@/lib/errors';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     let baseDate = new Date(invoice.dueDate);
     
     if (monthsToAdvance > 0) {
-      let [yearStr, monthStr] = invoice.period.split('-');
+      const [yearStr, monthStr] = invoice.period.split('-');
       let currentYear = parseInt(yearStr);
       let currentMonth = parseInt(monthStr);
 
@@ -130,7 +131,7 @@ export async function POST(req: NextRequest) {
       buffer = saved.jpeg;
     } catch (err) {
       if (err instanceof ReceiptError) {
-        return NextResponse.json({ error: err.message }, { status: 400 });
+        return NextResponse.json({ error: errorMessage(err) }, { status: 400 });
       }
       throw err;
     }
@@ -211,7 +212,7 @@ export async function POST(req: NextRequest) {
       amount: ocrAmount || invoice.amount
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Verify Payment API Error]', err);
     return NextResponse.json({ error: 'Gagal mengunggah bukti transfer.' }, { status: 500 });
   }

@@ -34,13 +34,13 @@ export async function GET(req: NextRequest) {
   const warn = tenant.oltAlertThresholdWarn;
   const crit = tenant.oltAlertThresholdCrit;
 
-  let total = onts.length;
+  const total = onts.length;
   let online = 0;
   let warning = 0;
   let critical = 0;
   let offline = 0;
 
-  const problematicOnts: any[] = [];
+  const problematicOnts: Record<string, unknown>[] = [];
 
   for (const ont of onts) {
     const statusLower = ont.status?.toLowerCase();
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
   try {
     adminPhones = tenant.oltAlertAdminPhones ? JSON.parse(tenant.oltAlertAdminPhones) : [];
     techPhones = tenant.oltAlertTechPhones ? JSON.parse(tenant.oltAlertTechPhones) : [];
-  } catch (e) {}
+  } catch {}
 
   let polledCount = 0;
   let errorCount = 0;
@@ -163,13 +163,13 @@ export async function POST(req: NextRequest) {
           let statusInfo;
           try {
             statusInfo = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
-          } catch (e: any) {
+          } catch {
             statusInfo = {
               status: 'offline',
               rxPower: null,
               txPower: null,
               uptime: null
-            } as any;
+            };
           }
 
           let currentLevel: AlertLevel = 'normal';

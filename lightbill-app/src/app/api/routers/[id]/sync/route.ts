@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -36,13 +37,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     });
 
     // 4. Compare and categorize
-    const match: any[] = [];
-    const onlyInDb: any[] = [];
-    const onlyInMikrotik: any[] = [];
-    const mismatched: any[] = [];
+    const match: Record<string, unknown>[] = [];
+    const onlyInDb: Record<string, unknown>[] = [];
+    const onlyInMikrotik: Record<string, unknown>[] = [];
+    const mismatched: Record<string, unknown>[] = [];
 
-    const dbMap = new Map(customers.map((c: any) => [c.pppoeUser?.toLowerCase(), c]));
-    const mkMap = new Map(secrets.map((s: any) => [s.name.toLowerCase(), s]));
+    const dbMap = new Map(customers.map((c) => [c.pppoeUser?.toLowerCase(), c]));
+    const mkMap = new Map(secrets.map((s) => [s.name.toLowerCase(), s]));
 
     // Find "Only in DB" and "Mismatched" / "Match" from DB perspective
     for (const customer of customers) {
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     return Response.json({
       routerName: router.name,
-      packages: packages.map((p: any) => ({ id: p.id, name: p.name, profileName: p.profileName })),
+      packages: packages.map((p) => ({ id: p.id, name: p.name, profileName: p.profileName })),
       summary: {
         totalDb: customers.length,
         totalMikrotik: secrets.length,
@@ -132,10 +133,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     });
 
-  } catch (error: any) {
+  } catch (error) {
     return Response.json({
       success: false,
-      error: error.message || 'Gagal menyinkronkan data dari MikroTik.',
+      error: errorMessage(error) || 'Gagal menyinkronkan data dari MikroTik.',
     }, { status: 502 });
   }
 }

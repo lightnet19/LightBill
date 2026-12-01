@@ -1,4 +1,3 @@
-import { Tenant, Customer, Package } from '@prisma/client';
 import { zonedParts, daysInMonth } from '@/lib/time';
 
 export interface ProrataResult {

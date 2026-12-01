@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(
   req: NextRequest,
@@ -53,14 +54,14 @@ export async function GET(
     });
 
     return Response.json(updatedOnt);
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}
     // If physical fetch fails, return cached database info
     return Response.json({
       ...ont,
-      error: `Gagal memperbarui status live: ${error.message || 'koneksi error'}`
+      error: `Gagal memperbarui status live: ${errorMessage(error) || 'koneksi error'}`
     });
   }
 }
@@ -96,14 +97,14 @@ export async function DELETE(
     await client.connect();
     await client.deleteOnt(ont.ponPort, ont.onuId || 0);
     await client.disconnect();
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}
     // If the physical OLT is offline or deletion fails, we still allow deleting from DB if requested,
     // but standard behavior is to notify the user.
     return Response.json({
-      error: `Gagal menghapus ONT di perangkat OLT fisik: ${error.message}`
+      error: `Gagal menghapus ONT di perangkat OLT fisik: ${errorMessage(error)}`
     }, { status: 500 });
   }
 

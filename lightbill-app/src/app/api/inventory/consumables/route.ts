@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   const category = searchParams.get('category');
   const q = searchParams.get('q');
 
-  const whereClause: any = { tenantId: user.tenantId };
+  const whereClause: Prisma.ConsumableStockWhereInput = { tenantId: user.tenantId };
   if (category) whereClause.category = category;
   if (q) {
     whereClause.name = { contains: q };

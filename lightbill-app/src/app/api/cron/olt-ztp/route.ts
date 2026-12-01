@@ -8,6 +8,7 @@ import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ async function runJob(req: NextRequest) {
   if (authError) return authError;
 
   const startTime = Date.now();
-  const summary: any[] = [];
+  const summary: Record<string, unknown>[] = [];
   let totalProcessed = 0;
   let totalSuccess = 0;
 
@@ -66,8 +67,8 @@ async function runJob(req: NextRequest) {
           });
 
           // Match by PON port specifically, or fallback to 'ALL'
-          const profile = profiles.find((p: any) => p.ponPort === ont.ponPort) || 
-                          profiles.find((p: any) => p.ponPort === 'ALL');
+          const profile = profiles.find((p) => p.ponPort === ont.ponPort) || 
+                          profiles.find((p) => p.ponPort === 'ALL');
 
           if (!profile) {
             summary.push({
@@ -83,7 +84,7 @@ async function runJob(req: NextRequest) {
             where: { oltId: olt.id, ponPort: ont.ponPort },
             select: { onuId: true },
           });
-          const usedOnuIds = new Set(registeredOnPon.map((o: any) => o.onuId).filter((id: any) => id !== null));
+          const usedOnuIds = new Set(registeredOnPon.map((o) => o.onuId).filter((id) => id !== null));
           let nextOnuId = 1;
           while (usedOnuIds.has(nextOnuId)) {
             nextOnuId++;
@@ -96,8 +97,8 @@ async function runJob(req: NextRequest) {
           // We will attempt ZTP registration.
           // Since we want database and physical network components to be in sync,
           // we use try/catch to clean up if any steps fail.
-          let createdCustomer: any = null;
-          let createdOntDevice: any = null;
+          let createdCustomer: { id: string; name: string } | null = null;
+          let createdOntDevice: { id: string } | null = null;
           let createdMikrotikSecret = false;
           let registeredPhysicalOnt = false;
 
@@ -206,8 +207,8 @@ async function runJob(req: NextRequest) {
             for (const phone of phones) {
               try {
                 await sendWhatsAppMessage(phone, alertText);
-              } catch (waErr: any) {
-                console.error(`[ZTP Cron] WA alert failed for ${phone}:`, waErr.message);
+              } catch (waErr) {
+                console.error(`[ZTP Cron] WA alert failed for ${phone}:`, errorMessage(waErr));
               }
             }
 
@@ -216,8 +217,8 @@ async function runJob(req: NextRequest) {
             if (telegramChatId && olt.tenant.telegramBotToken) {
               try {
                 await sendTelegramMessage(olt.tenant.id, telegramChatId, alertText);
-              } catch (tgErr: any) {
-                console.error(`[ZTP Cron] Telegram alert failed:`, tgErr.message);
+              } catch (tgErr) {
+                console.error(`[ZTP Cron] Telegram alert failed:`, errorMessage(tgErr));
               }
             }
 
@@ -230,47 +231,54 @@ async function runJob(req: NextRequest) {
               },
             });
 
-          } catch (provError: any) {
+          } catch (provError) {
             console.error(`[ZTP Cron] Provisioning failed for ONT ${ont.sn}:`, provError);
             
-            // Rollback/cleanup:
+            // Rollback/cleanup, newest step first:
+            if (registeredPhysicalOnt) {
+              try {
+                await client.deleteOnt(ont.ponPort, nextOnuId);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to remove ONT ${ont.sn} from the OLT; remove it manually:`, errorMessage(cleanErr));
+              }
+            }
             if (createdMikrotikSecret) {
               try {
                 const routerClient = getRouterClient(profile.router);
                 await routerClient.deletePPPoESecret(pppoeUser);
-              } catch (cleanErr: any) {
-                console.error(`[ZTP Cleanup] Failed to delete PPPoE secret:`, cleanErr.message);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to delete PPPoE secret:`, errorMessage(cleanErr));
               }
             }
             if (createdOntDevice) {
               try {
                 await prisma.ontDevice.delete({ where: { id: createdOntDevice.id } });
-              } catch (cleanErr: any) {
-                console.error(`[ZTP Cleanup] Failed to delete OntDevice:`, cleanErr.message);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to delete OntDevice:`, errorMessage(cleanErr));
               }
             }
             if (createdCustomer) {
               try {
                 await prisma.customer.delete({ where: { id: createdCustomer.id } });
-              } catch (cleanErr: any) {
-                console.error(`[ZTP Cleanup] Failed to delete Customer:`, cleanErr.message);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to delete Customer:`, errorMessage(cleanErr));
               }
             }
 
             summary.push({
               sn: ont.sn,
               status: 'FAILED',
-              reason: provError.message || provError,
+              reason: errorMessage(provError) || provError,
             });
           }
         }
 
-      } catch (oltError: any) {
-        console.error(`[ZTP Cron] Failed processing OLT ${olt.name}:`, oltError.message);
+      } catch (oltError) {
+        console.error(`[ZTP Cron] Failed processing OLT ${olt.name}:`, errorMessage(oltError));
         summary.push({
           olt: olt.name,
           status: 'ERROR',
-          reason: oltError.message,
+          reason: errorMessage(oltError),
         });
       } finally {
         if (connected) {
@@ -302,7 +310,7 @@ async function runJob(req: NextRequest) {
       summary,
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[OLT ZTP Cron Error]', err);
     
     // Log failed Cron Job run
@@ -311,7 +319,7 @@ async function runJob(req: NextRequest) {
         data: {
           jobName: 'olt-ztp',
           status: 'FAILED',
-          message: err.message || 'Unknown main loop error',
+          message: errorMessage(err) || 'Unknown main loop error',
           durationMs: Date.now() - startTime,
         },
       });

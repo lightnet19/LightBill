@@ -25,6 +25,9 @@ function linearRegression(data: { x: number; y: number }[]) {
 }
 
 // Generate simple heuristic narrative commentary
+type NarrativeHistory = Parameters<typeof generateHeuristicNarrative>[0];
+type NarrativeForecast = Parameters<typeof generateHeuristicNarrative>[1];
+
 function generateHeuristicNarrative(
   history: { monthStr: string; revenue: number; customers: number }[],
   forecast: { monthStr: string; revenue: number; customers: number }[]
@@ -53,7 +56,7 @@ Proyeksi matematika 12 bulan ke depan menunjukkan perkiraan pendapatan bulanan a
 }
 
 // OpenAI API narrative generator
-async function generateAiNarrativeOpenAI(apiKey: string, history: any[], forecast: any[]) {
+async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast) {
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -94,7 +97,7 @@ ${JSON.stringify(forecast, null, 2)}`,
 }
 
 // Gemini API narrative generator
-async function generateAiNarrativeGemini(apiKey: string, history: any[], forecast: any[]) {
+async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast) {
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const response = await fetch(url, {
@@ -182,7 +185,7 @@ export async function GET(req: NextRequest) {
     const monthlyActuals: Record<string, { revenue: number; customers: number }> = {};
 
     // Base customer counting by installation date
-    customers.forEach((c: any) => {
+    customers.forEach((c) => {
       const date = c.installDate || c.createdAt;
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       if (!monthlyActuals[key]) {
@@ -192,7 +195,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Accumulate total paid invoice amounts by their invoice period
-    invoices.forEach((inv: any) => {
+    invoices.forEach((inv) => {
       const key = inv.period; // e.g. "2026-06"
       if (!monthlyActuals[key]) {
         monthlyActuals[key] = { revenue: 0, customers: 0 };
@@ -239,8 +242,8 @@ export async function GET(req: NextRequest) {
     const forecastData = [];
     const lastHistoryIndex = historyData.length - 1;
     const lastPeriodParts = historyData[lastHistoryIndex].monthStr.split('-');
-    let lastYear = parseInt(lastPeriodParts[0], 10);
-    let lastMonth = parseInt(lastPeriodParts[1], 10);
+    const lastYear = parseInt(lastPeriodParts[0], 10);
+    const lastMonth = parseInt(lastPeriodParts[1], 10);
 
     const lastActualRev = historyData[lastHistoryIndex].revenue;
     const lastActualCust = historyData[lastHistoryIndex].customers;
@@ -318,7 +321,7 @@ export async function GET(req: NextRequest) {
       forecast: forecastData,
       narrativeReport: narrative,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/analytics/forecasting', 'Internal Server Error');
   }
 }

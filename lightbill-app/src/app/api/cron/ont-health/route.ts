@@ -51,7 +51,7 @@ async function runJob(request: NextRequest) {
       try {
         adminPhones = tenant.oltAlertAdminPhones ? JSON.parse(tenant.oltAlertAdminPhones) : [];
         techPhones = tenant.oltAlertTechPhones ? JSON.parse(tenant.oltAlertTechPhones) : [];
-      } catch (e) {
+      } catch {
         // Fallback if parsing fails
       }
 
@@ -67,14 +67,14 @@ async function runJob(request: NextRequest) {
               let statusInfo;
               try {
                 statusInfo = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
-              } catch (e: any) {
+              } catch {
                 // If it fails to fetch status for a single ONT, mark as offline/loss
                 statusInfo = {
                   status: 'offline',
                   rxPower: null,
                   txPower: null,
                   uptime: null
-                } as any;
+                };
               }
 
               // Determine current level
@@ -147,7 +147,7 @@ async function runJob(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, timestamp: now });
-  } catch (error: any) {
+  } catch (error) {
     console.error('ONT Health Cron Error:', error);
     return serverError(error, 'api/cron/ont-health');
   }

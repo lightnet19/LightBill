@@ -100,13 +100,13 @@ export async function GET(request: Request) {
         const formatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', timeZone: 'Asia/Jakarta' });
         const formatted = formatter.format(date);
         return parseInt(formatted) - 1;
-      } catch (e) {
+      } catch {
         return date.getDate() - 1;
       }
     };
 
     // Populate invoices
-    paidInvoices.forEach((inv: any) => {
+    paidInvoices.forEach((inv) => {
       if (!inv.paidDate) return;
       const idx = getDayIndex(inv.paidDate);
       if (idx >= 0 && idx < daysInMonth) {
@@ -121,7 +121,7 @@ export async function GET(request: Request) {
     });
 
     // Populate mitra transactions (all digital / balance-based = transfer category)
-    mitraPurchases.forEach((tx: any) => {
+    mitraPurchases.forEach((tx) => {
       const idx = getDayIndex(tx.createdAt);
       if (idx >= 0 && idx < daysInMonth) {
         const amt = Math.abs(tx.amount);
@@ -130,7 +130,7 @@ export async function GET(request: Request) {
     });
 
     // Populate expenses
-    expenses.forEach((exp: any) => {
+    expenses.forEach((exp) => {
       const idx = getDayIndex(exp.date);
       if (idx >= 0 && idx < daysInMonth) {
         daysData[idx].expense += exp.amount;
@@ -138,13 +138,12 @@ export async function GET(request: Request) {
     });
 
     // Calculate net for each day
-    daysData.forEach((day: any) => {
+    daysData.forEach((day) => {
       day.net = (day.income_cash + day.income_transfer) - day.expense;
     });
 
     // Calculate total summary
-    const summary = daysData.reduce(
-      (acc: any, day: any) => {
+    const summary = daysData.reduce((acc, day) => {
         acc.total_income_cash += day.income_cash;
         acc.total_income_transfer += day.income_transfer;
         acc.total_expense += day.expense;
@@ -166,7 +165,7 @@ export async function GET(request: Request) {
       summary,
       data: daysData,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching monthly report:', error);
     return serverError(error, 'api/finance/report/monthly', 'Gagal memuat laporan matrix bulanan.');
   }

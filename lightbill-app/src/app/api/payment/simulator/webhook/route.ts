@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    let body: any = {};
+    let body: { externalRef?: unknown; status?: unknown } = {};
     try { body = JSON.parse(rawBody); } catch { /* handled below */ }
     const { externalRef, status } = body;
 
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json(result);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Simulator Webhook Error]', err);
     return Response.json({ error: 'Kesalahan internal server.' }, { status: 500 });
   }

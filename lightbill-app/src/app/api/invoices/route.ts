@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -8,6 +9,7 @@ import { serverError } from '@/lib/http';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_BILLING);
@@ -18,7 +20,7 @@ export async function GET(req: NextRequest) {
   const period = req.nextUrl.searchParams.get('period') || '';
   const search = req.nextUrl.searchParams.get('search') || '';
 
-  const where: Record<string, any> = { tenantId: user.tenantId };
+  const where: Prisma.InvoiceWhereInput = { tenantId: user.tenantId };
   if (status) where.status = status;
   if (period) where.period = period;
   if (search) {
@@ -56,7 +58,7 @@ export async function GET(req: NextRequest) {
     });
 
     return Response.json(invoices);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/invoices', 'Gagal mengambil data invoice.');
   }
 }
@@ -128,7 +130,7 @@ export async function POST(req: NextRequest) {
           );
 
           try {
-          await prisma.$transaction(async (tx: any) => {
+          await prisma.$transaction(async (tx) => {
             const newInvoice = await tx.invoice.create({
               data: {
                 tenantId: user.tenantId,
@@ -244,8 +246,8 @@ export async function POST(req: NextRequest) {
             });
             await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
           }
-        } catch (err: any) {
-          console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
         }
 
         isolatedCount++;
@@ -297,8 +299,9 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    let invoice: any;
-    await prisma.$transaction(async (tx: any) => {
+    // Assigned inside the transaction callback; `as` keeps TypeScript from narrowing it to null.
+    let invoice = null as Prisma.InvoiceGetPayload<{ include: { customer: { select: { name: true } } } }> | null;
+    await prisma.$transaction(async (tx) => {
       const newInvoice = await tx.invoice.create({
         data: {
           tenantId: user.tenantId,
@@ -357,7 +360,7 @@ export async function POST(req: NextRequest) {
     });
 
     return Response.json({ success: true, invoice });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }
@@ -425,7 +428,7 @@ export async function PUT(req: NextRequest) {
       include: { customer: { select: { name: true } } },
     });
     return Response.json({ success: true, invoice: updated });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Invoice PUT Error]', error);
     return Response.json({ success: false, error: 'Terjadi kesalahan sistem.' }, { status: 500 });
   }
@@ -447,7 +450,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }

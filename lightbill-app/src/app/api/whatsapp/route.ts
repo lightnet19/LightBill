@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/prisma';
@@ -14,9 +15,9 @@ import {
   pauseBlastJob,
   resumeBlastJob,
   BlastQueueItem,
-  BlastConfig,
 } from '@/lib/whatsapp-engine';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(request: Request) {
   try {
@@ -87,7 +88,7 @@ export async function GET(request: Request) {
       localLogs: waEngine.logs,
       blastJob,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/whatsapp');
   }
 }
@@ -187,7 +188,16 @@ export async function POST(request: Request) {
       }
 
       // Fetch targets
-      let customers: any[] = [];
+      // Customers (with package and latest invoice) or mitra contacts.
+      type BlastInvoice = { amount: number; dueDate: Date; period: string };
+      let customers: Array<{
+        id: string;
+        name: string | null;
+        phone: string | null;
+        package?: { name: string } | null;
+        invoices?: BlastInvoice[];
+        matchedInvoice?: BlastInvoice;
+      }> = [];
       if (cohort === 'all') {
         customers = await prisma.customer.findMany({
           where: { tenantId: user.tenantId, phone: { not: null } },
@@ -200,7 +210,7 @@ export async function POST(request: Request) {
         });
       } else if (cohort === 'unpaid') {
         const { dueDateStart, dueDateEnd } = body;
-        const invoiceWhere: any = {
+        const invoiceWhere: Prisma.InvoiceWhereInput = {
           tenantId: user.tenantId,
           status: { in: ['terbit', 'jatuh_tempo'] }
         };
@@ -242,7 +252,7 @@ export async function POST(request: Request) {
         });
       } else if (cohort === 'mitra') {
         const mitras = await prisma.mitra.findMany({ where: { tenantId: user.tenantId } });
-        customers = mitras.filter((m: any) => m.phone).map((m: any) => ({ id: m.id, name: m.name, phone: m.phone }));
+        customers = mitras.filter((m) => m.phone).map((m) => ({ id: m.id, name: m.name, phone: m.phone }));
       }
 
       if (customers.length === 0) {
@@ -254,7 +264,7 @@ export async function POST(request: Request) {
       const portalUrl = `${protocol}://${host}/client/login`;
 
       // Build queue with personalised messages using actual database values
-      const queue: BlastQueueItem[] = customers.map((c: any) => {
+      const queue: BlastQueueItem[] = customers.map((c) => {
         const inv = c.matchedInvoice || (c.invoices && c.invoices[0]);
         const tagihanAmt = inv ? `Rp ${inv.amount.toLocaleString('id-ID')}` : 'Rp 150.000';
         const jatuhTempoStr = inv ? new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '20 Juni 2026';
@@ -272,7 +282,7 @@ export async function POST(request: Request) {
             .replace(/{paket}/g, paketStr)
             .replace(/{link_portal}/g, portalUrl),
           customerId: c.id,
-          customerName: c.name,
+          customerName: c.name ?? undefined,
         };
       });
 
@@ -442,14 +452,14 @@ export async function POST(request: Request) {
             reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
           } else {
             let listStr = '';
-            pkgs.forEach((p: any, idx: number) => {
+            pkgs.forEach((p, idx: number) => {
               listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
             });
             
             reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
           }
-        } catch (err: any) {
-          reply = `Gagal memuat paket hotspot: ${err.message}`;
+        } catch (err) {
+          reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
         }
       } else if (msgText.startsWith('!beli ') || msgText.startsWith('beli ')) {
         const parts = msgText.split(' ');
@@ -569,8 +579,8 @@ export async function POST(request: Request) {
               }
             }
           }
-        } catch (err: any) {
-          reply = `❌ Terjadi kesalahan: ${err.message}`;
+        } catch (err) {
+          reply = `❌ Terjadi kesalahan: ${errorMessage(err)}`;
         }
       } else {
         reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nKetik perintah berikut:\n• *!tagihan* — Info tagihan\n• *!status* — Status koneksi\n• *!gangguan* — Laporan gangguan\n• *!voucher* — Beli voucher hotspot otomatis via QRIS/VA\n\n_Bot aktif 24 jam._`;
@@ -584,7 +594,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Action tidak dikenal.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[WA API]', error);
     return serverError(error, 'api/whatsapp');
   }

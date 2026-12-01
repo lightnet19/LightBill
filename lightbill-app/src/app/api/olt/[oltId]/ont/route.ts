@@ -1,3 +1,4 @@
+import type { OntStatusInfo } from '@/lib/olt/types';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -78,7 +79,7 @@ export async function POST(
     });
     
     // Attempt to poll optical power immediately
-    let initialStatus = { status: 'online' as any, rxPower: null as any, txPower: null as any };
+    let initialStatus: Pick<OntStatusInfo, 'status' | 'rxPower' | 'txPower'> = { status: 'online', rxPower: null, txPower: null };
     try {
       initialStatus = await client.getOntStatus(ponPort, parseInt(onuId));
     } catch {}
@@ -117,7 +118,7 @@ export async function POST(
     });
 
     return Response.json(ontDevice, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}

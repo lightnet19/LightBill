@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
         }, { status: 400 });
       }
 
-      const updatedConsumable = await prisma.consumableStock.update({
+      await prisma.consumableStock.update({
         where: { id: consumableId, tenantId: user.tenantId },
         data: {
           quantity: { decrement: qty },

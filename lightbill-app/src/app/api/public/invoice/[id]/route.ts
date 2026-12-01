@@ -101,7 +101,7 @@ export async function GET(
       tenant: invoice.tenant,
       transaction: mappedTransaction
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Public Get Invoice Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }
@@ -326,7 +326,7 @@ export async function POST(
       paymentUrl,
       transaction: transactionData
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Public Invoice Checkout Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

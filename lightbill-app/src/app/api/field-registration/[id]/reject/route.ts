@@ -60,7 +60,7 @@ export async function POST(
       message: `Pendaftaran untuk pelanggan "${reg.nameKtp}" telah ditolak.`,
       registration: updatedReg
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Manual Reject Error]', error);
     return serverError(error, 'api/field-registration/[id]/reject', 'Gagal memproses penolakan registrasi.');
   }

@@ -44,7 +44,7 @@ export async function GET(
       success: true,
       batch
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Reseller Batch Details GET Error]', error);
     return serverError(error, 'api/reseller/vouchers/[batchId]', 'Gagal memuat detail voucher batch.');
   }

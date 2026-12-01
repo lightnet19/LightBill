@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(profile);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/payroll-profiles', 'Internal Server Error');
   }
 }

@@ -1,3 +1,4 @@
+import type { Customer, Package } from '@prisma/client';
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
@@ -5,6 +6,7 @@ import makeWASocket, {
   WASocket,
   delay,
   downloadContentFromMessage,
+  type proto,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
@@ -15,6 +17,7 @@ import { performOcr } from './ocr';
 import { randomUUID } from 'crypto';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 // ─────────────────────────────────────────────
 // ANTI-BAN CONFIGURATION
@@ -78,7 +81,7 @@ interface GlobalWhatsAppState {
   defaultBlastConfig: BlastConfig;
 }
 
-const globalObject = global as any;
+const globalObject = global as typeof globalThis & { whatsappEngine?: GlobalWhatsAppState };
 
 const DEFAULT_BLAST_CONFIG: BlastConfig = {
   minDelayMs: 8000,
@@ -181,6 +184,8 @@ export async function startWhatsAppEngine() {
     const sessionDir = path.join(process.cwd(), 'whatsapp_session');
     if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
+    // Baileys helper, not a React hook (the name only starts with "use").
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
     addEngineLog('[ENGINE] Credentials storage dimuat.');
 
@@ -239,7 +244,7 @@ export async function startWhatsAppEngine() {
         waEngine.sock = null;
         waEngine.qrCode = null;
         waEngine.uptime = null;
-        const code = (lastDisconnect?.error as any)?.output?.statusCode;
+        const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         const shouldReconnect = code !== DisconnectReason.loggedOut;
         addEngineLog(`[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
 
@@ -267,7 +272,7 @@ export async function startWhatsAppEngine() {
         const imageMessage = msg.message.imageMessage;
         
         // Find if this number belongs to a customer
-        let matchedCust = await prisma.customer.findFirst({
+        const matchedCust = await prisma.customer.findFirst({
           where: { phone: { contains: senderNum.slice(-8) } },
           include: { package: true, tenant: true }
         });
@@ -306,12 +311,12 @@ export async function startWhatsAppEngine() {
             if (waEngine.botEnabled && conversation.subject !== 'livechat') {
               addEngineLog(`[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`);
               handleImageMessage(sock, jid, senderNum, imageMessage, conversation.id, false).catch(err => {
-                addEngineLog(`[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${err.message}`);
+                addEngineLog(`[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${errorMessage(err)}`);
               });
             } else {
               addEngineLog(`[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
               handleImageMessage(sock, jid, senderNum, imageMessage, conversation.id, true).catch(err => {
-                addEngineLog(`[BOT ERROR] Gagal menyimpan gambar dari +${senderNum}: ${err.message}`);
+                addEngineLog(`[BOT ERROR] Gagal menyimpan gambar dari +${senderNum}: ${errorMessage(err)}`);
               });
             }
             continue;
@@ -371,9 +376,9 @@ export async function startWhatsAppEngine() {
       }
     });
 
-  } catch (err: any) {
+  } catch (err) {
     waEngine.status = 'disconnected';
-    addEngineLog(`[FATAL] Engine gagal start: ${err.message}`);
+    addEngineLog(`[FATAL] Engine gagal start: ${errorMessage(err)}`);
   }
 }
 
@@ -543,8 +548,8 @@ async function sendSingleMessageSafe(
 
     await waEngine.sock.sendMessage(jid, { text: item.message });
     return true;
-  } catch (err: any) {
-    addEngineLog(`[ERROR] Kirim ke ${item.phone}: ${err.message}`);
+  } catch (err) {
+    addEngineLog(`[ERROR] Kirim ke ${item.phone}: ${errorMessage(err)}`);
     return false;
   }
 }
@@ -579,7 +584,7 @@ async function handleBotReply(
   senderJid: string,
   senderNum: string,
   incomingText: string,
-  preMatchedCust?: any,
+  preMatchedCust?: (Customer & { package: Package | null }) | null,
   conversationId?: string
 ) {
   const msgText = incomingText.trim().toLowerCase();
@@ -682,7 +687,7 @@ async function handleBotReply(
             await client.removePPPoEActiveConnection(custWithRouter.pppoeUser);
             restartSuccess = true;
           }
-        } catch (err: any) {
+        } catch (err) {
           console.error('[BOT RESTART ERROR]', err);
         }
       }
@@ -704,14 +709,14 @@ async function handleBotReply(
           reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
         } else {
           let listStr = '';
-          pkgs.forEach((p: any, idx: number) => {
+          pkgs.forEach((p, idx: number) => {
             listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
           });
           
           reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
         }
-      } catch (err: any) {
-        reply = `Gagal memuat paket hotspot: ${err.message}`;
+      } catch (err) {
+        reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
       }
 
     } else if (msgText.startsWith('!beli ') || msgText.startsWith('beli ')) {
@@ -832,8 +837,8 @@ async function handleBotReply(
             }
           }
         }
-      } catch (err: any) {
-        reply = `❌ Terjadi kesalahan: ${err.message}`;
+      } catch (err) {
+        reply = `❌ Terjadi kesalahan: ${errorMessage(err)}`;
       }
 
     } else {
@@ -851,8 +856,8 @@ async function handleBotReply(
       } catch { /* ignore */ }
     }
 
-  } catch (err: any) {
-    addEngineLog(`[BOT ERROR] Gagal membalas +${senderNum}: ${err.message}`);
+  } catch (err) {
+    addEngineLog(`[BOT ERROR] Gagal membalas +${senderNum}: ${errorMessage(err)}`);
   }
 }
 
@@ -868,7 +873,7 @@ async function handleImageMessage(
   sock: WASocket,
   senderJid: string,
   senderNum: string,
-  imageMessage: any,
+  imageMessage: proto.Message.IImageMessage,
   conversationId?: string,
   bypassOcrAndVerification = false
 ) {
@@ -891,15 +896,15 @@ async function handleImageMessage(
       const saved = await saveReceiptImage(Buffer.concat(chunks));
       relativeUrl = saved.url;
       buffer = saved.jpeg;
-    } catch (err: any) {
-      addEngineLog(`[BOT] Gambar bukti bayar ditolak: ${err?.message || err}`);
+    } catch (err) {
+      addEngineLog(`[BOT] Gambar bukti bayar ditolak: ${errorMessage(err) || err}`);
       await sock.sendMessage(senderJid, { text: '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.' });
       return;
     }
     addEngineLog(`[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
 
     // 3. Query Customer first to retrieve Tenant specific OCR API Key
-    let matchedCust = await prisma.customer.findFirst({
+    const matchedCust = await prisma.customer.findFirst({
       where: { phone: { contains: senderNum.slice(-8) } },
       include: { tenant: true }
     });
@@ -986,7 +991,7 @@ async function handleImageMessage(
     await sock.sendMessage(senderJid, { text: reply });
     addEngineLog(`[BOT] Balasan bukti bayar terkirim ke +${senderNum}`);
 
-  } catch (err: any) {
-    addEngineLog(`[BOT ERROR] Gagal menangani pesan gambar dari +${senderNum}: ${err.message}`);
+  } catch (err) {
+    addEngineLog(`[BOT ERROR] Gagal menangani pesan gambar dari +${senderNum}: ${errorMessage(err)}`);
   }
 }

@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       success: true,
       expenses,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching expenses:', error);
     return serverError(error, 'api/expenses', 'Gagal memuat daftar pengeluaran.');
   }
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       { success: false, error: 'Action tidak dikenal.' },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error modifying expenses:', error);
     return serverError(error, 'api/expenses', 'Gagal memproses data pengeluaran.');
   }

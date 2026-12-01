@@ -1,8 +1,10 @@
+import type { Router } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 // Test connection of an existing router
 export async function GET(req: NextRequest) {
@@ -53,7 +55,7 @@ export async function GET(req: NextRequest) {
       isOnline,
       lastCheck: updated.lastCheck,
     });
-  } catch (error: any) {
+  } catch (error) {
     // If it fails, update as offline
     await prisma.router.update({
       where: { id },
@@ -66,7 +68,7 @@ export async function GET(req: NextRequest) {
     return Response.json({
       success: true,
       isOnline: false,
-      error: error.message || 'Gagal terhubung ke router.',
+      error: errorMessage(error) || 'Gagal terhubung ke router.',
     });
   }
 }
@@ -75,7 +77,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_NETWORK);
   if (!guard.ok) return guard.response;
-  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Mock a prisma Router object for the client factory
-    const mockRouter: any = {
+    const mockRouter = {
       host,
       port: parseInt(port) || 443,
       username,
@@ -114,18 +115,19 @@ export async function POST(req: NextRequest) {
       connectionMode: connectionMode || 'auto',
     };
 
-    const client = getRouterClient(mockRouter);
+    // An unsaved router: the client factory only reads the connection fields.
+    const client = getRouterClient(mockRouter as unknown as Router);
     const isOnline = await client.ping();
 
     return Response.json({
       success: true,
       isOnline,
     });
-  } catch (error: any) {
+  } catch (error) {
     return Response.json({
       success: true,
       isOnline: false,
-      error: error.message || 'Koneksi gagal.',
+      error: errorMessage(error) || 'Koneksi gagal.',
     });
   }
 }

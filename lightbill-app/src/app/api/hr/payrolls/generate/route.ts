@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Allow admins to view all payrolls for the period, and technicians to view only their own
-  const whereClause: any = {
+  const whereClause: Prisma.PayrollWhereInput = {
     tenantId: user.tenantId,
     period,
   };
@@ -144,7 +145,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const totalIncentive = incentives.reduce((sum: number, item: any) => sum + item.amount, 0);
+      const totalIncentive = incentives.reduce((sum: number, item) => sum + item.amount, 0);
 
       // 3. Tax / Deduction logic
       let totalDeduction = 0;
@@ -186,7 +187,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, count: results.length, data: results });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }
@@ -214,7 +215,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Payroll not found' }, { status: 404 });
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.PayrollUpdateInput = {};
     if (typeof status === 'string') {
       updateData.status = status;
     }
@@ -229,7 +230,7 @@ export async function PUT(req: NextRequest) {
     });
 
     return NextResponse.json(updatedPayroll);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }

@@ -55,7 +55,7 @@ export async function GET(
       })
     ]);
 
-    const serializedSessions = sessions.map((session: any) => ({
+    const serializedSessions = sessions.map((session) => ({
       ...session,
       bytesIn: Number(session.bytesIn),
       bytesOut: Number(session.bytesOut),
@@ -70,7 +70,7 @@ export async function GET(
         totalPages: Math.ceil(total / limit)
       }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Customer Sessions API Error:', error);
     return NextResponse.json(
       { error: 'Failed to fetch sessions' },

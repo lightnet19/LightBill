@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -44,7 +45,7 @@ export async function PUT(req: NextRequest) {
     const body = await req.json();
     const { churnAlgorithmMode, churnAiApiKey } = body;
 
-    const data: any = {};
+    const data: Prisma.TenantUpdateInput = {};
     if (typeof churnAlgorithmMode === 'string') {
       data.churnAlgorithmMode = churnAlgorithmMode;
     }
@@ -75,7 +76,7 @@ export async function PUT(req: NextRequest) {
       churnAiApiKey: maskedKey,
       hasApiKey: !!updated.churnAiApiKey,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/analytics/settings', 'Internal Server Error');
   }
 }

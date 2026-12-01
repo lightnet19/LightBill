@@ -112,7 +112,7 @@ export async function GET(request: Request) {
 
     // Construct transaction list
     const transactions = [
-      ...paidInvoices.map((inv: any) => ({
+      ...paidInvoices.map((inv) => ({
         id: inv.id,
         type: 'income',
         source: 'PPPoE Billing',
@@ -122,7 +122,7 @@ export async function GET(request: Request) {
         method: inv.method || 'Transfer',
         date: inv.paidDate || new Date(),
       })),
-      ...mitraPurchases.map((tx: any) => ({
+      ...mitraPurchases.map((tx) => ({
         id: tx.id,
         type: 'income',
         source: 'Hotspot Reseller',
@@ -132,7 +132,7 @@ export async function GET(request: Request) {
         method: 'Saldo Reseller',
         date: tx.createdAt,
       })),
-      ...expenses.map((exp: any) => ({
+      ...expenses.map((exp) => ({
         id: exp.id,
         type: 'expense',
         source: 'Pengeluaran',
@@ -142,13 +142,13 @@ export async function GET(request: Request) {
         method: 'Cash/Kas',
         date: exp.date,
       })),
-    ].sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     // Summarize
-    const totalInvoiceIncome = paidInvoices.reduce((acc: any, curr: any) => acc + (curr.paidAmount || curr.amount), 0);
-    const totalHotspotIncome = mitraPurchases.reduce((acc: any, curr: any) => acc + Math.abs(curr.amount), 0);
+    const totalInvoiceIncome = paidInvoices.reduce((acc, curr) => acc + (curr.paidAmount || curr.amount), 0);
+    const totalHotspotIncome = mitraPurchases.reduce((acc, curr) => acc + Math.abs(curr.amount), 0);
     const totalIncome = totalInvoiceIncome + totalHotspotIncome;
-    const totalExpense = expenses.reduce((acc: any, curr: any) => acc + curr.amount, 0);
+    const totalExpense = expenses.reduce((acc, curr) => acc + curr.amount, 0);
     const netProfit = totalIncome - totalExpense;
 
     return NextResponse.json({
@@ -166,7 +166,7 @@ export async function GET(request: Request) {
       },
       transactions,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching daily report:', error);
     return serverError(error, 'api/finance/report/daily', 'Gagal memuat laporan harian.');
   }

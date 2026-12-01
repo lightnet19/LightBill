@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff } from '@/lib/auth';
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   const startDate = new Date(Date.UTC(year, month, 1, 0, 0, 0));
   const endDate = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
 
-  const whereClause: any = {
+  const whereClause: Prisma.IncentiveLogWhereInput = {
     tenantId: user.tenantId,
     createdAt: {
       gte: startDate,
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(logs);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/incentives', 'Internal Server Error');
   }
 }

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const customerId = searchParams.get('customerId');
   const q = searchParams.get('q');
 
-  const whereClause: any = { tenantId: user.tenantId };
+  const whereClause: Prisma.DeviceAssetWhereInput = { tenantId: user.tenantId };
   if (category) whereClause.category = category;
   if (status) whereClause.status = status;
   if (staffId) whereClause.staffId = staffId === 'null' ? null : staffId;

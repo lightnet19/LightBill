@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const status = url.searchParams.get('status') || 'open'; // open, resolved, closed, all
 
-  const where: any = {
+  const where: Prisma.ChatConversationWhereInput = {
     tenantId: user.tenantId,
   };
 
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(conversations);
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error fetching conversations:', err);
     return NextResponse.json({ error: 'Failed to fetch conversations' }, { status: 500 });
   }
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
 
     const conversation = await getOrCreateConversation(user.tenantId, customerId, channel);
     return NextResponse.json(conversation, { status: 201 });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error creating conversation:', err);
     return NextResponse.json({ error: 'Failed to create conversation' }, { status: 500 });
   }

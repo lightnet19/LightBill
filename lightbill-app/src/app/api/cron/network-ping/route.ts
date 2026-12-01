@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
-import { sendWhatsAppMessage, waEngine } from '@/lib/whatsapp-engine';
+import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ async function runJob(req: NextRequest) {
   if (authError) return authError;
 
   const startTime = Date.now();
-  const summary: any[] = [];
+  const summary: Record<string, unknown>[] = [];
 
   try {
     // 1. Get all routers
@@ -35,8 +36,8 @@ async function runJob(req: NextRequest) {
         // Execute ping check
         routerOnline = await routerClient.ping();
         latency = routerOnline ? (Date.now() - pingStart) : 0;
-      } catch (err: any) {
-        console.error(`[Network Ping Cron] Failed to ping router ${router.name}:`, err.message);
+      } catch (err) {
+        console.error(`[Network Ping Cron] Failed to ping router ${router.name}:`, errorMessage(err));
         routerOnline = false;
       }
 
@@ -54,7 +55,7 @@ async function runJob(req: NextRequest) {
       }
 
       // 2. Save ping log
-      const pingLog = await prisma.routerPingLog.create({
+      await prisma.routerPingLog.create({
         data: {
           routerId: router.id,
           status,
@@ -70,8 +71,7 @@ async function runJob(req: NextRequest) {
         take: 4,
       });
 
-      const currentOffline = status === 'offline';
-      const isThreeConsecutiveOffline = recentLogs.length >= 3 && recentLogs.slice(0, 3).every((l: any) => l.status === 'offline');
+      const isThreeConsecutiveOffline = recentLogs.length >= 3 && recentLogs.slice(0, 3).every((l) => l.status === 'offline');
       
       // We only alert on the 3rd consecutive check failing, so we check if the 4th one (if exists) was NOT offline
       const isTransitionToOffline = isThreeConsecutiveOffline && 
@@ -113,8 +113,8 @@ async function runJob(req: NextRequest) {
         for (const phone of phones) {
           try {
             await sendWhatsAppMessage(phone, alertText);
-          } catch (waErr: any) {
-            console.error(`[Network Ping Cron] WA Alert failed for ${phone}:`, waErr.message);
+          } catch (waErr) {
+            console.error(`[Network Ping Cron] WA Alert failed for ${phone}:`, errorMessage(waErr));
           }
         }
 
@@ -122,8 +122,8 @@ async function runJob(req: NextRequest) {
         if (telegramChatId && tenant.telegramBotToken) {
           try {
             await sendTelegramMessage(tenant.id, telegramChatId, alertText);
-          } catch (tgErr: any) {
-            console.error(`[Network Ping Cron] Telegram Alert failed:`, tgErr.message);
+          } catch (tgErr) {
+            console.error(`[Network Ping Cron] Telegram Alert failed:`, errorMessage(tgErr));
           }
         }
 
@@ -143,8 +143,8 @@ async function runJob(req: NextRequest) {
         for (const phone of phones) {
           try {
             await sendWhatsAppMessage(phone, recoveryText);
-          } catch (waErr: any) {
-            console.error(`[Network Ping Cron] WA Recovery failed for ${phone}:`, waErr.message);
+          } catch (waErr) {
+            console.error(`[Network Ping Cron] WA Recovery failed for ${phone}:`, errorMessage(waErr));
           }
         }
 
@@ -152,8 +152,8 @@ async function runJob(req: NextRequest) {
         if (telegramChatId && tenant.telegramBotToken) {
           try {
             await sendTelegramMessage(tenant.id, telegramChatId, recoveryText);
-          } catch (tgErr: any) {
-            console.error(`[Network Ping Cron] Telegram Recovery failed:`, tgErr.message);
+          } catch (tgErr) {
+            console.error(`[Network Ping Cron] Telegram Recovery failed:`, errorMessage(tgErr));
           }
         }
 
@@ -193,7 +193,7 @@ async function runJob(req: NextRequest) {
       durationMs: duration,
       summary,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Network Ping Cron Error]', err);
     return serverError(err, 'api/cron/network-ping');
   }

@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
 
   // Device credentials only for VIEW_DEVICE_CREDENTIALS.
   const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
-  const decryptedOlts = olts.map((o: any) => ({
+  const decryptedOlts = olts.map((o) => ({
     ...o,
     username: decryptOrNull(o.username),
     password: showCredentials ? decryptOrNull(o.password) : undefined,

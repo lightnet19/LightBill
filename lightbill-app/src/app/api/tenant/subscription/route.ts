@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       }
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Tenant Subscription GET Error]', error);
     return NextResponse.json({ success: false, error: 'Gagal mengambil status langganan.' }, { status: 500 });
   }

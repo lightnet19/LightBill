@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 const MONTH_NAMES = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       take: 12,
     });
 
-    const usage = records.map((r: any) => {
+    const usage = records.map((r) => {
       const dGiB = Number(r.totalBytesIn) / (1024 * 1024 * 1024);
       const uGiB = Number(r.totalBytesOut) / (1024 * 1024 * 1024);
       return {
@@ -58,9 +59,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       success: true,
       usage,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[Customer Usage API Error] Failed to get usage history for customer ID: ${id}`);
-    console.error(`  Error Message: ${error.message}`);
+    console.error(`  Error Message: ${errorMessage(error)}`);
     return serverError(error, 'api/customers/[id]/usage', 'Gagal mengambil data historis pemakaian.');
   }
 }

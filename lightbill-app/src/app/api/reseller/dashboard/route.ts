@@ -109,7 +109,7 @@ export async function GET(request: Request) {
       },
       transactions
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Reseller Dashboard API Error]', error);
     return serverError(error, 'api/reseller/dashboard', 'Gagal memuat data dashboard reseller.');
   }

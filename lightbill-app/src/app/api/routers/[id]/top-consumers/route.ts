@@ -39,7 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     });
 
-    const formatted = usages.map((u: any) => {
+    const formatted = usages.map((u) => {
       const bytesIn = Number(u.totalBytesIn);
       const bytesOut = Number(u.totalBytesOut);
       const totalGiB = parseFloat(((bytesIn + bytesOut) / (1024 * 1024 * 1024)).toFixed(2));
@@ -57,13 +57,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       };
     });
 
-    formatted.sort((a: any, b: any) => b.totalGiB - a.totalGiB);
+    formatted.sort((a, b) => b.totalGiB - a.totalGiB);
 
     return Response.json({
       success: true,
       topConsumers: formatted.slice(0, 10),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Top Consumers API Error]', error);
     return serverError(error, 'api/routers/[id]/top-consumers', 'Gagal mengambil data top konsumen.');
   }

@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   });
   // Device credentials and integration secrets only for VIEW_DEVICE_CREDENTIALS.
   const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
-  const decryptedRouters = routers.map((r: any) => showCredentials
+  const decryptedRouters = routers.map((r) => showCredentials
     ? { ...r, password: decryptOrNull(r.password) }
     : { ...r, password: undefined, syncToken: undefined, radiusSecret: undefined });
   return Response.json(decryptedRouters);

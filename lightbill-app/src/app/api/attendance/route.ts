@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       success: true,
       attendances,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching attendances:', error);
     return serverError(error, 'api/attendance', 'Gagal memuat absensi.');
   }
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
       message: `Sukses mencatat absensi ${statusText}.`,
       attendance,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error recording attendance:', error);
     return serverError(error, 'api/attendance', 'Gagal menyimpan absensi.');
   }

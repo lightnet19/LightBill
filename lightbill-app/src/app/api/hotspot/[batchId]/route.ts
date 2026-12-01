@@ -37,7 +37,7 @@ export async function GET(
       success: true,
       batch,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching batch detail:', error);
     return serverError(error, 'api/hotspot/[batchId]', 'Gagal memuat detail batch.');
   }

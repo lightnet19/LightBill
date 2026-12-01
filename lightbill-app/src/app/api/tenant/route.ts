@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { canOwnerAction, requireStaff } from '@/lib/auth';
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
         const arr = JSON.parse(tenant.oltAlertTechPhones);
         if (Array.isArray(arr)) oltAlertTechPhonesStr = arr.join(', ');
       }
-    } catch (e) {}
+    } catch {}
 
     return Response.json({
       id: tenant.id,
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
       referralRefereeRewardValue: tenant.referralRefereeRewardValue
     });
 
-  } catch (err: any) {
+  } catch {
     return Response.json({ error: 'Gagal mengambil data pengaturan.' }, { status: 500 });
   }
 }
@@ -151,7 +152,7 @@ export async function PUT(req: NextRequest) {
     } = body;
 
     // Build update object dynamically to avoid wiping keys if not provided / unchanged
-    const updateData: any = {};
+    const updateData: Prisma.TenantUpdateInput & Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
     if (address !== undefined) updateData.address = address;
     if (phone !== undefined) updateData.phone = phone;
@@ -232,10 +233,10 @@ export async function PUT(req: NextRequest) {
         const finalRefereeVal = updateData.referralRefereeRewardValue !== undefined ? updateData.referralRefereeRewardValue : currentTenant.referralRefereeRewardValue;
 
         if (finalEnabled) {
-          if (finalRewardType === 'percentage' && (finalRewardVal < 0 || finalRewardVal > 100)) {
+          if (finalRewardType === 'percentage' && (Number(finalRewardVal) < 0 || Number(finalRewardVal) > 100)) {
             return Response.json({ error: 'Nilai reward persentase pengajak harus di antara 0% dan 100%.' }, { status: 400 });
           }
-          if (finalRefereeEnabled && finalRefereeType === 'percentage' && (finalRefereeVal < 0 || finalRefereeVal > 100)) {
+          if (finalRefereeEnabled && finalRefereeType === 'percentage' && (Number(finalRefereeVal) < 0 || Number(finalRefereeVal) > 100)) {
             return Response.json({ error: 'Nilai reward persentase pelanggan baru harus di antara 0% dan 100%.' }, { status: 400 });
           }
         }
@@ -290,8 +291,7 @@ export async function PUT(req: NextRequest) {
       'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode',
       'duitkuMerchantCode', 'duitkuApiKey', 'chargeFeeToCustomer'];
     const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
-    const paymentChanged = PAYMENT_FIELDS.some(
-      (f) => updateData[f] !== undefined && (before as any)?.[f] !== updateData[f]
+    const paymentChanged = PAYMENT_FIELDS.some((f) => updateData[f] !== undefined && (before as Record<string, unknown> | null)?.[f] !== updateData[f]
     );
     if (paymentChanged && !(await canOwnerAction(user, Action.MANAGE_PAYMENT_SETTINGS))) {
       return Response.json(
@@ -353,7 +353,7 @@ export async function PUT(req: NextRequest) {
       }
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Tenant Update Error]', err);
     return Response.json({ error: 'Gagal memperbarui data pengaturan.' }, { status: 500 });
   }

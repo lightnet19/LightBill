@@ -44,10 +44,13 @@ jobs:
       - name: Build
         run: npx next build
 
-      # Existing lint debt (mostly no-explicit-any) is tracked separately;
-      # report it without failing the build until it is paid down.
-      - name: Lint (non-blocking)
-        run: npx eslint src --quiet
+      # Server code, tests and shared libraries must stay lint-clean.
+      - name: Lint (server code, blocking)
+        run: npx eslint src/lib src/app/api src/proxy.ts src/instrumentation.ts test e2e --max-warnings 0
+
+      # Remaining lint debt is in UI pages; reported until it is paid down.
+      - name: Lint pages (non-blocking)
+        run: npx eslint src/app src/components --quiet
         continue-on-error: true
 
       - name: Dependency audit (non-blocking)

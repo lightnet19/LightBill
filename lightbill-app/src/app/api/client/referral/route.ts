@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
       rewards
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Referral API Error]', err);
     return NextResponse.json({ error: 'Gagal memuat data referral.' }, { status: 500 });
   }

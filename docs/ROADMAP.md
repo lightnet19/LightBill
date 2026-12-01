@@ -512,7 +512,8 @@ npm install csv-stringify archiver
 - [x] TOTP (aplikasi authenticator) untuk staf, dapat diwajibkan untuk owner/admin.
 - [x] Uji end-to-end (Playwright) di CI untuk semua halaman, peran, dan lebar layar.
 - [ ] Gaya inline dipindah ke kelas CSS agar `style-src` tanpa `'unsafe-inline'` (kini aman dicicil karena regresi tampilan tertangkap uji E2E).
-- [ ] Utang lint (~730 temuan ESLint) dicicil sampai lint dapat diwajibkan di CI.
+- [x] Lint wajib di CI untuk kode server (`src/lib`, `src/app/api`), test, dan E2E.
+- [ ] Utang lint di halaman UI (436 temuan) dicicil sampai seluruh `src` dapat diwajibkan.
 - [ ] Alat migrasi data SQLite → PostgreSQL.
 
 ---

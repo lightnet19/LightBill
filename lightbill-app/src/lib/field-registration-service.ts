@@ -1,13 +1,15 @@
+import type { Customer, CustomerRegistration, Invoice } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { sendNotification } from '@/lib/notification-service';
 import { processReferral } from '@/lib/referral-service';
+import { errorMessage } from '@/lib/errors';
 
 export interface ApproveResult {
-  customer: any;
-  registration: any;
-  invoice: any;
+  customer: Customer;
+  registration: CustomerRegistration;
+  invoice: Invoice | null;
 }
 
 /**
@@ -40,7 +42,7 @@ export async function approveRegistration(
   }
 
   // 3. Atomically perform all DB operations
-  const result = await prisma.$transaction(async (tx: any) => {
+  const result = await prisma.$transaction(async (tx) => {
     // A. Create the Customer
     const newCustomer = await tx.customer.create({
       data: {
@@ -211,8 +213,8 @@ export async function approveRegistration(
       disabled: false,
       comment: `TechReg: ${reg.nameKtp}`
     });
-  } catch (err: any) {
-    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${errorMessage(err)}`);
     // We do not roll back DB transaction because user is already created
   }
 

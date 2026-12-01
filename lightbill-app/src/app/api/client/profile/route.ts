@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest) {
       success: true,
       email: updatedCustomer.email
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Client Profile Update API Error]', error);
     return NextResponse.json({ error: 'Gagal memperbarui profil.' }, { status: 500 });
   }
