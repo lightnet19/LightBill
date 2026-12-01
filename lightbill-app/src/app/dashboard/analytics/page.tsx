@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
 import {
   ResponsiveContainer,
@@ -58,16 +59,6 @@ export default function AnalyticsPage() {
     hasApiKey: false,
   });
   const [savingSettings, setSavingSettings] = useState(false);
-
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    loadAllData();
-  }, [user]);
 
   const loadAllData = async () => {
     setLoading(true);
@@ -248,6 +239,17 @@ export default function AnalyticsPage() {
       'Proyeksi Pelanggan': d.customers,
     })),
   ];
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnUser = useEffectEvent(() => {
+    if (!user) return;
+    loadAllData();
+  });
+  useEffect(() => afterEffect(reloadOnUser), [user]);
 
   if (loading && !user) {
     return (

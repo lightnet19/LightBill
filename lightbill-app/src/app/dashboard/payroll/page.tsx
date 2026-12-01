@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -85,16 +86,6 @@ export default function PayrollPage() {
   // Editing deduction state (Admin)
   const [editingDeductionPayroll, setEditingDeductionPayroll] = useState<PayrollRecord | null>(null);
   const [deductionAmount, setDeductionAmount] = useState(0);
-
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    loadAllData();
-  }, [user, selectedPeriod]);
 
   const loadAllData = async () => {
     setLoading(true);
@@ -296,6 +287,17 @@ export default function PayrollPage() {
   const handlePrintPayslip = () => {
     window.print();
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnUserSelectedPeriod = useEffectEvent(() => {
+    if (!user) return;
+    loadAllData();
+  });
+  useEffect(() => afterEffect(reloadOnUserSelectedPeriod), [user, selectedPeriod]);
 
   if (loading && !user) {
     return (

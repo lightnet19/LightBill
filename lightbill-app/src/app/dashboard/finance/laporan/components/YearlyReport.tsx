@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import {
   BarChart,
@@ -55,10 +56,6 @@ export default function YearlyReport() {
     }
   };
 
-  useEffect(() => {
-    fetchYearlyData(year);
-  }, [year]);
-
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
@@ -94,6 +91,11 @@ export default function YearlyReport() {
     }
     return null;
   };
+
+  const reloadOnYear = useEffectEvent(() => {
+    fetchYearlyData(year);
+  });
+  useEffect(() => afterEffect(reloadOnYear), [year]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

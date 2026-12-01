@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import Link from 'next/link';
 import { errorMessage } from '@/lib/errors';
@@ -78,10 +79,6 @@ export default function FinancePage() {
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const handleExpenseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setExpenseActionLoading(true);
@@ -159,6 +156,11 @@ export default function FinancePage() {
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

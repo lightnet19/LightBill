@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import { 
   Ticket, 
@@ -19,7 +20,6 @@ interface Voucher {
   password: string;
   status: string;
 }
-
 
 interface VoucherBatch {
   id: string;
@@ -133,10 +133,6 @@ export default function ResellerVouchersPage() {
     }
   };
 
-  useEffect(() => {
-    fetchVouchersData();
-  }, [router]);
-
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -249,6 +245,11 @@ export default function ResellerVouchersPage() {
     b.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     b.profileName.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const reloadOnRouter = useEffectEvent(() => {
+    fetchVouchersData();
+  });
+  useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   return (
     <div className="flex flex-col gap-24">

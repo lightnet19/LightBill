@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import { 
   Send, 
@@ -68,10 +69,6 @@ export default function ResellerDepositPage() {
     }
   };
 
-  useEffect(() => {
-    fetchDepositData();
-  }, [router]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -108,6 +105,11 @@ export default function ResellerDepositPage() {
       setConfirmLoading(false);
     }
   };
+
+  const reloadOnRouter = useEffectEvent(() => {
+    fetchDepositData();
+  });
+  useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   return (
     <div className="flex flex-col gap-24">

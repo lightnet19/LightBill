@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -111,12 +112,6 @@ export default function StaffPage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    loadData();
-    // Attempt capturing baseline GPS coords
-    getBrowserLocation();
-  }, []);
 
   const getBrowserLocation = () => {
     if (!navigator.geolocation) {
@@ -338,6 +333,13 @@ export default function StaffPage() {
   const totalTechnicians = staffList.filter(s => s.role === 'teknisi').length;
   const activeJobsCount = jobList.filter(j => ['pending', 'in_progress'].includes(j.status)).length;
   const completedJobsCount = jobList.filter(j => j.status === 'completed').length;
+
+  const loadOnMount = useEffectEvent(() => {
+    loadData();
+    // Attempt capturing baseline GPS coords
+    getBrowserLocation();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

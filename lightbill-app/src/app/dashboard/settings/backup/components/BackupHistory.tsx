@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { History, ShieldCheck, FileSpreadsheet } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
@@ -33,10 +34,6 @@ export default function BackupHistory() {
     }
   };
 
-  useEffect(() => {
-    fetchLogs();
-  }, []);
-
   const formatSize = (bytes: number) => {
     if (bytes === 0) return '0 B';
     if (bytes < 1024) return `${bytes} B`;
@@ -62,6 +59,11 @@ export default function BackupHistory() {
       return [modulesStr];
     }
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    fetchLogs();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   if (loading) {
     return (

@@ -1,8 +1,9 @@
 'use client';
+import { useStoredUser } from '@/lib/use-stored-user';
 import Image from 'next/image';
 import { useEffect, useState, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getUser, logout, hasSession } from '@/lib/api';
+import { logout, hasSession } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { Action, can } from '@/lib/permissions';
 
@@ -45,10 +46,18 @@ const NAV_ITEMS = [
   ]},
 ];
 
+interface PendingVerification {
+  id: string;
+  status: string;
+  amount?: number | null;
+  customer?: { name: string } | null;
+}
+
+interface PendingRegistration { id: string; nickname: string }
+
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<Record<string, string> | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [seenPendingIds, setSeenPendingIds] = useState<string[]>([]);
@@ -57,17 +66,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const unreadChatCountRef = useRef(0);
-  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const storedUser = useStoredUser();
+  const user = storedUser && storedUser.role !== 'reseller' ? storedUser : null;
 
   useEffect(() => {
-    const u = getUser();
-    if (!u) { router.push('/'); return; }
-    if (u.role === 'reseller') {
-      router.push('/reseller');
-      return;
-    }
-    setUser(u);
-  }, [router]);
+    if (storedUser === undefined) return; // not read yet
+    if (!storedUser) router.push('/');
+    else if (storedUser.role === 'reseller') router.push('/reseller');
+  }, [storedUser, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -95,10 +101,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return () => { isMounted = false; };
   }, [user, router]);
 
-  // Platform announcements (setAnnouncements) need a platform-level API that
-  // does not exist in this edition; the banner stays empty instead of calling
-  // a missing endpoint on every page load.
-
   // Polling to get manual payment verification and trigger toasts
   useEffect(() => {
     if (!user) return;
@@ -116,13 +118,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         if (res.ok && isMounted) {
           const data = await res.json();
           if (data.success && data.verifications) {
-            const pendingList = data.verifications.filter((v: any) => v.status === 'pending');
-            const pendingIds = pendingList.map((v: any) => v.id);
+            const pendingList = (data.verifications as PendingVerification[]).filter((v) => v.status === 'pending');
+            const pendingIds = pendingList.map((v) => v.id);
             setPendingCount(pendingList.length);
 
             // Compare to see if there are new pending verifications
             if (seenPendingIds.length > 0) {
-              const newItems = pendingList.filter((v: any) => !seenPendingIds.includes(v.id));
+              const newItems = pendingList.filter((v) => !seenPendingIds.includes(v.id));
               if (newItems.length > 0) {
                 const latest = newItems[0];
                 const custName = latest.customer?.name || 'Pelanggan';
@@ -153,10 +155,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           const data = await res.json();
           if (Array.isArray(data)) {
             setPendingRegCount(data.length);
-            const pendingIds = data.map((r: any) => r.id);
+            const regs = data as PendingRegistration[];
+            const pendingIds = regs.map((r) => r.id);
             
             if (seenPendingRegIds.length > 0 && (user.role === 'admin' || user.role === 'kasir')) {
-              const newItems = data.filter((r: any) => !seenPendingRegIds.includes(r.id));
+              const newItems = regs.filter((r) => !seenPendingRegIds.includes(r.id));
               if (newItems.length > 0) {
                 const latest = newItems[0];
                 setToastMessage(`📝 Registrasi lapangan baru dari ${latest.nickname} membutuhkan persetujuan!`);
@@ -374,22 +377,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="page-content">
-          {announcements.map(a => (
-            <div key={a.id} className={`alert alert-${a.type === 'maintenance' ? 'error' : a.type === 'warning' ? 'warning' : 'info'} mb-16`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>{a.type === 'maintenance' ? '🔧' : a.type === 'warning' ? '⚠️' : '💡'}</span>
-                <div>
-                  <strong>{a.title}</strong>: {a.content}
-                </div>
-              </div>
-              <button 
-                onClick={() => setAnnouncements(announcements.filter(item => item.id !== a.id))}
-                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '16px', fontWeight: 'bold', lineHeight: 1 }}
-              >
-                ×
-              </button>
-            </div>
-          ))}
           {children}
         </main>
       </div>

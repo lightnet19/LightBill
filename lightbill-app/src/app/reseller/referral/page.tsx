@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import { 
   Gift, 
@@ -96,10 +97,6 @@ export default function ResellerReferralPage() {
     }
   };
 
-  useEffect(() => {
-    fetchReferralData();
-  }, [router]);
-
   const handleCopyLink = () => {
     if (!reseller) return;
     const refLink = `${window.location.origin}/ref/${reseller.slug}`;
@@ -139,6 +136,11 @@ export default function ResellerReferralPage() {
       setSavingSlug(false);
     }
   };
+
+  const reloadOnRouter = useEffectEvent(() => {
+    fetchReferralData();
+  });
+  useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   if (loading) {
     return (

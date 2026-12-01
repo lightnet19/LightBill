@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -94,11 +95,6 @@ export default function RadiusSessionsMonitorPage() {
     }
   }, []);
 
-  // Poll sessions
-  useEffect(() => {
-    loadSessions();
-  }, [loadSessions]);
-
   // Uptime tick interval
   useEffect(() => {
     const timer = setInterval(() => {
@@ -171,6 +167,11 @@ export default function RadiusSessionsMonitorPage() {
   const fupEnforcedCount = sessions.filter(s => s.isFupEnforced).length;
   const totalBytes = sessions.reduce((acc, s) => acc + BigInt(s.bytesIn) + BigInt(s.bytesOut), BigInt(0));
   const uniqueRouters = Array.from(new Set(sessions.map(s => s.router?.id))).length;
+
+  const reloadOnLoadSessions = useEffectEvent(() => {
+    loadSessions();
+  });
+  useEffect(() => afterEffect(reloadOnLoadSessions), [loadSessions]);
 
   return (
     <div className="animate-in flex flex-col gap-6 w-full p-1">

@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDate, formatDateTime, timeAgo } from '@/lib/api';
 
 interface Device {
@@ -221,10 +222,6 @@ export default function InventoryPage() {
     ]);
     setLoading(false);
   }, [loadTenantSettings, loadDevices, loadConsumables, loadLogs, loadStaff, loadCustomers]);
-
-  useEffect(() => {
-    initData();
-  }, [initData]);
 
   // Actions
   const handleToggleHandover = async () => {
@@ -580,6 +577,11 @@ export default function InventoryPage() {
     totalItems: consumables.length,
     lowStock: consumables.filter(c => c.quantity <= c.minStockLevel).length,
   };
+
+  const reloadOnInitData = useEffectEvent(() => {
+    initData();
+  });
+  useEffect(() => afterEffect(reloadOnInitData), [initData]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

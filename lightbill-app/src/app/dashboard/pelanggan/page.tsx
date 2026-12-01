@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDate, getUser } from '@/lib/api';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { errorMessage } from '@/lib/errors';
@@ -153,10 +154,6 @@ export default function PelangganPage() {
   const [sessionPage, setSessionPage] = useState(1);
   const [sessionTotalPages, setSessionTotalPages] = useState(1);
   const [sessionTotal, setSessionTotal] = useState(0);
-
-  useEffect(() => {
-    setUser(getUser());
-  }, []);
 
   const loadSessions = async (customerId: string, page: number) => {
     setSessionLoading(true);
@@ -386,10 +383,6 @@ export default function PelangganPage() {
     }
   }, [search, filterStatus, filterRouter]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   // Handle select all
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
@@ -608,6 +601,15 @@ export default function PelangganPage() {
     isolir: customers.filter(c => c.status === 'isolir').length,
     nonaktif: customers.filter(c => c.status === 'nonaktif').length
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    setUser(getUser());
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnLoadData = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(reloadOnLoadData), [loadData]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -906,7 +908,6 @@ export default function PelangganPage() {
                   />
                 </div>
               </div>
-
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">

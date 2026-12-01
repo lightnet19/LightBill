@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDateTime, timeAgo, getUser } from '@/lib/api';
 import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
 import { errorMessage } from '@/lib/errors';
@@ -65,11 +66,6 @@ export default function VerificationPage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    setUser(getUser());
-    loadData();
-  }, []);
 
   const handleAction = async (action: 'approve' | 'reject') => {
     if (!selectedId) return;
@@ -136,6 +132,12 @@ export default function VerificationPage() {
   };
 
   const isReadOnly = user?.role === 'teknisi';
+
+  const loadOnMount = useEffectEvent(() => {
+    setUser(getUser());
+    loadData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

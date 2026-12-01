@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -55,10 +56,6 @@ export default function PaketPage() {
       setLoading(false);
     }
   }, []);
-
-  useEffect(() => {
-    loadPackages();
-  }, [loadPackages]);
 
   const openAdd = () => {
     setEditing(null);
@@ -150,6 +147,11 @@ export default function PaketPage() {
     hotspot: packages.filter(p => p.type === 'hotspot').length,
     inactive: packages.filter(p => !p.isActive).length,
   };
+
+  const reloadOnLoadPackages = useEffectEvent(() => {
+    loadPackages();
+  });
+  useEffect(() => afterEffect(reloadOnLoadPackages), [loadPackages]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

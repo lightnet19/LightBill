@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -124,10 +125,6 @@ export default function HotspotPage() {
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const handlePackageChange = (pkgId: string) => {
     const pkg = packages.find(p => p.id === pkgId);
     if (pkg) {
@@ -249,6 +246,11 @@ export default function HotspotPage() {
   const totalVouchersSum = batches.reduce((acc, curr) => acc + curr.qty, 0);
   const totalResellersCount = mitras.length;
   const totalOutstandingVoucherValue = batches.reduce((acc, curr) => acc + (curr.qty * curr.price), 0);
+
+  const loadOnMount = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

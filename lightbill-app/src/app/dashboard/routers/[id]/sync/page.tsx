@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useParams, useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -88,10 +89,6 @@ export default function RouterSyncPage() {
       setLoading(false);
     }
   }, [routerId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   // Push single DB customer to MikroTik
   const handlePush = async (customerId: string) => {
@@ -267,6 +264,11 @@ export default function RouterSyncPage() {
       setActionLoading(prev => ({ ...prev, [`import-${importingItem.username}`]: false }));
     }
   };
+
+  const reloadOnLoadData = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(reloadOnLoadData), [loadData]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

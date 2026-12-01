@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDateTime, timeAgo } from '@/lib/api';
 import AuthImage from '@/components/AuthImage';
 import { errorMessage } from '@/lib/errors';
@@ -61,7 +62,6 @@ export default function LiveChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
-
   // Fetch list of conversations
   const loadConversations = useCallback(async (showSilence = false) => {
     if (!showSilence) setLoadingList(true);
@@ -94,11 +94,6 @@ export default function LiveChatPage() {
       console.error('Failed to load chat details:', err);
     } finally {
     }
-  }, [loadConversations]);
-
-  // Initial and status filter change trigger
-  useEffect(() => {
-    loadConversations();
   }, [loadConversations]);
 
   // Poll active chat and conversation list
@@ -216,6 +211,11 @@ export default function LiveChatPage() {
       (c.customer.pppoeUser && c.customer.pppoeUser.toLowerCase().includes(term))
     );
   });
+
+  const reloadOnLoadConversations = useEffectEvent(() => {
+    loadConversations();
+  });
+  useEffect(() => afterEffect(reloadOnLoadConversations), [loadConversations]);
 
   return (
     <div className="animate-in" style={{

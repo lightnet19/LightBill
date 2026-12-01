@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, useCallback, use } from 'react';
+import { useEffect, useState, useCallback, use, useEffectEvent } from 'react';
+import { useIsClient } from '@/lib/use-is-client';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import RegisterModal from './register-modal';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
@@ -42,6 +44,36 @@ interface UnconfiguredOnt {
   ponPort: string;
 }
 
+interface OltSystemInfo {
+  hostname?: string;
+  version?: string;
+  uptime?: string;
+  cpuUsage?: number;
+  memUsage?: number;
+  temperature?: number;
+}
+
+interface ZtpProfile {
+  id: string;
+  ponPort: string;
+  isEnabled: boolean;
+  routerId: string;
+  packageId: string;
+  vlanId: number;
+  lineProfile: string;
+  srvProfile: string;
+  omciMode: 'router' | 'bridge';
+  enableHotspot: boolean;
+  hotspotVlanId: number | null;
+  hotspotSsid: string | null;
+  profileName?: string;
+  name?: string;
+  router?: { name: string } | null;
+  package?: { name: string } | null;
+}
+
+interface NamedRef { id: string; name: string }
+
 export default function OltDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: oltId } = use(params);
 
@@ -57,7 +89,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
 
   // States for system info
-  const [systemInfo, setSystemInfo] = useState<any>(null);
+  const [systemInfo, setSystemInfo] = useState<OltSystemInfo | null>(null);
   const [loadingSystem, setLoadingSystem] = useState(false);
   const [systemError, setSystemError] = useState<string | null>(null);
 
@@ -72,7 +104,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // History states
-  const [mounted, setMounted] = useState(false);
+  // true only in the browser (portals need document.body)
+  const mounted = useIsClient();
   const [selectedOntId, setSelectedOntId] = useState<string | null>(null);
   const [historyData, setHistoryData] = useState<{
     history: Array<{ rxPower: number | null; txPower: number | null; status: string; recordedAt: string }>;
@@ -81,9 +114,9 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   // ZTP profiles state
-  const [ztpProfiles, setZtpProfiles] = useState<any[]>([]);
-  const [routers, setRouters] = useState<any[]>([]);
-  const [packages, setPackages] = useState<any[]>([]);
+  const [ztpProfiles, setZtpProfiles] = useState<ZtpProfile[]>([]);
+  const [routers, setRouters] = useState<NamedRef[]>([]);
+  const [packages, setPackages] = useState<(NamedRef & { profileName?: string })[]>([]);
   const [loadingZtp, setLoadingZtp] = useState(false);
   const [ztpError, setZtpError] = useState<string | null>(null);
 
@@ -189,10 +222,6 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     }
   };
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const loadOltAndOnts = useCallback(async () => {
     try {
       const oRes = await apiFetch(`/api/olt/${oltId}`);
@@ -211,9 +240,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     }
   }, [oltId]);
 
-  useEffect(() => {
-    loadOltAndOnts();
-  }, [loadOltAndOnts]);
+  useEffect(() => afterEffect(loadOltAndOnts), [loadOltAndOnts]);
 
   const loadHistory = useCallback(async (ontId: string) => {
     setLoadingHistory(true);
@@ -229,13 +256,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     }
   }, [oltId]);
 
-  useEffect(() => {
-    if (selectedOntId) {
-      loadHistory(selectedOntId);
-    } else {
-      setHistoryData(null);
-    }
-  }, [selectedOntId, loadHistory]);
+  useEffect(() => afterEffect(() => {
+    if (selectedOntId) loadHistory(selectedOntId);
+    else setHistoryData(null);
+  }), [selectedOntId, loadHistory]);
 
   const loadDiscovery = async () => {
     setLoadingDiscovery(true);
@@ -273,15 +297,12 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     }
   };
 
-  useEffect(() => {
-    if (activeTab === 'discovery') {
-      loadDiscovery();
-    } else if (activeTab === 'system') {
-      loadSystemInfo();
-    } else if (activeTab === 'ztp') {
-      loadZtpData();
-    }
-  }, [activeTab]);
+  const loadTab = useEffectEvent((tab: string) => {
+    if (tab === 'discovery') loadDiscovery();
+    else if (tab === 'system') loadSystemInfo();
+    else if (tab === 'ztp') loadZtpData();
+  });
+  useEffect(() => afterEffect(() => loadTab(activeTab)), [activeTab]);
 
   const pollOntStatus = async (ontId: string) => {
     setPollingId(ontId);
@@ -957,7 +978,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                   <select
                     className="form-select"
                     value={ztpOmciMode}
-                    onChange={(e) => setZtpOmciMode(e.target.value as any)}
+                    onChange={(e) => setZtpOmciMode(e.target.value as 'router' | 'bridge')}
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                   >
                     <option value="router">Router (PPPoE Dialer di ONT)</option>

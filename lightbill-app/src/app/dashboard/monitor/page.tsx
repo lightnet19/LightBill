@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { BandwidthChart, BandwidthDataPoint, formatBps } from '@/components/BandwidthChart';
 import { errorMessage } from '@/lib/errors';
@@ -48,14 +49,6 @@ export default function ConnectionMonitorPage() {
   useEffect(() => {
     autoRefreshRef.current = autoRefresh;
   }, [autoRefresh]);
-
-  useEffect(() => {
-    selectedRouterIdRef.current = selectedRouterId;
-    // Clear traffic data chart on router switch
-    setTrafficData([]);
-    setWanRx(0);
-    setWanTx(0);
-  }, [selectedRouterId]);
 
   useEffect(() => {
     selectedInterfaceRef.current = selectedInterface;
@@ -143,11 +136,6 @@ export default function ConnectionMonitorPage() {
     ]);
   }, [loadActiveConnections, fetchInterfaceTraffic]);
 
-  // Initial load
-  useEffect(() => {
-    loadRouters();
-  }, [loadRouters]);
-
   // Handle router change
   useEffect(() => {
     if (selectedRouterId) {
@@ -213,6 +201,19 @@ export default function ConnectionMonitorPage() {
   // Finding the top bandwidth consumer among active clients
   const topUser = [...activeConnections]
     .sort((a, b) => ((b.rxBps || 0) + (b.txBps || 0)) - ((a.rxBps || 0) + (a.txBps || 0)))[0];
+
+  const reloadOnSelectedRouterId = useEffectEvent(() => {
+    selectedRouterIdRef.current = selectedRouterId;
+    // Clear traffic data chart on router switch
+    setTrafficData([]);
+    setWanRx(0);
+    setWanTx(0);
+  });
+  useEffect(() => afterEffect(reloadOnSelectedRouterId), [selectedRouterId]);
+  const reloadOnLoadRouters = useEffectEvent(() => {
+    loadRouters();
+  });
+  useEffect(() => afterEffect(reloadOnLoadRouters), [loadRouters]);
 
   return (
     <div className="animate-in flex flex-col gap-6 w-full p-1">

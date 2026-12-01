@@ -1,4 +1,5 @@
 'use client';
+import { afterEffect } from '@/lib/after-effect';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -24,6 +25,26 @@ interface OltNode {
   _count: { ontDevices: number };
 }
 
+interface OltSystemInfo { hostname?: string; version?: string }
+
+interface ProblematicOnt {
+  id: string;
+  oltId: string;
+  oltName: string;
+  customerName: string;
+  pppoeUser: string | null;
+  sn: string;
+  ponPort: string;
+  onuId: number;
+  status: string;
+  rxPower: number | null;
+  txPower: number | null;
+  lastPolled: string | null;
+  level: 'warning' | 'critical' | 'offline' | string;
+  lastAlertLevel: string | null;
+  lastAlertAt: string | null;
+}
+
 export default function OltPage() {
   const [olts, setOlts] = useState<OltNode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +55,7 @@ export default function OltPage() {
   const [activeTab, setActiveTab] = useState<'perangkat' | 'health'>('perangkat');
   const [healthData, setHealthData] = useState<{
     summary: { total: number; online: number; warning: number; critical: number; offline: number };
-    problematicOnts: any[];
+    problematicOnts: ProblematicOnt[];
   } | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
   const [pollingAll, setPollingAll] = useState(false);
@@ -59,10 +80,10 @@ export default function OltPage() {
   });
 
   const [testingId, setTestingId] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<{ id: string; success: boolean; message: string; systemInfo?: any } | null>(null);
+  const [testResult, setTestResult] = useState<{ id: string; success: boolean; message: string; systemInfo?: OltSystemInfo } | null>(null);
 
   const [modalTesting, setModalTesting] = useState(false);
-  const [modalTestResult, setModalTestResult] = useState<{ success: boolean; message: string; systemInfo?: any } | null>(null);
+  const [modalTestResult, setModalTestResult] = useState<{ success: boolean; message: string; systemInfo?: OltSystemInfo } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -127,14 +148,10 @@ export default function OltPage() {
     }
   };
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => afterEffect(load), [load]);
 
   useEffect(() => {
-    if (activeTab === 'health') {
-      loadHealth();
-    }
+    if (activeTab === 'health') return afterEffect(loadHealth);
   }, [activeTab, loadHealth]);
 
   const openAdd = () => {
@@ -589,7 +606,7 @@ export default function OltPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {healthData.problematicOnts.map((ont: any) => {
+                      {healthData.problematicOnts.map((ont) => {
                         let badgeColor = 'rgba(100, 116, 139, 0.1)';
                         let textColor = 'var(--text-muted)';
                         if (ont.level === 'critical') {
@@ -701,7 +718,7 @@ export default function OltPage() {
 
               <div className="form-group">
                 <label className="form-label">Mode Konektivitas *</label>
-                <select className="form-select" value={form.connectMode} onChange={e => setForm({ ...form, connectMode: e.target.value as any })}>
+                <select className="form-select" value={form.connectMode} onChange={e => setForm({ ...form, connectMode: e.target.value as OltNode['connectMode'] })}>
                   <option value="direct">Direct L2/L3 Routing (IP Lokal/Publik Langsung)</option>
                   <option value="vpn">VPN Tunnel (L2TP, OpenVPN, WireGuard)</option>
                   <option value="bridge">OLT Bridge Agent (Bypass NAT / Port Forwarding)</option>

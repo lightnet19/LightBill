@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, logout } from '@/lib/api';
+import { afterEffect } from '@/lib/after-effect';
 
 interface Status {
   enabled: boolean;
@@ -27,7 +28,7 @@ export default function SecurityPage() {
     if (res.ok) setStatus(await res.json());
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => afterEffect(load), [load]);
 
   const post = async (body: Record<string, unknown>) => {
     setBusy(true);

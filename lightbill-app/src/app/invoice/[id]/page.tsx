@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { 
   CreditCard, 
@@ -136,15 +137,6 @@ export default function InvoicePaymentPage() {
     }
   };
 
-  // Poll status while pending
-  useEffect(() => {
-    loadData();
-
-    return () => {
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-    };
-  }, [invoiceId]);
-
   // Start polling when transaction is pending
   useEffect(() => {
     if (transaction && transaction.status === 'pending' && !pollIntervalRef.current) {
@@ -177,35 +169,6 @@ export default function InvoicePaymentPage() {
         pollIntervalRef.current = null;
       }
     }
-  }, [transaction]);
-
-  // Countdown timer logic
-  useEffect(() => {
-    if (!transaction?.expiredAt || transaction.status !== 'pending') {
-      setTimeLeft('');
-      return;
-    }
-
-    const timer = setInterval(() => {
-      const expiry = new Date(transaction.expiredAt!).getTime();
-      const now = new Date().getTime();
-      const diff = expiry - now;
-
-      if (diff <= 0) {
-        setTimeLeft('Expired');
-        clearInterval(timer);
-        loadData(); // reload status
-      } else {
-        const hours = Math.floor(diff / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-        
-        const pad = (n: number) => n.toString().padStart(2, '0');
-        setTimeLeft(`${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
-      }
-    }, 1000);
-
-    return () => clearInterval(timer);
   }, [transaction]);
 
   const handleCopy = (text: string) => {
@@ -282,6 +245,51 @@ export default function InvoicePaymentPage() {
         return [];
     }
   };
+
+  const reloadOnInvoiceId = useEffectEvent(() => {
+    loadData();
+
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+    };
+  });
+  useEffect(() => {
+    let cleanup: void | (() => void);
+    const cancel = afterEffect(() => { cleanup = reloadOnInvoiceId(); });
+    return () => { cancel(); cleanup?.(); };
+  }, [invoiceId]);
+  const reloadOnTransaction = useEffectEvent(() => {
+    if (!transaction?.expiredAt || transaction.status !== 'pending') {
+      setTimeLeft('');
+      return;
+    }
+
+    const timer = setInterval(() => {
+      const expiry = new Date(transaction.expiredAt!).getTime();
+      const now = new Date().getTime();
+      const diff = expiry - now;
+
+      if (diff <= 0) {
+        setTimeLeft('Expired');
+        clearInterval(timer);
+        loadData(); // reload status
+      } else {
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+        
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        setTimeLeft(`${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  });
+  useEffect(() => {
+    let cleanup: void | (() => void);
+    const cancel = afterEffect(() => { cleanup = reloadOnTransaction(); });
+    return () => { cancel(); cleanup?.(); };
+  }, [transaction]);
 
   if (loading) {
     return (

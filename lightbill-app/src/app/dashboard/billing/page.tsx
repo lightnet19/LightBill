@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDate } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -136,32 +137,6 @@ export default function BillingPage() {
       console.error('Gagal memuat data pelanggan:', err);
     }
   }, []);
-
-  useEffect(() => {
-    loadInvoices();
-  }, [loadInvoices]);
-
-  useEffect(() => {
-    loadCustomers();
-    // Default period setup for generators
-    const now = new Date();
-    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const nextMonth = now.getMonth() === 11 ? 0 : now.getMonth() + 1;
-    const nextYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-    const next = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`;
-    
-    setGenForm(prev => ({
-      ...prev,
-      period: next,
-      dueDate: `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-10`,
-    }));
-
-    setAddForm(prev => ({
-      ...prev,
-      period: current,
-      dueDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-20`,
-    }));
-  }, [loadCustomers]);
 
   // Fetch tenant payment gateway details on mount
   useEffect(() => {
@@ -366,6 +341,33 @@ export default function BillingPage() {
     totalInvoiceCount: invoices.length,
     overdueCount: invoices.filter(i => i.status === 'jatuh_tempo' || (['terbit'].includes(i.status) && new Date(i.dueDate) < new Date())).length,
   };
+
+  const reloadOnLoadInvoices = useEffectEvent(() => {
+    loadInvoices();
+  });
+  useEffect(() => afterEffect(reloadOnLoadInvoices), [loadInvoices]);
+  const reloadOnLoadCustomers = useEffectEvent(() => {
+    loadCustomers();
+    // Default period setup for generators
+    const now = new Date();
+    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const nextMonth = now.getMonth() === 11 ? 0 : now.getMonth() + 1;
+    const nextYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+    const next = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`;
+    
+    setGenForm(prev => ({
+      ...prev,
+      period: next,
+      dueDate: `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-10`,
+    }));
+
+    setAddForm(prev => ({
+      ...prev,
+      period: current,
+      dueDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-20`,
+    }));
+  });
+  useEffect(() => afterEffect(reloadOnLoadCustomers), [loadCustomers]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

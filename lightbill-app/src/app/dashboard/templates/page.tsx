@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
 import { 
   FileText, 
@@ -67,12 +68,6 @@ export default function TemplatesPage() {
 
   // Role permissions
   const canEdit = user?.role === 'admin' || user?.role === 'kasir';
-
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-    fetchTemplates();
-  }, []);
 
   async function fetchTemplates() {
     try {
@@ -198,6 +193,13 @@ export default function TemplatesPage() {
     const matchesFilter = selectedFilter === 'all' || tmpl.type === selectedFilter;
     return matchesSearch && matchesFilter;
   });
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+    fetchTemplates();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="space-y-24" style={{ maxWidth: 1200, margin: '0 auto' }}>

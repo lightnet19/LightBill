@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { 
@@ -129,13 +130,6 @@ export default function TicketsDashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
-    const userObj = getUser();
-    setCurrentUser(userObj);
-    loadTickets();
-    loadStaff();
-  }, []);
-
   // Poll for tickets every 15 seconds to keep dashboard fresh
   useEffect(() => {
     const interval = setInterval(() => {
@@ -208,6 +202,14 @@ export default function TicketsDashboardPage() {
       t.id.toLowerCase().includes(term)
     );
   });
+
+  const loadOnMount = useEffectEvent(() => {
+    const userObj = getUser();
+    setCurrentUser(userObj);
+    loadTickets();
+    loadStaff();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: 'calc(100vh - 120px)' }}>

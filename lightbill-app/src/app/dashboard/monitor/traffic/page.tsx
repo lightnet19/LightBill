@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, hasSession } from '@/lib/api';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { useRouter } from 'next/navigation';
@@ -41,11 +42,6 @@ export default function TrafficMonitorPage() {
 
   // Default interfaces for dropdown
   const presetInterfaces = ['ether1', 'ether2', 'ether3', 'ether4', 'bridge', 'wlan1', 'sfp-plus1'];
-
-  useEffect(() => {
-    // The session cookie authenticates the request; this only gates rendering.
-    if (hasSession()) setToken('session');
-  }, []);
 
   // Load available routers
   const loadRouters = useCallback(async () => {
@@ -88,18 +84,24 @@ export default function TrafficMonitorPage() {
     }
   }, []);
 
-  useEffect(() => {
-    loadRouters();
-  }, [loadRouters]);
+  const activeInterface = showCustomInput ? customInterface : selectedInterface;
+  const selectedRouter = routers.find(r => r.id === selectedRouterId);
 
-  useEffect(() => {
+  const loadOnMount = useEffectEvent(() => {
+    // The session cookie authenticates the request; this only gates rendering.
+    if (hasSession()) setToken('session');
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnLoadRouters = useEffectEvent(() => {
+    loadRouters();
+  });
+  useEffect(() => afterEffect(reloadOnLoadRouters), [loadRouters]);
+  const reloadOnSelectedRouterIdLoadTopConsumers = useEffectEvent(() => {
     if (selectedRouterId) {
       loadTopConsumers(selectedRouterId);
     }
-  }, [selectedRouterId, loadTopConsumers]);
-
-  const activeInterface = showCustomInput ? customInterface : selectedInterface;
-  const selectedRouter = routers.find(r => r.id === selectedRouterId);
+  });
+  useEffect(() => afterEffect(reloadOnSelectedRouterIdLoadTopConsumers), [selectedRouterId, loadTopConsumers]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
