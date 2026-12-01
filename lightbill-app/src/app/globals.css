@@ -1953,3 +1953,7 @@ input, select, textarea { font-family: inherit; }
   .page-content .map-info-banner { flex-wrap: wrap; gap: 8px; }
   .page-content .map-legend { flex-wrap: wrap; }
 }
+@media (max-width: 768px) {
+  /* Long page titles truncate instead of pushing the header actions off-screen. */
+  .main-header > :first-child { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+}
