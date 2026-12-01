@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
-import { encrypt, decrypt } from '@/lib/crypto';
+import { decryptOrNull, encrypt } from '@/lib/crypto';
 import { can, Action } from '@/lib/permissions';
 
 
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   // Device credentials and integration secrets only for VIEW_DEVICE_CREDENTIALS.
   const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
   const decryptedRouters = routers.map((r: any) => showCredentials
-    ? { ...r, password: decrypt(r.password) }
+    ? { ...r, password: decryptOrNull(r.password) }
     : { ...r, password: undefined, syncToken: undefined, radiusSecret: undefined });
   return Response.json(decryptedRouters);
 }

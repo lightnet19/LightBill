@@ -1,34 +1,34 @@
 import { SignJWT, jwtVerify } from 'jose';
 
-function assertJwtSecret() {
-  if (process.env.NODE_ENV === 'production' && !process.env.NEXTAUTH_SECRET && !process.env.JWT_SECRET) {
-    throw new Error(
-      '[Light.Bill FATAL] NEXTAUTH_SECRET atau JWT_SECRET tidak di-set!\n' +
-      'Set NEXTAUTH_SECRET di environment variables hosting Anda.\n' +
-      'Generate dengan run command: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"'
-    );
+// Development-only fallback; production refuses to run without a secret
+// (see lib/env.ts, validated at startup, and the check below).
+const DEV_FALLBACK_SECRET = 'lightbill-dev-only-jwt-secret-not-for-production';
+
+function jwtKey(): Uint8Array {
+  const secret = process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('[Light.Bill FATAL] NEXTAUTH_SECRET atau JWT_SECRET tidak di-set.');
+    }
+    return new TextEncoder().encode(DEV_FALLBACK_SECRET);
   }
+  return new TextEncoder().encode(secret);
 }
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET || 'lightbill-super-secret-key-at-least-32-characters-long'
-);
-
-export async function signToken(payload: any, expiry = '1h'): Promise<string> {
-  assertJwtSecret();
+export async function signToken(payload: Record<string, unknown>, expiry = '1h'): Promise<string> {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(expiry)
-    .sign(JWT_SECRET);
+    .sign(jwtKey());
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers read typed fields from the payload
 export async function verifyToken(token: string): Promise<any | null> {
-  assertJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, jwtKey(), { algorithms: ['HS256'] });
     return payload;
-  } catch (err) {
+  } catch {
     return null;
   }
 }

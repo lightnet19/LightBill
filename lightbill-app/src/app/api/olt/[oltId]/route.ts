@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
-import { encrypt, decrypt } from '@/lib/crypto';
+import { decrypt, decryptOrNull, encrypt } from '@/lib/crypto';
 
 export async function GET(
   req: NextRequest,
@@ -25,10 +25,10 @@ export async function GET(
   const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
   const decryptedOlt = {
     ...olt,
-    username: decrypt(olt.username),
-    password: showCredentials ? decrypt(olt.password) : undefined,
-    enablePass: showCredentials && olt.enablePass ? decrypt(olt.enablePass) : null,
-    agentToken: showCredentials && olt.agentToken ? decrypt(olt.agentToken) : null,
+    username: decryptOrNull(olt.username),
+    password: showCredentials ? decryptOrNull(olt.password) : undefined,
+    enablePass: showCredentials && olt.enablePass ? decryptOrNull(olt.enablePass) : null,
+    agentToken: showCredentials && olt.agentToken ? decryptOrNull(olt.agentToken) : null,
   };
 
   return Response.json(decryptedOlt);
