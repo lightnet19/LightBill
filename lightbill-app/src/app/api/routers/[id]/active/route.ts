@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return Response.json({
       success: false,
       error: error.message || 'Gagal mengambil data koneksi aktif.',
-    }, { status: 200 });
+    }, { status: 502 });
   }
 }
 
@@ -84,6 +84,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return Response.json({
       success: false,
       error: error.message || 'Gagal memutus koneksi aktif.',
-    }, { status: 200 });
+    }, { status: 502 });
   }
 }

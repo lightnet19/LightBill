@@ -8,6 +8,7 @@ import { verifyCronRequest } from '@/lib/cron-auth';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
 import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -237,7 +238,7 @@ async function runJob(req: NextRequest) {
 
   } catch (error: any) {
     console.error('[Cron Invoices Error]', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/cron/invoices');
   }
 }
 

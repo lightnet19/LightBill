@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 const MONTH_NAMES = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -60,9 +61,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     console.error(`[Customer Usage API Error] Failed to get usage history for customer ID: ${id}`);
     console.error(`  Error Message: ${error.message}`);
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal mengambil data historis pemakaian.',
-    }, { status: 500 });
+    return serverError(error, 'api/customers/[id]/usage', 'Gagal mengambil data historis pemakaian.');
   }
 }

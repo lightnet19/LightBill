@@ -7,6 +7,7 @@ import { sendTelegramMessage } from '@/lib/telegram-engine';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -316,7 +317,7 @@ async function runJob(req: NextRequest) {
       });
     } catch {}
 
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return serverError(err, 'api/cron/olt-ztp');
   }
 }
 

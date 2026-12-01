@@ -163,6 +163,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         return Response.json({ error: 'Aksi tidak valid.' }, { status: 400 });
     }
   } catch (error: any) {
-    return Response.json({ success: false, error: error.message || 'Terjadi kesalahan sistem.' }, { status: 200 });
+    return Response.json({ success: false, error: error.message || 'Terjadi kesalahan sistem.' }, { status: 502 });
   }
 }

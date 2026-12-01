@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { approveRegistration } from '@/lib/field-registration-service';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   req: NextRequest,
@@ -28,9 +29,6 @@ export async function POST(
     });
   } catch (error: any) {
     console.error('[Manual Approve Error]', error);
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal memproses persetujuan registrasi.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration/[id]/approve', 'Gagal memproses persetujuan registrasi.');
   }
 }

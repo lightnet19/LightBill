@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   request: Request,
@@ -45,9 +46,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('[Reseller Batch Details GET Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat detail voucher batch.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/vouchers/[batchId]', 'Gagal memuat detail voucher batch.');
   }
 }

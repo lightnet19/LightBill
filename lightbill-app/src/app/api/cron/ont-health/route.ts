@@ -4,6 +4,7 @@ import { getOltClient } from '@/lib/olt/OltClientFactory';
 import { sendOltAlert, AlertLevel } from '@/lib/olt/alert';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -148,7 +149,7 @@ async function runJob(request: NextRequest) {
     return NextResponse.json({ success: true, timestamp: now });
   } catch (error: any) {
     console.error('ONT Health Cron Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/cron/ont-health');
   }
 }
 

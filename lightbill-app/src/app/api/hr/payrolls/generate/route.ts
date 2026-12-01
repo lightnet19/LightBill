@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -186,7 +187,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, count: results.length, data: results });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }
 
@@ -229,6 +230,6 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json(updatedPayroll);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }

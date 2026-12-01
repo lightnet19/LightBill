@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   request: Request,
@@ -46,9 +47,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('[Public Referral API GET Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses link referral.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/public/referral/[resellerSlug]', 'Gagal memproses link referral.');
   }
 }

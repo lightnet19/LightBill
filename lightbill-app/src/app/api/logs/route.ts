@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Activity Logs API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch activity logs', details: error.message },
+      { error: 'Failed to fetch activity logs' },
       { status: 500 }
     );
   }

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   req: NextRequest,
@@ -36,9 +37,6 @@ export async function POST(
     try {
       await client.disconnect();
     } catch {}
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal terhubung ke OLT',
-    }, { status: 500 });
+    return serverError(error, 'api/olt/[oltId]/test', 'Gagal terhubung ke OLT');
   }
 }

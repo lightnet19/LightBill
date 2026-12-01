@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { serverError } from '@/lib/http';
 
 export async function GET() {
   try {
@@ -63,6 +64,6 @@ export async function GET() {
     return NextResponse.json({ versions });
   } catch (error: any) {
     console.error('Failed to parse CHANGELOG.md:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/changelog');
   }
 }

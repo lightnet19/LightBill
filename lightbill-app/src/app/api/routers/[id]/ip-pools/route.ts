@@ -38,6 +38,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return Response.json({
       success: false,
       error: error.message || 'Gagal mengambil data IP pool router.',
-    }, { status: 200 });
+    }, { status: 502 });
   }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -48,6 +49,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(logs);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/incentives', 'Internal Server Error');
   }
 }

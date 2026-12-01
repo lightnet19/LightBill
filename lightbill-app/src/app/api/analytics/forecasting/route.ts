@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 // Helper to run linear regression
 function linearRegression(data: { x: number; y: number }[]) {
@@ -318,6 +319,6 @@ export async function GET(req: NextRequest) {
       narrativeReport: narrative,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/analytics/forecasting', 'Internal Server Error');
   }
 }

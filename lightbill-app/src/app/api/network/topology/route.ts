@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -98,9 +99,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error generating topology:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat topologi jaringan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/network/topology', 'Gagal memuat topologi jaringan.');
   }
 }

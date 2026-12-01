@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
 import { OltInputError, validateOntRegisterParams } from '@/lib/olt/validate';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   req: NextRequest,
@@ -120,8 +121,6 @@ export async function POST(
     try {
       await client.disconnect();
     } catch {}
-    return Response.json({
-      error: error.message || 'Gagal meregistrasikan ONT pada OLT perangkat fisik',
-    }, { status: 500 });
+    return serverError(error, 'api/olt/[oltId]/ont', 'Gagal meregistrasikan ONT pada OLT perangkat fisik');
   }
 }

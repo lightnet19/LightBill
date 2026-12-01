@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { hashSync } from 'bcryptjs';
 import { Action, isRole, ROLE_RANK, type Role } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -38,10 +39,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching staff:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat daftar karyawan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/staff', 'Gagal memuat daftar karyawan.');
   }
 }
 
@@ -265,9 +263,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error modifying staff:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses data karyawan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/staff', 'Gagal memproses data karyawan.');
   }
 }

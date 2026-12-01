@@ -2,6 +2,7 @@ import { randomInt } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import prisma from '@/lib/prisma';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
       expiresAt: linkToken.expiresAt
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/client/telegram-pairing');
   }
 }
 
@@ -75,6 +76,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/client/telegram-pairing');
   }
 }

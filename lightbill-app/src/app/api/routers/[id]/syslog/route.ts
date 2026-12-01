@@ -37,7 +37,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Syslog API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch syslog', details: error.message },
+      { error: 'Failed to fetch syslog' },
       { status: 500 }
     );
   }

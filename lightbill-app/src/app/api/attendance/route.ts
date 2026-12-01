@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -34,10 +35,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching attendances:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat absensi.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/attendance', 'Gagal memuat absensi.');
   }
 }
 
@@ -87,9 +85,6 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('Error recording attendance:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal menyimpan absensi.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/attendance', 'Gagal menyimpan absensi.');
   }
 }

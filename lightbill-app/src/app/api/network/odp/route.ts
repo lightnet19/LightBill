@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -28,10 +29,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching ODPs:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat daftar ODP.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/network/odp', 'Gagal memuat daftar ODP.');
   }
 }
 
@@ -151,9 +149,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error modifying ODP:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses data ODP.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/network/odp', 'Gagal memproses data ODP.');
   }
 }

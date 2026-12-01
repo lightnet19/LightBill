@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { sendNotification } from '@/lib/notification-service';
 import { settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -32,10 +33,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, verifications });
   } catch (error: any) {
     console.error('Error fetching verifications:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat antrean verifikasi.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/finance/verifikasi', 'Gagal memuat antrean verifikasi.');
   }
 }
 
@@ -193,9 +191,6 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error('Error processing verification action:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses aksi verifikasi.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/finance/verifikasi', 'Gagal memproses aksi verifikasi.');
   }
 }

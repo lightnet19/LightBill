@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 const MAX_DEPOSIT = 100_000_000;
 
@@ -30,10 +31,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching mitras:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data mitra.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/mitra', 'Gagal memuat data mitra.');
   }
 }
 
@@ -236,9 +234,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error processing mitra:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses transaksi mitra.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/mitra', 'Gagal memproses transaksi mitra.');
   }
 }

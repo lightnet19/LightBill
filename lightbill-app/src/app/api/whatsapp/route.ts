@@ -16,6 +16,7 @@ import {
   BlastQueueItem,
   BlastConfig,
 } from '@/lib/whatsapp-engine';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -87,7 +88,7 @@ export async function GET(request: Request) {
       blastJob,
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/whatsapp');
   }
 }
 
@@ -585,6 +586,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Action tidak dikenal.' }, { status: 400 });
   } catch (error: any) {
     console.error('[WA API]', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/whatsapp');
   }
 }

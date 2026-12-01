@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   req: NextRequest,
@@ -31,8 +32,6 @@ export async function GET(
     try {
       await client.disconnect();
     } catch {}
-    return Response.json({
-      error: error.message || 'Gagal mengambil data unconfigured ONT dari OLT',
-    }, { status: 500 });
+    return serverError(error, 'api/olt/[oltId]/discovery', 'Gagal mengambil data unconfigured ONT dari OLT');
   }
 }

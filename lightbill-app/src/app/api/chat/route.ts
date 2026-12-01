@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(conversations);
   } catch (err: any) {
     console.error('Error fetching conversations:', err);
-    return NextResponse.json({ error: 'Failed to fetch conversations', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to fetch conversations' }, { status: 500 });
   }
 }
 
@@ -76,6 +76,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(conversation, { status: 201 });
   } catch (err: any) {
     console.error('Error creating conversation:', err);
-    return NextResponse.json({ error: 'Failed to create conversation', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to create conversation' }, { status: 500 });
   }
 }

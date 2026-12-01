@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   req: NextRequest,
@@ -61,9 +62,6 @@ export async function POST(
     });
   } catch (error: any) {
     console.error('[Manual Reject Error]', error);
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal memproses penolakan registrasi.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration/[id]/reject', 'Gagal memproses penolakan registrasi.');
   }
 }

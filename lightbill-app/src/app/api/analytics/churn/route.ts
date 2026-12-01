@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 // Helper to calculate heuristic churn score
 function calculateHeuristicChurn(metrics: {
@@ -354,6 +355,6 @@ export async function POST(req: NextRequest) {
       results,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/analytics/churn', 'Internal Server Error');
   }
 }

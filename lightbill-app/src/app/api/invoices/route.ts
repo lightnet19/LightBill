@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { settleInvoices } from '@/lib/payment/settle-invoice';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { serverError } from '@/lib/http';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
@@ -56,10 +57,7 @@ export async function GET(req: NextRequest) {
 
     return Response.json(invoices);
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal mengambil data invoice.',
-    }, { status: 200 });
+    return serverError(error, 'api/invoices', 'Gagal mengambil data invoice.');
   }
 }
 
@@ -360,10 +358,7 @@ export async function POST(req: NextRequest) {
 
     return Response.json({ success: true, invoice });
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan sistem.',
-    }, { status: 200 });
+    return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }
 
@@ -453,9 +448,6 @@ export async function DELETE(req: NextRequest) {
 
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan sistem.',
-    }, { status: 200 });
+    return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }

@@ -6,6 +6,7 @@ import { Action } from '@/lib/permissions';
 const MAX_VOUCHER_QTY = 1000;
 import { getRouterClient } from '@/lib/mikrotik';
 import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
+import { serverError } from '@/lib/http';
 
 
 export async function GET(request: Request) {
@@ -48,10 +49,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching hotspot data:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data hotspot.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/hotspot', 'Gagal memuat data hotspot.');
   }
 }
 
@@ -225,9 +223,6 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('Error generating vouchers:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses pembuatan voucher.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/hotspot', 'Gagal memproses pembuatan voucher.');
   }
 }

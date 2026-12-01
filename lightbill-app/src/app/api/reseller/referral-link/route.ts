@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
       commissionRate: mitra.commissionRate
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/reseller/referral-link');
   }
 }
 
@@ -77,6 +78,6 @@ export async function POST(request: Request) {
       slug: cleanedSlug
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/reseller/referral-link');
   }
 }

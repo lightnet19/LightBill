@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -110,9 +111,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('[Reseller Dashboard API Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data dashboard reseller.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/dashboard', 'Gagal memuat data dashboard reseller.');
   }
 }

@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, conversation: fullConversation });
   } catch (err: any) {
     console.error('Error fetching client conversation:', err);
-    return NextResponse.json({ error: 'Gagal memuat percakapan.', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal memuat percakapan.' }, { status: 500 });
   }
 }
 
@@ -72,6 +72,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message });
   } catch (err: any) {
     console.error('Error sending client message:', err);
-    return NextResponse.json({ error: 'Gagal mengirim pesan.', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal mengirim pesan.' }, { status: 500 });
   }
 }

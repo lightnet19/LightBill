@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MONITOR_NETWORK);
@@ -214,6 +215,6 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Invalid action' }, { status: 400 });
   } catch (err: any) {
     console.error('RADIUS Sessions API error:', err);
-    return Response.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(err, 'api/radius/sessions', 'Internal Server Error');
   }
 }

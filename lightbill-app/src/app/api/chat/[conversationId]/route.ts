@@ -56,7 +56,7 @@ export async function GET(
     return NextResponse.json(conversation);
   } catch (err: any) {
     console.error('Error fetching conversation details:', err);
-    return NextResponse.json({ error: 'Failed to fetch conversation', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to fetch conversation' }, { status: 500 });
   }
 }
 
@@ -90,7 +90,7 @@ export async function POST(
     return NextResponse.json(message, { status: 201 });
   } catch (err: any) {
     console.error('Error sending message:', err);
-    return NextResponse.json({ error: 'Failed to send message', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to send message' }, { status: 500 });
   }
 }
 
@@ -122,6 +122,6 @@ export async function PUT(
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (err: any) {
     console.error('Error updating conversation:', err);
-    return NextResponse.json({ error: 'Failed to update conversation', details: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update conversation' }, { status: 500 });
   }
 }

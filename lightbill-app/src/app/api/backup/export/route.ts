@@ -5,6 +5,7 @@ import { Action } from '@/lib/permissions';
 import { createHash } from 'crypto';
 import { stringify } from 'csv-stringify/sync';
 import { ZipArchive } from 'archiver';
+import { serverError } from '@/lib/http';
 
 export async function POST(request: Request) {
   try {
@@ -156,6 +157,6 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error('Backup export error:', error);
-    return NextResponse.json({ error: error.message || 'Backup failed' }, { status: 500 });
+    return serverError(error, 'api/backup/export', 'Backup failed');
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { safeEqual } from '@/lib/payment/verify';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   request: Request,
@@ -117,6 +118,6 @@ export async function POST(
     return NextResponse.json({ ok: true });
   } catch (error: any) {
     console.error('[Telegram Webhook Error]', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/telegram/webhook/[tenantId]');
   }
 }

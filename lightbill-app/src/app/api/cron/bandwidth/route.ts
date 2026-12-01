@@ -4,6 +4,7 @@ import { getRouterClient } from '@/lib/mikrotik';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -167,7 +168,7 @@ async function runJob(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[Cron Bandwidth Error]', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return serverError(err, 'api/cron/bandwidth');
   }
 }
 

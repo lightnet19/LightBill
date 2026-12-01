@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_PAYROLL);
@@ -67,6 +68,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(profile);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/payroll-profiles', 'Internal Server Error');
   }
 }

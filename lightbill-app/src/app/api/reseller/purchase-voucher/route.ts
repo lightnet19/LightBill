@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
 import { getRouterClient } from '@/lib/mikrotik';
 import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
+import { serverError } from '@/lib/http';
 
 class InsufficientBalanceError extends Error {}
 
@@ -57,10 +58,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('[Reseller Batches GET Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data voucher.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/purchase-voucher', 'Gagal memuat data voucher.');
   }
 }
 
@@ -264,9 +262,6 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error('[Reseller Purchase Voucher Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses pembelian voucher.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/purchase-voucher', 'Gagal memproses pembelian voucher.');
   }
 }

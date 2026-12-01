@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   req: NextRequest,
@@ -103,6 +104,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('[Router Ping Stats API Error]', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/routers/[id]/ping-stats');
   }
 }

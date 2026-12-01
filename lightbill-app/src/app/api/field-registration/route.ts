@@ -6,6 +6,7 @@ import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { approveRegistration } from '@/lib/field-registration-service';
 import { sendDirectNotification } from '@/lib/notification-service';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -47,10 +48,7 @@ export async function GET(req: NextRequest) {
 
     return Response.json(registrations);
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal mengambil data registrasi.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration', 'Gagal mengambil data registrasi.');
   }
 }
 
@@ -256,9 +254,6 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('[Field Reg POST Error]', error);
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan internal sistem.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration', 'Terjadi kesalahan internal sistem.');
   }
 }

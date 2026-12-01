@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { zonedParts, startOfZonedDay, endOfZonedDay } from '@/lib/time';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -151,9 +152,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching yearly report:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat laporan keuangan tahunan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/finance/report/yearly', 'Gagal memuat laporan keuangan tahunan.');
   }
 }

@@ -6,6 +6,7 @@ import { createTripayTransaction } from '@/lib/payment/tripay-engine';
 import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { serverError } from '@/lib/http';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -327,7 +328,7 @@ export async function POST(req: NextRequest) {
           transaction: tx
         });
       } catch (err: any) {
-        return Response.json({ error: err.message || 'Gagal membuat transaksi Tripay.' }, { status: 500 });
+        return serverError(err, 'api/client/payment/checkout', 'Gagal membuat transaksi Tripay.');
       }
     }
 
@@ -381,7 +382,7 @@ export async function POST(req: NextRequest) {
           transaction: tx
         });
       } catch (err: any) {
-        return Response.json({ error: err.message || 'Gagal membuat transaksi Duitku.' }, { status: 500 });
+        return serverError(err, 'api/client/payment/checkout', 'Gagal membuat transaksi Duitku.');
       }
     }
 

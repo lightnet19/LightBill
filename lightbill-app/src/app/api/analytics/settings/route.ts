@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_SETTINGS);
@@ -75,6 +76,6 @@ export async function PUT(req: NextRequest) {
       hasApiKey: !!updated.churnAiApiKey,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/analytics/settings', 'Internal Server Error');
   }
 }

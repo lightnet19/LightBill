@@ -8,6 +8,7 @@ import { createHash, randomBytes } from 'crypto';
 import { hashSync } from 'bcryptjs';
 import { encrypt } from '@/lib/crypto';
 import { isRole } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 // Files a backup may contain, in dependency (restore) order.
 const KNOWN_FILES = ['routers.csv', 'packages.csv', 'staff.csv', 'customers.csv', 'invoices.csv', 'expenses.csv'];
@@ -454,6 +455,6 @@ export async function POST(request: Request) {
     return NextResponse.json(results);
   } catch (error: any) {
     console.error('Restore error:', error);
-    return NextResponse.json({ error: error.message || 'Restore process failed' }, { status: 500 });
+    return serverError(error, 'api/backup/restore', 'Restore process failed');
   }
 }

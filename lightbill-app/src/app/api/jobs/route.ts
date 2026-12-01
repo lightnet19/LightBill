@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
@@ -36,10 +37,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching jobs:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat daftar tugas.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/jobs', 'Gagal memuat daftar tugas.');
   }
 }
 
@@ -177,9 +175,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error modifying jobs:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses data tugas.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/jobs', 'Gagal memproses data tugas.');
   }
 }
