@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { apiFetch, formatRupiah } from '@/lib/api';
+import { apiFetch, } from '@/lib/api';
 import {
   AreaChart,
   Area,
@@ -10,8 +10,6 @@ import {
   CartesianGrid,
   Tooltip as ChartTooltip,
   ResponsiveContainer,
-  LineChart,
-  Line
 } from 'recharts';
 import {
   Network,
@@ -29,7 +27,6 @@ import {
   X,
   Map,
   Activity,
-  Layers,
   ChevronDown,
   ChevronRight,
   UserPlus,
@@ -70,12 +67,10 @@ export default function NetworkDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
   
   // Leaflet Map State & Refs
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
-  const [mapLoaded, setMapLoaded] = useState(false);
   const [isLeafletReady, setIsLeafletReady] = useState(false);
 
   // Tree interactive state
@@ -298,7 +293,6 @@ export default function NetworkDashboard() {
     }).addTo(map);
 
     mapInstanceRef.current = map;
-    setMapLoaded(true);
 
     // Dynamic marker generation with HSL colors
     const createCustomIcon = (colorClass: string, label: string, emoji: string) => {
@@ -1727,7 +1721,7 @@ export default function NetworkDashboard() {
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center text-center text-muted p-40">
                     <Database size={40} className="mb-12 opacity-35" />
-                    <span>Belum ada ODP terpilih. Silakan klik tombol "Kelola Port" pada salah satu ODP di tabel sebelah kiri.</span>
+                    <span>Belum ada ODP terpilih. Silakan klik tombol &quot;Kelola Port&quot; pada salah satu ODP di tabel sebelah kiri.</span>
                   </div>
                 )}
 

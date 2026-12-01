@@ -63,7 +63,7 @@ export default function PublicSelfRegistration() {
           packageId: data.packages.length > 0 ? data.packages[0].id : '',
           referralCode: refParam.toUpperCase()
         }));
-      } catch (err) {
+      } catch {
         setError('Terjadi kesalahan koneksi saat mengambil data ISP.');
       } finally {
         setLoading(false);
@@ -143,7 +143,7 @@ export default function PublicSelfRegistration() {
       }
 
       setSuccess(true);
-    } catch (err) {
+    } catch {
       setError('Gagal mengirim pendaftaran. Periksa koneksi internet Anda.');
     } finally {
       setSubmitLoading(false);

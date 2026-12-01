@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { apiFetch, formatDate, formatDateTime, timeAgo } from '@/lib/api';
+import { apiFetch, formatDateTime, timeAgo } from '@/lib/api';
 import AuthImage from '@/components/AuthImage';
 
 interface Customer {
@@ -54,21 +54,12 @@ export default function LiveChatPage() {
   const [statusFilter, setStatusFilter] = useState<'open' | 'resolved' | 'all'>('open');
   const [search, setSearch] = useState('');
   const [loadingList, setLoadingList] = useState(true);
-  const [loadingChat, setLoadingChat] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load current staff user from local storage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const u = localStorage.getItem('lnb_user');
-      if (u) setCurrentUser(JSON.parse(u));
-    }
-  }, []);
 
   // Fetch list of conversations
   const loadConversations = useCallback(async (showSilence = false) => {
@@ -87,8 +78,7 @@ export default function LiveChatPage() {
   }, [statusFilter]);
 
   // Load selected conversation detail
-  const loadChatDetails = useCallback(async (id: string, showSilence = false) => {
-    if (!showSilence) setLoadingChat(true);
+  const loadChatDetails = useCallback(async (id: string) => {
     try {
       const res = await apiFetch(`/api/chat/${id}`);
       if (res.ok) {
@@ -102,7 +92,6 @@ export default function LiveChatPage() {
     } catch (err) {
       console.error('Failed to load chat details:', err);
     } finally {
-      if (!showSilence) setLoadingChat(false);
     }
   }, [loadConversations]);
 
@@ -117,7 +106,7 @@ export default function LiveChatPage() {
     pollingRef.current = setInterval(() => {
       loadConversations(true);
       if (selectedId) {
-        loadChatDetails(selectedId, true);
+        loadChatDetails(selectedId);
       }
     }, 3000);
 
@@ -155,7 +144,7 @@ export default function LiveChatPage() {
       if (res.ok) {
         setReplyText('');
         // Reload details immediately
-        await loadChatDetails(selectedId, true);
+        await loadChatDetails(selectedId);
         loadConversations(true);
       } else {
         const data = await res.json();

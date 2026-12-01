@@ -26,7 +26,7 @@ export default function BackupHistory() {
       } else {
         setLogs(data);
       }
-    } catch (err) {
+    } catch {
       setError('Gagal memuat riwayat aktivitas backup.');
     } finally {
       setLoading(false);
@@ -58,7 +58,7 @@ export default function BackupHistory() {
   const parseModules = (modulesStr: string): string[] => {
     try {
       return JSON.parse(modulesStr);
-    } catch (e) {
+    } catch {
       return [modulesStr];
     }
   };

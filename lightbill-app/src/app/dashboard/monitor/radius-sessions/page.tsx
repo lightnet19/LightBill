@@ -67,7 +67,7 @@ export default function RadiusSessionsMonitorPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [uptimeTicks, setUptimeTicks] = useState(0); // to force uptime recalculations every second
+  const [, setUptimeTicks] = useState(0); // to force uptime recalculations every second
 
   const autoRefreshRef = useRef(autoRefresh);
 
@@ -313,7 +313,6 @@ export default function RadiusSessionsMonitorPage() {
                 {filtered.map(s => {
                   const bytesInVal = BigInt(s.bytesIn);
                   const bytesOutVal = BigInt(s.bytesOut);
-                  const totalSessionBytes = bytesInVal + bytesOutVal;
 
                   const customerName = s.customer?.name || 'Voucher / Unknown';
                   const username = s.customer?.pppoeUser || 'Hotspot';

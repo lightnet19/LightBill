@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User, MapPin, Phone, HelpCircle } from 'lucide-react';
+import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User, } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 interface CustomerInfo {

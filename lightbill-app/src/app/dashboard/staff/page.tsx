@@ -81,7 +81,7 @@ export default function StaffPage() {
   // Technician complete job modal
   const [completionModalJob, setCompletionModalJob] = useState<Job | null>(null);
   const [closingNotes, setClosingNotes] = useState('');
-  const [closingPhoto, setClosingPhoto] = useState('/demo-install-success.png');
+  const closingPhoto = '/demo-install-success.png';
 
   const loadData = async () => {
     setLoading(true);

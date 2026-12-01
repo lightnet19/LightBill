@@ -126,14 +126,9 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setWebhookUrl(`${window.location.origin}/api/payment/webhook`);
-    }
-
     async function fetchSettings() {
       try {
         const res = await apiFetch('/api/tenant');
@@ -191,7 +186,7 @@ export default function SettingsPage() {
             referralRefereeRewardValue: data.referralRefereeRewardValue !== undefined ? Number(data.referralRefereeRewardValue) : 0
           });
         }
-      } catch (err) {
+      } catch {
         setError('Gagal memuat pengaturan.');
       } finally {
         setLoading(false);
@@ -296,7 +291,7 @@ export default function SettingsPage() {
           setSettings(prev => ({ ...prev, resendApiKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
         }
       }
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan sistem saat menyimpan.');
     } finally {
       setSaving(false);
@@ -424,7 +419,7 @@ export default function SettingsPage() {
                   Wajib Persetujuan Admin (Review Manual)
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                  Jika dicentang, pendaftaran pelanggan oleh teknisi lapangan akan masuk ke antrean "Menunggu Persetujuan". Jika dikosongkan (Auto-Approve), pelanggan akan langsung aktif di router MikroTik dan menerima notifikasi tagihan/WhatsApp saat teknisi mengirimkan form.
+                  Jika dicentang, pendaftaran pelanggan oleh teknisi lapangan akan masuk ke antrean &quot;Menunggu Persetujuan&quot;. Jika dikosongkan (Auto-Approve), pelanggan akan langsung aktif di router MikroTik dan menerima notifikasi tagihan/WhatsApp saat teknisi mengirimkan form.
                 </span>
               </div>
             </div>

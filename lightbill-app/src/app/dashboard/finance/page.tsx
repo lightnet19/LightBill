@@ -18,11 +18,6 @@ interface MonthlyChartItem {
   profit: number;
 }
 
-interface CategoryBreakdownItem {
-  name: string;
-  value: number;
-}
-
 interface RawIncome {
   source: string;
   name: string;
@@ -50,7 +45,6 @@ export default function FinancePage() {
   });
 
   const [chartData, setChartData] = useState<MonthlyChartItem[]>([]);
-  const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdownItem[]>([]);
   const [incomesList, setIncomesList] = useState<RawIncome[]>([]);
   const [expensesList, setExpensesList] = useState<RawExpense[]>([]);
 
@@ -73,7 +67,6 @@ export default function FinancePage() {
         const data = await res.json();
         setSummary(data.summary);
         setChartData(data.chartData || []);
-        setCategoryBreakdown(data.categoryBreakdown || []);
         setIncomesList(data.rawIncomes || []);
         setExpensesList(data.rawExpenses || []);
       }

@@ -1,16 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { 
   Ticket, 
   Plus, 
   Download, 
   Eye, 
   ArrowLeft, 
-  Info,
-  Calendar,
-  Layers,
-  Database,
   Search,
   CheckCircle,
   AlertCircle
@@ -130,7 +126,7 @@ export default function ResellerVouchersPage() {
       if (data.hotspotPackages.length > 0) {
         setPurchaseForm(prev => ({ ...prev, packageId: data.hotspotPackages[0].id }));
       }
-    } catch (err) {
+    } catch {
       setError('Kesalahan koneksi internet.');
     } finally {
       setLoading(false);
@@ -175,7 +171,7 @@ export default function ResellerVouchersPage() {
 
       // Refresh data
       await fetchVouchersData();
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan jaringan.');
     } finally {
       setPurchaseLoading(false);
@@ -200,7 +196,7 @@ export default function ResellerVouchersPage() {
 
       setSelectedBatch(data.batch);
       setSelectedBatchVouchers(data.batch.vouchers || []);
-    } catch (err) {
+    } catch {
       setError('Gagal memuat data detail.');
       setShowDetailsModal(false);
     } finally {
@@ -237,7 +233,7 @@ export default function ResellerVouchersPage() {
       } else {
         alert('Gagal mendownload data voucher.');
       }
-    } catch (err) {
+    } catch {
       alert('Kesalahan koneksi saat mendownload.');
     }
   };

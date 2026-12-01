@@ -497,7 +497,7 @@ export default function OltPage() {
           <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat status kesehatan ONT...</div>
         ) : !healthData ? (
           <div className="card text-center text-muted" style={{ padding: '60px' }}>
-            <div>Tidak ada data status kesehatan. Klik "Poll Semua OLT" untuk memulai scanning pertama.</div>
+            <div>Tidak ada data status kesehatan. Klik &quot;Poll Semua OLT&quot; untuk memulai scanning pertama.</div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

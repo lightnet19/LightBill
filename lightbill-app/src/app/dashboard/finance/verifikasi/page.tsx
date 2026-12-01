@@ -566,7 +566,7 @@ export default function VerificationPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '8px', marginTop: '4px' }}>
                         <span className="text-muted" style={{ fontWeight: 'bold', fontSize: '12px' }}>Catatan Peninjauan:</span>
                         <p style={{ margin: 0, fontStyle: 'italic', color: 'hsl(var(--clr-foreground))', fontSize: '12px', lineHeight: '1.4' }}>
-                          "{selectedItem.notes || 'Tidak ada catatan peninjauan.'}"
+                          &quot;{selectedItem.notes || 'Tidak ada catatan peninjauan.'}&quot;
                         </p>
                       </div>
                     </div>

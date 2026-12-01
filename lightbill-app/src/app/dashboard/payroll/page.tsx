@@ -567,7 +567,7 @@ export default function PayrollPage() {
               {payrolls.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
                   <div style={{ fontSize: '32px', marginBottom: '8px' }}>📂</div>
-                  <div>Belum ada draf gaji untuk periode ini. Silakan klik "Hitung & Generate Gaji" di atas.</div>
+                  <div>Belum ada draf gaji untuk periode ini. Silakan klik &quot;Hitung & Generate Gaji&quot; di atas.</div>
                 </div>
               ) : (
                 <div className="table-responsive">

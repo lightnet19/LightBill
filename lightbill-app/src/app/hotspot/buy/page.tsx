@@ -32,7 +32,6 @@ function HotspotBuyContent() {
   const [voucherCode, setVoucherCode] = useState<string>('');
   const [voucherPass, setVoucherPass] = useState<string>('');
   const [voucherPrice, setVoucherPrice] = useState<number>(0);
-  const [voucherDuration, setVoucherDuration] = useState<number>(1);
   const [tenantId, setTenantId] = useState<string>('');
   const [ispName, setIspName] = useState<string>('');
 

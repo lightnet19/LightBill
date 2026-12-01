@@ -7,16 +7,11 @@ import {
   Plus, 
   Edit, 
   Trash2, 
-  Copy, 
   Info, 
   AlertTriangle,
-  Layers, 
-  Check, 
-  MessageSquare,
   Sparkles,
   Search,
   Eye,
-  ArrowRight
 } from 'lucide-react';
 
 interface Template {
@@ -91,7 +86,7 @@ export default function TemplatesPage() {
           setHoveredOrSelectedTemplate(data[0]);
         }
       }
-    } catch (err) {
+    } catch {
       setError('Gagal menghubungkan ke server.');
     } finally {
       setLoading(false);
@@ -153,7 +148,7 @@ export default function TemplatesPage() {
           setHoveredOrSelectedTemplate(updated.length > 0 ? updated[0] : null);
         }
       }
-    } catch (err) {
+    } catch {
       setError('Gagal menghapus template.');
     }
   };
@@ -182,7 +177,7 @@ export default function TemplatesPage() {
         setShowModal(false);
         fetchTemplates();
       }
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan sistem saat menyimpan.');
     }
   };

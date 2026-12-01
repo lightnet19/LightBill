@@ -81,7 +81,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
   const formatDateIndo = (dateStr: string) => {
     try {
       return new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    } catch (e) {
+    } catch {
       return dateStr;
     }
   };

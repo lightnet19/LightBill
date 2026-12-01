@@ -445,7 +445,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
             <div className="text-center text-muted" style={{ padding: '60px' }}>
               <div style={{ fontSize: '32px', marginBottom: '12px' }}>📡</div>
               <div style={{ fontWeight: 700 }}>Belum Ada ONT Terdaftar</div>
-              <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Registrasikan ONT baru dari tab "Discovery ONT Baru" untuk menghubungkan pelanggan.</p>
+              <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Registrasikan ONT baru dari tab &quot;Discovery ONT Baru&quot; untuk menghubungkan pelanggan.</p>
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -671,7 +671,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               </div>
             </div>
           ) : (
-            <div className="text-center text-muted">Klik "Live Poll" untuk melihat status hardware live OLT.</div>
+            <div className="text-center text-muted">Klik &quot;Live Poll&quot; untuk melihat status hardware live OLT.</div>
           )}
         </div>
       )}
@@ -867,7 +867,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                     required
                   />
-                  <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>Gunakan "ALL" untuk mencocokkan semua port PON di OLT ini.</span>
+                  <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>Gunakan &quot;ALL&quot; untuk mencocokkan semua port PON di OLT ini.</span>
                 </div>
 
                 <div className="form-group">
@@ -1050,7 +1050,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                 <div className="text-center text-muted" style={{ padding: '40px', background: 'rgba(255,255,255,0.01)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)' }}>
                   <div style={{ fontSize: '28px', marginBottom: '8px' }}>⚡</div>
                   <div style={{ fontWeight: 700 }}>Belum Ada Profil Auto-ZTP</div>
-                  <p className="text-xs">Klik "Tambah Profil Baru" untuk mengotomatisasi registrasi ONT baru secara instan.</p>
+                  <p className="text-xs">Klik &quot;Tambah Profil Baru&quot; untuk mengotomatisasi registrasi ONT baru secara instan.</p>
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>

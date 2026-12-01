@@ -672,7 +672,7 @@ export default function RoutersPage() {
                     Jika menggunakan VPN Tunnel gratis/berbayar (seperti <strong>id.tunnel.my.id</strong>):
                   </span>
                   <span>
-                    1. Pilih Mode Koneksi: <strong>"API Native via VPN Tunnel (port 8728)"</strong>.
+                    1. Pilih Mode Koneksi: <strong>&quot;API Native via VPN Tunnel (port 8728)&quot;</strong>.
                   </span>
                   <span>
                     2. Pada form di bawah, isi <strong>Host Tunnel (VPN Host)</strong> dengan host tunnel (e.g. <code>id.tunnel.my.id</code>).

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { apiFetch, hasSession } from '@/lib/api';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { useRouter } from 'next/navigation';
-import { Activity, Users, Radio, Settings, RefreshCw, ChevronRight } from 'lucide-react';
+import { Users, RefreshCw, } from 'lucide-react';
 
 interface RouterNode {
   id: string;

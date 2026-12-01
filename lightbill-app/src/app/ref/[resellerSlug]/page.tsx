@@ -36,7 +36,7 @@ export default function ReferralLandingPage() {
         // Save referral code in local storage for the registration page fallback
         localStorage.setItem('lnb_referral_code', resellerSlug.toUpperCase());
         localStorage.setItem('lnb_referral_tenant_slug', result.tenantSlug);
-      } catch (err) {
+      } catch {
         setError('Gagal memproses tautan referral. Coba periksa koneksi internet.');
       } finally {
         setLoading(false);

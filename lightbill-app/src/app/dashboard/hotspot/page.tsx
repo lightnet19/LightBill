@@ -47,15 +47,6 @@ interface VoucherBatch {
   _count: { vouchers: number };
 }
 
-interface Voucher {
-  id: string;
-  username: string;
-  password: string;
-  status: string;
-  usedAt: string | null;
-  usedBy: string | null;
-}
-
 export default function HotspotPage() {
   const [activeTab, setActiveTab] = useState<'batches' | 'generate' | 'mitra'>('batches');
   const [loading, setLoading] = useState(true);
@@ -68,7 +59,6 @@ export default function HotspotPage() {
 
   // Selected details
   const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
   const [printMode, setPrintMode] = useState<'card' | 'thermal'>('card');
 
   // Generator form state
@@ -180,7 +170,6 @@ export default function HotspotPage() {
   };
 
   const handleViewBatch = async (batchId: string) => {
-    setDetailLoading(true);
     try {
       const res = await apiFetch(`/api/hotspot/${batchId}`);
       if (res.ok) {
@@ -192,7 +181,6 @@ export default function HotspotPage() {
     } catch (err: any) {
       alert(`Gagal: ${err.message}`);
     } finally {
-      setDetailLoading(false);
     }
   };
 
@@ -320,7 +308,7 @@ export default function HotspotPage() {
         <div className="card">
           <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', fontWeight: 800 }}>Daftar Riwayat Cetak Voucher</h3>
           {batches.length === 0 ? (
-            <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada batch voucher yang digenerate. Klik tab "Generate" untuk mencetak!</div>
+            <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada batch voucher yang digenerate. Klik tab &quot;Generate&quot; untuk mencetak!</div>
           ) : (
             <div className="table-container">
               <table className="data-table" style={{ width: '100%' }}>

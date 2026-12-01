@@ -4,17 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { 
   CreditCard, 
-  AlertCircle, 
-  CheckCircle, 
   Clock, 
   Copy, 
   Check, 
-  ArrowLeft, 
-  Wifi, 
-  QrCode,
   ShieldCheck,
-  ChevronRight,
-  ExternalLink
 } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 

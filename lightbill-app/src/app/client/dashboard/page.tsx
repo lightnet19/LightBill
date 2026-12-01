@@ -225,7 +225,7 @@ export default function ClientDashboardPage() {
   useEffect(() => {
     if (!token) return;
 
-    const fetchChat = async (silent = false) => {
+    const fetchChat = async () => {
       try {
         const res = await fetch('/api/client/chat', {
           headers: {
@@ -248,11 +248,11 @@ export default function ClientDashboardPage() {
 
     if (isChatOpen) {
       chatPollRef.current = setInterval(() => {
-        fetchChat(true);
+        fetchChat();
       }, 3000);
     } else {
       chatPollRef.current = setInterval(() => {
-        fetchChat(true);
+        fetchChat();
       }, 15000); // Check every 15s for new messages when closed
     }
 
@@ -465,7 +465,7 @@ export default function ClientDashboardPage() {
       } else {
         setErrorMsg(data.error || 'Gagal memperbarui alamat email.');
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Terjadi kesalahan koneksi saat memperbarui email.');
     } finally {
       setIsSavingEmail(false);
@@ -1229,7 +1229,7 @@ export default function ClientDashboardPage() {
                 <div className="flex flex-col items-center justify-center flex-1 text-center p-24 text-muted">
                   <MessageSquare size={48} className="mb-12" style={{ opacity: 0.3 }} />
                   <h4 className="font-semibold text-secondary">Pilih Tiket</h4>
-                  <p className="text-xs max-w-xl mx-auto">Klik "Buka Chat" pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.</p>
+                  <p className="text-xs max-w-xl mx-auto">Klik &quot;Buka Chat&quot; pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.</p>
                 </div>
               )}
             </div>

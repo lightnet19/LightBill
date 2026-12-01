@@ -894,7 +894,7 @@ export default function RegistrasiPage() {
                   Wajibkan Persetujuan Admin (Manual Approval)
                 </label>
                 <span className="text-xs text-muted">
-                  Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab "Menunggu Persetujuan". Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.
+                  Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab &quot;Menunggu Persetujuan&quot;. Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.
                 </span>
               </div>
             </div>

@@ -7,8 +7,6 @@ import {
   Copy, 
   Check, 
   HelpCircle, 
-  Cpu, 
-  Globe, 
   Sliders, 
   RefreshCw, 
   Info 

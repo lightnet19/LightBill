@@ -5,27 +5,22 @@ import {
   MessageSquare,
   Send,
   Sliders,
-  Play,
   CheckCircle,
   AlertTriangle,
   RefreshCw,
   X,
   FileText,
-  User,
   Settings,
   Terminal,
   Smartphone,
-  Check,
   Zap,
   Info,
   Layers,
-  HelpCircle,
   Plus,
   Edit,
   Cpu,
   Trash2,
   Power,
-  RotateCw,
   Database
 } from 'lucide-react';
 
@@ -72,7 +67,6 @@ export default function WhatsAppDashboard() {
   const [showAntiBanPanel, setShowAntiBanPanel] = useState(false);
   
   // UI Loading State
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -170,7 +164,6 @@ export default function WhatsAppDashboard() {
       setError(err.message || 'Terjadi kesalahan jaringan.');
     } finally {
 
-      setLoading(false);
     }
   };
 
@@ -241,7 +234,7 @@ export default function WhatsAppDashboard() {
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
       }
-    } catch (err: any) {
+    } catch {
       setError('Gagal menyalakan local server.');
     } finally {
       setStartingLocal(false);
@@ -262,7 +255,7 @@ export default function WhatsAppDashboard() {
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
       }
-    } catch (err: any) {
+    } catch {
       setError('Gagal mematikan server.');
     } finally {
       setStoppingLocal(false);
@@ -282,7 +275,7 @@ export default function WhatsAppDashboard() {
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
       }
-    } catch (err: any) {
+    } catch {
       setError('Gagal pairing.');
     }
   };
@@ -299,7 +292,7 @@ export default function WhatsAppDashboard() {
       if (data.success) {
         setLocalLogs(data.localLogs);
       }
-    } catch (err) {
+    } catch {
       // ignore
     } finally {
       setClearingLogs(false);
@@ -461,7 +454,7 @@ export default function WhatsAppDashboard() {
       } else {
         setChatMessages(prev => [...prev, { sender: 'bot', text: '⚠️ Gagal terhubung ke modul Auto-Reply Bot.', time: timeStr }]);
       }
-    } catch (err: any) {
+    } catch {
       setChatMessages(prev => [...prev, { sender: 'bot', text: '⚠️ Kesalahan jaringan dalam simulator.', time: timeStr }]);
     } finally {
       setSendingChat(false);

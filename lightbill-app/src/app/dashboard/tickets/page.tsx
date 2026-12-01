@@ -4,17 +4,13 @@ import { apiFetch, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { 
   Search, 
-  Filter, 
   Send, 
   User, 
   Clock, 
   AlertTriangle, 
-  CheckCircle, 
-  Briefcase, 
   UserCheck, 
   Inbox, 
   MessageSquare, 
-  AlertCircle 
 } from 'lucide-react';
 
 interface TicketMessage {
@@ -66,7 +62,6 @@ export default function TicketsDashboardPage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [priorityFilter, setPriorityFilter] = useState('');
 
   // Dropdown Staff list for assignation
   const [staffList, setStaffList] = useState<Staff[]>([]);
@@ -93,7 +88,6 @@ export default function TicketsDashboardPage() {
       const query = new URLSearchParams();
       if (categoryFilter) query.append('category', categoryFilter);
       if (statusFilter) query.append('status', statusFilter);
-      if (priorityFilter) query.append('priority', priorityFilter);
 
       const res = await apiFetch(`/api/tickets?${query.toString()}`);
       if (res.ok) {
@@ -115,7 +109,7 @@ export default function TicketsDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, statusFilter, priorityFilter, selectedTicket]);
+  }, [categoryFilter, statusFilter, selectedTicket]);
 
   const loadStaff = useCallback(async () => {
     // The assignee list needs VIEW_STAFF; other roles simply get no picker options.
