@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { settleInvoices } from '@/lib/payment/settle-invoice';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
@@ -128,12 +129,14 @@ export async function POST(req: NextRequest) {
             options
           );
 
+          try {
           await prisma.$transaction(async (tx: any) => {
             const newInvoice = await tx.invoice.create({
               data: {
                 tenantId: user.tenantId,
                 customerId: cust.id,
                 period,
+                periodKey: period,
                 amount: cust.package.price,
                 baseAmount: breakdown.baseAmount,
                 taxRate: breakdown.taxRate,
@@ -166,6 +169,10 @@ export async function POST(req: NextRequest) {
               });
             }
           });
+          } catch (err) {
+            if (isUniqueViolation(err)) continue; // generated concurrently
+            throw err;
+          }
           generatedCount++;
         }
       }

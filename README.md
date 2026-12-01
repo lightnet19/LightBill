@@ -251,21 +251,24 @@ crontab -e
 Tambahkan baris berikut ke crontab:
 
 ```cron
+# Simpan secret di file yang hanya bisa dibaca root, mis. /etc/lightbill/cron.env berisi: CRON_SECRET=...
 # Cek bandwidth setiap 5 menit
-*/5 * * * * curl -s -X POST https://your-domain.com/api/cron/bandwidth?secret=YOUR_CRON_SECRET
+*/5 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/bandwidth
 
 # Generate tagihan & auto-isolir setiap pukul 00:00 WIB (17:00 UTC)
-0 17 * * * curl -s -X POST https://your-domain.com/api/cron/invoices?secret=YOUR_CRON_SECRET
+0 17 * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/invoices
 
 # OLT health check setiap 10 menit
-*/10 * * * * curl -s -X POST https://your-domain.com/api/cron/ont-health?secret=YOUR_CRON_SECRET
+*/10 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/ont-health
 
 # Network ping & alert setiap 5 menit
-*/5 * * * * curl -s -X POST https://your-domain.com/api/cron/network-ping?secret=YOUR_CRON_SECRET
+*/5 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/network-ping
 
 # OLT ZTP setiap 1 jam
-0 * * * * curl -s -X POST https://your-domain.com/api/cron/olt-ztp?secret=YOUR_CRON_SECRET
+0 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/olt-ztp
 ```
+
+> Secret dikirim lewat header, bukan query string (`?secret=`), agar tidak tercatat di log server/proxy. Bila crontab lama masih memakai `?secret=`, set sementara `ALLOW_CRON_QUERY_SECRET=true`. Job yang masih berjalan tidak akan dijalankan ganda (respons 409).
 
 ---
 

@@ -5,11 +5,13 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
+import { withCronLock } from '@/lib/cron-lock';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function runJob(req: NextRequest) {
   const authError = verifyCronRequest(req);
   if (authError) return authError;
 
@@ -104,12 +106,14 @@ export async function POST(req: NextRequest) {
               options
             );
 
+            try {
             await prisma.$transaction(async (tx: any) => {
               const newInvoice = await tx.invoice.create({
                 data: {
                   tenantId: tenant.id,
                   customerId: cust.id,
                   period,
+                  periodKey: period,
                   amount: cust.package.price,
                   baseAmount: breakdown.baseAmount,
                   taxRate: breakdown.taxRate,
@@ -142,6 +146,11 @@ export async function POST(req: NextRequest) {
                 });
               }
             });
+            } catch (err) {
+              // Another run created this period's invoice first.
+              if (isUniqueViolation(err)) continue;
+              throw err;
+            }
 
             generatedCount++;
           }
@@ -232,7 +241,20 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Support GET requests for easy testing/manual trigger with secret parameter
+/**
+ * Cron entry points (GET for Vercel Cron, POST for crontab/curl). Requests
+ * must carry CRON_SECRET; overlapping runs of this job are skipped.
+ */
+export async function POST(req: NextRequest) {
+  const authError = verifyCronRequest(req);
+  if (authError) return authError;
+  const outcome = await withCronLock('cron:invoices', 1800000, () => runJob(req));
+  if (!outcome.ran) {
+    return NextResponse.json({ success: false, skipped: 'Job sedang berjalan.' }, { status: 409 });
+  }
+  return outcome.result;
+}
+
 export async function GET(req: NextRequest) {
   return POST(req);
 }

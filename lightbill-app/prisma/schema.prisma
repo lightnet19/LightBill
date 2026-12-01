@@ -339,6 +339,7 @@ model Invoice {
   tenantId          String
   customerId        String
   period            String // "2026-06"
+  periodKey         String? // = period for recurring subscription invoices; NULL for one-off/hotspot invoices
   amount            Int
   baseAmount        Int?
   taxRate           Float?
@@ -367,6 +368,9 @@ model Invoice {
   customer            Customer                    @relation(fields: [customerId], references: [id])
   verifications       ManualPaymentVerification[]
   paymentTransactions PaymentTransaction[]
+
+  // One recurring invoice per customer per period (NULL periodKey is exempt)
+  @@unique([customerId, periodKey])
 }
 
 model Template {
@@ -1068,4 +1072,10 @@ model RateLimitBucket {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+// Prevents overlapping runs of the same cron job
+model CronLock {
+  name        String   @id
+  lockedUntil DateTime
 }

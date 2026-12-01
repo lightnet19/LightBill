@@ -285,6 +285,8 @@ export async function POST(request: Request) {
         tenantId: user.tenantId,
         customerId: row.customerId,
         period: row.period,
+        // Only carried over when present in the backup (NULL = no uniqueness).
+        periodKey: row.periodKey || null,
         amount: parseInt(row.amount) || 0,
         baseAmount: row.baseAmount ? parseInt(row.baseAmount) : null,
         taxRate: row.taxRate ? parseFloat(row.taxRate) : null,

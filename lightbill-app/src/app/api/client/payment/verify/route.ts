@@ -4,6 +4,7 @@ import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { performOcr } from '@/lib/ocr';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from '@/lib/receipt-storage';
 import { sendNotification } from '@/lib/notification-service';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -75,27 +76,36 @@ export async function POST(req: NextRequest) {
         });
 
         if (!nextInvoice) {
-           nextInvoice = await prisma.invoice.create({
-              data: {
-                 tenantId: client.tenantId,
-                 customerId: client.id,
-                 period: nextPeriod,
-                 amount: invoice.amount,
-                 baseAmount: invoice.baseAmount,
-                 taxRate: invoice.taxRate,
-                 taxAmount: invoice.taxAmount,
-                 taxType: invoice.taxType,
-                 adminFee: invoice.adminFee,
-                 totalAmount: invoice.totalAmount,
-                 prorataFactor: invoice.prorataFactor,
-                 prorataNote: invoice.prorataNote,
-                 status: 'terbit',
-                 dueDate: baseDate
-              }
-           });
+           try {
+             nextInvoice = await prisma.invoice.create({
+                data: {
+                   tenantId: client.tenantId,
+                   customerId: client.id,
+                   period: nextPeriod,
+                   periodKey: nextPeriod,
+                   amount: invoice.amount,
+                   baseAmount: invoice.baseAmount,
+                   taxRate: invoice.taxRate,
+                   taxAmount: invoice.taxAmount,
+                   taxType: invoice.taxType,
+                   adminFee: invoice.adminFee,
+                   totalAmount: invoice.totalAmount,
+                   prorataFactor: invoice.prorataFactor,
+                   prorataNote: invoice.prorataNote,
+                   status: 'terbit',
+                   dueDate: baseDate
+                }
+             });
+           } catch (err) {
+             // Created concurrently by another request: use that invoice.
+             if (!isUniqueViolation(err)) throw err;
+             nextInvoice = await prisma.invoice.findFirst({
+               where: { tenantId: client.tenantId, customerId: client.id, periodKey: nextPeriod }
+             });
+           }
         }
 
-        if (nextInvoice.status !== 'lunas') {
+        if (nextInvoice && nextInvoice.status !== 'lunas') {
            invoicesToPay.push(nextInvoice);
            totalGrossAmount += nextInvoice.amount;
         }
