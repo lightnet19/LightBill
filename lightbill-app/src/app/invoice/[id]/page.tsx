@@ -60,7 +60,7 @@ interface TransactionDetails {
   paymentName: string;
   paymentCode: string | null;
   qrUrl: string | null;
-  instructions: string | null;
+  instructions: { intro: string | null; steps: { text: string; strong?: boolean }[][] } | null;
   status: string;
   expiredAt: string | null;
 }
@@ -397,11 +397,11 @@ export default function InvoicePaymentPage() {
               </div>
 
               {/* Render QRIS Code */}
-              {(transaction.paymentChannel.toLowerCase().includes('qris') || transaction.qrUrl) ? (
+              {transaction.qrUrl ? (
                 <div className="text-center space-y-12">
                   <div className="bg-white p-16 rounded-xl inline-block border" style={{ boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
                     <img 
-                      src={transaction.qrUrl || `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(transaction.externalRef)}`}
+                      src={transaction.qrUrl}
                       alt="QR Code Pembayaran" 
                       style={{ width: '220px', height: '220px' }}
                     />
@@ -433,10 +433,16 @@ export default function InvoicePaymentPage() {
               {transaction.instructions && (
                 <div className="space-y-8">
                   <h4 className="text-xs font-bold text-secondary uppercase tracking-wider">Petunjuk Pembayaran</h4>
-                  <div 
-                    className="text-xs text-muted space-y-6 list-styled" 
-                    dangerouslySetInnerHTML={{ __html: transaction.instructions }}
-                  />
+                  <div className="text-xs text-muted space-y-6 list-styled">
+                    {transaction.instructions.intro && <p>{transaction.instructions.intro}</p>}
+                    <ol>
+                      {transaction.instructions.steps.map((step, i) => (
+                        <li key={i}>
+                          {step.map((seg, j) => (seg.strong ? <strong key={j}>{seg.text}</strong> : <span key={j}>{seg.text}</span>))}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 </div>
               )}
 
