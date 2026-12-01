@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Allow admins to view all payrolls for the period, and technicians to view only their own
-  const whereClause: any = {
+  const whereClause: Prisma.PayrollWhereInput = {
     tenantId: user.tenantId,
     period,
   };
@@ -214,7 +215,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Payroll not found' }, { status: 404 });
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.PayrollUpdateInput = {};
     if (typeof status === 'string') {
       updateData.status = status;
     }

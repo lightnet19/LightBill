@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, type PrismaTx } from '@/lib/prisma';
 import { canOwnerAction, forbidden, requireAnyStaff } from '@/lib/auth';
 import { Action, ROLE_RANK, type Role } from '@/lib/permissions';
 import { parse } from 'csv-parse/sync';
@@ -22,6 +22,22 @@ const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 const ENCRYPTED_SECRET = /^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]*$/;
 
 const baseName = (name: string) => name.split(/[\\/]/).pop()!.toLowerCase();
+
+/** A CSV row as parsed by csv-parse with columns: true. */
+type CsvRow = Record<string, string>;
+/** A row mapped to model fields; every mapper returns the CSV id as a string. */
+type MappedRow = Record<string, unknown> & { id?: string; packageId?: string };
+
+/** The few model methods the generic import loop needs. */
+interface ImportDelegate {
+  findUnique(args: { where: { id: string } }): Promise<unknown>;
+  create(args: { data: MappedRow }): Promise<unknown>;
+  update(args: { where: { id: string }; data: MappedRow }): Promise<unknown>;
+}
+
+function delegate(tx: PrismaTx, modelName: string): ImportDelegate {
+  return (tx as unknown as Record<string, ImportDelegate>)[modelName];
+}
 
 export async function POST(request: Request) {
   try {
@@ -151,7 +167,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const results: any = {
+    const results = {
       success: true,
       processedFiles: [] as string[],
       created: 0,
@@ -162,7 +178,7 @@ export async function POST(request: Request) {
     };
 
     // Run the entire import within a single transaction
-    await prisma.$transaction(async (tx: any) => {
+    await prisma.$transaction(async (tx) => {
       // 1. If mode is RESET, delete old records in reverse order
       if (mode === 'reset') {
         const reverseOrder = [...orderOfExecution].reverse();
@@ -210,7 +226,7 @@ export async function POST(request: Request) {
       }
 
       // Helper mappings
-      const mapRouter = (row: any) => ({
+      const mapRouter = (row: CsvRow) => ({
         id: row.id || undefined,
         tenantId: user.tenantId,
         name: row.name,
@@ -235,7 +251,7 @@ export async function POST(request: Request) {
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
 
-      const mapPackage = (row: any) => ({
+      const mapPackage = (row: CsvRow) => ({
         id: row.id || undefined,
         tenantId: user.tenantId,
         name: row.name,
@@ -252,7 +268,7 @@ export async function POST(request: Request) {
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
 
-      const mapStaff = (row: any) => ({
+      const mapStaff = (row: CsvRow) => ({
         id: row.id || undefined,
         tenantId: user.tenantId,
         name: row.name,
@@ -267,7 +283,7 @@ export async function POST(request: Request) {
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
 
-      const mapCustomer = (row: any) => ({
+      const mapCustomer = (row: CsvRow) => ({
         id: row.id || undefined,
         tenantId: user.tenantId,
         routerId: row.routerId,
@@ -297,7 +313,7 @@ export async function POST(request: Request) {
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
 
-      const mapInvoice = (row: any) => ({
+      const mapInvoice = (row: CsvRow) => ({
         id: row.id || undefined,
         tenantId: user.tenantId,
         customerId: row.customerId,
@@ -326,7 +342,7 @@ export async function POST(request: Request) {
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
 
-      const mapExpense = (row: any) => ({
+      const mapExpense = (row: CsvRow) => ({
         id: row.id || undefined,
         tenantId: user.tenantId,
         category: row.category,
@@ -344,7 +360,7 @@ export async function POST(request: Request) {
           skip_empty_lines: true,
         });
 
-        const handlers: Record<string, [string, (row: any) => any]> = {
+        const handlers: Record<string, [string, (row: CsvRow) => MappedRow]> = {
           'routers.csv': ['router', mapRouter],
           'packages.csv': ['package', mapPackage],
           'staff.csv': ['staff', mapStaff],
@@ -356,7 +372,7 @@ export async function POST(request: Request) {
 
         results.processedFiles.push(fileItem.name);
 
-        for (const record of records) {
+        for (const record of records as CsvRow[]) {
           const mapped = mapFn(record);
           if (!mapped.id) {
             results.errors.push(`Baris tanpa ID dilewati di ${fileItem.name}`);
@@ -376,31 +392,31 @@ export async function POST(request: Request) {
 
           try {
             if (mode === 'add') {
-              const exists = await (tx as any)[modelName].findUnique({
+              const exists = await delegate(tx, modelName).findUnique({
                 where: { id: mapped.id },
               });
               if (!exists) {
-                await (tx as any)[modelName].create({ data: mapped });
+                await delegate(tx, modelName).create({ data: mapped });
                 results.created++;
               } else {
                 results.skipped++;
               }
             } else if (mode === 'overwrite') {
-              const exists = await (tx as any)[modelName].findUnique({
+              const exists = await delegate(tx, modelName).findUnique({
                 where: { id: mapped.id },
               });
               if (exists) {
-                await (tx as any)[modelName].update({
+                await delegate(tx, modelName).update({
                   where: { id: mapped.id },
                   data: mapped,
                 });
                 results.updated++;
               } else {
-                await (tx as any)[modelName].create({ data: mapped });
+                await delegate(tx, modelName).create({ data: mapped });
                 results.created++;
               }
             } else if (mode === 'reset') {
-              await (tx as any)[modelName].create({ data: mapped });
+              await delegate(tx, modelName).create({ data: mapped });
               results.created++;
             }
 

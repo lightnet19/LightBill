@@ -4,7 +4,7 @@ import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { Pool } from 'pg';
 import { encrypt, decryptOrNull, isEncrypted } from '@/lib/crypto';
 
-const globalForPrisma = globalThis as unknown as { prisma: any };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 let prismaBase: PrismaClient;
 
@@ -60,13 +60,21 @@ function encryptFields(fields: readonly string[], data: unknown) {
   }
 }
 
+/**
+ * Query hooks shared by several models. Prisma types `args`/`query` per
+ * model and operation; a helper reused across models can only see their
+ * common shape, so the arguments are typed loosely on purpose.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- generic over models, see above
+type QueryHook = { args: any; query: (args: any) => Promise<unknown> };
+
 function encryptingQueries(fields: readonly string[]) {
   return {
-    async create({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
-    async createMany({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
-    async update({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
-    async updateMany({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
-    async upsert({ args, query }: { args: any; query: any }) { encryptFields(fields, args.create); encryptFields(fields, args.update); return query(args); },
+    async create({ args, query }: QueryHook) { encryptFields(fields, args.data); return query(args); },
+    async createMany({ args, query }: QueryHook) { encryptFields(fields, args.data); return query(args); },
+    async update({ args, query }: QueryHook) { encryptFields(fields, args.data); return query(args); },
+    async updateMany({ args, query }: QueryHook) { encryptFields(fields, args.data); return query(args); },
+    async upsert({ args, query }: QueryHook) { encryptFields(fields, args.create); encryptFields(fields, args.update); return query(args); },
   };
 }
 
@@ -88,7 +96,7 @@ function decryptingRequiredResults<F extends string>(fields: readonly F[]) {
 const withReferralCodes = prismaBase.$extends({
   query: {
     customer: {
-      async create({ args, query }: { args: any; query: any }) {
+      async create({ args, query }: QueryHook) {
         if (!args.data.referralCode) {
           const customerName = args.data.name || 'CUST';
           const cleanName = customerName

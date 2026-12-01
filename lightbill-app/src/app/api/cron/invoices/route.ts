@@ -18,7 +18,7 @@ async function runJob(req: NextRequest) {
   if (authError) return authError;
 
   const startTime = Date.now();
-  const summary: any[] = [];
+  const summary: Record<string, unknown>[] = [];
 
   try {
     // 1. Today's calendar date in the ISP's timezone (lib/time.ts)

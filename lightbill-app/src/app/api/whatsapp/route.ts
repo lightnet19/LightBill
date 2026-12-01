@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/prisma';
@@ -200,7 +201,7 @@ export async function POST(request: Request) {
         });
       } else if (cohort === 'unpaid') {
         const { dueDateStart, dueDateEnd } = body;
-        const invoiceWhere: any = {
+        const invoiceWhere: Prisma.InvoiceWhereInput = {
           tenantId: user.tenantId,
           status: { in: ['terbit', 'jatuh_tempo'] }
         };

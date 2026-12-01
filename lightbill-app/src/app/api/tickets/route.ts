@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get('status') || '';
   const priority = searchParams.get('priority') || '';
 
-  const where: any = { tenantId: user.tenantId };
+  const where: Prisma.TicketWhereInput = { tenantId: user.tenantId };
 
   if (category) {
     where.category = category.toUpperCase();

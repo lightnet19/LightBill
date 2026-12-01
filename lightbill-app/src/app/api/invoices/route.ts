@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   const period = req.nextUrl.searchParams.get('period') || '';
   const search = req.nextUrl.searchParams.get('search') || '';
 
-  const where: Record<string, any> = { tenantId: user.tenantId };
+  const where: Prisma.InvoiceWhereInput = { tenantId: user.tenantId };
   if (status) where.status = status;
   if (period) where.period = period;
   if (search) {

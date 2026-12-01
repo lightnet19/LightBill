@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -100,7 +101,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const updateData: any = { status };
+      const updateData: Prisma.TechnicianJobUpdateInput = { status };
       
       if (status === 'completed') {
         updateData.completedAt = new Date();

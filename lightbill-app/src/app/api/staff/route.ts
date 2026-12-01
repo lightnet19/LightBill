@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -179,7 +180,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const updateData: any = {
+      const updateData: Prisma.StaffUpdateInput = {
         name,
         username: username.toLowerCase().trim(),
         role,

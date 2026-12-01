@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { waEngine } from '@/lib/whatsapp-engine';
 import { delay } from '@whiskeysockets/baileys';
@@ -105,7 +106,7 @@ export async function sendMessage(
     }
   });
 
-  const updateData: any = {
+  const updateData: Prisma.ChatConversationUpdateInput = {
     lastMessageAt: new Date(),
   };
 
@@ -131,7 +132,7 @@ export async function sendMessage(
 }
 
 export async function markAsRead(conversationId: string, readerType: 'staff' | 'customer') {
-  const updateData: any = {};
+  const updateData: Prisma.ChatConversationUpdateInput = {};
   if (readerType === 'staff') {
     updateData.unreadByStaff = 0;
   } else {

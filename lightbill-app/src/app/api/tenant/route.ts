@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { canOwnerAction, requireStaff } from '@/lib/auth';
@@ -151,7 +152,7 @@ export async function PUT(req: NextRequest) {
     } = body;
 
     // Build update object dynamically to avoid wiping keys if not provided / unchanged
-    const updateData: any = {};
+    const updateData: Prisma.TenantUpdateInput & Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
     if (address !== undefined) updateData.address = address;
     if (phone !== undefined) updateData.phone = phone;
@@ -232,10 +233,10 @@ export async function PUT(req: NextRequest) {
         const finalRefereeVal = updateData.referralRefereeRewardValue !== undefined ? updateData.referralRefereeRewardValue : currentTenant.referralRefereeRewardValue;
 
         if (finalEnabled) {
-          if (finalRewardType === 'percentage' && (finalRewardVal < 0 || finalRewardVal > 100)) {
+          if (finalRewardType === 'percentage' && (Number(finalRewardVal) < 0 || Number(finalRewardVal) > 100)) {
             return Response.json({ error: 'Nilai reward persentase pengajak harus di antara 0% dan 100%.' }, { status: 400 });
           }
-          if (finalRefereeEnabled && finalRefereeType === 'percentage' && (finalRefereeVal < 0 || finalRefereeVal > 100)) {
+          if (finalRefereeEnabled && finalRefereeType === 'percentage' && (Number(finalRefereeVal) < 0 || Number(finalRefereeVal) > 100)) {
             return Response.json({ error: 'Nilai reward persentase pelanggan baru harus di antara 0% dan 100%.' }, { status: 400 });
           }
         }

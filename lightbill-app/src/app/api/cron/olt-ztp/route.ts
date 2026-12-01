@@ -17,7 +17,7 @@ async function runJob(req: NextRequest) {
   if (authError) return authError;
 
   const startTime = Date.now();
-  const summary: any[] = [];
+  const summary: Record<string, unknown>[] = [];
   let totalProcessed = 0;
   let totalSuccess = 0;
 
