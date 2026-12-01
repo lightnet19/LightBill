@@ -63,8 +63,10 @@ Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal An
 4. Bila mengubah `prisma/schema.prisma`, buat migrasi dan commit folder migrasinya:
    ```bash
    npx prisma migrate dev --name deskripsi-perubahan
+   node scripts/sync-postgres-schema.mjs
+   DATABASE_URL=postgresql://... SHADOW_DATABASE_URL=postgresql://... npx prisma migrate dev --name deskripsi-perubahan
    ```
-   CI menolak PR bila skema dan migrasi tidak sinkron.
+   Perintah pertama membuat migrasi SQLite, kedua menyalin skema ke `prisma/postgresql/`, ketiga membuat migrasi PostgreSQL (butuh server PostgreSQL lokal). CI menolak PR bila salah satu tidak sinkron.
 5. Lakukan commit dengan pesan yang jelas (disarankan mengikuti standar *Conventional Commits*, misal: `feat: add bandwidth auto monitoring`).
 6. Push branch Anda ke repositori fork dan buat **Pull Request (PR)** ke branch `main` repositori utama.
 

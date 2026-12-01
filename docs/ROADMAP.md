@@ -505,10 +505,13 @@ npm install csv-stringify archiver
 - [x] **Dokumentasi** — `DEPLOYMENT.md`, `ARCHITECTURE.md`, `THREAT_MODEL.md`, `.env.example` (sebelumnya tercantum di Fase AK tetapi tidak pernah ter-commit), `scripts/create-tenant.ts`.
 
 ### Rencana berikutnya
-- [ ] CSP dengan nonce per request agar kebijakan penuh dapat ditegakkan.
-- [ ] Leaflet dibundel lokal (tanpa unpkg.com).
-- [ ] OTP WhatsApp untuk login portal pelanggan.
-- [ ] Migrasi Prisma untuk PostgreSQL.
+- [x] CSP dengan nonce per request, ditegakkan untuk semua halaman.
+- [x] Leaflet dibundel lokal (tanpa unpkg.com).
+- [x] OTP WhatsApp untuk login portal pelanggan (opsional per ISP).
+- [x] Migrasi Prisma untuk PostgreSQL, diuji CI pada PostgreSQL 16.
+- [ ] TOTP (aplikasi authenticator) untuk akun owner/admin.
+- [ ] Gaya inline dipindah ke kelas CSS agar `style-src` tanpa `'unsafe-inline'`.
+- [ ] Alat migrasi data SQLite → PostgreSQL.
 
 ---
 

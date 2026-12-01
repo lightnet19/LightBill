@@ -102,7 +102,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 | **Framework** | Next.js 16 (App Router) | Full-stack React, SSR, API Routes |
 | **Bahasa** | TypeScript 5 | Type-safe end-to-end |
 | **Database ORM** | Prisma 7 | Schema migration, query builder |
-| **Database Engine** | SQLite / PostgreSQL | SQLite untuk lokal/VPS, PostgreSQL untuk cloud |
+| **Database Engine** | SQLite / PostgreSQL | Masing-masing dengan migrasi Prisma; dipilih otomatis dari `DATABASE_URL` |
 | **Autentikasi** | JWT (jose) + bcrypt | Role-based session, HttpOnly Cookie |
 | **Enkripsi** | AES-256-GCM | Kredensial gateway, bot, router, OLT, dan password PPPoE |
 | **WhatsApp** | Baileys (Multi-Device) | Gateway resmi tanpa API berbayar |
@@ -271,7 +271,8 @@ Light.Bill dirancang dengan prinsip **Security by Default**:
 | **Session Cookie** | Token staf hanya di cookie `HttpOnly`, tidak pernah di localStorage; POST/PUT/DELETE berbasis cookie wajib lolos cek CSRF (Fetch Metadata/Origin) |
 | **JWT** | HS256 via `jose`, expiry 12 jam, diperpanjang maksimal 7 hari sejak login; dapat dicabut (`tokenVersion`) |
 | **Enkripsi Data** | Kredensial gateway, bot, SMTP, router, OLT, dan password PPPoE dienkripsi AES-256-GCM. Rotasi kunci: `ENCRYPTION_KEY_PREVIOUS` + `scripts/reencrypt.ts --apply` |
-| **Header Keamanan** | CSP (anti-clickjacking ditegakkan; kebijakan penuh report-only, `CSP_ENFORCE=true` untuk menegakkan), HSTS, nosniff |
+| **Header Keamanan** | CSP ber-nonce per request ditegakkan (tanpa `'unsafe-inline'` untuk skrip), HSTS, nosniff |
+| **Portal Pelanggan** | OTP 6 digit lewat WhatsApp/Telegram/email (opsional per ISP) |
 | **Audit Trail** | Login, perubahan staf/pengaturan, backup, verifikasi pembayaran tercatat sebagai `security.*` |
 | **Password** | Di-hash dengan `bcrypt` (cost factor 10) |
 | **Otorisasi** | Izin per peran untuk setiap route API (`src/lib/route-policy.ts`), dicek otomatis oleh test |

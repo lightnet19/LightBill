@@ -6,7 +6,6 @@ datasource db {
   provider = "sqlite"
 }
 
-
 model Tenant {
   id        String   @id @default(cuid())
   name      String
@@ -82,18 +81,18 @@ model Tenant {
   chatConversations    ChatConversation[]
 
   // Konfigurasi Notifikasi Multi-Channel
-  notificationRouting String               @default("wa_primary_telegram_fallback")
-  telegramBotToken    String?
-  telegramBotName     String?
+  notificationRouting   String               @default("wa_primary_telegram_fallback")
+  telegramBotToken      String?
+  telegramBotName       String?
   telegramWebhookSecret String? // secret_token Telegram sends with every webhook call
-  emailProvider       String               @default("none") // none, smtp, resend
-  emailFromAddress    String?
-  emailSmtpHost       String?
-  emailSmtpPort       Int?
-  emailSmtpUser       String?
-  emailSmtpPass       String?
-  resendApiKey        String?
-  paymentTransactions PaymentTransaction[]
+  emailProvider         String               @default("none") // none, smtp, resend
+  emailFromAddress      String?
+  emailSmtpHost         String?
+  emailSmtpPort         Int?
+  emailSmtpUser         String?
+  emailSmtpPass         String?
+  resendApiKey          String?
+  paymentTransactions   PaymentTransaction[]
 
   requireAssetHandover Boolean           @default(false)
   deviceAssets         DeviceAsset[]
@@ -121,9 +120,8 @@ model Tenant {
   referralRefereeRewardEnabled Boolean          @default(false)
   referralRefereeRewardType    String           @default("flat") // flat, percentage
   referralRefereeRewardValue   Float            @default(0)
+  clientLoginOtp               Boolean          @default(false) // portal pelanggan: wajib kode OTP setelah ID + nomor HP cocok
   referralRewards              ReferralReward[]
-
-
 }
 
 model Staff {
@@ -263,36 +261,36 @@ model Package {
 }
 
 model Customer {
-  id              String    @id @default(cuid())
-  tenantId        String
-  routerId        String
-  packageId       String
-  name            String
-  phone           String?
-  address         String?
-  lat             Float?
-  lng             Float?
-  pppoeUser       String?
-  pppoePass       String?
-  ipAddress       String?
-  macAddress      String?
-  status          String    @default("active") // active, isolir, nonaktif
-  suspendType     String? // null = normal/tagihan, 'sementara' = berhenti sementara oleh admin
-  paymentType     String    @default("pascabayar") // pascabayar, prabayar
-  idType          String?   @default("KTP") // KTP, SIM, PASSPORT
-  idNumber        String? // Identity number (optional)
-  billingMode     String    @default("FIXED_DATE") // FIXED_DATE, CYCLE
-  billingDayFixed Int       @default(1) // 1-28
-  activatedAt     DateTime? // anchor for CYCLE mode
-  installDate     DateTime  @default(now())
-  notes           String?
-  odpId           String?
-  odpPort         Int?
-  attenuation     Float? // e.g. cable attenuation in dBm
-  portalPassword  String?
-  clientTokenVersion Int @default(0) // bumped to revoke customer-portal sessions
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                 String    @id @default(cuid())
+  tenantId           String
+  routerId           String
+  packageId          String
+  name               String
+  phone              String?
+  address            String?
+  lat                Float?
+  lng                Float?
+  pppoeUser          String?
+  pppoePass          String?
+  ipAddress          String?
+  macAddress         String?
+  status             String    @default("active") // active, isolir, nonaktif
+  suspendType        String? // null = normal/tagihan, 'sementara' = berhenti sementara oleh admin
+  paymentType        String    @default("pascabayar") // pascabayar, prabayar
+  idType             String?   @default("KTP") // KTP, SIM, PASSPORT
+  idNumber           String? // Identity number (optional)
+  billingMode        String    @default("FIXED_DATE") // FIXED_DATE, CYCLE
+  billingDayFixed    Int       @default(1) // 1-28
+  activatedAt        DateTime? // anchor for CYCLE mode
+  installDate        DateTime  @default(now())
+  notes              String?
+  odpId              String?
+  odpPort            Int?
+  attenuation        Float? // e.g. cable attenuation in dBm
+  portalPassword     String?
+  clientTokenVersion Int       @default(0) // bumped to revoke customer-portal sessions
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   // Fitur Keringanan Pembayaran (Promise to Pay)
   gracePeriodUntil     DateTime? // Batas akhir penangguhan isolir
@@ -318,6 +316,7 @@ model Customer {
   email          String?
   telegramChatId String?
   telegramTokens TelegramLinkToken[]
+  loginOtps      ClientLoginOtp[]
   radiusSessions RadiusSession[]
 
   customerAnalytics CustomerAnalytics?
@@ -1063,8 +1062,6 @@ model ReferralReward {
   invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 }
 
-
-
 // Shared rate-limit counters (used when RATE_LIMIT_STORE=db)
 model RateLimitBucket {
   key     String   @id
@@ -1078,4 +1075,21 @@ model RateLimitBucket {
 model CronLock {
   name        String   @id
   lockedUntil DateTime
+}
+
+/// One-time login codes for the customer portal (Tenant.clientLoginOtp).
+/// Only a hash of the code is stored.
+model ClientLoginOtp {
+  id         String    @id @default(cuid())
+  customerId String
+  codeHash   String
+  channel    String // whatsapp | telegram | email
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
 }

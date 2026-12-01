@@ -38,7 +38,8 @@ Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, 
 | | CSRF terhadap sesi cookie | Fetch Metadata / cek Origin untuk metode non-aman | `lib/csrf.ts` |
 | | Tagihan ganda | `@@unique([customerId, periodKey])` + `CronLock` | `prisma/schema.prisma` |
 | **Repudiation** | Staf menyangkal perubahan peran/pengaturan | Audit `security.*` dengan IP | `lib/audit.ts` |
-| **Information disclosure** | XSS mencuri token | Token tidak pernah ke JavaScript (HttpOnly); instruksi bayar dirender sebagai teks; CSP | `lib/api.ts`, `lib/security-headers.ts` |
+| **Information disclosure** | XSS mencuri token | Token tidak pernah ke JavaScript (HttpOnly); instruksi bayar dirender sebagai teks; CSP ber-nonce tanpa `'unsafe-inline'` untuk skrip | `lib/api.ts`, `lib/security-headers.ts`, `proxy.ts` |
+| **Spoofing** | Login portal pelanggan hanya dengan ID + nomor HP (data yang mudah diketahui orang lain) | OTP opsional per ISP: kode 6 digit, hash HMAC, 5 menit, 5 percobaan, sekali pakai | `lib/client-otp.ts` |
 | | Kebocoran rahasia dari DB/backup | Enkripsi kolom; ekspor tanpa hash password & password portal | `lib/prisma.ts`, `api/backup/export` |
 | | Pesan error membocorkan internal | `serverError()` dengan kode referensi | `lib/http.ts` |
 | | Payload QRIS dikirim ke pihak ketiga | QR dibuat lokal | `api/public/invoice/[id]` |
@@ -61,12 +62,12 @@ Server menolak start (exit 1) bila `NEXTAUTH_SECRET`/`JWT_SECRET`, `ENCRYPTION_K
 
 | Risiko | Alasan | Mitigasi berikutnya |
 |---|---|---|
-| CSP penuh masih *report-only*; `script-src` memuat `'unsafe-inline'` | Next.js butuh nonce per request untuk skrip inline | Middleware nonce, lalu `CSP_ENFORCE=true` |
+| `style-src` mengizinkan `'unsafe-inline'` | Atribut `style` dipakai luas di UI; injeksi gaya tidak dapat menjalankan skrip | Pindahkan gaya ke kelas CSS secara bertahap |
 | Tesseract.js mengunduh data bahasa dari CDN saat pertama dipakai | Hanya data model, bukan gambar pelanggan | Sediakan `langPath` lokal |
-| Leaflet dimuat dari unpkg.com tanpa SRI | Pemuatan dinamis di halaman peta | Bundel `leaflet` lewat npm |
+| Tile peta dari `*.basemaps.cartocdn.com` | Data gambar saja, bukan skrip | Server tile sendiri bila dibutuhkan |
 | Bukti transfer dikirim ke OCR.space bila ISP mengisi API key | Pilihan sadar ISP demi akurasi OCR | Tanpa key, OCR berjalan lokal (sejak 5.0.0) |
 | `npm audit`: `prisma` CLI → `effect` (ReDoS), `archiver` → `minimatch` | Hanya tooling / jalur glob yang tidak dipakai | Pantau rilis upstream |
-| Tanpa MFA/OTP untuk staf maupun pelanggan | Di luar cakupan fase 5 | OTP WhatsApp (P5-6) |
+| Tanpa MFA untuk staf; OTP pelanggan opsional | OTP pelanggan bergantung pada kanal WhatsApp/Telegram/email | TOTP untuk akun owner/admin |
 | Kunci enkripsi berada di env proses yang sama dengan DB | Tidak ada KMS | KMS/secret manager bila tersedia |
 
 ## 6. Cara melaporkan kerentanan

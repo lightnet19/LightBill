@@ -9,6 +9,19 @@ export default function ClientLoginPage() {
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Second step when the ISP requires a one-time code.
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpInfo, setOtpInfo] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'WhatsApp', telegram: 'Telegram', email: 'email' };
 
   useEffect(() => {
     // Clear existing client session when landing on login page
@@ -16,17 +29,26 @@ export default function ClientLoginPage() {
     localStorage.removeItem('lnb_client_customer');
   }, []);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (code?: string) => {
     setError('');
     setLoading(true);
     try {
       const res = await fetch('/api/client/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, phone }),
+        body: JSON.stringify({ identifier, phone, ...(code ? { otp: code } : {}) }),
       });
       const data = await res.json();
+      if (data.otpRequired && res.ok) {
+        setOtpStep(true);
+        setOtp('');
+        const via = data.channel ? ` lewat ${CHANNEL_LABEL[data.channel] || data.channel}` : '';
+        const to = data.destination && data.channel === 'whatsapp' ? ` ke ${data.destination}` : '';
+        setOtpInfo(data.channel ? `Kode 6 digit telah dikirim${via}${to}.` : (data.message || ''));
+        setResendIn(data.retryAfterSec || 60);
+        setLoading(false);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || 'Login gagal. Periksa kembali kredensial Anda.');
         setLoading(false);
@@ -39,6 +61,11 @@ export default function ClientLoginPage() {
       setError('Terjadi kesalahan koneksi ke server.');
       setLoading(false);
     }
+  };
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    submit(otpStep ? otp : undefined);
   };
 
   const fillDemo = (id: string, ph: string) => {
@@ -70,6 +97,40 @@ export default function ClientLoginPage() {
         {error && <div className="login-error">{error}</div>}
 
         <form className="login-form" onSubmit={handleLogin}>
+          {otpStep ? (
+            <>
+              {otpInfo && <div className="text-sm text-muted" style={{ textAlign: 'center', marginBottom: 8 }}>{otpInfo}</div>}
+              <div className="form-group">
+                <label className="form-label" htmlFor="otp">Kode Verifikasi</label>
+                <input
+                  id="otp"
+                  className="form-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  placeholder="6 digit"
+                  value={otp}
+                  onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  required
+                  autoFocus
+                  style={{ letterSpacing: '0.4em', textAlign: 'center', fontSize: 20, fontWeight: 700 }}
+                />
+              </div>
+              <button className="login-btn" type="submit" disabled={loading || otp.length !== 6} style={{ background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
+                {loading ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
+              </button>
+              <div className="flex justify-between" style={{ marginTop: 12, fontSize: 13 }}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOtpStep(false); setOtp(''); setError(''); }}>
+                  ← Ubah data
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={resendIn > 0 || loading} onClick={() => submit()}>
+                  {resendIn > 0 ? `Kirim ulang (${resendIn})` : 'Kirim ulang kode'}
+                </button>
+              </div>
+            </>
+          ) : (
+          <>
           <div className="form-group">
             <label className="form-label">ID Pelanggan / PPPoE Username</label>
             <input 
@@ -96,6 +157,8 @@ export default function ClientLoginPage() {
           <button className="login-btn" type="submit" disabled={loading} style={{ background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
             {loading ? 'Memvalidasi...' : 'Masuk ke Portal'}
           </button>
+          </>
+          )}
         </form>
 
         {process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && (
