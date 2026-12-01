@@ -793,6 +793,11 @@ export class RouterOSv6BridgeClient implements RouterClient {
       await this.postBridge('queue_simple_set', { name: username, 'max-limit': rateLimit });
       return true;
     } catch {
+      // The raw-command fallback interpolates both values into RouterOS
+      // syntax, so only accept plain identifiers and rate limits.
+      if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(username) || !/^\d+[kKmMgG]?\/\d+[kKmMgG]?$/.test(rateLimit)) {
+        return false;
+      }
       try {
         await this.postBridge('run', { command: `/queue/simple/set [find name="${username}"] max-limit=${rateLimit}` });
         return true;

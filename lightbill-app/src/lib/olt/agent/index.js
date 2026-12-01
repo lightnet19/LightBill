@@ -1,12 +1,45 @@
 const express = require('express');
+const crypto = require('crypto');
 const { Telnet } = require('telnet-client');
 const { Client } = require('ssh2');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '32kb' }));
 
 const PORT = process.env.PORT || 9090;
-const AGENT_TOKEN = process.env.AGENT_TOKEN || 'lnb_bridge_secret_token_2026';
+// Listen on localhost by default; expose through a VPN or TLS reverse proxy.
+const HOST = process.env.HOST || '127.0.0.1';
+const AGENT_TOKEN = process.env.AGENT_TOKEN || '';
+// OLT management addresses this agent may connect to (comma-separated).
+const OLT_ALLOWED_HOSTS = (process.env.OLT_ALLOWED_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
+const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 20);
+
+if (AGENT_TOKEN.length < 32) {
+  console.error('[Bridge Agent] AGENT_TOKEN must be set to a random value of at least 32 characters.');
+  process.exit(1);
+}
+if (OLT_ALLOWED_HOSTS.length === 0) {
+  console.error('[Bridge Agent] OLT_ALLOWED_HOSTS must list the OLT addresses this agent may reach.');
+  process.exit(1);
+}
+
+/** Accept "/pattern/flags" or a bare pattern; refuse long or ReDoS-prone ones. */
+function parsePrompt(value, fallback) {
+  if (typeof value !== 'string' || value === '') return fallback;
+  if (value.length > 100) throw new Error('Prompt pattern too long');
+  const m = value.match(/^\/(.*)\/([gimsuy]*)$/);
+  const source = m ? m[1] : value;
+  const flags = m ? m[2].replace(/[gy]/g, '') : '';
+  // Nested quantifiers such as (a+)+ or (.*)* can take exponential time.
+  if (/\([^)]*[+*][^)]*\)[+*{]/.test(source)) throw new Error('Prompt pattern not allowed');
+  return new RegExp(source, flags);
+}
+
+function assertSafeCommand(cmd) {
+  if (typeof cmd !== 'string' || cmd.length > 512 || /[\x00-\x1F\x7F]/.test(cmd)) {
+    throw new Error('Command rejected: control characters or too long');
+  }
+}
 
 // Logger helper
 function log(msg, ...args) {
@@ -24,8 +57,9 @@ function authMiddleware(req, res, next) {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Missing or invalid token format' });
   }
-  const token = authHeader.substring(7);
-  if (token !== AGENT_TOKEN) {
+  const token = Buffer.from(authHeader.substring(7));
+  const expected = Buffer.from(AGENT_TOKEN);
+  if (token.length !== expected.length || !crypto.timingSafeEqual(token, expected)) {
     return res.status(403).json({ success: false, error: 'Forbidden: Invalid agent token' });
   }
   next();
@@ -40,8 +74,19 @@ app.post('/api/olt-proxy/connect', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Missing required parameters: host, port, protocol' });
   }
 
-  const sessionKey = `${host}:${port}:${protocol}`;
-  log(`Connecting to ${sessionKey} using username: ${username}...`);
+  if (!OLT_ALLOWED_HOSTS.includes(String(host))) {
+    return res.status(403).json({ success: false, error: 'Host is not in OLT_ALLOWED_HOSTS' });
+  }
+  const portNum = parseInt(port, 10);
+  if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+    return res.status(400).json({ success: false, error: 'Invalid port' });
+  }
+
+  const sessionKey = `${host}:${portNum}:${protocol}`;
+  if (!sessions.has(sessionKey) && sessions.size >= MAX_SESSIONS) {
+    return res.status(429).json({ success: false, error: 'Too many open sessions' });
+  }
+  log(`Connecting to ${sessionKey}...`);
 
   // Disconnect existing session if any
   if (sessions.has(sessionKey)) {
@@ -58,9 +103,7 @@ app.post('/api/olt-proxy/connect', async (req, res) => {
   }
 
   try {
-    const promptRegex = shellPrompt 
-      ? new RegExp(shellPrompt.replace(/^\/|\/$/g, '')) 
-      : /#|>$/;
+    const promptRegex = parsePrompt(shellPrompt, /#|>$/);
 
     if (protocol === 'telnet') {
       const connection = new Telnet();
@@ -194,19 +237,22 @@ app.post('/api/olt-proxy/command', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Missing parameters' });
   }
 
-  const sessionKey = `${host}:${port}:${protocol}`;
+  const sessionKey = `${host}:${parseInt(port, 10)}:${protocol}`;
   const session = sessions.get(sessionKey);
 
   if (!session) {
     return res.status(404).json({ success: false, error: 'Session not found. Please connect first.' });
   }
+  try {
+    assertSafeCommand(command);
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
 
   session.lastUsed = new Date();
 
   try {
-    const promptRegex = customPrompt 
-      ? new RegExp(customPrompt.replace(/^\/|\/$/g, '')) 
-      : session.shellPrompt;
+    const promptRegex = parsePrompt(customPrompt, session.shellPrompt);
 
     if (session.type === 'telnet') {
       const output = await session.connection.send(command, {
@@ -231,7 +277,7 @@ app.post('/api/olt-proxy/disconnect', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Missing parameters' });
   }
 
-  const sessionKey = `${host}:${port}:${protocol}`;
+  const sessionKey = `${host}:${parseInt(port, 10)}:${protocol}`;
   const session = sessions.get(sessionKey);
 
   if (session) {
@@ -268,7 +314,7 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000);
 
-app.listen(PORT, () => {
-  log(`Bridge Agent Server listening on port ${PORT}`);
-  log(`Security check: Agent Token is configured.`);
+app.listen(PORT, HOST, () => {
+  log(`Bridge Agent Server listening on ${HOST}:${PORT}`);
+  log(`Allowed OLT hosts: ${OLT_ALLOWED_HOSTS.join(', ')}`);
 });

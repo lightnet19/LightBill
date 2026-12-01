@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { OltInputError, validateOntRegisterParams } from '@/lib/olt/validate';
 
 export async function GET(
   req: NextRequest,
@@ -44,6 +45,12 @@ export async function POST(
 
   if (!sn || !ponPort || onuId === undefined || !onuType || !vlan) {
     return Response.json({ error: 'Missing required registration parameters' }, { status: 400 });
+  }
+  try {
+    validateOntRegisterParams({ sn, ponPort, onuId, onuType, vlan, lineProfile, srvProfile });
+  } catch (err) {
+    if (err instanceof OltInputError) return Response.json({ error: err.message }, { status: 400 });
+    throw err;
   }
 
   // 1. Get OLT configuration

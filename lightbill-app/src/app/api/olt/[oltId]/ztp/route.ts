@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { OltInputError, validateZtpProfileInput } from '@/lib/olt/validate';
 
 export async function GET(
   req: NextRequest,
@@ -83,6 +84,12 @@ export async function POST(
 
   if (!ponPort || !routerId || !packageId || !vlanId) {
     return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+  }
+  try {
+    validateZtpProfileInput(body);
+  } catch (err) {
+    if (err instanceof OltInputError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
   }
 
   let profile;
