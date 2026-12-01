@@ -771,7 +771,7 @@ model CustomerRegistration {
 
   // PPPoE Credentials (generated dari nickname+NIK)
   pppoeUser String // e.g. "siti23456789"
-  pppoePass String // identik dengan pppoeUser
+  pppoePass String // password acak (dulu identik dengan pppoeUser)
 
   // Billing
   billingMode     String @default("FIXED_DATE") // FIXED_DATE | CYCLE

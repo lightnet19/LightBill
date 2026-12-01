@@ -107,7 +107,7 @@ export async function POST(
       return Response.json({ error: 'Belum ada router terkonfigurasi pada ISP ini.' }, { status: 400 });
     }
 
-    // Generate PPPoE Username & Password (identical)
+    // Generate PPPoE username (readable) and random password
     const creds = generatePppoeCredentials(nickname, idNumber);
     const pppoeUser = creds.username;
     const pppoePass = creds.password;

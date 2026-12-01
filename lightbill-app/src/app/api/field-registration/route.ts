@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
     }
 
-    // Generate PPPoE Username & Password (identical)
+    // Generate PPPoE username (readable) and random password
     const creds = generatePppoeCredentials(nickname, idNumber);
     const pppoeUser = creds.username;
     const pppoePass = creds.password;

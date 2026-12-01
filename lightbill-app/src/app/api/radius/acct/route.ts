@@ -1,20 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRouterClient } from "@/lib/mikrotik";
+import { radiusAttr, verifyRadiusRequest } from "@/lib/radius-guard";
+
+/** Accounting octet counters must be non-negative integers. */
+function counter(value: string | undefined): bigint | null {
+  if (value === undefined || value === "") return BigInt(0);
+  return /^\d{1,20}$/.test(value) ? BigInt(value) : null;
+}
 
 // Handler for FreeRADIUS Accounting-Request
 export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
+  const denied = verifyRadiusRequest(req);
+  if (denied) return denied;
 
-    const username = body["User-Name"] || body.username;
-    const sessionId = body["Acct-Session-Id"] || body.sessionId;
-    const acctStatusType = body["Acct-Status-Type"] || body.statusType; // "Start", "Interim-Update", "Stop"
-    const bytesIn = body["Acct-Input-Octets"] || body.bytesIn || 0;
-    const bytesOut = body["Acct-Output-Octets"] || body.bytesOut || 0;
-    const framedIp = body["Framed-IP-Address"] || body.framedIp;
-    const macAddress = body["Calling-Station-Id"] || body.macAddress;
-    const nasIpAddress = body["NAS-IP-Address"] || body.nasIpAddress;
+  try {
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+    const username = radiusAttr(body, "User-Name", "username");
+    const sessionId = radiusAttr(body, "Acct-Session-Id", "sessionId");
+    const acctStatusType = radiusAttr(body, "Acct-Status-Type", "statusType"); // "Start", "Interim-Update", "Stop"
+    const framedIp = radiusAttr(body, "Framed-IP-Address", "framedIp");
+    const macAddress = radiusAttr(body, "Calling-Station-Id", "macAddress");
+    const nasIpAddress = radiusAttr(body, "NAS-IP-Address", "nasIpAddress");
+    const bIn = counter(radiusAttr(body, "Acct-Input-Octets", "bytesIn"));
+    const bOut = counter(radiusAttr(body, "Acct-Output-Octets", "bytesOut"));
+    if (bIn === null || bOut === null) {
+      return NextResponse.json({ message: "Invalid octet counters" }, { status: 400 });
+    }
 
     if (!sessionId || !username) {
       return NextResponse.json(
@@ -53,9 +66,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Convert strings to BigInt if necessary
-    const bIn = BigInt(bytesIn);
-    const bOut = BigInt(bytesOut);
+    // An existing session may only be updated for the customer it belongs to.
+    const existing = await prisma.radiusSession.findUnique({ where: { sessionId } });
+    if (existing && existing.customerId !== customer.id) {
+      return NextResponse.json({ message: "Session belongs to another customer" }, { status: 409 });
+    }
 
     // 2. Handle Accounting Status Types
     if (acctStatusType === "Start") {
