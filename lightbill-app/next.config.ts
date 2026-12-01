@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   // optional native crypto addon (.node) that Turbopack cannot bundle.
   serverExternalPackages: ['node-routeros', 'ssh2'],
   poweredByHeader: false,
+  // Local OCR reads its language data from node_modules at run time.
+  outputFileTracingIncludes: {
+    '/api/**': ['./node_modules/@tesseract.js-data/ind/4.0.0_best_int/**'],
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders() },

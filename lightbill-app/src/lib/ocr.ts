@@ -1,4 +1,12 @@
+import path from 'path';
 import Tesseract from 'tesseract.js';
+
+/**
+ * Indonesian language data shipped with the app (@tesseract.js-data/ind), so
+ * local OCR needs no internet access: without a langPath Tesseract.js
+ * downloads it from cdn.jsdelivr.net on first use.
+ */
+export const OCR_LANG_PATH = path.join(process.cwd(), 'node_modules', '@tesseract.js-data', 'ind', '4.0.0_best_int');
 
 // OCR is best-effort: uploads must not hang when OCR.space is unreachable or
 // Tesseract cannot load its language data. Results then go to manual review.
@@ -58,7 +66,11 @@ async function ocrSpace(imageBuffer: Buffer, apiKey: string) {
 
 async function localOcr(imageBuffer: Buffer): Promise<{ text: string; amount: number | null }> {
   try {
-    const { data: { text } } = await withTimeout(Tesseract.recognize(imageBuffer, 'ind'), OCR_LOCAL_TIMEOUT_MS);
+    const { data: { text } } = await withTimeout(Tesseract.recognize(imageBuffer, 'ind', {
+      langPath: OCR_LANG_PATH,
+      // Read straight from the package; do not write ind.traineddata into the app folder.
+      cacheMethod: 'none',
+    }), OCR_LOCAL_TIMEOUT_MS);
     return { text, amount: extractAmount(text) };
   } catch (err) {
     console.error('Local OCR (Tesseract.js) failed:', err instanceof Error ? err.message : err);

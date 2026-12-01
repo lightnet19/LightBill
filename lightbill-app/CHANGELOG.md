@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **`ws` 8.21 → 8.23.1** (dibawa gateway WhatsApp lokal): menutup celah DoS kehabisan memori lewat balasan pong yang tidak dibatasi (`npm audit`, tingkat *high*).
+
+### Changed
+- **OCR lokal tanpa internet**: data bahasa Indonesia Tesseract kini disertakan (`@tesseract.js-data/ind`) dan dibaca langsung dari `node_modules`; sebelumnya diunduh dari cdn.jsdelivr.net saat pertama dipakai. Bila CDN tidak terjangkau, error unduhan itu dapat lolos dari penanganan error dan menghentikan proses. Tidak ada lagi file `ind.traineddata` yang ditulis ke folder aplikasi.
+
 ## [5.3.1] - 2026-12-01
 
 Rilis perbaikan OLT. Tanpa migrasi database. Upgrade dari 5.3.0: `npm ci`, `npm run build`, lalu restart.
