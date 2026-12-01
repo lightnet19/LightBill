@@ -134,8 +134,8 @@ cp .env.example .env
 # Edit .env sesuai kebutuhan Anda (lihat Konfigurasi di bawah)
 
 # 4. Inisialisasi database & isi data seed
-npx prisma db push
-npx prisma db seed
+npx prisma migrate deploy
+npx prisma db seed   # data demo; di NODE_ENV=production password akun dibuat acak
 
 # 5. Jalankan server pengembangan
 npm run dev
@@ -206,7 +206,30 @@ TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depa
 
 ## 🌩️ Deployment Produksi
 
-### Opsi A — Vercel (Rekomendasi Cloud)
+### Pilih target deployment
+
+| Fitur | VPS / mini-PC (disarankan) | Vercel (serverless) |
+| :--- | :---: | :---: |
+| Database | SQLite (bawaan, dengan migrasi) atau PostgreSQL | PostgreSQL (ganti `provider`, lihat di bawah) |
+| Akses langsung ke MikroTik/OLT di jaringan lokal | ✅ | ❌ (perlu IP publik/VPN/Bridge Agent) |
+| WhatsApp Baileys (mode lokal) | ✅ | ❌ (pakai mode cloud/API) |
+| Bukti transfer (`RECEIPT_STORAGE_DIR`) | ✅ disk lokal | ❌ filesystem tidak persisten |
+| Rate limit | `RATE_LIMIT_STORE=memory` | `RATE_LIMIT_STORE=db` |
+| Cron | crontab (5 job) | Vercel Cron (paket gratis: 2 job) |
+
+### Upgrade dari versi tanpa migrasi
+
+Instalasi lama yang dibuat dengan `prisma db push` belum memiliki riwayat migrasi. Setelah menarik versi ini:
+
+```bash
+npx prisma db push                                # tambahkan kolom/tabel baru
+npx prisma migrate resolve --applied 0001_init   # tandai baseline sebagai sudah diterapkan
+npx tsx scripts/backfill-invoice-period-key.ts   # laporan; tambahkan --apply untuk menulis
+```
+
+Selanjutnya gunakan `npx prisma migrate deploy` untuk setiap upgrade.
+
+### Opsi A — Vercel
 
 1. **Fork** repositori ini ke akun GitHub Anda.
 2. Buka [vercel.com](https://vercel.com) dan **Import Project** dari GitHub.
@@ -221,11 +244,12 @@ TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depa
    | `NEXTAUTH_URL` | `https://domain-anda.com` |
    | `NEXT_PUBLIC_DEMO_MODE` | `false` |
 
-4. Jalankan migrasi database:
+4. Siapkan skema PostgreSQL. Migrasi di `prisma/migrations` dibuat untuk SQLite, jadi untuk PostgreSQL ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`, lalu:
    ```bash
-   npx prisma migrate deploy
+   npx prisma db push
    ```
-5. **Deploy!**
+5. Set juga `RATE_LIMIT_STORE=db` dan `TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
+6. **Deploy!** Perhatikan keterbatasan pada tabel di atas (bukti transfer, WhatsApp lokal, akses router lokal).
 
 > ⚠️ **Catatan Vercel Free Tier:** Hanya mendukung **2 cron job**. Edit `vercel.json` dan pertahankan hanya 2 dari 5 cron yang ada (disarankan: `invoices` & `bandwidth`). Untuk semua 5 cron aktif, gunakan Vercel Pro atau self-host.
 

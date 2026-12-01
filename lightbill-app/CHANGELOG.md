@@ -30,12 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Webhook Telegram diverifikasi dengan `secret_token`; token pairing lebih kuat.
 - Pencarian manual halaman isolir memerlukan 4 digit terakhir nomor HP.
 - Validasi data pelanggan (nama, alamat, HP, NIK, IP, MAC, kredensial PPPoE) di form staf, pendaftaran publik, dan registrasi lapangan.
+- Secret cron dibandingkan constant-time; `?secret=` di URL hanya diterima dengan `ALLOW_CRON_QUERY_SECRET=true`.
+- Ekspor backup tidak lagi menyertakan hash password karyawan (kecuali diminta owner) dan password portal pelanggan; backup memuat manifest integritas.
+- Respons error API tidak lagi menyertakan pesan error internal; diganti pesan umum dengan kode referensi log.
 
 ### Breaking Changes
 - **AI Agent API key kini read-only secara default.** Atur `AI_API_PERMISSIONS` (mis. `*`) agar integrasi MCP/n8n dapat mengubah data.
 - Beberapa role kehilangan akses yang sebelumnya terbuka (mis. reseller/teknisi ke modul admin). Tinjau role staf setelah upgrade.
 - Halaman `/bayar` meminta 4 digit terakhir nomor HP pelanggan.
-- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, `Tenant.telegramWebhookSecret`, dan tabel `RateLimitBucket` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
+- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, `Tenant.telegramWebhookSecret`, `Invoice.periodKey` (unik per pelanggan), serta tabel `RateLimitBucket` dan `CronLock` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
 - **Xendit:** isi *Callback Verification Token* di Pengaturan ISP; tanpa itu webhook Xendit ditolak.
 - **Bukti transfer lama** di `public/uploads/receipts` perlu dipindahkan: `npx tsx scripts/migrate-receipts.ts --apply`, lalu hapus folder tersebut. Folder penyimpanan baru (`RECEIPT_STORAGE_DIR`, default `storage/receipts`) harus persisten dan ikut di-backup.
 - Simulator pembayaran di produksi memerlukan `SIMULATOR_SECRET`.
@@ -44,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Telegram:** simpan Pengaturan ISP sekali agar webhook didaftarkan ulang dengan secret; sebelum itu pesan bot ditolak.
 - **Agen bridge OLT:** wajib `AGENT_TOKEN` (≥ 32 karakter) dan `OLT_ALLOWED_HOSTS`; agen kini default mendengarkan di `127.0.0.1` (atur `HOST`).
 - Halaman isolir meminta 4 digit terakhir nomor HP untuk pencarian manual.
+- **Migrasi database:** repo kini memiliki migrasi Prisma. Instalasi baru: `npx prisma migrate deploy`. Instalasi lama: `npx prisma db push`, lalu `npx prisma migrate resolve --applied 0001_init`, lalu `npx tsx scripts/backfill-invoice-period-key.ts` (laporan, `--apply` untuk menulis).
+- **Cron:** crontab sebaiknya mengirim header `Authorization: Bearer <CRON_SECRET>`; parameter `?secret=` ditolak kecuali `ALLOW_CRON_QUERY_SECRET=true`.
+- `prisma db seed` di `NODE_ENV=production` membuat password akun demo acak (set `SEED_DEMO_PASSWORDS=true` untuk demo publik).
 
 ### Fixed
 - Ekspor backup gagal di build produksi.
@@ -55,6 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sinkronisasi isolir tidak pernah menghapus entri address-list lama, sehingga pelanggan yang sudah membayar tetap terisolir di router.
 - Webhook sesi PPPoE selalu membalas 500 (nilai BigInt pada respons JSON).
 - Prompt berflag (mis. `/Password:/i`) tidak pernah cocok di agen bridge OLT.
+- Hari tagihan mode CYCLE, jatuh tempo, prorata, dan batas laporan keuangan harian/bulanan/tahunan dihitung dengan zona waktu ISP (`APP_TIMEZONE`, default Asia/Jakarta), bukan zona waktu server.
+- Tagihan langganan ganda untuk periode yang sama bila cron berjalan bersamaan; cron kini tidak berjalan tumpang-tindih.
+- Endpoint `cron/ont-health` hanya menerima GET, sementara panduan crontab memakai POST.
+- Error tagihan dan router dibalas dengan HTTP 200; halaman sinkronisasi router crash saat router tidak terjangkau.
+- Panduan Vercel memakai `prisma migrate deploy` ke PostgreSQL padahal skema dan migrasi untuk SQLite.
 
 ### Changed
 - `middleware.ts` diganti `proxy.ts` (konvensi Next.js 16).
