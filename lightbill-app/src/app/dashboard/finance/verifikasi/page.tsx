@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDateTime, timeAgo, getUser } from '@/lib/api';
 import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
+import { errorMessage } from '@/lib/errors';
 
 interface Customer {
   id: string;
@@ -65,11 +67,6 @@ export default function VerificationPage() {
     }
   };
 
-  useEffect(() => {
-    setUser(getUser());
-    loadData();
-  }, []);
-
   const handleAction = async (action: 'approve' | 'reject') => {
     if (!selectedId) return;
     
@@ -102,8 +99,8 @@ export default function VerificationPage() {
       } else {
         alert(`❌ Gagal: ${data.error || 'Terjadi kesalahan sistem.'}`);
       }
-    } catch (err: any) {
-      alert(`❌ Error: ${err.message || err}`);
+    } catch (err) {
+      alert(`❌ Error: ${errorMessage(err) || err}`);
     } finally {
       setSubmitting(false);
     }
@@ -135,6 +132,12 @@ export default function VerificationPage() {
   };
 
   const isReadOnly = user?.role === 'teknisi';
+
+  const loadOnMount = useEffectEvent(() => {
+    setUser(getUser());
+    loadData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -566,7 +569,7 @@ export default function VerificationPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '8px', marginTop: '4px' }}>
                         <span className="text-muted" style={{ fontWeight: 'bold', fontSize: '12px' }}>Catatan Peninjauan:</span>
                         <p style={{ margin: 0, fontStyle: 'italic', color: 'hsl(var(--clr-foreground))', fontSize: '12px', lineHeight: '1.4' }}>
-                          "{selectedItem.notes || 'Tidak ada catatan peninjauan.'}"
+                          &quot;{selectedItem.notes || 'Tidak ada catatan peninjauan.'}&quot;
                         </p>
                       </div>
                     </div>

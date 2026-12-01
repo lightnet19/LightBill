@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDate, formatDateTime, timeAgo } from '@/lib/api';
 
 interface Device {
@@ -222,10 +223,6 @@ export default function InventoryPage() {
     setLoading(false);
   }, [loadTenantSettings, loadDevices, loadConsumables, loadLogs, loadStaff, loadCustomers]);
 
-  useEffect(() => {
-    initData();
-  }, [initData]);
-
   // Actions
   const handleToggleHandover = async () => {
     if (!tenantSettings) return;
@@ -240,7 +237,7 @@ export default function InventoryPage() {
       } else {
         alert('Gagal memperbarui pengaturan serah terima');
       }
-    } catch (err) {
+    } catch {
       alert('Terjadi kesalahan saat menyimpan pengaturan');
     }
   };
@@ -301,7 +298,7 @@ export default function InventoryPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Terjadi kesalahan koneksi.');
     }
   };
@@ -332,7 +329,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal menyimpan perangkat');
     }
   };
@@ -350,7 +347,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Terjadi kesalahan koneksi.');
     }
   };
@@ -377,7 +374,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal menambahkan item.');
     }
   };
@@ -407,7 +404,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal melakukan penyesuaian: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal menyesuaikan stok.');
     }
   };
@@ -433,7 +430,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal memproses peminjaman.');
     }
   };
@@ -468,7 +465,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal memproses pemasangan.');
     }
   };
@@ -494,7 +491,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal memproses pengembalian.');
     }
   };
@@ -513,7 +510,7 @@ export default function InventoryPage() {
         const data = await res.json();
         alert(`Gagal konfirmasi: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Gagal memproses konfirmasi.');
     }
   };
@@ -581,6 +578,11 @@ export default function InventoryPage() {
     lowStock: consumables.filter(c => c.quantity <= c.minStockLevel).length,
   };
 
+  const reloadOnInitData = useEffectEvent(() => {
+    initData();
+  });
+  useEffect(() => afterEffect(reloadOnInitData), [initData]);
+
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       
@@ -640,7 +642,7 @@ export default function InventoryPage() {
             className={`btn ${activeTab === t.id ? 'btn-primary' : 'btn-ghost'}`}
             style={{ borderRadius: '8px', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
             onClick={() => {
-              setActiveTab(t.id as any);
+              setActiveTab(t.id as typeof activeTab);
               setSearchQuery('');
               setFilterCategory('');
               setFilterStatus('');
@@ -1325,7 +1327,7 @@ export default function InventoryPage() {
 
               {tenantSettings?.requireAssetHandover && (
                 <div className="badge badge-warning text-xs" style={{ padding: '8px', borderRadius: '6px' }}>
-                  📢 Konfirmasi aktif: Perangkat akan masuk status 'Menunggu Handover' sampai teknisi mengklik terima.
+                  📢 Konfirmasi aktif: Perangkat akan masuk status &apos;Menunggu Handover&apos; sampai teknisi mengklik terima.
                 </div>
               )}
             </div>

@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import Link from 'next/link';
+import { errorMessage } from '@/lib/errors';
 
 interface FinancialSummary {
   invoiceIncome: number;
@@ -18,11 +20,6 @@ interface MonthlyChartItem {
   profit: number;
 }
 
-interface CategoryBreakdownItem {
-  name: string;
-  value: number;
-}
-
 interface RawIncome {
   source: string;
   name: string;
@@ -31,6 +28,7 @@ interface RawIncome {
 }
 
 interface RawExpense {
+  id: string;
   category: string;
   description: string | null;
   amount: number;
@@ -50,7 +48,6 @@ export default function FinancePage() {
   });
 
   const [chartData, setChartData] = useState<MonthlyChartItem[]>([]);
-  const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdownItem[]>([]);
   const [incomesList, setIncomesList] = useState<RawIncome[]>([]);
   const [expensesList, setExpensesList] = useState<RawExpense[]>([]);
 
@@ -73,7 +70,6 @@ export default function FinancePage() {
         const data = await res.json();
         setSummary(data.summary);
         setChartData(data.chartData || []);
-        setCategoryBreakdown(data.categoryBreakdown || []);
         setIncomesList(data.rawIncomes || []);
         setExpensesList(data.rawExpenses || []);
       }
@@ -83,10 +79,6 @@ export default function FinancePage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    loadData();
-  }, []);
 
   const handleExpenseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,8 +103,8 @@ export default function FinancePage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setExpenseActionLoading(false);
     }
@@ -132,8 +124,8 @@ export default function FinancePage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -165,6 +157,11 @@ export default function FinancePage() {
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -369,8 +366,8 @@ export default function FinancePage() {
                     <td colSpan={4} className="text-center text-muted" style={{ padding: '40px 0' }}>Belum ada pengeluaran terdaftar.</td>
                   </tr>
                 ) : (
-                  expensesList.map((exp: any, index) => (
-                    <tr key={exp.id || index}>
+                  expensesList.map((exp) => (
+                    <tr key={exp.id}>
                       <td><code style={{ fontSize: '11px' }}>{new Date(exp.date).toLocaleDateString('id-ID')}</code></td>
                       <td>
                         <div style={{ fontWeight: 'bold' }}>📂 {exp.category}</div>

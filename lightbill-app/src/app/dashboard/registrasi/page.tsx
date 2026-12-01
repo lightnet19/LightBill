@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
+import { errorMessage } from '@/lib/errors';
 
 interface Registration {
   id: string;
@@ -75,52 +77,10 @@ export default function RegistrasiPage() {
   const [rejectingReg, setRejectingReg] = useState<Registration | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [approvedResult, setApprovedResult] = useState<{
-    customer: any;
-    registration: any;
-    invoice: any;
+    customer: { name: string };
+    registration: { pppoeUser: string | null; pppoePass: string | null };
+    invoice: { totalAmount: number; dueDate: string; prorataNote?: string | null };
   } | null>(null);
-
-  // Load User, Tenant settings & Lookup data
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-
-    // If technician, default tab to form
-    if (u && u.role === 'teknisi') {
-      setActiveTab('form');
-    } else {
-      setActiveTab('pending');
-    }
-
-    const loadLookups = async () => {
-      try {
-        const [rRes, pRes, tRes] = await Promise.all([
-          apiFetch('/api/routers'),
-          apiFetch('/api/packages'),
-          // Only settings managers may read tenant settings; others keep the default.
-          can(getUser(), Action.MANAGE_SETTINGS) ? apiFetch('/api/tenant') : Promise.resolve(null),
-        ]);
-        if (rRes.ok && pRes.ok) {
-          const routersData = await rRes.json();
-          const packagesData = await pRes.json();
-          setRouters(routersData);
-          setPackages(packagesData);
-
-          // Set default selected router and package
-          if (routersData.length > 0) setForm(prev => ({ ...prev, routerId: routersData[0].id }));
-          if (packagesData.length > 0) setForm(prev => ({ ...prev, packageId: packagesData[0].id }));
-        }
-        if (tRes?.ok) {
-          const tenantData = await tRes.json();
-          setRequireApproval(tenantData.requireAdminApproval ?? true);
-        }
-      } catch (err) {
-        console.error('Failed to load lookup data:', err);
-      }
-    };
-
-    loadLookups();
-  }, []);
 
   // Fetch registrations based on filters
   const loadRegistrations = useCallback(async () => {
@@ -140,12 +100,6 @@ export default function RegistrasiPage() {
       setLoading(false);
     }
   }, [search, filterStatus]);
-
-  useEffect(() => {
-    if (user) {
-      loadRegistrations();
-    }
-  }, [loadRegistrations, user]);
 
   // GPS Geolocator helper
   const handleGetLocation = () => {
@@ -228,8 +182,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -254,8 +208,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal menyetujui: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -283,8 +237,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal menolak: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -304,8 +258,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setConfigSaving(false);
     }
@@ -321,6 +275,54 @@ export default function RegistrasiPage() {
     navigator.clipboard.writeText(message);
     alert('Kopi teks aktivasi berhasil disalin ke clipboard!');
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+
+    // If technician, default tab to form
+    if (u && u.role === 'teknisi') {
+      setActiveTab('form');
+    } else {
+      setActiveTab('pending');
+    }
+
+    const loadLookups = async () => {
+      try {
+        const [rRes, pRes, tRes] = await Promise.all([
+          apiFetch('/api/routers'),
+          apiFetch('/api/packages'),
+          // Only settings managers may read tenant settings; others keep the default.
+          can(getUser(), Action.MANAGE_SETTINGS) ? apiFetch('/api/tenant') : Promise.resolve(null),
+        ]);
+        if (rRes.ok && pRes.ok) {
+          const routersData = await rRes.json();
+          const packagesData = await pRes.json();
+          setRouters(routersData);
+          setPackages(packagesData);
+
+          // Set default selected router and package
+          if (routersData.length > 0) setForm(prev => ({ ...prev, routerId: routersData[0].id }));
+          if (packagesData.length > 0) setForm(prev => ({ ...prev, packageId: packagesData[0].id }));
+        }
+        if (tRes?.ok) {
+          const tenantData = await tRes.json();
+          setRequireApproval(tenantData.requireAdminApproval ?? true);
+        }
+      } catch (err) {
+        console.error('Failed to load lookup data:', err);
+      }
+    };
+
+    loadLookups();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnLoadRegistrationsUser = useEffectEvent(() => {
+    if (user) {
+      loadRegistrations();
+    }
+  });
+  useEffect(() => afterEffect(reloadOnLoadRegistrationsUser), [loadRegistrations, user]);
 
   if (!user) return null;
 
@@ -894,7 +896,7 @@ export default function RegistrasiPage() {
                   Wajibkan Persetujuan Admin (Manual Approval)
                 </label>
                 <span className="text-xs text-muted">
-                  Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab "Menunggu Persetujuan". Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.
+                  Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab &quot;Menunggu Persetujuan&quot;. Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.
                 </span>
               </div>
             </div>

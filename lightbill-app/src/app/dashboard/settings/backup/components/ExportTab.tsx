@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Download, Calendar, ShieldAlert } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 const AVAILABLE_MODULES = [
   { id: 'routers', label: 'Data Router MikroTik', desc: 'Informasi konfigurasi router & VPN' },
@@ -82,9 +83,9 @@ export default function ExportTab() {
       a.remove();
 
       setSuccess('Backup berhasil diekspor dan diunduh!');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.message || 'Terjadi kesalahan sistem saat melakukan ekspor.');
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem saat melakukan ekspor.');
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 interface CustomerData {
@@ -34,11 +35,6 @@ export default function IsolirPage() {
   const [phone4, setPhone4] = useState('');
   const [searchError, setSearchError] = useState('');
   const [searching, setSearching] = useState(false);
-
-  // Auto lookup on mount
-  useEffect(() => {
-    fetchIsolirData();
-  }, []);
 
   const fetchIsolirData = async (query?: string) => {
     if (query) {
@@ -114,6 +110,11 @@ export default function IsolirPage() {
     
     return `https://wa.me/${waNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`;
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    fetchIsolirData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="login-page">

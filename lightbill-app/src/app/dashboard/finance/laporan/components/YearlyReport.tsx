@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import {
   BarChart,
@@ -23,6 +24,40 @@ interface SummaryData {
   total_income: number;
   total_expense: number;
   total_profit: number;
+}
+
+function formatRupiah(val: number) {
+  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+}
+
+interface ChartTooltipProps {
+  active?: boolean;
+  payload?: { name?: string; value?: number; color?: string }[];
+  label?: string | number;
+}
+
+// Custom Tooltip component for a premium look
+function CustomTooltip({ active, payload, label }: ChartTooltipProps) {
+  if (active && payload && payload.length) {
+    return (
+      <div style={{
+        backgroundColor: 'var(--card-bg, #1a1a24)',
+        border: '1px solid rgba(255,255,255,0.1)',
+        padding: '12px',
+        borderRadius: 'var(--radius-md, 8px)',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
+      }}>
+        <p style={{ margin: '0 0 8px 0', fontWeight: 'bold', fontSize: '14px' }}>{label}</p>
+        {payload.map((p) => (
+          <p key={p.name} style={{ margin: '4px 0', fontSize: '12px', color: p.color, display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+            <span>{p.name}:</span>
+            <span style={{ fontWeight: 'bold' }}>{formatRupiah(p.value ?? 0)}</span>
+          </p>
+        ))}
+      </div>
+    );
+  }
+  return null;
 }
 
 export default function YearlyReport() {
@@ -55,13 +90,6 @@ export default function YearlyReport() {
     }
   };
 
-  useEffect(() => {
-    fetchYearlyData(year);
-  }, [year]);
-
-  const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
 
   const handlePrevYear = () => {
     setYear(prev => prev - 1);
@@ -71,29 +99,11 @@ export default function YearlyReport() {
     setYear(prev => prev + 1);
   };
 
-  // Custom Tooltip component for a premium look
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div style={{
-          backgroundColor: 'var(--card-bg, #1a1a24)',
-          border: '1px solid rgba(255,255,255,0.1)',
-          padding: '12px',
-          borderRadius: 'var(--radius-md, 8px)',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
-        }}>
-          <p style={{ margin: '0 0 8px 0', fontWeight: 'bold', fontSize: '14px' }}>{label}</p>
-          {payload.map((p: any) => (
-            <p key={p.name} style={{ margin: '4px 0', fontSize: '12px', color: p.color, display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-              <span>{p.name}:</span>
-              <span style={{ fontWeight: 'bold' }}>{formatRupiah(p.value)}</span>
-            </p>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
+
+  const reloadOnYear = useEffectEvent(() => {
+    fetchYearlyData(year);
+  });
+  useEffect(() => afterEffect(reloadOnYear), [year]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

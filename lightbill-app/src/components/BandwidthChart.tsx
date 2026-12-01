@@ -33,10 +33,9 @@ export function formatBps(bps: number): string {
 export function BandwidthChart({ data }: BandwidthChartProps) {
   // Pad data if we don't have enough points yet to keep chart visual stable
   const paddedData = [...data];
+  // (placeholders carry no time label: render must stay pure)
   while (paddedData.length < 10) {
-    const timeStr = new Date(Date.now() - (10 - paddedData.length) * 10000)
-      .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    paddedData.unshift({ time: timeStr, rx: 0, tx: 0 });
+    paddedData.unshift({ time: '', rx: 0, tx: 0 });
   }
 
   return (
@@ -96,7 +95,7 @@ export function BandwidthChart({ data }: BandwidthChartProps) {
                 color: 'var(--foreground)',
                 fontSize: '12px',
               }}
-              formatter={(value: any, name: any) => {
+              formatter={(value, name) => {
                 const label = name === 'rx' ? 'Download' : 'Upload';
                 return [formatBps(Number(value)), label] as [string, string];
               }}

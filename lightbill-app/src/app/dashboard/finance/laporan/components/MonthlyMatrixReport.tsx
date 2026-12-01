@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 
 interface DayData {
@@ -60,10 +61,6 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
     }
   };
 
-  useEffect(() => {
-    fetchMonthlyData(currentYear, currentMonth);
-  }, [currentYear, currentMonth]);
-
   const handlePrevMonth = () => {
     if (currentMonth === 1) {
       setCurrentMonth(12);
@@ -102,6 +99,11 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
   const handlePrint = () => {
     window.print();
   };
+
+  const reloadOnCurrentYearCurrentMonth = useEffectEvent(() => {
+    fetchMonthlyData(currentYear, currentMonth);
+  });
+  useEffect(() => afterEffect(reloadOnCurrentYearCurrentMonth), [currentYear, currentMonth]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

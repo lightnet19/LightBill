@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface RadiusSession {
   id: string;
@@ -67,7 +69,7 @@ export default function RadiusSessionsMonitorPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [uptimeTicks, setUptimeTicks] = useState(0); // to force uptime recalculations every second
+  const [, setUptimeTicks] = useState(0); // to force uptime recalculations every second
 
   const autoRefreshRef = useRef(autoRefresh);
 
@@ -86,17 +88,12 @@ export default function RadiusSessionsMonitorPage() {
       } else {
         setErrorMsg(data.error || 'Gagal memuat sesi RADIUS.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      setErrorMsg(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setLoading(false);
     }
   }, []);
-
-  // Poll sessions
-  useEffect(() => {
-    loadSessions();
-  }, [loadSessions]);
 
   // Uptime tick interval
   useEffect(() => {
@@ -141,8 +138,8 @@ export default function RadiusSessionsMonitorPage() {
       } else {
         alert(data.error || 'Gagal mengeksekusi aksi.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setActioningId(null);
     }
@@ -170,6 +167,11 @@ export default function RadiusSessionsMonitorPage() {
   const fupEnforcedCount = sessions.filter(s => s.isFupEnforced).length;
   const totalBytes = sessions.reduce((acc, s) => acc + BigInt(s.bytesIn) + BigInt(s.bytesOut), BigInt(0));
   const uniqueRouters = Array.from(new Set(sessions.map(s => s.router?.id))).length;
+
+  const reloadOnLoadSessions = useEffectEvent(() => {
+    loadSessions();
+  });
+  useEffect(() => afterEffect(reloadOnLoadSessions), [loadSessions]);
 
   return (
     <div className="animate-in flex flex-col gap-6 w-full p-1">
@@ -313,7 +315,6 @@ export default function RadiusSessionsMonitorPage() {
                 {filtered.map(s => {
                   const bytesInVal = BigInt(s.bytesIn);
                   const bytesOutVal = BigInt(s.bytesOut);
-                  const totalSessionBytes = bytesInVal + bytesOutVal;
 
                   const customerName = s.customer?.name || 'Voucher / Unknown';
                   const username = s.customer?.pppoeUser || 'Hotspot';

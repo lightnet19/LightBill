@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import { 
   Gift, 
@@ -89,16 +90,12 @@ export default function ResellerReferralPage() {
       const commissions = (data.transactions || []).filter((tx: Transaction) => tx.type === 'commission');
       setCommissionTransactions(commissions);
 
-    } catch (err) {
+    } catch {
       setError('Kesalahan koneksi saat mengambil data.');
     } finally {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchReferralData();
-  }, [router]);
 
   const handleCopyLink = () => {
     if (!reseller) return;
@@ -133,12 +130,17 @@ export default function ResellerReferralPage() {
 
       setSuccess(data.message || 'Slug referral berhasil diperbarui!');
       setReseller(prev => prev ? { ...prev, slug: data.slug } : null);
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan koneksi.');
     } finally {
       setSavingSlug(false);
     }
   };
+
+  const reloadOnRouter = useEffectEvent(() => {
+    fetchReferralData();
+  });
+  useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   if (loading) {
     return (

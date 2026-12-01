@@ -1,7 +1,9 @@
 'use client';
+import { useStoredUser } from '@/lib/use-stored-user';
+import Image from 'next/image';
 import { useEffect, useState, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getUser, logout } from '@/lib/api';
+import { logout } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 const RESELLER_NAV_ITEMS = [
@@ -15,21 +17,15 @@ export default function ResellerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [user, setUser] = useState<Record<string, string> | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const storedUser = useStoredUser();
+  const user = storedUser?.role === 'reseller' ? storedUser : null;
 
   useEffect(() => {
-    const u = getUser();
-    if (!u) {
-      router.push('/login');
-      return;
-    }
-    if (u.role !== 'reseller') {
-      router.push('/dashboard');
-      return;
-    }
-    setUser(u);
-  }, [router]);
+    if (storedUser === undefined) return; // not read yet
+    if (!storedUser) router.push('/login');
+    else if (storedUser.role !== 'reseller') router.push('/dashboard');
+  }, [storedUser, router]);
 
   const handleLogout = async () => {
     await logout();
@@ -50,7 +46,7 @@ export default function ResellerLayout({ children }: { children: ReactNode }) {
       
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <img src="/Logo Light.Net.png" alt="Light.Bill Logo" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
+          <Image src="/Logo Light.Net.png" alt="Light.Bill Logo" width={32} height={32} style={{ objectFit: 'contain' }} />
           <div className="sidebar-brand-text">
             <h1 style={{ fontSize: '15px', fontWeight: 800, margin: 0 }}>Light.Bill</h1>
             <span style={{ fontSize: '11px' }}>Portal Reseller</span>

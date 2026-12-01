@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
+import { useRouter } from 'next/navigation';
 import { 
-  Wallet, 
   Send, 
   ArrowLeft, 
   CheckCircle2, 
@@ -29,7 +29,6 @@ export default function ResellerDepositPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
-  const [balance, setBalance] = useState<number>(0);
   const [deposits, setDeposits] = useState<DepositTransaction[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [error, setError] = useState('');
@@ -61,19 +60,14 @@ export default function ResellerDepositPage() {
         return;
       }
 
-      setBalance(data.balance);
       setDeposits(data.deposits);
       setPaymentMethods(data.paymentMethods);
-    } catch (err) {
+    } catch {
       setError('Kesalahan koneksi internet.');
     } finally {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchDepositData();
-  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,12 +99,17 @@ export default function ResellerDepositPage() {
       });
       // Refresh list
       await fetchDepositData();
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan jaringan.');
     } finally {
       setConfirmLoading(false);
     }
   };
+
+  const reloadOnRouter = useEffectEvent(() => {
+    fetchDepositData();
+  });
+  useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   return (
     <div className="flex flex-col gap-24">

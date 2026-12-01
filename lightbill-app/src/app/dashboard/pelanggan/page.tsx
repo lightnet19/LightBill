@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDate, getUser } from '@/lib/api';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { errorMessage } from '@/lib/errors';
 
 interface Customer {
   id: string;
@@ -82,6 +84,25 @@ const formatDuration = (startStr: string, endStr: string | null) => {
   return `${diffSecs}d`;
 };
 
+interface UsageMonth {
+  year: number;
+  monthName: string;
+  downloadGiB: number;
+  uploadGiB: number;
+  totalGiB: number;
+}
+
+interface SessionRecord {
+  id: string;
+  connectedAt: string;
+  disconnectedAt: string | null;
+  ipAddress: string | null;
+  macAddress: string | null;
+  bytesIn: number;
+  bytesOut: number;
+  terminateCause: string | null;
+}
+
 export default function PelangganPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [routers, setRouters] = useState<Router[]>([]);
@@ -140,22 +161,18 @@ export default function PelangganPage() {
   const [graceSaving, setGraceSaving] = useState(false);
 
   // Bandwidth history states
-  const [usageHistory, setUsageHistory] = useState<any[]>([]);
+  const [usageHistory, setUsageHistory] = useState<UsageMonth[]>([]);
   const [usageLoading, setUsageLoading] = useState(false);
 
   // Profile Tab state
   const [activeProfileTab, setActiveProfileTab] = useState<'profile' | 'usage' | 'sessions' | 'assets'>('profile');
 
   // Session history states
-  const [sessionHistory, setSessionHistory] = useState<any[]>([]);
+  const [sessionHistory, setSessionHistory] = useState<SessionRecord[]>([]);
   const [sessionLoading, setSessionLoading] = useState(false);
   const [sessionPage, setSessionPage] = useState(1);
   const [sessionTotalPages, setSessionTotalPages] = useState(1);
   const [sessionTotal, setSessionTotal] = useState(0);
-
-  useEffect(() => {
-    setUser(getUser());
-  }, []);
 
   const loadSessions = async (customerId: string, page: number) => {
     setSessionLoading(true);
@@ -232,8 +249,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     } finally {
       setGraceSaving(false);
     }
@@ -270,8 +287,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     } finally {
       setGraceSaving(false);
     }
@@ -303,8 +320,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     }
   };
 
@@ -332,8 +349,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     }
   };
 
@@ -353,8 +370,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal mengirim: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     } finally {
       setSendingCredentialsId(null);
     }
@@ -384,10 +401,6 @@ export default function PelangganPage() {
       setLoading(false);
     }
   }, [search, filterStatus, filterRouter]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   // Handle select all
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -480,8 +493,8 @@ export default function PelangganPage() {
         const err = await res.json();
         alert(`Gagal menyimpan: ${err.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     }
   };
 
@@ -607,6 +620,15 @@ export default function PelangganPage() {
     isolir: customers.filter(c => c.status === 'isolir').length,
     nonaktif: customers.filter(c => c.status === 'nonaktif').length
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    setUser(getUser());
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnLoadData = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(reloadOnLoadData), [loadData]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -905,7 +927,6 @@ export default function PelangganPage() {
                   />
                 </div>
               </div>
-
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
@@ -1505,7 +1526,7 @@ export default function PelangganPage() {
                             <YAxis tickLine={false} axisLine={false} style={{ fontSize: '10px', fill: 'var(--text-muted)' }} tickFormatter={(val) => `${val} GiB`} />
                             <RechartsTooltip
                               contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '6px', fontSize: '11px', color: 'var(--foreground)' }}
-                              formatter={(val: any, name: any) => [`${val} GiB`, name === 'downloadGiB' ? 'Download' : 'Upload'] as [string, string]}
+                              formatter={(val, name) => [`${val} GiB`, name === 'downloadGiB' ? 'Download' : 'Upload'] as [string, string]}
                             />
                             <Bar dataKey="downloadGiB" fill="#3b82f6" name="Download" radius={[3, 3, 0, 0]} />
                             <Bar dataKey="uploadGiB" fill="#f97316" name="Upload" radius={[3, 3, 0, 0]} />

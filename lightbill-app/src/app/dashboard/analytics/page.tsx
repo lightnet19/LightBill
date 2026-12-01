@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import type { StoredUser } from '@/lib/use-stored-user';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
 import {
   ResponsiveContainer,
@@ -12,6 +14,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { errorMessage } from '@/lib/errors';
 
 interface CustomerAnalytics {
   id: string;
@@ -34,7 +37,7 @@ interface ForecastPoint {
 }
 
 export default function AnalyticsPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'churn' | 'forecast' | 'settings'>('churn');
 
@@ -57,16 +60,6 @@ export default function AnalyticsPage() {
     hasApiKey: false,
   });
   const [savingSettings, setSavingSettings] = useState(false);
-
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    loadAllData();
-  }, [user]);
 
   const loadAllData = async () => {
     setLoading(true);
@@ -154,8 +147,8 @@ export default function AnalyticsPage() {
         const error = await res.json();
         alert(`Recalculation failed: ${error.error}`);
       }
-    } catch (err: any) {
-      alert(err.message || 'System error during recalculation');
+    } catch (err) {
+      alert(errorMessage(err) || 'System error during recalculation');
     } finally {
       setRecalculating(false);
     }
@@ -190,8 +183,8 @@ export default function AnalyticsPage() {
         const err = await res.json();
         alert(err.error || 'Failed to update settings');
       }
-    } catch (err: any) {
-      alert(err.message || 'Error saving settings');
+    } catch (err) {
+      alert(errorMessage(err) || 'Error saving settings');
     } finally {
       setSavingSettings(false);
     }
@@ -247,6 +240,17 @@ export default function AnalyticsPage() {
       'Proyeksi Pelanggan': d.customers,
     })),
   ];
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnUser = useEffectEvent(() => {
+    if (!user) return;
+    loadAllData();
+  });
+  useEffect(() => afterEffect(reloadOnUser), [user]);
 
   if (loading && !user) {
     return (
@@ -329,7 +333,7 @@ export default function AnalyticsPage() {
               />
               <select 
                 value={riskFilter}
-                onChange={(e) => setRiskFilter(e.target.value as any)}
+                onChange={(e) => setRiskFilter(e.target.value as typeof riskFilter)}
                 className="form-control"
                 style={{ width: '150px' }}
               >
@@ -468,7 +472,7 @@ export default function AnalyticsPage() {
                         <YAxis stroke="#64748b" fontSize={11} tickFormatter={(v) => `Rp ${v.toLocaleString('id-ID')}`} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)' }}
-                          formatter={(value: any) => value !== null ? `Rp ${value.toLocaleString('id-ID')}` : 'N/A'}
+                          formatter={(value) => value != null ? `Rp ${Number(value).toLocaleString('id-ID')}` : 'N/A'}
                         />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Line type="monotone" dataKey="Pendapatan Riil (Rp)" stroke="#3b82f6" strokeWidth={3} activeDot={{ r: 8 }} connectNulls />

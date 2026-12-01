@@ -1,20 +1,18 @@
 'use client';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import type { StoredUser } from '@/lib/use-stored-user';
+import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { 
   Search, 
-  Filter, 
   Send, 
   User, 
   Clock, 
   AlertTriangle, 
-  CheckCircle, 
-  Briefcase, 
   UserCheck, 
   Inbox, 
   MessageSquare, 
-  AlertCircle 
 } from 'lucide-react';
 
 interface TicketMessage {
@@ -57,7 +55,7 @@ interface Ticket {
 }
 
 export default function TicketsDashboardPage() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<StoredUser | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -66,7 +64,6 @@ export default function TicketsDashboardPage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [priorityFilter, setPriorityFilter] = useState('');
 
   // Dropdown Staff list for assignation
   const [staffList, setStaffList] = useState<Staff[]>([]);
@@ -93,7 +90,6 @@ export default function TicketsDashboardPage() {
       const query = new URLSearchParams();
       if (categoryFilter) query.append('category', categoryFilter);
       if (statusFilter) query.append('status', statusFilter);
-      if (priorityFilter) query.append('priority', priorityFilter);
 
       const res = await apiFetch(`/api/tickets?${query.toString()}`);
       if (res.ok) {
@@ -115,7 +111,7 @@ export default function TicketsDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, statusFilter, priorityFilter, selectedTicket]);
+  }, [categoryFilter, statusFilter, selectedTicket]);
 
   const loadStaff = useCallback(async () => {
     // The assignee list needs VIEW_STAFF; other roles simply get no picker options.
@@ -135,13 +131,6 @@ export default function TicketsDashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
-    const userObj = getUser();
-    setCurrentUser(userObj);
-    loadTickets();
-    loadStaff();
-  }, []);
-
   // Poll for tickets every 15 seconds to keep dashboard fresh
   useEffect(() => {
     const interval = setInterval(() => {
@@ -150,7 +139,7 @@ export default function TicketsDashboardPage() {
     return () => clearInterval(interval);
   }, [loadTickets]);
 
-  const handleAction = async (action: string, extraParams: Record<string, any> = {}) => {
+  const handleAction = async (action: string, extraParams: Record<string, unknown> = {}) => {
     if (!selectedTicket) return;
 
     try {
@@ -214,6 +203,14 @@ export default function TicketsDashboardPage() {
       t.id.toLowerCase().includes(term)
     );
   });
+
+  const loadOnMount = useEffectEvent(() => {
+    const userObj = getUser();
+    setCurrentUser(userObj);
+    loadTickets();
+    loadStaff();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: 'calc(100vh - 120px)' }}>

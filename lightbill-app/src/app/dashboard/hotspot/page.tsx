@@ -1,6 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Router {
   id: string;
@@ -47,14 +50,8 @@ interface VoucherBatch {
   _count: { vouchers: number };
 }
 
-interface Voucher {
-  id: string;
-  username: string;
-  password: string;
-  status: string;
-  usedAt: string | null;
-  usedBy: string | null;
-}
+interface BatchVoucher { id: string; username: string; password: string }
+type VoucherBatchDetail = VoucherBatch & { vouchers?: BatchVoucher[] };
 
 export default function HotspotPage() {
   const [activeTab, setActiveTab] = useState<'batches' | 'generate' | 'mitra'>('batches');
@@ -67,8 +64,7 @@ export default function HotspotPage() {
   const [mitras, setMitras] = useState<Mitra[]>([]);
 
   // Selected details
-  const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedBatch, setSelectedBatch] = useState<VoucherBatchDetail | null>(null);
   const [printMode, setPrintMode] = useState<'card' | 'thermal'>('card');
 
   // Generator form state
@@ -132,10 +128,6 @@ export default function HotspotPage() {
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const handlePackageChange = (pkgId: string) => {
     const pkg = packages.find(p => p.id === pkgId);
     if (pkg) {
@@ -172,15 +164,14 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setLoading(false);
     }
   };
 
   const handleViewBatch = async (batchId: string) => {
-    setDetailLoading(true);
     try {
       const res = await apiFetch(`/api/hotspot/${batchId}`);
       if (res.ok) {
@@ -189,10 +180,9 @@ export default function HotspotPage() {
       } else {
         alert('Gagal mengambil data detail batch.');
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
-      setDetailLoading(false);
     }
   };
 
@@ -215,8 +205,8 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setMitraActionLoading(false);
     }
@@ -244,8 +234,8 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setMitraActionLoading(false);
     }
@@ -259,6 +249,11 @@ export default function HotspotPage() {
   const totalVouchersSum = batches.reduce((acc, curr) => acc + curr.qty, 0);
   const totalResellersCount = mitras.length;
   const totalOutstandingVoucherValue = batches.reduce((acc, curr) => acc + (curr.qty * curr.price), 0);
+
+  const loadOnMount = useEffectEvent(() => {
+    loadData();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -320,7 +315,7 @@ export default function HotspotPage() {
         <div className="card">
           <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', fontWeight: 800 }}>Daftar Riwayat Cetak Voucher</h3>
           {batches.length === 0 ? (
-            <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada batch voucher yang digenerate. Klik tab "Generate" untuk mencetak!</div>
+            <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada batch voucher yang digenerate. Klik tab &quot;Generate&quot; untuk mencetak!</div>
           ) : (
             <div className="table-container">
               <table className="data-table" style={{ width: '100%' }}>
@@ -506,7 +501,7 @@ export default function HotspotPage() {
                 }}>
                   {/* Voucher Logo Header */}
                   <div style={{ display: 'flex', alignItems: 'center', borderBottom: '2px dashed #94a3b8', paddingBottom: '8px', marginBottom: '8px', gap: '8px' }}>
-                    <img src="/Logo Light.Net.png" alt="Logo" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
+                    <Image src="/Logo Light.Net.png" alt="Logo" width={28} height={28} style={{ objectFit: 'contain' }} />
                     <div>
                       <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Light.Bill</div>
                       <div style={{ fontSize: '8px', color: '#64748b' }}>ISP Hotspot Portal</div>
@@ -703,7 +698,7 @@ export default function HotspotPage() {
                 margin: '0 auto',
                 boxShadow: printMode === 'thermal' ? '0 10px 25px -5px rgba(0, 0, 0, 0.1)' : 'none',
               }}>
-                {selectedBatch.vouchers?.map((v: any, idx: number) => (
+                {selectedBatch.vouchers?.map((v, idx: number) => (
                   <div key={v.id} style={{
                     width: '100%',
                     maxWidth: printMode === 'thermal' ? '250px' : '200px',

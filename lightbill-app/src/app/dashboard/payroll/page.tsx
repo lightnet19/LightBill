@@ -1,7 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import type { StoredUser } from '@/lib/use-stored-user';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface PayrollProfile {
   id: string;
@@ -47,7 +50,7 @@ interface IncentiveLog {
 }
 
 export default function PayrollPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [loading, setLoading] = useState(true);
   
   // Settings Tab states (Admin)
@@ -85,22 +88,12 @@ export default function PayrollPage() {
   const [editingDeductionPayroll, setEditingDeductionPayroll] = useState<PayrollRecord | null>(null);
   const [deductionAmount, setDeductionAmount] = useState(0);
 
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    loadAllData();
-  }, [user, selectedPeriod]);
-
   const loadAllData = async () => {
     setLoading(true);
     if (!hasSession()) return;
 
     try {
-      if (user.role === 'admin') {
+      if (user?.role === 'admin') {
         // Load Settings
         const settingsRes = await fetch('/api/hr/settings', {
           credentials: 'same-origin'
@@ -171,8 +164,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal memperbarui pengaturan');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan sistem');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan sistem');
     }
   };
 
@@ -209,8 +202,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal menyimpan profil gaji');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan sistem');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan sistem');
     }
   };
 
@@ -232,8 +225,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal men-generate penggajian');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan');
     } finally {
       setGenerating(false);
     }
@@ -258,8 +251,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal mengubah status');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan');
     }
   };
 
@@ -287,14 +280,25 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal menyimpan potongan');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan');
     }
   };
 
   const handlePrintPayslip = () => {
     window.print();
   };
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnUserSelectedPeriod = useEffectEvent(() => {
+    if (!user) return;
+    loadAllData();
+  });
+  useEffect(() => afterEffect(reloadOnUserSelectedPeriod), [user, selectedPeriod]);
 
   if (loading && !user) {
     return (
@@ -567,7 +571,7 @@ export default function PayrollPage() {
               {payrolls.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
                   <div style={{ fontSize: '32px', marginBottom: '8px' }}>📂</div>
-                  <div>Belum ada draf gaji untuk periode ini. Silakan klik "Hitung & Generate Gaji" di atas.</div>
+                  <div>Belum ada draf gaji untuk periode ini. Silakan klik &quot;Hitung & Generate Gaji&quot; di atas.</div>
                 </div>
               ) : (
                 <div className="table-responsive">
@@ -703,8 +707,8 @@ export default function PayrollPage() {
                 <div className="grid grid-cols-2 gap-16 mb-24" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
                   <div>
                     <span className="text-xs text-muted block">Nama Karyawan</span>
-                    <strong className="text-sm block">{user.name}</strong>
-                    <span className="text-xs block text-muted" style={{ textTransform: 'capitalize' }}>Jabatan: {user.role}</span>
+                    <strong className="text-sm block">{user?.name}</strong>
+                    <span className="text-xs block text-muted" style={{ textTransform: 'capitalize' }}>Jabatan: {user?.role}</span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span className="text-xs text-muted block">ID Karyawan</span>

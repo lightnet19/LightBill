@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { Play, Pause, RefreshCw, Activity, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 
 interface BandwidthVisualizerProps {
   token?: string;
@@ -64,30 +66,12 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         }
         return next;
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('[Traffic fetch error]', err);
-      setError(err.message || 'Gagal menghubungkan ke router.');
+      setError(errorMessage(err) || 'Gagal menghubungkan ke router.');
       setLoading(false);
     }
   };
-
-  // Poll for data at intervals
-  useEffect(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-
-    if (isLive) {
-      // Fetch once immediately
-      fetchTrafficData();
-      
-      intervalRef.current = setInterval(() => {
-        fetchTrafficData();
-      }, intervalMs);
-    }
-
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [isLive, intervalMs, token]);
 
   // Handle drawing the canvas graph
   useEffect(() => {
@@ -246,6 +230,28 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
       return `${bps} bps`;
     }
   };
+
+  const reloadOnIsLiveIntervalMsToken = useEffectEvent(() => {
+    if (intervalRef.current) clearInterval(intervalRef.current);
+
+    if (isLive) {
+      // Fetch once immediately
+      fetchTrafficData();
+      
+      intervalRef.current = setInterval(() => {
+        fetchTrafficData();
+      }, intervalMs);
+    }
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  });
+  useEffect(() => {
+    let cleanup: void | (() => void);
+    const cancel = afterEffect(() => { cleanup = reloadOnIsLiveIntervalMsToken(); });
+    return () => { cancel(); cleanup?.(); };
+  }, [isLive, intervalMs, token]);
 
   return (
     <div className="card space-y-16" style={{ background: 'linear-gradient(135deg, var(--bg-card), rgba(99, 102, 241, 0.02))' }}>

@@ -1,6 +1,8 @@
 'use client';
+import { afterEffect } from '@/lib/after-effect';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface OltNode {
   id: string;
@@ -23,6 +25,26 @@ interface OltNode {
   _count: { ontDevices: number };
 }
 
+interface OltSystemInfo { hostname?: string; version?: string }
+
+interface ProblematicOnt {
+  id: string;
+  oltId: string;
+  oltName: string;
+  customerName: string;
+  pppoeUser: string | null;
+  sn: string;
+  ponPort: string;
+  onuId: number;
+  status: string;
+  rxPower: number | null;
+  txPower: number | null;
+  lastPolled: string | null;
+  level: 'warning' | 'critical' | 'offline' | string;
+  lastAlertLevel: string | null;
+  lastAlertAt: string | null;
+}
+
 export default function OltPage() {
   const [olts, setOlts] = useState<OltNode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,7 +55,7 @@ export default function OltPage() {
   const [activeTab, setActiveTab] = useState<'perangkat' | 'health'>('perangkat');
   const [healthData, setHealthData] = useState<{
     summary: { total: number; online: number; warning: number; critical: number; offline: number };
-    problematicOnts: any[];
+    problematicOnts: ProblematicOnt[];
   } | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
   const [pollingAll, setPollingAll] = useState(false);
@@ -58,10 +80,10 @@ export default function OltPage() {
   });
 
   const [testingId, setTestingId] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<{ id: string; success: boolean; message: string; systemInfo?: any } | null>(null);
+  const [testResult, setTestResult] = useState<{ id: string; success: boolean; message: string; systemInfo?: OltSystemInfo } | null>(null);
 
   const [modalTesting, setModalTesting] = useState(false);
-  const [modalTestResult, setModalTestResult] = useState<{ success: boolean; message: string; systemInfo?: any } | null>(null);
+  const [modalTestResult, setModalTestResult] = useState<{ success: boolean; message: string; systemInfo?: OltSystemInfo } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -102,8 +124,8 @@ export default function OltPage() {
       } else {
         alert(`Gagal memicu polling: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal memicu polling: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal memicu polling: ${errorMessage(err)}`);
     } finally {
       setPollingAll(false);
     }
@@ -119,21 +141,17 @@ export default function OltPage() {
         const data = await res.json();
         alert(`Gagal melakukan live check: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal melakukan live check: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal melakukan live check: ${errorMessage(err)}`);
     } finally {
       setPollingSingleId(null);
     }
   };
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => afterEffect(load), [load]);
 
   useEffect(() => {
-    if (activeTab === 'health') {
-      loadHealth();
-    }
+    if (activeTab === 'health') return afterEffect(loadHealth);
   }, [activeTab, loadHealth]);
 
   const openAdd = () => {
@@ -198,8 +216,8 @@ export default function OltPage() {
         const data = await res.json();
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menyimpan: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menyimpan: ${errorMessage(err)}`);
     }
   };
 
@@ -240,11 +258,11 @@ export default function OltPage() {
           message: data.error || 'Gagal terhubung ke perangkat OLT fisik.',
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       setTestResult({
         id,
         success: false,
-        message: err.message || 'Koneksi Gagal.',
+        message: errorMessage(err) || 'Koneksi Gagal.',
       });
     } finally {
       setTestingId(null);
@@ -290,10 +308,10 @@ export default function OltPage() {
           message: tempOlt.error || 'Gagal membuat instance koneksi uji.',
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       setModalTestResult({
         success: false,
-        message: err.message || 'Pengujian koneksi gagal.',
+        message: errorMessage(err) || 'Pengujian koneksi gagal.',
       });
     } finally {
       setModalTesting(false);
@@ -497,7 +515,7 @@ export default function OltPage() {
           <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat status kesehatan ONT...</div>
         ) : !healthData ? (
           <div className="card text-center text-muted" style={{ padding: '60px' }}>
-            <div>Tidak ada data status kesehatan. Klik "Poll Semua OLT" untuk memulai scanning pertama.</div>
+            <div>Tidak ada data status kesehatan. Klik &quot;Poll Semua OLT&quot; untuk memulai scanning pertama.</div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -588,7 +606,7 @@ export default function OltPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {healthData.problematicOnts.map((ont: any) => {
+                      {healthData.problematicOnts.map((ont) => {
                         let badgeColor = 'rgba(100, 116, 139, 0.1)';
                         let textColor = 'var(--text-muted)';
                         if (ont.level === 'critical') {
@@ -700,7 +718,7 @@ export default function OltPage() {
 
               <div className="form-group">
                 <label className="form-label">Mode Konektivitas *</label>
-                <select className="form-select" value={form.connectMode} onChange={e => setForm({ ...form, connectMode: e.target.value as any })}>
+                <select className="form-select" value={form.connectMode} onChange={e => setForm({ ...form, connectMode: e.target.value as OltNode['connectMode'] })}>
                   <option value="direct">Direct L2/L3 Routing (IP Lokal/Publik Langsung)</option>
                   <option value="vpn">VPN Tunnel (L2TP, OpenVPN, WireGuard)</option>
                   <option value="bridge">OLT Bridge Agent (Bypass NAT / Port Forwarding)</option>

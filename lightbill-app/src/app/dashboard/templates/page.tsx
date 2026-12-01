@@ -1,22 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
 import { 
   FileText, 
   Plus, 
   Edit, 
   Trash2, 
-  Copy, 
   Info, 
   AlertTriangle,
-  Layers, 
-  Check, 
-  MessageSquare,
   Sparkles,
   Search,
   Eye,
-  ArrowRight
 } from 'lucide-react';
 
 interface Template {
@@ -73,12 +69,6 @@ export default function TemplatesPage() {
   // Role permissions
   const canEdit = user?.role === 'admin' || user?.role === 'kasir';
 
-  useEffect(() => {
-    const u = getUser();
-    setUser(u);
-    fetchTemplates();
-  }, []);
-
   async function fetchTemplates() {
     try {
       const res = await apiFetch('/api/templates');
@@ -91,7 +81,7 @@ export default function TemplatesPage() {
           setHoveredOrSelectedTemplate(data[0]);
         }
       }
-    } catch (err) {
+    } catch {
       setError('Gagal menghubungkan ke server.');
     } finally {
       setLoading(false);
@@ -153,7 +143,7 @@ export default function TemplatesPage() {
           setHoveredOrSelectedTemplate(updated.length > 0 ? updated[0] : null);
         }
       }
-    } catch (err) {
+    } catch {
       setError('Gagal menghapus template.');
     }
   };
@@ -182,7 +172,7 @@ export default function TemplatesPage() {
         setShowModal(false);
         fetchTemplates();
       }
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan sistem saat menyimpan.');
     }
   };
@@ -203,6 +193,13 @@ export default function TemplatesPage() {
     const matchesFilter = selectedFilter === 'all' || tmpl.type === selectedFilter;
     return matchesSearch && matchesFilter;
   });
+
+  const loadOnMount = useEffectEvent(() => {
+    const u = getUser();
+    setUser(u);
+    fetchTemplates();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="space-y-24" style={{ maxWidth: 1200, margin: '0 auto' }}>

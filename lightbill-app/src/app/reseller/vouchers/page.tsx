@@ -1,16 +1,13 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
+import { useRouter } from 'next/navigation';
 import { 
   Ticket, 
   Plus, 
   Download, 
   Eye, 
   ArrowLeft, 
-  Info,
-  Calendar,
-  Layers,
-  Database,
   Search,
   CheckCircle,
   AlertCircle
@@ -23,7 +20,6 @@ interface Voucher {
   password: string;
   status: string;
 }
-
 
 interface VoucherBatch {
   id: string;
@@ -88,7 +84,7 @@ export default function ResellerVouchersPage() {
 
   // Details Modal State
   const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
+  const [selectedBatch, setSelectedBatch] = useState<(VoucherBatch & { vouchers?: Voucher[] }) | null>(null);
   const [selectedBatchVouchers, setSelectedBatchVouchers] = useState<Voucher[]>([]);
   const [detailsLoading, setDetailsLoading] = useState(false);
 
@@ -130,16 +126,12 @@ export default function ResellerVouchersPage() {
       if (data.hotspotPackages.length > 0) {
         setPurchaseForm(prev => ({ ...prev, packageId: data.hotspotPackages[0].id }));
       }
-    } catch (err) {
+    } catch {
       setError('Kesalahan koneksi internet.');
     } finally {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchVouchersData();
-  }, [router]);
 
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,7 +167,7 @@ export default function ResellerVouchersPage() {
 
       // Refresh data
       await fetchVouchersData();
-    } catch (err) {
+    } catch {
       setError('Terjadi kesalahan jaringan.');
     } finally {
       setPurchaseLoading(false);
@@ -200,7 +192,7 @@ export default function ResellerVouchersPage() {
 
       setSelectedBatch(data.batch);
       setSelectedBatchVouchers(data.batch.vouchers || []);
-    } catch (err) {
+    } catch {
       setError('Gagal memuat data detail.');
       setShowDetailsModal(false);
     } finally {
@@ -237,7 +229,7 @@ export default function ResellerVouchersPage() {
       } else {
         alert('Gagal mendownload data voucher.');
       }
-    } catch (err) {
+    } catch {
       alert('Kesalahan koneksi saat mendownload.');
     }
   };
@@ -253,6 +245,11 @@ export default function ResellerVouchersPage() {
     b.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     b.profileName.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const reloadOnRouter = useEffectEvent(() => {
+    fetchVouchersData();
+  });
+  useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   return (
     <div className="flex flex-col gap-24">
@@ -563,7 +560,7 @@ export default function ResellerVouchersPage() {
                   <span className="text-xs text-muted">Daftar Akun Voucher Hotspot ({selectedBatchVouchers.length} lembar)</span>
                   <button 
                     className="btn btn-secondary btn-sm flex items-center gap-6"
-                    onClick={() => downloadBatchTxt(selectedBatch, selectedBatchVouchers)}
+                    onClick={() => selectedBatch && downloadBatchTxt(selectedBatch, selectedBatchVouchers)}
                   >
                     <Download style={{ width: '14px', height: '14px' }} />
                     <span>Download TXT</span>

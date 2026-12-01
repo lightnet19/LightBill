@@ -1,6 +1,8 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Package {
   id: string;
@@ -55,10 +57,6 @@ export default function PaketPage() {
     }
   }, []);
 
-  useEffect(() => {
-    loadPackages();
-  }, [loadPackages]);
-
   const openAdd = () => {
     setEditing(null);
     setForm({
@@ -111,8 +109,8 @@ export default function PaketPage() {
         const data = await res.json();
         alert(`Gagal menyimpan paket: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menyimpan: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menyimpan: ${errorMessage(err)}`);
     }
   };
 
@@ -129,8 +127,8 @@ export default function PaketPage() {
         const data = await res.json();
         alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menghapus: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menghapus: ${errorMessage(err)}`);
     }
   };
 
@@ -149,6 +147,11 @@ export default function PaketPage() {
     hotspot: packages.filter(p => p.type === 'hotspot').length,
     inactive: packages.filter(p => !p.isActive).length,
   };
+
+  const reloadOnLoadPackages = useEffectEvent(() => {
+    loadPackages();
+  });
+  useEffect(() => afterEffect(reloadOnLoadPackages), [loadPackages]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

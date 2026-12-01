@@ -45,43 +45,37 @@ export default function PaymentSuccessPortal() {
   const invoiceIdsString = searchParams.get('invoiceIds') || '';
   const paidInvoiceIds = invoiceIdsString ? invoiceIdsString.split(',') : [];
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(!!customerId);
+  const [error, setError] = useState(customerId ? '' : 'ID Pelanggan tidak valid.');
   const [customer, setCustomer] = useState<CustomerInfo | null>(null);
   const [invoices, setInvoices] = useState<InvoiceInfo[]>([]);
   const [tenant, setTenant] = useState<TenantInfo | null>(null);
 
   useEffect(() => {
-    if (customerId) {
-      fetchBillingData();
-    } else {
-      setError('ID Pelanggan tidak valid.');
-      setLoading(false);
-    }
-  }, [customerId]);
-
-  const fetchBillingData = async () => {
-    try {
-      // The paid invoice IDs from the payment redirect prove access to this customer's bills.
-      const res = await fetch(`/api/public/${tenantSlug}/invoices?customerId=${encodeURIComponent(customerId)}&invoiceIds=${encodeURIComponent(invoiceIdsString)}`);
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || 'Gagal mengambil data tagihan.');
-        setLoading(false);
-        return;
-      }
-
-      setCustomer(data.customer);
-      setInvoices(data.invoices);
-      setTenant(data.tenant);
-    } catch (err) {
-      setError('Terjadi kesalahan koneksi.');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (!customerId) return;
+    let stale = false;
+    // The paid invoice IDs from the payment redirect prove access to this customer's bills.
+    fetch(`/api/public/${tenantSlug}/invoices?customerId=${encodeURIComponent(customerId)}&invoiceIds=${encodeURIComponent(invoiceIdsString)}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (stale) return;
+        if (!res.ok) {
+          setError(data.error || 'Gagal mengambil data tagihan.');
+          return;
+        }
+        setCustomer(data.customer);
+        setInvoices(data.invoices);
+        setTenant(data.tenant);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!stale) setError('Terjadi kesalahan koneksi.');
+      })
+      .finally(() => {
+        if (!stale) setLoading(false);
+      });
+    return () => { stale = true; };
+  }, [tenantSlug, customerId, invoiceIdsString]);
 
   const formatPeriodIndonesian = (period: string): string => {
     const parts = period.split('-');

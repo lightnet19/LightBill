@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
@@ -93,7 +94,7 @@ export default function LoginPage() {
       </div>
       <div className="login-card">
         <div className="login-logo">
-          <img src="/Logo Light.Net.png" alt="Light.Bill Logo" style={{ width: '64px', height: '64px', objectFit: 'contain', margin: '0 auto 12px auto', display: 'block' }} />
+          <Image src="/Logo Light.Net.png" alt="Light.Bill Logo" width={64} height={64} priority style={{ objectFit: 'contain', margin: '0 auto 12px auto', display: 'block' }} />
           <h1>Light.Bill</h1>
           <p>ISP Billing & Client Management Platform</p>
         </div>

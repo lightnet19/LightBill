@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User, MapPin, Phone, HelpCircle } from 'lucide-react';
+import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 interface CustomerInfo {
@@ -44,13 +44,25 @@ interface TenantInfo {
   adminFeeValue: number;
 }
 
+interface MidtransSnap {
+  pay(token: string, callbacks: {
+    onSuccess?: () => void;
+    onPending?: () => void;
+    onError?: (result: unknown) => void;
+    onClose?: () => void;
+  }): void;
+}
+type MidtransWindow = Window & { snap?: MidtransSnap };
+
 export default function PublicBillingPortal() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
   const tenantSlug = params.tenantSlug as string;
 
-  const [customerId, setCustomerId] = useState('');
+  // Prefill the identifier from links (e.g. after a cancelled payment); the
+  // customer still confirms with the last 4 digits of their phone number.
+  const [customerId, setCustomerId] = useState(() => searchParams.get('customerId') || searchParams.get('id') || '');
   const [phone4, setPhone4] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -59,16 +71,6 @@ export default function PublicBillingPortal() {
   const [tenant, setTenant] = useState<TenantInfo | null>(null);
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
-
-  // Load customer ID from query string if available
-  useEffect(() => {
-    // Prefill the identifier from links (e.g. after a cancelled payment); the
-    // customer still confirms with the last 4 digits of their phone number.
-    const queryId = searchParams.get('customerId') || searchParams.get('id');
-    if (queryId) {
-      setCustomerId(queryId);
-    }
-  }, [searchParams]);
 
   // Load Midtrans script if needed
   const loadMidtransScript = (clientKey: string, isProduction: boolean) => {
@@ -207,7 +209,7 @@ export default function PublicBillingPortal() {
       }
 
       if (data.gateway === 'midtrans') {
-        const snap = (window as any).snap;
+        const snap = (window as MidtransWindow).snap;
         if (snap) {
           snap.pay(data.token, {
             onSuccess: () => {
@@ -216,7 +218,7 @@ export default function PublicBillingPortal() {
             onPending: () => {
               router.push(`/bayar/${tenantSlug}/sukses?customerId=${customer.id}&invoiceIds=${selectedInvoiceIds.join(',')}`);
             },
-            onError: (result: any) => {
+            onError: (result: unknown) => {
               console.error(result);
               setError('Pembayaran Midtrans gagal atau dibatalkan.');
               setCheckoutLoading(false);

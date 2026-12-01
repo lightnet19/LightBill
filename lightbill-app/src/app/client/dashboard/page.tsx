@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
@@ -126,6 +127,24 @@ const indonesianMonths = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
+interface ReferralReward {
+  id: string;
+  referrerId: string;
+  beneficiaryId: string;
+  status: 'PENDING' | 'REWARDED' | 'REDEEMED' | string;
+  amount: number;
+  createdAt: string;
+  referee?: { name: string } | null;
+}
+
+interface ChatMessage {
+  id: string;
+  senderType: 'customer' | 'staff' | 'bot' | 'system' | string;
+  senderName?: string | null;
+  content: string;
+  createdAt: string;
+}
+
 export default function ClientDashboardPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -160,7 +179,7 @@ export default function ClientDashboardPage() {
     redeemedAmount: number;
     totalReferralsCount: number;
   } | null>(null);
-  const [referralRewards, setReferralRewards] = useState<any[]>([]);
+  const [referralRewards, setReferralRewards] = useState<ReferralReward[]>([]);
   const [referralSettings, setReferralSettings] = useState<{
     referralEnabled: boolean;
     referralRewardType: string;
@@ -214,7 +233,7 @@ export default function ClientDashboardPage() {
 
   // Chat Widget States
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState<any[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatText, setChatText] = useState('');
   const [chatUnread, setChatUnread] = useState(0);
   const [chatSending, setChatSending] = useState(false);
@@ -225,7 +244,7 @@ export default function ClientDashboardPage() {
   useEffect(() => {
     if (!token) return;
 
-    const fetchChat = async (silent = false) => {
+    const fetchChat = async () => {
       try {
         const res = await fetch('/api/client/chat', {
           headers: {
@@ -248,11 +267,11 @@ export default function ClientDashboardPage() {
 
     if (isChatOpen) {
       chatPollRef.current = setInterval(() => {
-        fetchChat(true);
+        fetchChat();
       }, 3000);
     } else {
       chatPollRef.current = setInterval(() => {
-        fetchChat(true);
+        fetchChat();
       }, 15000); // Check every 15s for new messages when closed
     }
 
@@ -306,15 +325,6 @@ export default function ClientDashboardPage() {
   };
 
   // Initial Load
-  useEffect(() => {
-    const storedToken = localStorage.getItem('lnb_client_token');
-    if (!storedToken) {
-      router.push('/client/login');
-      return;
-    }
-    setToken(storedToken);
-    fetchDashboardData(storedToken);
-  }, []);
 
   const fetchDashboardData = async (authToken: string) => {
     try {
@@ -381,6 +391,7 @@ export default function ClientDashboardPage() {
     }
   };
 
+
   const fetchReferralData = async (authToken: string) => {
     try {
       const res = await fetch('/api/client/referral', {
@@ -438,11 +449,6 @@ export default function ClientDashboardPage() {
     }
   };
 
-  useEffect(() => {
-    if (activeTab === 'profile' && token) {
-      fetchTelegramPairing();
-    }
-  }, [activeTab, token]);
 
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -465,7 +471,7 @@ export default function ClientDashboardPage() {
       } else {
         setErrorMsg(data.error || 'Gagal memperbarui alamat email.');
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Terjadi kesalahan koneksi saat memperbarui email.');
     } finally {
       setIsSavingEmail(false);
@@ -673,6 +679,22 @@ export default function ClientDashboardPage() {
     }
   };
 
+  const initialLoad = useEffectEvent(() => {
+    const storedToken = localStorage.getItem('lnb_client_token');
+    if (!storedToken) {
+      router.push('/client/login');
+      return;
+    }
+    setToken(storedToken);
+    fetchDashboardData(storedToken);
+  });
+  useEffect(() => afterEffect(initialLoad), []);
+
+  const loadTelegramPairing = useEffectEvent(() => fetchTelegramPairing());
+  useEffect(() => {
+    if (activeTab === 'profile' && token) return afterEffect(loadTelegramPairing);
+  }, [activeTab, token]);
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-full" style={{ height: '100vh', gap: '16px' }}>
@@ -761,7 +783,7 @@ export default function ClientDashboardPage() {
       <section className="p-20 md:p-24" style={{ paddingTop: '16px', paddingBottom: '0' }}>
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
           {/* Active Package Card */}
-          <div className="kpi-card" style={{ '--kpi-color': 'var(--primary)' } as any}>
+          <div className="kpi-card" style={{ '--kpi-color': 'var(--primary)' } as React.CSSProperties}>
             <div className="kpi-icon icon-box-primary">
               <Wifi />
             </div>
@@ -775,7 +797,7 @@ export default function ClientDashboardPage() {
           </div>
 
           {/* Usage Overview Card */}
-          <div className="kpi-card" style={{ '--kpi-color': 'var(--purple)' } as any}>
+          <div className="kpi-card" style={{ '--kpi-color': 'var(--purple)' } as React.CSSProperties}>
             <div className="kpi-icon icon-box-purple">
               <Activity size={22} />
             </div>
@@ -872,7 +894,7 @@ export default function ClientDashboardPage() {
           </div>
 
           {/* Attenuation Signal Card */}
-          <div className="kpi-card" style={{ '--kpi-color': 'var(--success)' } as any}>
+          <div className="kpi-card" style={{ '--kpi-color': 'var(--success)' } as React.CSSProperties}>
             <div className="kpi-icon icon-box-success">
               <Signal />
             </div>
@@ -892,7 +914,7 @@ export default function ClientDashboardPage() {
           </div>
 
           {/* Network Connection Info Card */}
-          <div className="kpi-card" style={{ '--kpi-color': 'var(--info)' } as any}>
+          <div className="kpi-card" style={{ '--kpi-color': 'var(--info)' } as React.CSSProperties}>
             <div className="kpi-icon icon-box-info">
               <MapPin />
             </div>
@@ -1229,7 +1251,7 @@ export default function ClientDashboardPage() {
                 <div className="flex flex-col items-center justify-center flex-1 text-center p-24 text-muted">
                   <MessageSquare size={48} className="mb-12" style={{ opacity: 0.3 }} />
                   <h4 className="font-semibold text-secondary">Pilih Tiket</h4>
-                  <p className="text-xs max-w-xl mx-auto">Klik "Buka Chat" pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.</p>
+                  <p className="text-xs max-w-xl mx-auto">Klik &quot;Buka Chat&quot; pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.</p>
                 </div>
               )}
             </div>
@@ -1853,6 +1875,7 @@ export default function ClientDashboardPage() {
 
                   {receiptPreview && (
                     <div className="relative rounded-lg overflow-hidden border" style={{ maxHeight: '200px', background: '#000' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- blob: preview of a local file */}
                       <img 
                         src={receiptPreview} 
                         alt="Receipt Preview" 
@@ -2171,7 +2194,7 @@ export default function ClientDashboardPage() {
                   </p>
                 </div>
               ) : (
-                chatMessages.map((msg: any) => {
+                chatMessages.map((msg) => {
                   const isSelf = msg.senderType === 'customer';
                   const isBot = msg.senderType === 'bot';
                   const isSystem = msg.senderType === 'system';

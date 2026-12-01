@@ -1,13 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { 
   Wallet, 
   Ticket, 
   Users, 
   TrendingUp, 
-  ArrowUpRight, 
-  ArrowDownRight, 
   PlusCircle, 
   Gift, 
   Copy, 
@@ -89,7 +87,7 @@ export default function ResellerDashboard() {
         setMitra(data.mitra);
         setStats(data.stats);
         setTransactions(data.transactions);
-      } catch (err) {
+      } catch {
         setError('Terjadi kesalahan koneksi saat memuat data.');
       } finally {
         setLoading(false);

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 export default function ClientLoginPage() {
@@ -199,9 +200,9 @@ export default function ClientLoginPage() {
         )}
 
         <div style={{ textAlign: 'center', marginTop: '24px' }}>
-          <a href="/" style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'underline' }}>
+          <Link href="/" style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'underline' }}>
             Masuk sebagai Staff / Administrator
-          </a>
+          </Link>
         </div>
       </div>
     </div>

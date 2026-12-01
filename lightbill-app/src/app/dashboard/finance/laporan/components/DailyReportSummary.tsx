@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 
 interface DailySummaryProps {
@@ -68,12 +69,6 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
     }
   };
 
-  useEffect(() => {
-    if (selectedDate) {
-      fetchDailyData(selectedDate);
-    }
-  }, [selectedDate]);
-
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
@@ -81,10 +76,17 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
   const formatDateIndo = (dateStr: string) => {
     try {
       return new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    } catch (e) {
+    } catch {
       return dateStr;
     }
   };
+
+  const reloadOnSelectedDate = useEffectEvent(() => {
+    if (selectedDate) {
+      fetchDailyData(selectedDate);
+    }
+  });
+  useEffect(() => afterEffect(reloadOnSelectedDate), [selectedDate]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

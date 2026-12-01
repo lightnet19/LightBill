@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, hasSession } from '@/lib/api';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { useRouter } from 'next/navigation';
-import { Activity, Users, Radio, Settings, RefreshCw, ChevronRight } from 'lucide-react';
+import { Users, RefreshCw, } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterNode {
   id: string;
@@ -41,11 +43,6 @@ export default function TrafficMonitorPage() {
   // Default interfaces for dropdown
   const presetInterfaces = ['ether1', 'ether2', 'ether3', 'ether4', 'bridge', 'wlan1', 'sfp-plus1'];
 
-  useEffect(() => {
-    // The session cookie authenticates the request; this only gates rendering.
-    if (hasSession()) setToken('session');
-  }, []);
-
   // Load available routers
   const loadRouters = useCallback(async () => {
     try {
@@ -80,25 +77,31 @@ export default function TrafficMonitorPage() {
       } else {
         setErrorMsg(data.error || 'Gagal memuat data konsumen teratas.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Terjadi kesalahan saat memuat data konsumen.');
+    } catch (err) {
+      setErrorMsg(errorMessage(err) || 'Terjadi kesalahan saat memuat data konsumen.');
     } finally {
       setLoadingConsumers(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadRouters();
-  }, [loadRouters]);
+  const activeInterface = showCustomInput ? customInterface : selectedInterface;
+  const selectedRouter = routers.find(r => r.id === selectedRouterId);
 
-  useEffect(() => {
+  const loadOnMount = useEffectEvent(() => {
+    // The session cookie authenticates the request; this only gates rendering.
+    if (hasSession()) setToken('session');
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
+  const reloadOnLoadRouters = useEffectEvent(() => {
+    loadRouters();
+  });
+  useEffect(() => afterEffect(reloadOnLoadRouters), [loadRouters]);
+  const reloadOnSelectedRouterIdLoadTopConsumers = useEffectEvent(() => {
     if (selectedRouterId) {
       loadTopConsumers(selectedRouterId);
     }
-  }, [selectedRouterId, loadTopConsumers]);
-
-  const activeInterface = showCustomInput ? customInterface : selectedInterface;
-  const selectedRouter = routers.find(r => r.id === selectedRouterId);
+  });
+  useEffect(() => afterEffect(reloadOnSelectedRouterIdLoadTopConsumers), [selectedRouterId, loadTopConsumers]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

@@ -1,6 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Staff {
   id: string;
@@ -81,7 +83,7 @@ export default function StaffPage() {
   // Technician complete job modal
   const [completionModalJob, setCompletionModalJob] = useState<Job | null>(null);
   const [closingNotes, setClosingNotes] = useState('');
-  const [closingPhoto, setClosingPhoto] = useState('/demo-install-success.png');
+  const closingPhoto = '/demo-install-success.png';
 
   const loadData = async () => {
     setLoading(true);
@@ -110,12 +112,6 @@ export default function StaffPage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    loadData();
-    // Attempt capturing baseline GPS coords
-    getBrowserLocation();
-  }, []);
 
   const getBrowserLocation = () => {
     if (!navigator.geolocation) {
@@ -159,8 +155,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setStaffActionLoading(false);
     }
@@ -185,8 +181,8 @@ export default function StaffPage() {
       const data = await res.json();
       alert(res.ok ? data.message : `Gagal: ${data.error}`);
       if (res.ok) await loadData();
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -204,8 +200,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -227,8 +223,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -248,8 +244,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setJobActionLoading(false);
     }
@@ -278,8 +274,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -300,8 +296,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -319,8 +315,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -337,6 +333,13 @@ export default function StaffPage() {
   const totalTechnicians = staffList.filter(s => s.role === 'teknisi').length;
   const activeJobsCount = jobList.filter(j => ['pending', 'in_progress'].includes(j.status)).length;
   const completedJobsCount = jobList.filter(j => j.status === 'completed').length;
+
+  const loadOnMount = useEffectEvent(() => {
+    loadData();
+    // Attempt capturing baseline GPS coords
+    getBrowserLocation();
+  });
+  useEffect(() => afterEffect(loadOnMount), []);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

@@ -1,6 +1,8 @@
 'use client';
+import type { SystemResource } from '@/lib/mikrotik';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterNode {
   id: string;
@@ -100,7 +102,7 @@ export default function RoutersPage() {
   const [modalTestResult, setModalTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // System resource states for live monitoring
-  const [expandedResources, setExpandedResources] = useState<Record<string, any | null>>({});
+  const [expandedResources, setExpandedResources] = useState<Record<string, SystemResource | null>>({});
   const [resourceLoading, setResourceLoading] = useState<Record<string, boolean>>({});
   const [resourceError, setResourceError] = useState<Record<string, string | null>>({});
 
@@ -128,8 +130,8 @@ export default function RoutersPage() {
       } else {
         setResourceError(prev => ({ ...prev, [id]: data.error || 'Gagal memuat info router.' }));
       }
-    } catch (err: any) {
-      setResourceError(prev => ({ ...prev, [id]: err.message || 'Terjadi kesalahan jaringan.' }));
+    } catch (err) {
+      setResourceError(prev => ({ ...prev, [id]: errorMessage(err) || 'Terjadi kesalahan jaringan.' }));
     } finally {
       setResourceLoading(prev => ({ ...prev, [id]: false }));
     }
@@ -218,8 +220,8 @@ export default function RoutersPage() {
         const data = await res.json();
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menyimpan: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menyimpan: ${errorMessage(err)}`);
     }
   };
 
@@ -248,8 +250,8 @@ export default function RoutersPage() {
         setTestResult({ id, success: false, message: data.error || 'Router Offline / Gagal tersambung.' });
       }
       load(); // Reload to update online badges
-    } catch (err: any) {
-      setTestResult({ id, success: false, message: err.message || 'Koneksi Gagal.' });
+    } catch (err) {
+      setTestResult({ id, success: false, message: errorMessage(err) || 'Koneksi Gagal.' });
     } finally {
       setPingingId(null);
     }
@@ -270,8 +272,8 @@ export default function RoutersPage() {
       } else {
         setModalTestResult({ success: false, message: data.error || 'Koneksi Gagal! Periksa host, port, username, password.' });
       }
-    } catch (err: any) {
-      setModalTestResult({ success: false, message: err.message || 'Koneksi Gagal.' });
+    } catch (err) {
+      setModalTestResult({ success: false, message: errorMessage(err) || 'Koneksi Gagal.' });
     } finally {
       setModalTesting(false);
     }
@@ -483,24 +485,24 @@ export default function RoutersPage() {
                   }} className="animate-in">
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
                       <span>Versi OS:</span>
-                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id].version}</strong>
+                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id]!.version}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
                       <span>Uptime:</span>
-                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id].uptime}</strong>
+                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id]!.uptime}</strong>
                     </div>
 
                     {/* CPU Progress Bar */}
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: 'var(--text-muted)' }}>
                         <span>Beban CPU:</span>
-                        <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{expandedResources[r.id]['cpu-load']}%</span>
+                        <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{expandedResources[r.id]!['cpu-load']}%</span>
                       </div>
                       <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
                         <div style={{
                           height: '100%',
-                          width: `${expandedResources[r.id]['cpu-load']}%`,
-                          background: expandedResources[r.id]['cpu-load'] > 80 ? 'var(--danger)' : expandedResources[r.id]['cpu-load'] > 50 ? 'var(--warning)' : 'var(--success)',
+                          width: `${expandedResources[r.id]!['cpu-load']}%`,
+                          background: expandedResources[r.id]!['cpu-load'] > 80 ? 'var(--danger)' : expandedResources[r.id]!['cpu-load'] > 50 ? 'var(--warning)' : 'var(--success)',
                           borderRadius: '3px',
                           transition: 'width 0.3s ease'
                         }} />
@@ -509,8 +511,8 @@ export default function RoutersPage() {
 
                     {/* RAM Progress Bar */}
                     {(() => {
-                      const totalMem = expandedResources[r.id]['total-memory'];
-                      const freeMem = expandedResources[r.id]['free-memory'];
+                      const totalMem = expandedResources[r.id]!['total-memory'];
+                      const freeMem = expandedResources[r.id]!['free-memory'];
                       const usedMem = totalMem - freeMem;
                       const ramPercent = totalMem > 0 ? (usedMem / totalMem) * 100 : 0;
                       return (
@@ -534,8 +536,8 @@ export default function RoutersPage() {
 
                     {/* HDD Progress Bar */}
                     {(() => {
-                      const totalHdd = expandedResources[r.id]['total-hdd-space'];
-                      const freeHdd = expandedResources[r.id]['free-hdd-space'];
+                      const totalHdd = expandedResources[r.id]!['total-hdd-space'];
+                      const freeHdd = expandedResources[r.id]!['free-hdd-space'];
                       const usedHdd = totalHdd - freeHdd;
                       const hddPercent = totalHdd > 0 ? (usedHdd / totalHdd) * 100 : 0;
                       return (
@@ -672,7 +674,7 @@ export default function RoutersPage() {
                     Jika menggunakan VPN Tunnel gratis/berbayar (seperti <strong>id.tunnel.my.id</strong>):
                   </span>
                   <span>
-                    1. Pilih Mode Koneksi: <strong>"API Native via VPN Tunnel (port 8728)"</strong>.
+                    1. Pilih Mode Koneksi: <strong>&quot;API Native via VPN Tunnel (port 8728)&quot;</strong>.
                   </span>
                   <span>
                     2. Pada form di bawah, isi <strong>Host Tunnel (VPN Host)</strong> dengan host tunnel (e.g. <code>id.tunnel.my.id</code>).

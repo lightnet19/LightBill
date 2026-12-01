@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import { Upload, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
 import { getUser } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface RestoreStats {
   processedFiles: string[];
@@ -105,9 +106,9 @@ export default function RestoreTab() {
         errors: data.errors || [],
       });
       setFile(null); // Clear file selection
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.message || 'Terjadi kesalahan saat mengunggah atau memproses berkas restorasi.');
+      setError(errorMessage(err) || 'Terjadi kesalahan saat mengunggah atau memproses berkas restorasi.');
     } finally {
       setLoading(false);
     }

@@ -1,8 +1,12 @@
 'use client';
-import { useEffect, useState, useCallback, use } from 'react';
+import Link from 'next/link';
+import { useEffect, useState, useCallback, use, useEffectEvent } from 'react';
+import { useIsClient } from '@/lib/use-is-client';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import RegisterModal from './register-modal';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
+import { errorMessage } from '@/lib/errors';
 
 interface OltDetails {
   id: string;
@@ -40,6 +44,36 @@ interface UnconfiguredOnt {
   ponPort: string;
 }
 
+interface OltSystemInfo {
+  hostname?: string;
+  version?: string;
+  uptime?: string;
+  cpuUsage?: number;
+  memUsage?: number;
+  temperature?: number;
+}
+
+interface ZtpProfile {
+  id: string;
+  ponPort: string;
+  isEnabled: boolean;
+  routerId: string;
+  packageId: string;
+  vlanId: number;
+  lineProfile: string;
+  srvProfile: string;
+  omciMode: 'router' | 'bridge';
+  enableHotspot: boolean;
+  hotspotVlanId: number | null;
+  hotspotSsid: string | null;
+  profileName?: string;
+  name?: string;
+  router?: { name: string } | null;
+  package?: { name: string } | null;
+}
+
+interface NamedRef { id: string; name: string }
+
 export default function OltDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: oltId } = use(params);
 
@@ -55,7 +89,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
 
   // States for system info
-  const [systemInfo, setSystemInfo] = useState<any>(null);
+  const [systemInfo, setSystemInfo] = useState<OltSystemInfo | null>(null);
   const [loadingSystem, setLoadingSystem] = useState(false);
   const [systemError, setSystemError] = useState<string | null>(null);
 
@@ -70,7 +104,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // History states
-  const [mounted, setMounted] = useState(false);
+  // true only in the browser (portals need document.body)
+  const mounted = useIsClient();
   const [selectedOntId, setSelectedOntId] = useState<string | null>(null);
   const [historyData, setHistoryData] = useState<{
     history: Array<{ rxPower: number | null; txPower: number | null; status: string; recordedAt: string }>;
@@ -79,9 +114,9 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   // ZTP profiles state
-  const [ztpProfiles, setZtpProfiles] = useState<any[]>([]);
-  const [routers, setRouters] = useState<any[]>([]);
-  const [packages, setPackages] = useState<any[]>([]);
+  const [ztpProfiles, setZtpProfiles] = useState<ZtpProfile[]>([]);
+  const [routers, setRouters] = useState<NamedRef[]>([]);
+  const [packages, setPackages] = useState<(NamedRef & { profileName?: string })[]>([]);
   const [loadingZtp, setLoadingZtp] = useState(false);
   const [ztpError, setZtpError] = useState<string | null>(null);
 
@@ -121,8 +156,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setZtpError(data.error || 'Gagal memuat konfigurasi ZTP.');
       }
-    } catch (err: any) {
-      setZtpError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setZtpError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingZtp(false);
     }
@@ -159,8 +194,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setZtpError(data.error || 'Gagal menyimpan profil ZTP.');
       }
-    } catch (err: any) {
-      setZtpError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setZtpError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingZtp(false);
     }
@@ -180,16 +215,12 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setZtpError(data.error || 'Gagal menghapus profil ZTP.');
       }
-    } catch (err: any) {
-      setZtpError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setZtpError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingZtp(false);
     }
   };
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const loadOltAndOnts = useCallback(async () => {
     try {
@@ -209,9 +240,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     }
   }, [oltId]);
 
-  useEffect(() => {
-    loadOltAndOnts();
-  }, [loadOltAndOnts]);
+  useEffect(() => afterEffect(loadOltAndOnts), [loadOltAndOnts]);
 
   const loadHistory = useCallback(async (ontId: string) => {
     setLoadingHistory(true);
@@ -227,13 +256,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     }
   }, [oltId]);
 
-  useEffect(() => {
-    if (selectedOntId) {
-      loadHistory(selectedOntId);
-    } else {
-      setHistoryData(null);
-    }
-  }, [selectedOntId, loadHistory]);
+  useEffect(() => afterEffect(() => {
+    if (selectedOntId) loadHistory(selectedOntId);
+    else setHistoryData(null);
+  }), [selectedOntId, loadHistory]);
 
   const loadDiscovery = async () => {
     setLoadingDiscovery(true);
@@ -246,8 +272,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setDiscoveryError(data.error || 'Gagal memuat unconfigured ONT.');
       }
-    } catch (err: any) {
-      setDiscoveryError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setDiscoveryError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingDiscovery(false);
     }
@@ -264,22 +290,19 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setSystemError(data.error || 'Gagal memuat informasi system hardware OLT.');
       }
-    } catch (err: any) {
-      setSystemError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setSystemError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingSystem(false);
     }
   };
 
-  useEffect(() => {
-    if (activeTab === 'discovery') {
-      loadDiscovery();
-    } else if (activeTab === 'system') {
-      loadSystemInfo();
-    } else if (activeTab === 'ztp') {
-      loadZtpData();
-    }
-  }, [activeTab]);
+  const loadTab = useEffectEvent((tab: string) => {
+    if (tab === 'discovery') loadDiscovery();
+    else if (tab === 'system') loadSystemInfo();
+    else if (tab === 'ztp') loadZtpData();
+  });
+  useEffect(() => afterEffect(() => loadTab(activeTab)), [activeTab]);
 
   const pollOntStatus = async (ontId: string) => {
     setPollingId(ontId);
@@ -291,8 +314,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         alert(updated.error || 'Gagal merefresh status ONT.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setPollingId(null);
     }
@@ -310,8 +333,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         alert(data.error || 'Gagal me-reboot ONT.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setRebootingId(null);
     }
@@ -328,8 +351,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         const data = await res.json();
         alert(data.error || 'Gagal menghapus registrasi ONT.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setDeletingId(null);
     }
@@ -372,7 +395,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       <div className="card text-center text-muted" style={{ padding: '60px' }}>
         <h3>OLT Tidak Ditemukan</h3>
         <p className="text-sm">Perangkat OLT yang dicari tidak tersedia atau Anda tidak memiliki akses.</p>
-        <a href="/dashboard/olt" className="btn btn-primary btn-sm" style={{ margin: '12px auto 0 auto' }}>Kembali ke Daftar</a>
+        <Link href="/dashboard/olt" className="btn btn-primary btn-sm" style={{ margin: '12px auto 0 auto' }}>Kembali ke Daftar</Link>
       </div>
     );
   }
@@ -384,7 +407,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <a href="/dashboard/olt" style={{ textDecoration: 'none', fontSize: '18px', marginRight: '6px' }}>⬅️</a>
+              <Link href="/dashboard/olt" style={{ textDecoration: 'none', fontSize: '18px', marginRight: '6px' }}>⬅️</Link>
               <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800 }}>{olt.name}</h2>
             </div>
             <p className="text-sm text-muted" style={{ margin: '6px 0 0 0' }}>
@@ -445,7 +468,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
             <div className="text-center text-muted" style={{ padding: '60px' }}>
               <div style={{ fontSize: '32px', marginBottom: '12px' }}>📡</div>
               <div style={{ fontWeight: 700 }}>Belum Ada ONT Terdaftar</div>
-              <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Registrasikan ONT baru dari tab "Discovery ONT Baru" untuk menghubungkan pelanggan.</p>
+              <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Registrasikan ONT baru dari tab &quot;Discovery ONT Baru&quot; untuk menghubungkan pelanggan.</p>
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -671,7 +694,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               </div>
             </div>
           ) : (
-            <div className="text-center text-muted">Klik "Live Poll" untuk melihat status hardware live OLT.</div>
+            <div className="text-center text-muted">Klik &quot;Live Poll&quot; untuk melihat status hardware live OLT.</div>
           )}
         </div>
       )}
@@ -867,7 +890,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                     required
                   />
-                  <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>Gunakan "ALL" untuk mencocokkan semua port PON di OLT ini.</span>
+                  <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>Gunakan &quot;ALL&quot; untuk mencocokkan semua port PON di OLT ini.</span>
                 </div>
 
                 <div className="form-group">
@@ -955,7 +978,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                   <select
                     className="form-select"
                     value={ztpOmciMode}
-                    onChange={(e) => setZtpOmciMode(e.target.value as any)}
+                    onChange={(e) => setZtpOmciMode(e.target.value as 'router' | 'bridge')}
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                   >
                     <option value="router">Router (PPPoE Dialer di ONT)</option>
@@ -1050,7 +1073,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                 <div className="text-center text-muted" style={{ padding: '40px', background: 'rgba(255,255,255,0.01)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)' }}>
                   <div style={{ fontSize: '28px', marginBottom: '8px' }}>⚡</div>
                   <div style={{ fontWeight: 700 }}>Belum Ada Profil Auto-ZTP</div>
-                  <p className="text-xs">Klik "Tambah Profil Baru" untuk mengotomatisasi registrasi ONT baru secara instan.</p>
+                  <p className="text-xs">Klik &quot;Tambah Profil Baru&quot; untuk mengotomatisasi registrasi ONT baru secara instan.</p>
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>

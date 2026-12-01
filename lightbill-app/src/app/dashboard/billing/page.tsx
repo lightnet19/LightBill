@@ -1,6 +1,8 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDate } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Invoice {
   id: string;
@@ -129,38 +131,12 @@ export default function BillingPage() {
       const res = await apiFetch('/api/customers');
       if (res.ok) {
         const data = await res.json();
-        setCustomers(data.map((c: any) => ({ id: c.id, name: c.name, pppoeUser: c.pppoeUser })));
+        setCustomers(data.map((c: CustomerOption) => ({ id: c.id, name: c.name, pppoeUser: c.pppoeUser })));
       }
     } catch (err) {
       console.error('Gagal memuat data pelanggan:', err);
     }
   }, []);
-
-  useEffect(() => {
-    loadInvoices();
-  }, [loadInvoices]);
-
-  useEffect(() => {
-    loadCustomers();
-    // Default period setup for generators
-    const now = new Date();
-    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const nextMonth = now.getMonth() === 11 ? 0 : now.getMonth() + 1;
-    const nextYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-    const next = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`;
-    
-    setGenForm(prev => ({
-      ...prev,
-      period: next,
-      dueDate: `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-10`,
-    }));
-
-    setAddForm(prev => ({
-      ...prev,
-      period: current,
-      dueDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-20`,
-    }));
-  }, [loadCustomers]);
 
   // Fetch tenant payment gateway details on mount
   useEffect(() => {
@@ -197,8 +173,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal generate tautan pembayaran.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setGeneratingPayLink(false);
     }
@@ -231,8 +207,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal mengirim pesan WhatsApp. Pastikan gateway terhubung.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setSendingPayLink(false);
     }
@@ -260,8 +236,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal mencatat pembayaran.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setActioningId(null);
     }
@@ -289,8 +265,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal generate invoice.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setGenerating(false);
     }
@@ -312,8 +288,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal memproses isolir otomatis.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setIsolating(false);
     }
@@ -334,8 +310,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal membuat invoice manual.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     }
   };
 
@@ -353,8 +329,8 @@ export default function BillingPage() {
         const data = await res.json();
         alert(data.error || 'Gagal menghapus tagihan.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     }
   };
 
@@ -365,6 +341,33 @@ export default function BillingPage() {
     totalInvoiceCount: invoices.length,
     overdueCount: invoices.filter(i => i.status === 'jatuh_tempo' || (['terbit'].includes(i.status) && new Date(i.dueDate) < new Date())).length,
   };
+
+  const reloadOnLoadInvoices = useEffectEvent(() => {
+    loadInvoices();
+  });
+  useEffect(() => afterEffect(reloadOnLoadInvoices), [loadInvoices]);
+  const reloadOnLoadCustomers = useEffectEvent(() => {
+    loadCustomers();
+    // Default period setup for generators
+    const now = new Date();
+    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const nextMonth = now.getMonth() === 11 ? 0 : now.getMonth() + 1;
+    const nextYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+    const next = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`;
+    
+    setGenForm(prev => ({
+      ...prev,
+      period: next,
+      dueDate: `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-10`,
+    }));
+
+    setAddForm(prev => ({
+      ...prev,
+      period: current,
+      dueDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-20`,
+    }));
+  });
+  useEffect(() => afterEffect(reloadOnLoadCustomers), [loadCustomers]);
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

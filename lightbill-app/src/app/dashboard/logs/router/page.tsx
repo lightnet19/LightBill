@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { TerminalSquare, RefreshCw, Server, AlertCircle, Play, Pause, Download } from 'lucide-react';
 import Link from 'next/link';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterInfo {
   id: string;
@@ -40,8 +42,8 @@ export default function RouterSyslogPage() {
         if (list.length > 0) {
           setSelectedRouter(list[0].id);
         }
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err) {
+        setError(errorMessage(err));
       }
     };
     fetchRouters();
@@ -64,29 +66,13 @@ export default function RouterSyslogPage() {
       if (logsEndRef.current) {
         logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.message);
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
   };
-
-  // Setup Polling (10 seconds)
-  useEffect(() => {
-    if (!selectedRouter) return;
-    
-    // Initial fetch
-    fetchSyslog(selectedRouter);
-
-    // Polling interval
-    const intervalId = setInterval(() => {
-      fetchSyslog(selectedRouter);
-    }, 10000); // 10 seconds
-
-    return () => clearInterval(intervalId);
-  }, [selectedRouter, isPaused]); // Re-run when router changes or pause state changes
-
 
   const getTopicColor = (topic: string) => {
     if (topic.includes('error') || topic.includes('critical')) return 'text-red-400';
@@ -105,6 +91,25 @@ export default function RouterSyslogPage() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const reloadOnSelectedRouterIsPaused = useEffectEvent(() => {
+    if (!selectedRouter) return;
+    
+    // Initial fetch
+    fetchSyslog(selectedRouter);
+
+    // Polling interval
+    const intervalId = setInterval(() => {
+      fetchSyslog(selectedRouter);
+    }, 10000); // 10 seconds
+
+    return () => clearInterval(intervalId);
+  });
+  useEffect(() => {
+    let cleanup: void | (() => void);
+    const cancel = afterEffect(() => { cleanup = reloadOnSelectedRouterIsPaused(); });
+    return () => { cancel(); cleanup?.(); };
+  }, [selectedRouter, isPaused]);
 
   return (
     <div className="space-y-24">

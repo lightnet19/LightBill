@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useEffectEvent } from 'react';
+import { afterEffect } from '@/lib/after-effect';
 import { Activity, Search, Filter, ChevronLeft, ChevronRight, RefreshCw, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
 const ACTIVITY_ACTIONS = [
@@ -12,8 +13,17 @@ const ACTIVITY_ACTIONS = [
   'SYSTEM_BACKUP', 'SYSTEM_RESTORE', 'OTHER'
 ];
 
+interface ActivityLog {
+  id: string;
+  action: string;
+  detail: string | null;
+  ip: string | null;
+  createdAt: string;
+  staff?: { name: string } | null;
+}
+
 export default function ActivityLogsPage() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('ALL');
@@ -35,16 +45,12 @@ export default function ActivityLogsPage() {
       const data = await res.json();
       setLogs(data.logs);
       setPagination(data.pagination);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
   }, [search, actionFilter]);
-
-  useEffect(() => {
-    fetchLogs(page);
-  }, [fetchLogs, page]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +73,11 @@ export default function ActivityLogsPage() {
       default: return 'text-gray-400 bg-gray-500/10 border border-gray-500/20';
     }
   };
+
+  const reloadOnFetchLogsPage = useEffectEvent(() => {
+    fetchLogs(page);
+  });
+  useEffect(() => afterEffect(reloadOnFetchLogsPage), [fetchLogs, page]);
 
   return (
     <div className="space-y-24">

@@ -59,9 +59,9 @@ Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal An
    npm test
    npm run build
    ```
-   Juga lint (wajib untuk kode server, test, dan E2E):
+   Juga lint (wajib untuk seluruh proyek):
    ```bash
-   npx eslint src/lib src/app/api src/proxy.ts src/instrumentation.ts test e2e --max-warnings 0
+   npx eslint . --max-warnings 0
    ```
    **Pastikan type check, test, lint, dan build berhasil tanpa error/warning.** Test memakai database SQLite sementara, jadi tidak menyentuh `dev.db` Anda.
 
