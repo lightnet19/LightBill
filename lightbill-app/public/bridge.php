@@ -5,13 +5,34 @@
  */
 
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Content-Type');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
 
-// Handle preflight options request
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit(0);
+/*
+ * Access token. Anyone who can reach this file could otherwise use it to try
+ * logins against any MikroTik it can reach, including routers on the ISP's
+ * private network. Set the token in the LIGHTBILL_BRIDGE_TOKEN environment
+ * variable or below (at least 32 random characters, e.g. `openssl rand -hex 24`),
+ * then add it to the router's Bridge URL in Light.Bill:
+ *   https://your-host/bridge.php?token=THE_TOKEN
+ */
+const BRIDGE_TOKEN = '';
+
+$expectedToken = getenv('LIGHTBILL_BRIDGE_TOKEN') ?: BRIDGE_TOKEN;
+if (strlen($expectedToken) < 32) {
+    http_response_code(503);
+    echo json_encode(['status' => 'error', 'message' => 'Bridge belum dikonfigurasi: isi BRIDGE_TOKEN (minimal 32 karakter) di bridge.php atau env LIGHTBILL_BRIDGE_TOKEN.']);
+    exit;
+}
+$givenToken = isset($_SERVER['HTTP_X_BRIDGE_TOKEN']) ? $_SERVER['HTTP_X_BRIDGE_TOKEN'] : (isset($_GET['token']) ? $_GET['token'] : '');
+if (!is_string($givenToken) || !hash_equals($expectedToken, $givenToken)) {
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'message' => 'Token bridge tidak valid.']);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['status' => 'error', 'message' => 'Gunakan POST.']);
+    exit;
 }
 
 // 1. Parse JSON input
@@ -173,6 +194,59 @@ try {
             $result = true;
             break;
 
+        case 'hotspot_active_remove':
+            $user = isset($params['user']) ? $params['user'] : (isset($params['name']) ? $params['name'] : '');
+            if (empty($user)) throw new Exception('Parameter "user" wajib diisi.');
+
+            $activeList = $api->comm('/ip/hotspot/active/print', ['?user' => $user]);
+            if (!empty($activeList) && isset($activeList[0]['.id'])) {
+                $res = $api->comm('/ip/hotspot/active/remove', ['.id' => $activeList[0]['.id']]);
+                if (isset($res['!trap'])) {
+                    throw new Exception($res['!trap'][0]['message']);
+                }
+            }
+            $result = true;
+            break;
+
+        case 'queue_simple_set':
+            $name = isset($params['name']) ? $params['name'] : '';
+            $limit = isset($params['max-limit']) ? $params['max-limit'] : '';
+            if (empty($name) || empty($limit)) throw new Exception('Parameter "name" dan "max-limit" wajib diisi.');
+
+            // Static queue named after the user, or the PPPoE dynamic queue "<pppoe-USER>".
+            $queues = $api->comm('/queue/simple/print', ['?name' => $name]);
+            if (empty($queues) || !isset($queues[0]['.id'])) {
+                $queues = $api->comm('/queue/simple/print', ['?name' => '<pppoe-' . $name . '>']);
+            }
+            if (empty($queues) || !isset($queues[0]['.id'])) {
+                throw new Exception('Queue untuk "' . $name . '" tidak ditemukan.');
+            }
+            $res = $api->comm('/queue/simple/set', ['.id' => $queues[0]['.id'], 'max-limit' => $limit]);
+            if (isset($res['!trap'])) {
+                throw new Exception($res['!trap'][0]['message']);
+            }
+            $result = true;
+            break;
+
+        case 'interface_monitor_traffic':
+            $iface = isset($params['interface']) ? $params['interface'] : '';
+            if (empty($iface)) throw new Exception('Parameter "interface" wajib diisi.');
+            $res = $api->comm('/interface/monitor-traffic', ['interface' => $iface, 'once' => '']);
+            $result = isset($res[0]) ? $res[0] : $res;
+            break;
+
+        case 'log_get':
+            $result = $api->comm('/log/print');
+            break;
+
+        case 'ip_pool_get':
+            $result = $api->comm('/ip/pool/print');
+            break;
+
+        case 'dhcp_lease_get':
+            $result = $api->comm('/ip/dhcp-server/lease/print');
+            break;
+
         default:
             throw new Exception('Action "' . $action . '" tidak dikenali.');
     }
@@ -258,8 +332,12 @@ class RouterosAPI {
         foreach ($arr as $k => $v) {
             if (is_numeric($k)) {
                 $this->write($v, false);
-            } else {
+            } elseif ($k[0] === '?' || $k[0] === '~') {
+                // Query words: ?name=value
                 $this->write($k . '=' . $v, false);
+            } else {
+                // Attribute words must start with "=": =name=value, =.id=*1
+                $this->write('=' . $k . '=' . $v, false);
             }
         }
         if (!empty($arr)) {
@@ -278,33 +356,45 @@ class RouterosAPI {
         }
     }
 
+    /**
+     * Reads reply sentences until "!done" (or "!fatal"). Each sentence is a
+     * list of words ended by a zero-length word. With $parse = false the
+     * words of all sentences are returned as one flat list (used by login).
+     */
     private function read($parse = true) {
-        $RESPONSE = array();
-        $rcvd = '';
+        $sentences = array();
+        $words = array();
         while (true) {
             $length = $this->getLength();
-            if ($length > 0) {
-                $_rcvd = '';
-                while (strlen($_rcvd) < $length) {
-                    $_rcvd .= fread($this->socket, $length - strlen($_rcvd));
-                }
-                $rcvd .= $_rcvd;
+            if ($length === null) {
+                break; // connection closed or timed out
             }
-            if ($length == 0) {
-                if ($rcvd) {
-                    if ($parse) {
-                        $parsed = $this->parseResponse(array($rcvd));
-                        $RESPONSE = array_merge($RESPONSE, $parsed);
-                    } else {
-                        $RESPONSE[] = $rcvd;
+            if ($length > 0) {
+                $word = '';
+                while (strlen($word) < $length) {
+                    $chunk = fread($this->socket, $length - strlen($word));
+                    if ($chunk === false || $chunk === '') {
+                        break 2;
                     }
-                    $rcvd = '';
-                } else {
-                    break;
+                    $word .= $chunk;
                 }
+                $words[] = $word;
+                continue;
+            }
+            if (empty($words)) {
+                continue;
+            }
+            $sentences[] = $words;
+            $type = $words[0];
+            $words = array();
+            if ($type === '!done' || $type === '!fatal') {
+                break;
             }
         }
-        return $RESPONSE;
+        if (!$parse) {
+            return $sentences ? call_user_func_array('array_merge', $sentences) : array();
+        }
+        return $this->parseResponse(array_map(function ($w) { return implode(chr(0), $w); }, $sentences));
     }
 
     private function sendLength($length) {
@@ -319,21 +409,33 @@ class RouterosAPI {
         }
     }
 
+    /** Length prefix of the next word, or null when the connection ended. */
     private function getLength() {
-        $byte = ord(fread($this->socket, 1));
+        $c = fread($this->socket, 1);
+        if ($c === false || $c === '') {
+            return null;
+        }
+        $byte = ord($c);
         if (($byte & 0x80) == 0x00) {
             return $byte;
-        } elseif (($byte & 0xC0) == 0x80) {
-            $byte &= ~0x80;
-            $byte2 = ord(fread($this->socket, 1));
-            return ($byte << 8) + $byte2;
-        } elseif (($byte & 0xE0) == 0xC0) {
-            $byte &= ~0xC0;
-            $byte2 = ord(fread($this->socket, 1));
-            $byte3 = ord(fread($this->socket, 1));
-            return ($byte << 16) + ($byte2 << 8) + $byte3;
         }
-        return 0;
+        if (($byte & 0xC0) == 0x80) {
+            $extra = 1; $len = $byte & 0x3F;
+        } elseif (($byte & 0xE0) == 0xC0) {
+            $extra = 2; $len = $byte & 0x1F;
+        } elseif (($byte & 0xF0) == 0xE0) {
+            $extra = 3; $len = $byte & 0x0F;
+        } else {
+            $extra = 4; $len = 0;
+        }
+        for ($i = 0; $i < $extra; $i++) {
+            $c = fread($this->socket, 1);
+            if ($c === false || $c === '') {
+                return null;
+            }
+            $len = ($len << 8) + ord($c);
+        }
+        return $len;
     }
 
     private function parseResponse($response) {
@@ -353,7 +455,8 @@ class RouterosAPI {
                 }
                 if ($type == '!trap') {
                     $parsed['!trap'][] = $row;
-                } else {
+                } elseif ($type == '!re' || !empty($row)) {
+                    // A bare "!done" ends the reply; it is not a record.
                     $parsed[] = $row;
                 }
             }

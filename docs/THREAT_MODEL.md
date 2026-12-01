@@ -35,6 +35,7 @@ Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, 
 | | Brute force login / lookup isolir | Rate limit per IP tepercaya + per akun; faktor kedua (4 digit HP) | `lib/rate-limit.ts`, `client-ip.ts` |
 | **Tampering** | Injeksi skrip RouterOS / CLI OLT | Sanitasi komentar & identifier; validasi input OLT | `lib/routeros-script.ts`, `lib/olt/validate.ts` |
 | | Restore backup berbahaya | Hanya owner, konfirmasi slug, manifest SHA-256, batas ukuran ZIP, validasi baris | `api/backup/restore` |
+| | Bridge PHP v6 dipakai sebagai relay untuk menebak login router | Token wajib (≥ 32 karakter, `hash_equals`), hanya POST, tanpa CORS | `public/bridge.php` |
 | | CSRF terhadap sesi cookie | Fetch Metadata / cek Origin untuk metode non-aman | `lib/csrf.ts` |
 | | Tagihan ganda | `@@unique([customerId, periodKey])` + `CronLock` | `prisma/schema.prisma` |
 | **Repudiation** | Staf menyangkal perubahan peran/pengaturan | Audit `security.*` dengan IP | `lib/audit.ts` |
