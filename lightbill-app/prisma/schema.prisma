@@ -85,6 +85,7 @@ model Tenant {
   notificationRouting String               @default("wa_primary_telegram_fallback")
   telegramBotToken    String?
   telegramBotName     String?
+  telegramWebhookSecret String? // secret_token Telegram sends with every webhook call
   emailProvider       String               @default("none") // none, smtp, resend
   emailFromAddress    String?
   emailSmtpHost       String?

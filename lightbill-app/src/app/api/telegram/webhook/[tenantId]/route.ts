@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { safeEqual } from '@/lib/payment/verify';
 
 export async function POST(
   request: Request,
@@ -7,10 +8,18 @@ export async function POST(
 ) {
   try {
     const { tenantId } = await params;
-    const body = await request.json();
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[Telegram Webhook - ${tenantId}] Received body:`, JSON.stringify(body, null, 2));
+
+    // Only Telegram knows the secret_token registered with setWebhook.
+    const tenantSecret = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { telegramWebhookSecret: true },
+    });
+    if (!tenantSecret?.telegramWebhookSecret ||
+        !safeEqual(request.headers.get('x-telegram-bot-api-secret-token'), tenantSecret.telegramWebhookSecret)) {
+      return NextResponse.json({ ok: false }, { status: 401 });
     }
+
+    const body = await request.json();
 
     const message = body.message;
     if (!message || !message.text) {

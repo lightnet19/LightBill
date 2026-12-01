@@ -287,8 +287,20 @@ export async function PUT(req: NextRequest) {
       data: updateData
     });
 
-    // Automatically set up telegram webhook if token was modified
-    if (telegramBotToken !== undefined && !isMaskedSecret(telegramBotToken) && telegramBotToken) {
+    // Set up the Telegram webhook when the bot token changes, or when a bot is
+    // configured but its webhook has no secret yet (installations upgraded
+    // from versions without webhook verification).
+    const tokenChanged = telegramBotToken !== undefined && !isMaskedSecret(telegramBotToken) && !!telegramBotToken;
+    if (!tokenChanged && updatedTenant.telegramBotToken && !updatedTenant.telegramWebhookSecret) {
+      try {
+        const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
+        const { getServerBaseUrl } = await import('@/lib/server-url');
+        await setupTelegramWebhook(user.tenantId, updatedTenant.telegramBotToken, getServerBaseUrl(req, updatedTenant));
+      } catch (err) {
+        console.error('[Tenant settings] Error re-registering Telegram webhook:', err);
+      }
+    }
+    if (tokenChanged) {
       try {
         const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
         const { getServerBaseUrl } = await import('@/lib/server-url');

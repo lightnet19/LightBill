@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import prisma from './prisma';
 
 /**
@@ -55,6 +56,9 @@ export async function setupTelegramWebhook(
   try {
     const webhookUrl = `${appUrl}/api/telegram/webhook/${tenantId}`;
     console.log(`[Telegram Webhook Setup] Setting webhook for tenant ${tenantId} to: ${webhookUrl}`);
+    // Telegram sends this value in X-Telegram-Bot-Api-Secret-Token on every
+    // call; the webhook route rejects requests without it.
+    const secretToken = randomBytes(32).toString('hex');
 
     const response = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
       method: 'POST',
@@ -63,6 +67,7 @@ export async function setupTelegramWebhook(
       },
       body: JSON.stringify({
         url: webhookUrl,
+        secret_token: secretToken,
       }),
     });
 
@@ -72,7 +77,8 @@ export async function setupTelegramWebhook(
       return false;
     }
 
-    console.log(`[Telegram Webhook Setup] Webhook set successfully:`, data);
+    await prisma.tenant.update({ where: { id: tenantId }, data: { telegramWebhookSecret: secretToken } });
+    console.log(`[Telegram Webhook Setup] Webhook set successfully for tenant ${tenantId}`);
     return true;
   } catch (error) {
     console.error('[Telegram Webhook Setup] Error:', error);
