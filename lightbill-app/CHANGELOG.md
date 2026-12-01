@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-01
+
+Tanpa migrasi database. Upgrade dari 5.3.x: `npm ci`, `npm run build`, lalu restart. **Pengguna bridge PHP RouterOS v6 wajib memasang token** (lihat Breaking Changes).
+
 ### Breaking Changes
 - **Bridge PHP RouterOS v6 (`public/bridge.php`) kini wajib token.** Isi `BRIDGE_TOKEN` (≥ 32 karakter) di file atau env `LIGHTBILL_BRIDGE_TOKEN`, lalu tambahkan `?token=...` pada Bridge URL router. Tanpa token, bridge menolak semua permintaan. Sebelumnya bridge terbuka untuk siapa pun dan mengizinkan CORS dari mana saja. Langkah di `docs/DEPLOYMENT.md` 5.3.
 - **Router yang tidak terjangkau tidak lagi dijawab oleh simulasi.** Bila semua jalur ke router gagal (atau mode public/vpn/tunnel dipilih tanpa alamatnya), operasi kini gagal dengan pesan jelas dan status router *offline*. Sebelumnya isolir, buka isolir, dan akun PPPoE baru dilaporkan berhasil padahal router tidak tersentuh, dan `ping` selalu *online*. Simulasi hanya aktif bila mode router `simulation` atau `MIKROTIK_SIMULATION=true`.
