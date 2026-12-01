@@ -188,7 +188,16 @@ export async function POST(request: Request) {
       }
 
       // Fetch targets
-      let customers: any[] = [];
+      // Customers (with package and latest invoice) or mitra contacts.
+      type BlastInvoice = { amount: number; dueDate: Date; period: string };
+      let customers: Array<{
+        id: string;
+        name: string | null;
+        phone: string | null;
+        package?: { name: string } | null;
+        invoices?: BlastInvoice[];
+        matchedInvoice?: BlastInvoice;
+      }> = [];
       if (cohort === 'all') {
         customers = await prisma.customer.findMany({
           where: { tenantId: user.tenantId, phone: { not: null } },
@@ -273,7 +282,7 @@ export async function POST(request: Request) {
             .replace(/{paket}/g, paketStr)
             .replace(/{link_portal}/g, portalUrl),
           customerId: c.id,
-          customerName: c.name,
+          customerName: c.name ?? undefined,
         };
       });
 

@@ -5,6 +5,8 @@ import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 
 // Helper to calculate heuristic churn score
+type ChurnMetrics = Parameters<typeof calculateHeuristicChurn>[0];
+
 function calculateHeuristicChurn(metrics: {
   hasOnt: boolean;
   rxPower: number | null;
@@ -81,7 +83,7 @@ function calculateHeuristicChurn(metrics: {
 }
 
 // Helper to call OpenAI API for churn analysis
-async function calculateAiChurnOpenAI(apiKey: string, customerName: string, metrics: any) {
+async function calculateAiChurnOpenAI(apiKey: string, customerName: string, metrics: ChurnMetrics) {
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -127,7 +129,7 @@ ${JSON.stringify(metrics, null, 2)}`,
 }
 
 // Helper to call Gemini API for churn analysis
-async function calculateAiChurnGemini(apiKey: string, customerName: string, metrics: any) {
+async function calculateAiChurnGemini(apiKey: string, customerName: string, metrics: ChurnMetrics) {
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const response = await fetch(url, {

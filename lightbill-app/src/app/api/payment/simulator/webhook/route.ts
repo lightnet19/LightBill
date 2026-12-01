@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    let body: any = {};
+    let body: { externalRef?: unknown; status?: unknown } = {};
     try { body = JSON.parse(rawBody); } catch { /* handled below */ }
     const { externalRef, status } = body;
 

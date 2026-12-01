@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     };
 
     // Filter range for date-specific tables
-    const dateRangeQuery: any = {};
+    const dateRangeQuery: { gte?: Date; lte?: Date } = {};
     if (startDate) {
       dateRangeQuery.gte = new Date(startDate);
     }

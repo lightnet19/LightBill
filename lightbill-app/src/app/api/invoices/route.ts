@@ -299,7 +299,8 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    let invoice: any;
+    // Assigned inside the transaction callback; `as` keeps TypeScript from narrowing it to null.
+    let invoice = null as Prisma.InvoiceGetPayload<{ include: { customer: { select: { name: true } } } }> | null;
     await prisma.$transaction(async (tx) => {
       const newInvoice = await tx.invoice.create({
         data: {

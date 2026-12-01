@@ -1,12 +1,12 @@
 import { assertCliSafe } from './validate';
-import { Client } from 'ssh2';
+import { Client, type ClientChannel } from 'ssh2';
 
 export class SshSession {
   private client: Client;
   private host: string;
   private port: number;
   private shellPrompt: RegExp;
-  private stream: any;
+  private stream: ClientChannel | null = null;
   private buffer: string = '';
   private currentResolver: ((value: string) => void) | null = null;
   private currentPrompt: RegExp | null = null;

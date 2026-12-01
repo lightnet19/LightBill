@@ -1,3 +1,4 @@
+import type { Router } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Mock a prisma Router object for the client factory
-    const mockRouter: any = {
+    const mockRouter = {
       host,
       port: parseInt(port) || 443,
       username,
@@ -114,7 +115,8 @@ export async function POST(req: NextRequest) {
       connectionMode: connectionMode || 'auto',
     };
 
-    const client = getRouterClient(mockRouter);
+    // An unsaved router: the client factory only reads the connection fields.
+    const client = getRouterClient(mockRouter as unknown as Router);
     const isOnline = await client.ping();
 
     return Response.json({

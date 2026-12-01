@@ -53,7 +53,7 @@ async function runJob(req: NextRequest) {
           });
 
           // Create a lookup for active connections by name/pppoeUser
-          const activeMap = new Map<string, any>();
+          const activeMap = new Map<string, (typeof activeConnections)[number]>();
           for (const conn of activeConnections) {
             if (conn.name) {
               activeMap.set(conn.name.toLowerCase(), conn);

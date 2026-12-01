@@ -1,3 +1,4 @@
+import type { Customer, Package } from '@prisma/client';
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
@@ -5,6 +6,7 @@ import makeWASocket, {
   WASocket,
   delay,
   downloadContentFromMessage,
+  type proto,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
@@ -79,7 +81,7 @@ interface GlobalWhatsAppState {
   defaultBlastConfig: BlastConfig;
 }
 
-const globalObject = global as any;
+const globalObject = global as typeof globalThis & { whatsappEngine?: GlobalWhatsAppState };
 
 const DEFAULT_BLAST_CONFIG: BlastConfig = {
   minDelayMs: 8000,
@@ -242,7 +244,7 @@ export async function startWhatsAppEngine() {
         waEngine.sock = null;
         waEngine.qrCode = null;
         waEngine.uptime = null;
-        const code = (lastDisconnect?.error as any)?.output?.statusCode;
+        const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         const shouldReconnect = code !== DisconnectReason.loggedOut;
         addEngineLog(`[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
 
@@ -582,7 +584,7 @@ async function handleBotReply(
   senderJid: string,
   senderNum: string,
   incomingText: string,
-  preMatchedCust?: any,
+  preMatchedCust?: (Customer & { package: Package | null }) | null,
   conversationId?: string
 ) {
   const msgText = incomingText.trim().toLowerCase();
@@ -871,7 +873,7 @@ async function handleImageMessage(
   sock: WASocket,
   senderJid: string,
   senderNum: string,
-  imageMessage: any,
+  imageMessage: proto.Message.IImageMessage,
   conversationId?: string,
   bypassOcrAndVerification = false
 ) {

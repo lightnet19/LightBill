@@ -37,10 +37,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     });
 
     // 4. Compare and categorize
-    const match: any[] = [];
-    const onlyInDb: any[] = [];
-    const onlyInMikrotik: any[] = [];
-    const mismatched: any[] = [];
+    const match: Record<string, unknown>[] = [];
+    const onlyInDb: Record<string, unknown>[] = [];
+    const onlyInMikrotik: Record<string, unknown>[] = [];
+    const mismatched: Record<string, unknown>[] = [];
 
     const dbMap = new Map(customers.map((c) => [c.pppoeUser?.toLowerCase(), c]));
     const mkMap = new Map(secrets.map((s) => [s.name.toLowerCase(), s]));

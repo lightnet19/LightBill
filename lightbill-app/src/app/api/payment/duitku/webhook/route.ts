@@ -6,7 +6,7 @@ import { parseAmount } from '@/lib/payment/verify';
 
 export async function POST(req: NextRequest) {
   try {
-    let fields: any = {};
+    let fields: Record<string, string> = {};
     const contentType = req.headers.get('content-type') || '';
     
     if (contentType.includes('application/x-www-form-urlencoded')) {

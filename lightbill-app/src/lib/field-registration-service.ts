@@ -1,3 +1,4 @@
+import type { Customer, CustomerRegistration, Invoice } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
@@ -6,9 +7,9 @@ import { processReferral } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
 
 export interface ApproveResult {
-  customer: any;
-  registration: any;
-  invoice: any;
+  customer: Customer;
+  registration: CustomerRegistration;
+  invoice: Invoice | null;
 }
 
 /**

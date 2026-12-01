@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
   let critical = 0;
   let offline = 0;
 
-  const problematicOnts: any[] = [];
+  const problematicOnts: Record<string, unknown>[] = [];
 
   for (const ont of onts) {
     const statusLower = ont.status?.toLowerCase();
@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
               rxPower: null,
               txPower: null,
               uptime: null
-            } as any;
+            };
           }
 
           let currentLevel: AlertLevel = 'normal';

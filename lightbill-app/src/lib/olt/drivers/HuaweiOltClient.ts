@@ -36,7 +36,7 @@ export class HuaweiOltClient implements OltClient {
     this.password = config.password;
     this.enablePass = config.enablePass;
     this.protocol = config.protocol === 'ssh' ? 'ssh' : 'telnet';
-    this.connectMode = (config.connectMode as any) || 'direct';
+    this.connectMode = (['direct', 'vpn', 'bridge'] as const).find((m) => m === config.connectMode) ?? 'direct';
     this.agentUrl = config.agentUrl;
     this.agentToken = config.agentToken;
   }

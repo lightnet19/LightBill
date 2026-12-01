@@ -13,8 +13,10 @@ export async function GET() {
     const content = fs.readFileSync(changelogPath, 'utf-8');
     const lines = content.split('\n');
 
-    const versions: any[] = [];
-    let currentVersion: any = null;
+    type Section = 'added' | 'changed' | 'fixed' | 'deprecated' | 'removed' | 'security' | 'breaking';
+    type Version = { version: string; date: string } & Record<Section, string[]>;
+    const versions: Version[] = [];
+    let currentVersion: Version | null = null;
     let currentSection: string | null = null;
 
     for (const line of lines) {
@@ -55,8 +57,9 @@ export async function GET() {
       // Match bullet points: - Item or * Item
       if ((trimmedLine.startsWith('-') || trimmedLine.startsWith('*')) && currentVersion && currentSection) {
         const itemText = trimmedLine.replace(/^[-*]\s+/, '');
-        if (currentVersion[currentSection]) {
-          currentVersion[currentSection].push(itemText);
+        const list = currentVersion[currentSection as Section];
+        if (list) {
+          list.push(itemText);
         }
       }
     }

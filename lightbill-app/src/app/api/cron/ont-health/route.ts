@@ -74,7 +74,7 @@ async function runJob(request: NextRequest) {
                   rxPower: null,
                   txPower: null,
                   uptime: null
-                } as any;
+                };
               }
 
               // Determine current level

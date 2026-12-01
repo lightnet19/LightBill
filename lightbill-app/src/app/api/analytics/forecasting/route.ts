@@ -25,6 +25,9 @@ function linearRegression(data: { x: number; y: number }[]) {
 }
 
 // Generate simple heuristic narrative commentary
+type NarrativeHistory = Parameters<typeof generateHeuristicNarrative>[0];
+type NarrativeForecast = Parameters<typeof generateHeuristicNarrative>[1];
+
 function generateHeuristicNarrative(
   history: { monthStr: string; revenue: number; customers: number }[],
   forecast: { monthStr: string; revenue: number; customers: number }[]
@@ -53,7 +56,7 @@ Proyeksi matematika 12 bulan ke depan menunjukkan perkiraan pendapatan bulanan a
 }
 
 // OpenAI API narrative generator
-async function generateAiNarrativeOpenAI(apiKey: string, history: any[], forecast: any[]) {
+async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast) {
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -94,7 +97,7 @@ ${JSON.stringify(forecast, null, 2)}`,
 }
 
 // Gemini API narrative generator
-async function generateAiNarrativeGemini(apiKey: string, history: any[], forecast: any[]) {
+async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast) {
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const response = await fetch(url, {

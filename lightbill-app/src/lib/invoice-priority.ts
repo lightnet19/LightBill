@@ -8,7 +8,7 @@ export interface InvoicePayability {
   isPayable: boolean;          // Bisa dibayar sekarang?
   isSkipped: boolean;          // Dilewati karena isolir berhenti sementara
   lockedReason: string | null; // Alasan mengapa dikunci
-  [key: string]: any;          // Menampung field asli dari DB
+  [key: string]: unknown;      // Menampung field asli dari DB
 }
 
 export function formatPeriodIndonesian(period: string): string {
@@ -24,7 +24,9 @@ export function formatPeriodIndonesian(period: string): string {
   return `${monthName} ${year}`;
 }
 
-export function computeInvoicePriority(invoices: any[]): InvoicePayability[] {
+export function computeInvoicePriority(
+  invoices: Array<{ id: string; period: string; amount: number; totalAmount?: number | null; status: string; dueDate: Date } & Record<string, unknown>>,
+): InvoicePayability[] {
   // Sort oldest to newest by period
   const sortedInvoices = [...invoices].sort((a, b) => a.period.localeCompare(b.period));
 

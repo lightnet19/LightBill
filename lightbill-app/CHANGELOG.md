@@ -8,7 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Lint wajib untuk kode server**: `src/lib`, `src/app/api`, test, dan E2E kini bebas temuan ESLint dan diperiksa wajib di CI (temuan di seluruh `src`: 935 → 436, sisanya di halaman UI).
 - **Uji end-to-end di CI** (`lightbill-app/e2e`, Playwright, build produksi): semua halaman untuk setiap peran (admin, kasir, teknisi, reseller, pelanggan, publik) di lebar desktop dan HP diperiksa terhadap error JavaScript, request yang gagal, pelanggaran CSP, halaman bergeser ke samping, dan teks rusak; ditambah alur sesi cookie/CSRF, header CSP, pembelian voucher hotspot sampai voucher terbit, dan 2FA staf. Jalankan lokal dengan `npm run build && npm run test:e2e`.
+
+### Fixed
+- **Kuota data voucher hotspot** dari dashboard kini benar-benar diterapkan di MikroTik (`limit-bytes-total`); sebelumnya diabaikan sehingga voucher "2GB" tanpa batas. Nilai yang tidak valid ditolak.
+- **Rollback ZTP OLT**: bila langkah setelah registrasi ONT gagal, ONT kini juga dihapus dari OLT (sebelumnya tertinggal terdaftar).
+- Penanganan error di server tidak lagi bisa gagal ketika yang dilempar bukan objek `Error`.
 
 ## [5.2.0] - 2026-12-01
 
