@@ -5,6 +5,7 @@ import { canOwnerAction, requireStaff } from '@/lib/auth';
 /** Values the settings UI shows instead of stored secrets ("✏️ DIISI/Tersimpan (KUNCI DIKUNCI)"). */
 const isMaskedSecret = (v: unknown) => typeof v === 'string' && v.includes('(KUNCI DIKUNCI)');
 import { Action } from '@/lib/permissions';
+import { auditSecurity } from '@/lib/audit';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_SETTINGS);
@@ -286,6 +287,8 @@ export async function PUT(req: NextRequest) {
       where: { id: user.tenantId },
       data: updateData
     });
+    await auditSecurity(req, paymentChanged ? 'settings.payment' : 'settings.tenant', { tenantId: user.tenantId, staffId: user.id },
+      `kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
 
     // Set up the Telegram webhook when the bot token changes, or when a bot is
     // configured but its webhook has no secret yet (installations upgraded

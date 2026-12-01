@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import { stringify } from 'csv-stringify/sync';
 import { ZipArchive } from 'archiver';
 import { serverError } from '@/lib/http';
+import { auditSecurity } from '@/lib/audit';
 
 export async function POST(request: Request) {
   try {
@@ -144,6 +145,8 @@ export async function POST(request: Request) {
       },
     });
 
+    await auditSecurity(request, 'backup.export', { tenantId: user.tenantId, staffId: user.id },
+      `modul: ${modules.join(', ')}${includeStaffPasswords ? ' (termasuk hash password staf)' : ''}`);
     const filename = `lnb-backup-${new Date().toISOString().slice(0, 10)}.zip`;
 
     return new NextResponse(zipBuffer as any, {

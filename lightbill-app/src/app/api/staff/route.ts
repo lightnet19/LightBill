@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { hashSync } from 'bcryptjs';
 import { Action, isRole, ROLE_RANK, type Role } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { auditSecurity } from '@/lib/audit';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -122,6 +123,7 @@ export async function POST(request: Request) {
         },
       });
 
+      await auditSecurity(request, 'staff.create', { tenantId: user.tenantId, staffId: user.id }, `${newStaff.username} (${newStaff.role})`);
       return NextResponse.json({
         success: true,
         message: `Sukses menambahkan karyawan "${name}".`,
@@ -204,6 +206,8 @@ export async function POST(request: Request) {
         },
       });
 
+      await auditSecurity(request, 'staff.update', { tenantId: user.tenantId, staffId: user.id },
+        `${updated.username}: role ${target.role}->${updated.role}, aktif ${target.isActive}->${updated.isActive}${updateData.passwordHash ? ', password diganti' : ''}`);
       return NextResponse.json({
         success: true,
         message: `Sukses memperbarui data karyawan "${name}".`,
@@ -251,6 +255,7 @@ export async function POST(request: Request) {
         },
       });
 
+      await auditSecurity(request, 'staff.delete', { tenantId: user.tenantId, staffId: user.id }, `${deleted.username} (${deleted.role})`);
       return NextResponse.json({
         success: true,
         message: `Sukses menghapus karyawan "${deleted.name}".`,

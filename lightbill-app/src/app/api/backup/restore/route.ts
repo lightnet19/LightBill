@@ -9,6 +9,7 @@ import { hashSync } from 'bcryptjs';
 import { encrypt } from '@/lib/crypto';
 import { isRole } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { auditSecurity } from '@/lib/audit';
 
 // Files a backup may contain, in dependency (restore) order.
 const KNOWN_FILES = ['routers.csv', 'packages.csv', 'staff.csv', 'customers.csv', 'invoices.csv', 'expenses.csv'];
@@ -452,6 +453,8 @@ export async function POST(request: Request) {
       },
     });
 
+    await auditSecurity(request, 'backup.restore', { tenantId: user.tenantId, staffId: user.id },
+      `berkas: ${results.processedFiles.join(', ')}`);
     return NextResponse.json(results);
   } catch (error: any) {
     console.error('Restore error:', error);

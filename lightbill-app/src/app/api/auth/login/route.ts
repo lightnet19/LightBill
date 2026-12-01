@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { compareSync } from 'bcryptjs';
 import { issueStaffToken, STAFF_COOKIE, staffCookieOptions } from '@/lib/staff-session';
 import { limitByIp, isRateLimited, recordFailure, resetRateLimit } from '@/lib/rate-limit';
+import { auditSecurity } from '@/lib/audit';
 
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES_PER_ACCOUNT = 5;
@@ -39,9 +40,11 @@ export async function POST(req: NextRequest) {
 
     if (!staff || !compareSync(password, staff.passwordHash)) {
       await recordFailure(accountKey, FAILURE_WINDOW_MS);
+      if (staff) await auditSecurity(req, 'login.failure', { tenantId: staff.tenantId, staffId: staff.id }, 'password salah');
       return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
     }
     await resetRateLimit(accountKey);
+    await auditSecurity(req, 'login.success', { tenantId: staff.tenantId, staffId: staff.id });
 
     // Generate JWT token
     const token = await issueStaffToken(staff);

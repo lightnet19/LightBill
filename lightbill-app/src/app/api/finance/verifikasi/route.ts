@@ -5,6 +5,7 @@ import { sendNotification } from '@/lib/notification-service';
 import { settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { auditSecurity } from '@/lib/audit';
 
 export async function GET(request: Request) {
   try {
@@ -136,6 +137,7 @@ export async function POST(request: Request) {
         }
       });
 
+      await auditSecurity(request, 'payment.verify', { tenantId: user.tenantId, staffId: user.id }, `approve verifikasi ${verification.id} (invoice ${verification.invoiceId ?? '-'})`);
       return NextResponse.json({
         success: true,
         message: 'Pembayaran manual berhasil disahkan dan layanan diaktifkan!',
@@ -183,6 +185,7 @@ export async function POST(request: Request) {
         }
       });
 
+      await auditSecurity(request, 'payment.verify', { tenantId: user.tenantId, staffId: user.id }, `reject verifikasi ${verification.id} (invoice ${verification.invoiceId ?? '-'})`);
       return NextResponse.json({
         success: true,
         message: 'Bukti pembayaran ditolak dan notifikasi penolakan telah dikirim ke pelanggan.'
