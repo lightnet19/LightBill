@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type ImgHTMLAttributes } from 'react';
-import { getToken } from '@/lib/api';
 
 /**
  * Resolve an image URL that may require authentication. Protected API URLs
@@ -16,8 +15,7 @@ export function useAuthorizedImage(src: string | null | undefined): string | nul
     if (!src || !isProtected) return;
     let objectUrl: string | null = null;
     let cancelled = false;
-    const token = getToken();
-    fetch(src, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    fetch(src, { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
         if (cancelled || !blob) return;

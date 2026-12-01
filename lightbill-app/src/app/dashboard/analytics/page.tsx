@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getUser } from '@/lib/api';
+import { getUser, hasSession } from '@/lib/api';
 import {
   ResponsiveContainer,
   LineChart,
@@ -70,13 +70,12 @@ export default function AnalyticsPage() {
 
   const loadAllData = async () => {
     setLoading(true);
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       // 1. Churn Analytics Data
       const churnRes = await fetch('/api/analytics/churn', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (churnRes.ok) {
         const data = await churnRes.json();
@@ -85,7 +84,7 @@ export default function AnalyticsPage() {
 
       // 2. Settings
       const settingsRes = await fetch('/api/analytics/settings', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (settingsRes.ok) {
         const data = await settingsRes.json();
@@ -107,12 +106,11 @@ export default function AnalyticsPage() {
 
   const loadForecastData = async () => {
     setForecastLoading(true);
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const forecastRes = await fetch('/api/analytics/forecasting', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (forecastRes.ok) {
         const data = await forecastRes.json();
@@ -129,15 +127,13 @@ export default function AnalyticsPage() {
 
   const handleRecalculateChurn = async () => {
     setRecalculating(true);
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const res = await fetch('/api/analytics/churn', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -146,7 +142,7 @@ export default function AnalyticsPage() {
         alert(`Recalculation complete! Analyzed ${result.count} active customers.`);
         // Reload churn list
         const reloadRes = await fetch('/api/analytics/churn', {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
         });
         if (reloadRes.ok) {
           const data = await reloadRes.json();
@@ -168,15 +164,13 @@ export default function AnalyticsPage() {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const res = await fetch('/api/analytics/settings', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           churnAlgorithmMode: settings.churnAlgorithmMode,

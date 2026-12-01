@@ -11,6 +11,7 @@ import {
   Info,
   Clock
 } from 'lucide-react';
+import { hasSession } from '@/lib/api';
 
 interface DepositTransaction {
   id: string;
@@ -45,16 +46,13 @@ export default function ResellerDepositPage() {
 
   const fetchDepositData = async () => {
     try {
-      const token = localStorage.getItem('lnb_token');
-      if (!token) {
+      if (!hasSession()) {
         router.push('/login');
         return;
       }
 
       const res = await fetch(`/api/reseller/deposit`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        credentials: 'same-origin'
       });
       const data = await res.json();
       if (!res.ok) {
@@ -84,12 +82,10 @@ export default function ResellerDepositPage() {
     setConfirmLoading(true);
 
     try {
-      const token = localStorage.getItem('lnb_token');
       const res = await fetch(`/api/reseller/deposit`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(form)
       });

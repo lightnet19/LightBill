@@ -15,6 +15,7 @@ import {
   CheckCircle,
   AlertCircle
 } from 'lucide-react';
+import { hasSession } from '@/lib/api';
 
 interface Voucher {
   id: string;
@@ -93,15 +94,14 @@ export default function ResellerVouchersPage() {
 
   const fetchVouchersData = async () => {
     try {
-      const token = localStorage.getItem('lnb_token');
-      if (!token) {
+      if (!hasSession()) {
         router.push('/login');
         return;
       }
 
       // Fetch dashboard to get balance & commission
       const dashRes = await fetch(`/api/reseller/dashboard`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'same-origin'
       });
       const dashData = await dashRes.json();
       if (dashRes.ok) {
@@ -110,7 +110,7 @@ export default function ResellerVouchersPage() {
       }
 
       const res = await fetch(`/api/reseller/purchase-voucher`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'same-origin'
       });
       const data = await res.json();
       if (!res.ok) {
@@ -148,12 +148,10 @@ export default function ResellerVouchersPage() {
     setPurchaseLoading(true);
 
     try {
-      const token = localStorage.getItem('lnb_token');
       const res = await fetch(`/api/reseller/purchase-voucher`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(purchaseForm)
       });
@@ -190,9 +188,8 @@ export default function ResellerVouchersPage() {
     setError('');
 
     try {
-      const token = localStorage.getItem('lnb_token');
       const res = await fetch(`/api/reseller/vouchers/${batchId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'same-origin'
       });
       const data = await res.json();
       if (!res.ok) {
@@ -231,9 +228,8 @@ export default function ResellerVouchersPage() {
 
   const handleDownloadDirect = async (batch: VoucherBatch) => {
     try {
-      const token = localStorage.getItem('lnb_token');
       const res = await fetch(`/api/reseller/vouchers/${batch.id}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'same-origin'
       });
       const data = await res.json();
       if (res.ok && data.batch && data.batch.vouchers) {

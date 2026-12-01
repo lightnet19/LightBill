@@ -2,6 +2,8 @@ import { timingSafeEqual } from 'crypto';
 import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/jwt';
 import { Action, can, STAFF_ROLES } from '@/lib/permissions';
+import { isSameOriginRequest } from '@/lib/csrf';
+import { STAFF_COOKIE } from '@/lib/staff-session';
 
 export interface AuthUser {
   id: string;
@@ -79,17 +81,20 @@ async function getAuthUserByApiKey(request: Request): Promise<AuthUser | null> {
   };
 }
 
-export async function getAuthUser(request: Request): Promise<AuthUser | null> {
-  // 1) AI Agent API key (X-AI-Key header)
-  const aiUser = await getAuthUserByApiKey(request);
-  if (aiUser) return aiUser;
+function readCookie(request: Request, name: string): string | null {
+  const header = request.headers.get('cookie');
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return null; }
+    }
+  }
+  return null;
+}
 
-  // 2) Normal JWT Bearer token
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
+async function staffFromToken(token: string): Promise<AuthUser | null> {
   try {
-    const token = authHeader.slice(7);
-    
     const payload = await verifyToken(token);
     // Only staff tokens are accepted here. Customer-portal tokens are signed
     // with the same key but carry type 'client' and no staff id.
@@ -97,9 +102,7 @@ export async function getAuthUser(request: Request): Promise<AuthUser | null> {
 
     const staff = await prisma.staff.findFirst({
       where: { id: payload.id, isActive: true },
-      include: {
-        tenant: true
-      }
+      include: { tenant: true },
     });
     if (!staff) return null;
     // Sessions are revoked by bumping Staff.tokenVersion (logout everywhere,
@@ -120,6 +123,31 @@ export async function getAuthUser(request: Request): Promise<AuthUser | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Resolve the calling staff member from, in order:
+ *   1. X-AI-Key (AI agent key),
+ *   2. Authorization: Bearer <staff JWT> (scripts and API clients),
+ *   3. the HttpOnly session cookie set at login (the web dashboard). Cookie
+ *      sessions must pass the CSRF check for state-changing methods.
+ */
+export async function getAuthUser(request: Request): Promise<AuthUser | null> {
+  const aiUser = await getAuthUserByApiKey(request);
+  if (aiUser) return aiUser;
+
+  const authHeader = request.headers.get('authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    const user = await staffFromToken(authHeader.slice(7));
+    if (user) return user;
+  }
+
+  const cookieToken = readCookie(request, STAFF_COOKIE);
+  if (cookieToken) {
+    if (!isSameOriginRequest(request)) return null;
+    return staffFromToken(cookieToken);
+  }
+  return null;
 }
 
 export function unauthorized() {

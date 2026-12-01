@@ -15,6 +15,7 @@ import {
   FileText,
   UserCheck
 } from 'lucide-react';
+import { hasSession } from '@/lib/api';
 
 interface Transaction {
   id: string;
@@ -69,16 +70,13 @@ export default function ResellerDashboard() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const token = localStorage.getItem('lnb_token');
-        if (!token) {
+        if (!hasSession()) {
           router.push('/login');
           return;
         }
 
         const res = await fetch(`/api/reseller/dashboard`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'same-origin'
         });
 
         const data = await res.json();

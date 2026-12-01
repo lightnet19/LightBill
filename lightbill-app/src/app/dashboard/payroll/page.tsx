@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getUser } from '@/lib/api';
+import { getUser, hasSession } from '@/lib/api';
 
 interface PayrollProfile {
   id: string;
@@ -97,14 +97,13 @@ export default function PayrollPage() {
 
   const loadAllData = async () => {
     setLoading(true);
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       if (user.role === 'admin') {
         // Load Settings
         const settingsRes = await fetch('/api/hr/settings', {
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'same-origin'
         });
         if (settingsRes.ok) {
           const settingsData = await settingsRes.json();
@@ -113,7 +112,7 @@ export default function PayrollPage() {
 
         // Load Profiles
         const profilesRes = await fetch('/api/hr/payroll-profiles', {
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'same-origin'
         });
         if (profilesRes.ok) {
           const profilesData = await profilesRes.json();
@@ -122,7 +121,7 @@ export default function PayrollPage() {
 
         // Load Payrolls
         const payrollsRes = await fetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'same-origin'
         });
         if (payrollsRes.ok) {
           const payrollsData = await payrollsRes.json();
@@ -131,7 +130,7 @@ export default function PayrollPage() {
       } else {
         // Technician loads their own payroll
         const payrollsRes = await fetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'same-origin'
         });
         if (payrollsRes.ok) {
           const payrollsData = await payrollsRes.json();
@@ -140,7 +139,7 @@ export default function PayrollPage() {
 
         // Load Technician Incentives
         const incentivesRes = await fetch(`/api/hr/incentives?period=${selectedPeriod}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'same-origin'
         });
         if (incentivesRes.ok) {
           const incentivesData = await incentivesRes.json();
@@ -156,15 +155,13 @@ export default function PayrollPage() {
 
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const res = await fetch('/api/hr/settings', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(hrSettings)
       });
@@ -192,15 +189,13 @@ export default function PayrollPage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProfile) return;
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const res = await fetch('/api/hr/payroll-profiles', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           staffId: editingProfile.id,
@@ -221,15 +216,13 @@ export default function PayrollPage() {
 
   const handleGeneratePayroll = async () => {
     setGenerating(true);
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const res = await fetch('/api/hr/payrolls/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ period: selectedPeriod })
       });
@@ -247,8 +240,7 @@ export default function PayrollPage() {
   };
 
   const handleMarkAsPaid = async (payrollId: string) => {
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     if (!confirm('Apakah Anda yakin ingin menandai slip gaji ini sebagai Lunas (PAID)?')) return;
 
@@ -257,7 +249,6 @@ export default function PayrollPage() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ id: payrollId, status: 'PAID' })
       });
@@ -279,15 +270,13 @@ export default function PayrollPage() {
 
   const handleSaveDeduction = async () => {
     if (!editingDeductionPayroll) return;
-    const token = localStorage.getItem('lnb_token');
-    if (!token) return;
+    if (!hasSession()) return;
 
     try {
       const res = await fetch('/api/hr/payrolls/generate', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ id: editingDeductionPayroll.id, totalDeduction: deductionAmount })
       });

@@ -2,14 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/jwt';
 import prisma from '@/lib/prisma';
 import { issueStaffToken, MAX_SESSION_AGE_SECONDS, STAFF_COOKIE, staffCookieOptions } from '@/lib/staff-session';
+import { isSameOriginRequest } from '@/lib/csrf';
 
 export async function POST(req: NextRequest) {
   try {
+    // Bearer for API clients; the HttpOnly cookie (with CSRF check) for the dashboard.
     const authHeader = req.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
+    const viaBearer = !!authHeader?.startsWith('Bearer ');
+    const cookieToken = req.cookies.get(STAFF_COOKIE)?.value;
+    if (!viaBearer && (!cookieToken || !isSameOriginRequest(req))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const payload = await verifyToken(authHeader.slice(7));
+    const payload = await verifyToken(viaBearer ? authHeader!.slice(7) : cookieToken!);
     if (!payload || payload.type !== 'staff' || typeof payload.id !== 'string' || !payload.id) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -32,7 +36,8 @@ export async function POST(req: NextRequest) {
     }
 
     const token = await issueStaffToken(staff, authTime);
-    const response = NextResponse.json({ token });
+    // The token is only echoed to Bearer clients; browser sessions never see it.
+    const response = NextResponse.json(viaBearer ? { token } : { success: true });
     response.cookies.set(STAFF_COOKIE, token, staffCookieOptions(60 * 60 * 12));
     return response;
   } catch (error) {

@@ -12,6 +12,7 @@ import {
   Edit3,
   AlertCircle
 } from 'lucide-react';
+import { hasSession } from '@/lib/api';
 
 interface ReferredCustomer {
   id: string;
@@ -59,15 +60,14 @@ export default function ResellerReferralPage() {
 
   const fetchReferralData = async () => {
     try {
-      const token = localStorage.getItem('lnb_token');
-      if (!token) {
+      if (!hasSession()) {
         router.push('/login');
         return;
       }
 
       // Fetch dashboard api which already has referred customers and transaction logs
       const res = await fetch(`/api/reseller/dashboard`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'same-origin'
       });
       const data = await res.json();
       if (!res.ok) {
@@ -117,12 +117,10 @@ export default function ResellerReferralPage() {
     setSavingSlug(true);
 
     try {
-      const token = localStorage.getItem('lnb_token');
       const res = await fetch(`/api/reseller/referral-link`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ slug: customSlug })
       });

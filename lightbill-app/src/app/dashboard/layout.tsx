@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getUser, logout } from '@/lib/api';
+import { getUser, logout, hasSession } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { Action, can } from '@/lib/permissions';
 
@@ -73,13 +73,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     let isMounted = true;
     const checkSubscription = async () => {
       try {
-        const token = localStorage.getItem('lnb_token');
-        if (!token) return;
+        if (!hasSession()) return;
         
         const res = await fetch('/api/tenant/subscription', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'same-origin'
         });
         
         if (res.ok && isMounted) {
@@ -100,13 +97,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     let isMounted = true;
     const fetchAnnouncements = async () => {
       try {
-        const token = localStorage.getItem('lnb_token');
-        if (!token) return;
+        if (!hasSession()) return;
         
         const res = await fetch('/api/platform/announcements', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'same-origin'
         });
         
         if (res.ok && isMounted) {
@@ -130,13 +124,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     let isMounted = true;
     const fetchPendingCount = async () => {
       try {
-        const token = localStorage.getItem('lnb_token');
-        if (!token) return;
+        if (!hasSession()) return;
         
         const res = await fetch('/api/finance/verifikasi', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'same-origin'
         });
         
         if (res.ok && isMounted) {
@@ -169,13 +160,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     const fetchPendingRegCount = async () => {
       try {
-        const token = localStorage.getItem('lnb_token');
-        if (!token) return;
+        if (!hasSession()) return;
         
         const res = await fetch('/api/field-registration?status=pending', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'same-origin'
         });
         
         if (res.ok && isMounted) {
@@ -201,13 +189,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     const fetchUnreadChatCount = async () => {
       try {
-        const token = localStorage.getItem('lnb_token');
-        if (!token) return;
+        if (!hasSession()) return;
         
         const res = await fetch('/api/chat/unread', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'same-origin'
         });
         
         if (res.ok && isMounted) {

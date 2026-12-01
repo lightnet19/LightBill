@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const limited = await limitByIp(req, 'login', 10, 60000);
     if (limited) return limited;
 
-    const { username, password } = await req.json();
+    const { username, password, issueToken } = await req.json();
     if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
       return NextResponse.json({ error: 'Username dan password wajib diisi' }, { status: 400 });
     }
@@ -57,7 +57,9 @@ export async function POST(req: NextRequest) {
     });
 
     const response = NextResponse.json({
-      token,
+      // Browsers rely on the HttpOnly cookie only. API clients that need a
+      // Bearer token must ask for it explicitly with { "issueToken": true }.
+      ...(issueToken === true ? { token } : {}),
       user: {
         id: staff.id,
         name: staff.name,

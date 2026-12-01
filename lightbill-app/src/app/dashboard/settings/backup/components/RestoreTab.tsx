@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { Upload, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
-import { getToken, getUser } from '@/lib/api';
+import { getUser } from '@/lib/api';
 
 interface RestoreStats {
   processedFiles: string[];
@@ -86,7 +86,7 @@ export default function RestoreTab() {
       const res = await fetch('/api/backup/restore', {
         method: 'POST',
         // FormData sets its own multipart Content-Type, so apiFetch (JSON) is not used here.
-        headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
+        credentials: 'same-origin',
         body: formData,
       });
 
