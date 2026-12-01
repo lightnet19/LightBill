@@ -52,6 +52,9 @@ export async function processReferral(
   });
 
   if (!customer) return null;
+  // Already referred: processing again (e.g. a retried approval) must not
+  // create a second set of rewards.
+  if (customer.referredById) return null;
 
   const tenant = customer.tenant;
   const packagePrice = customer.package.price;
@@ -259,7 +262,8 @@ export async function applyAccumulatedReferralDiscounts(
       tenantId,
       beneficiaryId: customerId,
       status: 'REWARDED'
-    }
+    },
+    orderBy: { createdAt: 'asc' },
   });
 
   if (rewardedRewards.length === 0) {
@@ -271,27 +275,44 @@ export async function applyAccumulatedReferralDiscounts(
   const finalAmount = Math.max(0, billAmount - discountApplied);
 
   if (discountApplied > 0) {
-    // We need to mark rewards as REDEEMED
-    // To handle partial discount consumption or just complete consumption:
-    // If discountApplied covers some rewards, mark them as REDEEMED. 
-    // Here we mark all of them as REDEEMED up to the discountApplied.
-    let remainingDiscountToApply = discountApplied;
-    for (const reward of rewardedRewards) {
-      if (remainingDiscountToApply <= 0) break;
-      
-      // If a reward amount fits in remainingDiscountToApply, we redeem it fully
-      // Since totalDiscount = sum(reward.amount) and discountApplied <= totalDiscount,
-      // we can just redeem them.
-      await tx.referralReward.update({
-        where: { id: reward.id },
-        data: {
-          status: 'REDEEMED',
-          invoiceId: invoiceId
-        }
-      });
-      remainingDiscountToApply -= reward.amount;
-    }
+    await redeemReferralRewards(tx, rewardedRewards, discountApplied, invoiceId);
   }
 
   return { discountAmount: discountApplied, finalAmount };
+}
+
+type RewardRow = { id: string; tenantId: string; referrerId: string; refereeId: string; beneficiaryId: string; amount: number };
+
+/**
+ * Marks `amount` worth of rewards as REDEEMED on an invoice, oldest first.
+ * A reward that is only partly used is split: the used part is redeemed
+ * and the rest stays REWARDED for the next bill, so no credit is lost.
+ */
+export async function redeemReferralRewards(
+  tx: PrismaTx,
+  rewards: RewardRow[],
+  amount: number,
+  invoiceId: string,
+): Promise<void> {
+  let remaining = amount;
+  for (const reward of rewards) {
+    if (remaining <= 0) break;
+    if (reward.amount <= remaining) {
+      await tx.referralReward.update({ where: { id: reward.id }, data: { status: 'REDEEMED', invoiceId } });
+      remaining -= reward.amount;
+      continue;
+    }
+    await tx.referralReward.update({ where: { id: reward.id }, data: { status: 'REDEEMED', invoiceId, amount: remaining } });
+    await tx.referralReward.create({
+      data: {
+        tenantId: reward.tenantId,
+        referrerId: reward.referrerId,
+        refereeId: reward.refereeId,
+        beneficiaryId: reward.beneficiaryId,
+        status: 'REWARDED',
+        amount: reward.amount - remaining,
+      },
+    });
+    remaining = 0;
+  }
 }

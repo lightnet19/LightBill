@@ -445,8 +445,17 @@ export async function DELETE(req: NextRequest) {
       return Response.json({ error: 'ID Tagihan wajib diisi.' }, { status: 400 });
     }
 
-    await prisma.invoice.delete({
-      where: { id, tenantId: user.tenantId },
+    await prisma.$transaction(async (tx) => {
+      const invoice = await tx.invoice.findFirst({ where: { id, tenantId: user.tenantId }, select: { status: true } });
+      // Referral credit used on an unpaid invoice goes back to the customer;
+      // otherwise deleting the invoice would silently consume it.
+      if (invoice && invoice.status !== 'lunas') {
+        await tx.referralReward.updateMany({
+          where: { tenantId: user.tenantId, invoiceId: id, status: 'REDEEMED' },
+          data: { status: 'REWARDED', invoiceId: null },
+        });
+      }
+      await tx.invoice.delete({ where: { id, tenantId: user.tenantId } });
     });
 
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
