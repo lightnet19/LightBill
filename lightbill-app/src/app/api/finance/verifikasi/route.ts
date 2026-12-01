@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
-import { getRouterClient } from '@/lib/mikrotik';
 import { sendNotification } from '@/lib/notification-service';
-import { unlockReferralRewards } from '@/lib/referral-service';
+import { settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
 import { Action } from '@/lib/permissions';
 
 export async function GET(request: Request) {
@@ -56,8 +55,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const verification = await prisma.manualPaymentVerification.findUnique({
-      where: { id: verificationId },
+    const verification = await prisma.manualPaymentVerification.findFirst({
+      where: { id: verificationId, tenantId: user.tenantId },
       include: {
         customer: {
           include: {
@@ -74,112 +73,50 @@ export async function POST(request: Request) {
     }
 
     if (verification.status !== 'pending') {
-      return NextResponse.json({ success: false, error: `Transaksi ini sudah diproses sebelumnya (Status: ${verification.status}).` }, { status: 400 });
+      return NextResponse.json({ success: false, error: `Transaksi ini sudah diproses sebelumnya (Status: ${verification.status}).` }, { status: 409 });
     }
 
     if (action === 'approve') {
-      // 1. Update verification record
-      await prisma.manualPaymentVerification.update({
-        where: { id: verificationId },
+      // Claim the verification atomically so concurrent approvals cannot
+      // process it twice.
+      const claim = await prisma.manualPaymentVerification.updateMany({
+        where: { id: verificationId, status: 'pending' },
         data: {
           status: 'approved',
           verifiedById: user.id,
           notes: notes || 'Bukti bayar sah. Disetujui.'
         }
       });
-
-      // 2. Update Invoice to 'lunas' if exists
-      if (verification.invoiceId && verification.invoice) {
-        if (verification.invoice.bulkTransactionId) {
-          const groupedInvoices = await prisma.invoice.findMany({
-            where: { bulkTransactionId: verification.invoice.bulkTransactionId }
-          });
-          await Promise.all(groupedInvoices.map(async (inv: any) => {
-            await prisma.invoice.update({
-              where: { id: inv.id },
-              data: {
-                status: 'lunas',
-                paidDate: new Date(),
-                paidAmount: inv.totalAmount ?? inv.amount,
-                method: 'transfer',
-                notes: notes || `Disetujui secara manual (Bulk Advance) oleh ${user.name} (${user.role})`
-              }
-            });
-            await unlockReferralRewards(inv.id);
-          }));
-        } else {
-          await prisma.invoice.update({
-            where: { id: verification.invoiceId },
-            data: {
-              status: 'lunas',
-              paidDate: new Date(),
-              paidAmount: verification.amount || verification.invoice.amount || 0,
-              method: 'transfer',
-              notes: notes || `Disetujui secara manual oleh ${user.name} (${user.role})`
-            }
-          });
-          await unlockReferralRewards(verification.invoiceId);
-        }
+      if (claim.count === 0) {
+        return NextResponse.json({ success: false, error: 'Transaksi ini sudah diproses sebelumnya.' }, { status: 409 });
       }
 
-      // 3. Reactivate PPPoE status/MikroTik if isolir and all invoices are paid
+      // Settle the invoice (or every invoice of a bulk advance payment).
       const customer = verification.customer;
-      let mikrotikReactivationStatus = 'skipped_not_isolir';
-
-      if (customer.status === 'isolir') {
-        const remainingUnpaid = await prisma.invoice.count({
-          where: {
-            customerId: customer.id,
-            status: { in: ['terbit', 'jatuh_tempo'] }
-          }
+      let mikrotikReactivationStatus: ReactivationStatus = 'skipped_not_isolir';
+      if (verification.invoiceId && verification.invoice) {
+        const bulkId = verification.invoice.bulkTransactionId;
+        const invoiceIds = bulkId
+          ? (await prisma.invoice.findMany({ where: { bulkTransactionId: bulkId, tenantId: user.tenantId }, select: { id: true } })).map((i: { id: string }) => i.id)
+          : [verification.invoiceId];
+        const result = await settleInvoices({
+          tenantId: user.tenantId,
+          invoiceIds,
+          source: 'verification',
+          method: 'transfer',
+          // Single invoice: record the transferred amount; bulk: each invoice total.
+          paidAmounts: bulkId ? undefined : { [verification.invoiceId]: verification.amount || verification.invoice.amount || 0 },
+          notes: notes || `Disetujui secara manual${bulkId ? ' (Bulk Advance)' : ''} oleh ${user.name} (${user.role})`,
+          actor: { staffId: user.id, label: user.name },
         });
-
-        if (remainingUnpaid === 0 && customer.suspendType !== 'sementara') {
-          await prisma.customer.update({
-            where: { id: customer.id },
-            data: { status: 'active' }
-          });
-
-          if (customer.pppoeUser && customer.router && customer.package) {
-            try {
-              const client = getRouterClient(customer.router);
-              const success = await client.updatePPPoESecret(customer.pppoeUser, {
-                profile: customer.package.profileName,
-                disabled: false
-              });
-
-              if (success) {
-                await client.removePPPoEActiveConnection(customer.pppoeUser);
-                mikrotikReactivationStatus = 'success';
-              } else {
-                mikrotikReactivationStatus = 'failed_router_rejection';
-              }
-            } catch (routerErr: any) {
-              mikrotikReactivationStatus = `failed_error: ${routerErr.message || routerErr}`;
-              console.error('[MikroTik Manual Provisioning Exception]', routerErr);
-            }
-          }
-        } else {
-          if (remainingUnpaid > 0) {
-            mikrotikReactivationStatus = 'skipped_has_remaining_tunggakan';
-          } else if (customer.suspendType === 'sementara') {
-            mikrotikReactivationStatus = 'skipped_suspended_temporarily';
-          }
-        }
+        mikrotikReactivationStatus = result.reactivation[customer.id] ?? 'skipped_not_isolir';
+      } else {
+        mikrotikReactivationStatus = await reactivateIfClear(customer.id);
       }
 
       // 4. Send approval WhatsApp notification to customer
       if (customer.phone) {
-        let statusNotes = '';
-        if (mikrotikReactivationStatus === 'success') {
-          statusNotes = '🚀 _Layanan internet Anda telah diaktifkan kembali secara otomatis dalam real-time! Silakan cek koneksi Anda._';
-        } else if (mikrotikReactivationStatus === 'skipped_has_remaining_tunggakan') {
-          statusNotes = '⚠️ _Pembayaran berhasil diverifikasi, namun Anda masih memiliki tunggakan lain yang belum lunas. Layanan internet Anda akan tetap terisolir sampai seluruh tunggakan dilunasi._';
-        } else if (mikrotikReactivationStatus === 'skipped_suspended_temporarily') {
-          statusNotes = '⏸️ _Status Anda saat ini sedang Ditangguhkan (Berhenti Sementara). Hubungi admin jika ingin mengaktifkan kembali layanan._';
-        } else {
-          statusNotes = '📡 _Status internet Anda telah diperbarui._';
-        }
+        const statusNotes = reactivationNote(mikrotikReactivationStatus);
 
         const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Jumlah Transfer:* Rp ${(verification.amount || verification.invoice?.amount || 0).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
 
@@ -211,15 +148,18 @@ export async function POST(request: Request) {
       // action === 'reject'
       const rejectReason = notes || 'Bukti bayar tidak cocok / tidak terbaca.';
 
-      // 1. Update verification record
-      await prisma.manualPaymentVerification.update({
-        where: { id: verificationId },
+      // 1. Update verification record (atomic claim, like approve)
+      const claim = await prisma.manualPaymentVerification.updateMany({
+        where: { id: verificationId, status: 'pending' },
         data: {
           status: 'rejected',
           verifiedById: user.id,
           notes: rejectReason
         }
       });
+      if (claim.count === 0) {
+        return NextResponse.json({ success: false, error: 'Transaksi ini sudah diproses sebelumnya.' }, { status: 409 });
+      }
 
       const customer = verification.customer;
 
