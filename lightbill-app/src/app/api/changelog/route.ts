@@ -35,16 +35,20 @@ export async function GET() {
           fixed: [],
           deprecated: [],
           removed: [],
-          security: []
+          security: [],
+          breaking: []
         };
         currentSection = null;
         continue;
       }
 
       // Match ### Section
-      const sectionMatch = trimmedLine.match(/^###\s+(Added|Changed|Fixed|Deprecated|Removed|Security)/i);
-      if (sectionMatch && currentVersion) {
-        currentSection = sectionMatch[1].toLowerCase();
+      if (trimmedLine.startsWith('### ')) {
+        const sectionMatch = trimmedLine.match(/^###\s+(Added|Changed|Fixed|Deprecated|Removed|Security|Breaking Changes)/i);
+        // Unknown headings end the previous section instead of leaking into it.
+        currentSection = sectionMatch && currentVersion
+          ? (/^breaking/i.test(sectionMatch[1]) ? 'breaking' : sectionMatch[1].toLowerCase())
+          : null;
         continue;
       }
 

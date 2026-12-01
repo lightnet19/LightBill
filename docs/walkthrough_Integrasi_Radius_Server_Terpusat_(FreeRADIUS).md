@@ -1,5 +1,13 @@
 # Rangkuman: Integrasi Radius Server Terpusat (FreeRADIUS)
 
+> **Pembaruan 5.0 (wajib dibaca):**
+> - Endpoint `/api/radius/auth` dan `/api/radius/acct` kini memerlukan **HTTP Basic auth** dengan `RADIUS_API_SECRET` (≥ 24 karakter), dan sebaiknya dibatasi dengan `RADIUS_ALLOWED_IPS`. Tanpa secret, permintaan ditolak di produksi.
+> - `scripts/radius-setup.sh` kini meminta secret REST dan **membuat RADIUS shared secret acak**; nilai `testing123` tidak lagi dipakai. Masukkan secret yang dicetak skrip ke setiap router.
+> - Password PPPoE pelanggan baru dibuat acak dan disimpan terenkripsi; perbandingan password tetap dilakukan di server Light.Bill.
+> - Skema database dikelola dengan migrasi Prisma (`npx prisma migrate deploy`), bukan `db push`.
+>
+> Langkah pemasangan terbaru ada di [`DEPLOYMENT.md` bagian 5.7](DEPLOYMENT.md#57-radius-opsional).
+
 Sistem autentikasi Light.Bill kini telah berhasil berevolusi dari sebatas *API Sync* lokal menjadi sistem tingkat *Enterprise* dengan penambahan dukungan **Centralized RADIUS Authentication**.
 
 ## Apa yang Telah Diselesaikan?
@@ -30,7 +38,7 @@ Sistem autentikasi Light.Bill kini telah berhasil berevolusi dari sebatas *API S
 - File `radius-setup.sh` telah ditulis di dalam direktori `scripts/radius-setup.sh`. Skrip bash interaktif ini akan meng-otomatisasi:
   1. Penginstalan `freeradius` dan `freeradius-rest` pada Ubuntu/Debian.
   2. Pemetaan rute (Routing Map) internal modul `rlm_rest` menuju tautan eksternal API Anda (contoh `https://billing.anda.com/api/radius`).
-  3. Konfigurasi `clients.conf` agar router dapat mengirim sandi `testing123` (bisa diubah) untuk berkomunikasi dengan aman.
+  3. Konfigurasi `clients.conf` dengan RADIUS shared secret acak yang dibuat skrip (sejak 5.0; sebelumnya `testing123`).
 
 ## Skema Pengujian Kompilasi (Success!)
 Seluruh fungsionalitas dan tipe data Next.js telah di-verifikasi melalui `npm run build` dan berhasil dikompilasi dengan *Exit Code: 0*. Sistem Anda terjamin tidak akan mengalami *runtime-error* terkait modifikasi baru ini.
@@ -74,7 +82,7 @@ sequenceDiagram
 MikroTik bertindak sebagai **NAS (Network Access Server)** atau RADIUS Client.
 - **Port Komunikasi**: Menggunakan protokol **UDP** port **1812** untuk Autentikasi dan port **1813** untuk Akunting.
 - **Konfigurasi di MikroTik**:
-  1. Admin menambahkan server RADIUS baru di MikroTik dengan IP VPS tempat FreeRADIUS berada, serta memasukkan **Shared Secret** (kunci rahasia pencocokan, misal: `testing123`).
+  1. Admin menambahkan server RADIUS baru di MikroTik dengan IP VPS tempat FreeRADIUS berada, serta memasukkan **Shared Secret** (kunci rahasia pencocokan yang dicetak oleh `radius-setup.sh`).
   2. Di menu `/ppp profile`, opsi `use-radius` dicentang (`yes`).
   3. Saat pelanggan mencoba *dial* PPPoE, MikroTik mengirimkan paket UDP `Access-Request` ke IP VPS FreeRADIUS.
 

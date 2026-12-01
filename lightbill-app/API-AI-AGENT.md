@@ -1,6 +1,6 @@
 # Light.Bill AI Agent API
 
-Light.Bill exposes a full REST API (123 routes under `/api/*`). AI agents (Hermes/ARKA, n8n, custom scripts) can call admin endpoints using a dedicated **AI API Key** — no JWT login flow needed — within the permissions granted to the key.
+Light.Bill exposes a full REST API (125 routes under `/api/*`). AI agents (Hermes/ARKA, n8n, custom scripts) can call admin endpoints using a dedicated **AI API Key** — no JWT login flow needed — within the permissions granted to the key.
 
 ## Authentication
 
@@ -58,7 +58,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ## API Routes Overview (123 routes)
 
 ### Auth
-- `POST /api/auth/login` — JWT login (username/password)
+- `POST /api/auth/login` — login (username/password). Browsers get an HttpOnly session cookie; scripts that need a Bearer JWT send `{"issueToken": true}`
 - `POST /api/auth/logout`, `POST /api/auth/refresh`
 
 ### Core Billing

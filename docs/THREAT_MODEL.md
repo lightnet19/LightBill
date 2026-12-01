@@ -1,6 +1,6 @@
 # Model Ancaman Light.Bill
 
-Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, kontrol yang sudah ada di kode, serta risiko yang masih diterima. Bacalah bersama `README.md` (konfigurasi env) dan `src/lib/route-policy.ts` (matriks otorisasi).
+Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, kontrol yang sudah ada di kode, serta risiko yang masih diterima. Bacalah bersama [`ARCHITECTURE.md`](ARCHITECTURE.md) (autentikasi dan matriks hak akses), [`DEPLOYMENT.md`](DEPLOYMENT.md) (konfigurasi produksi), dan `lightbill-app/src/lib/route-policy.ts`.
 
 ## 1. Aset
 
@@ -71,4 +71,4 @@ Server menolak start (exit 1) bila `NEXTAUTH_SECRET`/`JWT_SECRET`, `ENCRYPTION_K
 
 ## 6. Cara melaporkan kerentanan
 
-Jangan membuka issue publik. Hubungi pemelihara secara privat (lihat `SECURITY.md` bila tersedia) dan sertakan langkah reproduksi.
+Jangan membuka issue publik. Hubungi pemelihara secara privat (mis. GitHub Security Advisory di repositori ini) dan sertakan langkah reproduksi.

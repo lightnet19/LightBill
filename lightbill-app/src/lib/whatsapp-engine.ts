@@ -224,9 +224,14 @@ export async function startWhatsAppEngine() {
         const num = extractNumber(sock.user?.id || '');
         addEngineLog(`[ENGINE] ✅ Terhubung sebagai +${num}`);
         try {
-          await prisma.activityLog.create({
-            data: { tenantId: 'default', action: 'whatsapp_local_connect', detail: `Engine terhubung sebagai +${num}` }
-          });
+          // The local engine serves the installation's ISP; there is no tenant
+          // with the id 'default', so look the ISP up instead.
+          const tenant = await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } });
+          if (tenant) {
+            await prisma.activityLog.create({
+              data: { tenantId: tenant.id, action: 'whatsapp_local_connect', detail: `Engine terhubung sebagai +${num}` }
+            });
+          }
         } catch { /* ignore */ }
       }
 

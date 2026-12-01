@@ -1,80 +1,168 @@
-# 🏗️ Light.Bill Single-Tenant Self-Hosted Architecture
+# Arsitektur Light.Bill
 
-Dokumen ini menjelaskan arsitektur sistem, strategi database, model keamanan, pembatasan rate limiting, dan hierarki peran (role) pada platform ISP Billing & Network Management **Light.Bill** dalam model single-tenant self-hosted.
-
----
-
-## 1. Arsitektur Single-Tenant & Database
-
-Platform Light.Bill mengadopsi model **Single-Tenant Self-Hosted**. Sistem ini didesain untuk di-deploy secara mandiri oleh satu penyedia layanan internet (ISP), mengontrol penuh atas infrastruktur, database, dan koneksi ke MikroTik secara eksklusif.
-
-### A. Dual Database Support
-Sistem mendukung dua mode database demi fleksibilitas deployment:
-1. **Local Development / Low-Cost Hosting**: SQLite (`dev.db`). Sangat ringan, tidak membutuhkan setup server database eksternal. Cocok untuk dijalankan pada mini PC lokal (misal: Raspberry Pi) di NOC kantor ISP.
-2. **Production Deployment (Cloud)**: Neon PostgreSQL. Dirancang untuk deploy di Vercel Serverless dengan performa tinggi dan skalabilitas otomatis.
-
-### B. Kompatibilitas Skema (Tenant Compatibility)
-Untuk mencegah perubahan skema database yang destruktif (karena migrasi dari versi SaaS multi-tenant sebelumnya), bidang `tenantId` pada tabel-tabel data tetap dipertahankan. 
-- Di tingkat kode/aplikasi, semua data dikaitkan ke satu default tenant dengan ID `'default'`.
-- Query database disederhanakan tetapi tetap kompatibel dengan struktur relasional yang sudah ada.
+Dokumen ini menjelaskan susunan sistem, data, autentikasi, hak akses per peran, dan kontrol keamanan Light.Bill 5.x. Untuk instalasi lihat [`DEPLOYMENT.md`](DEPLOYMENT.md); untuk analisis ancaman lihat [`THREAT_MODEL.md`](THREAT_MODEL.md).
 
 ---
 
-## 2. Autentikasi & Hierarki Hak Akses (6 Peran)
+## 1. Gambaran umum
 
-Sistem menggunakan **NextAuth.js (Credentials Provider)** dengan token JWT. Otorisasi didasarkan pada per-route guard dan middleware berbasis peran staf.
+Light.Bill adalah aplikasi **Next.js 16 (App Router)** yang di-deploy mandiri oleh satu ISP. Satu proses Node.js melayani dashboard staf, portal reseller, portal pelanggan, halaman publik (pembayaran, registrasi, voucher hotspot, halaman isolir), serta API untuk router, FreeRADIUS, gateway pembayaran, dan cron.
 
 ```
-┌────────────────────────────────────────────────────────┐
-│  OWNER (Pemilik ISP / Pemilik Sistem)                  │
-│  - Hak akses penuh atas konfigurasi sistem             │
-│  - Kelola staf admin/kasir/teknisi/NOC                 │
-│  - Akses laporan keuangan & hapus data                 │
-├────────────────────────────────────────────────────────┤
-│  ADMIN                                                 │
-│  - Manajemen harian operasional                        │
-│  - Kelola pelanggan, billing, dan router               │
-├────────────────────────────────────────────────────────┤
-│  NOC (Network Operations Center)                       │
-│  - Kelola Router, OLT, IPAM, Monitoring, Syslog        │
-│  - Dilarang mengakses modul keuangan & billing          │
-├────────────────────────────────────────────────────────┤
-│  KASIR                                                 │
-│  - Manajemen Invoice, Pembayaran, Pembukuan Kas        │
-│  - Dilarang mengakses konfigurasi router / OLT         │
-├────────────────────────────────────────────────────────┤
-│  TEKNISI                                               │
-│  - Akses Job Order (TechnicianJob) & field registration │
-│  - Melakukan instalasi dan aktivasi perangkat di lapangan│
-├────────────────────────────────────────────────────────┤
-│  RESELLER (Mitra Keagenan)                             │
-│  - Portal mandiri untuk jual voucher hotspot           │
-│  - Memantau saldo deposit, komisi, & referral reward   │
-└────────────────────────────────────────────────────────┘
+ Pelanggan / publik ──┐                       ┌── MikroTik (API 8728/8729, script fetch)
+ Staf & reseller ─────┼─ HTTPS ─ Nginx ─ Next.js ─┼── OLT (Telnet/SSH, atau agen bridge)
+ Gateway pembayaran ──┤          (proxy)   │      ├── FreeRADIUS (rlm_rest → /api/radius/*)
+ Cron (crontab) ──────┘                    │      └── WhatsApp / Telegram / SMTP / OCR
+                                           │
+                                     Prisma 7 ── SQLite (default) / PostgreSQL
 ```
 
-### Matriks Akses Peran
+| Lapisan | Lokasi | Catatan |
+| :--- | :--- | :--- |
+| Halaman | `src/app/**/page.tsx` | Komponen klien; data diambil dari API internal |
+| Penjaga halaman | `src/proxy.ts` | Mengarahkan `/dashboard` dan `/reseller` ke login bila sesi tidak valid |
+| API | `src/app/api/**/route.ts` | Setiap route memeriksa otorisasinya sendiri |
+| Logika domain | `src/lib/` | Billing, pembayaran, MikroTik, OLT, notifikasi, keamanan |
+| Data | `prisma/schema.prisma`, `prisma/migrations/` | Migrasi diperiksa sinkron oleh CI |
+| Startup | `src/instrumentation.ts` | Validasi environment; proses berhenti bila secret produksi tidak aman |
 
-| Modul | OWNER | ADMIN | NOC | KASIR | TEKNISI | RESELLER |
+---
+
+## 2. Data
+
+### 2.1 Database
+
+- **SQLite** (adapter `better-sqlite3`) adalah default dan cocok untuk VPS atau mini-PC di NOC.
+- **PostgreSQL** (adapter `pg`) dipakai bila `DATABASE_URL` bukan URL `file:`. Migrasi di repo ditulis untuk SQLite; untuk PostgreSQL ubah `provider` dan buat skema dengan `prisma db push` (lihat `DEPLOYMENT.md` bagian 7).
+
+### 2.2 Tenant
+
+Skema menyimpan `tenantId` di hampir semua tabel. Satu instalasi melayani satu ISP, tetapi setiap query tetap dibatasi ke `tenantId` pengguna yang login sehingga data tidak bercampur bila beberapa ISP berbagi database. ISP dan akun owner pertama dibuat dengan `scripts/create-tenant.ts`; `prisma db seed` hanya untuk data demo.
+
+### 2.3 Integritas tagihan
+
+- `Invoice.periodKey` unik per pelanggan: satu tagihan langganan per periode. Tagihan hotspot dan manual tidak memakai kunci ini.
+- Tanggal tagihan, jatuh tempo, prorata, dan batas laporan dihitung dalam zona waktu ISP (`APP_TIMEZONE`, default `Asia/Jakarta`) lewat `src/lib/time.ts`.
+- Cron dijalankan di bawah `CronLock` (`src/lib/cron-lock.ts`), sehingga job yang sama tidak berjalan ganda.
+
+### 2.4 Enkripsi data sensitif
+
+Kredensial disimpan dengan **AES-256-GCM** (`src/lib/crypto.ts`, kunci `ENCRYPTION_KEY`):
+
+| Data | Mekanisme |
+| :--- | :--- |
+| Kunci gateway, token bot Telegram, password SMTP, kunci Resend/OCR/AI, secret webhook | Prisma client extension (`ENCRYPTED_FIELDS` di `src/lib/prisma.ts`): enkripsi saat tulis, dekripsi saat baca, termasuk `include` dan transaksi |
+| Password PPPoE pelanggan dan registrasi | Sama seperti di atas |
+| Password router, kredensial OLT, token agen | Dienkripsi eksplisit di route terkait |
+
+Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.ts`. Rotasi kunci memakai `ENCRYPTION_KEY_PREVIOUS`. Kegagalan dekripsi tidak lagi mengembalikan ciphertext secara diam-diam.
+
+### 2.5 Berkas
+
+| Berkas | Lokasi | Akses |
+| :--- | :--- | :--- |
+| Bukti transfer | `RECEIPT_STORAGE_DIR` (default `storage/receipts`, di luar `public/`) | Hanya staf berwenang lewat `/api/finance/receipts/...`; gambar di-encode ulang dengan `sharp` |
+| Sesi WhatsApp lokal | `whatsapp_session/` | Lokal server |
+| Backup | ZIP berisi CSV + `manifest.json` (SHA-256) | Ekspor oleh owner/admin, restore hanya owner |
+
+---
+
+## 3. Autentikasi
+
+| Aktor | Kredensial | Detail |
+| :--- | :--- | :--- |
+| Staf & reseller (browser) | Cookie HttpOnly `lnb_token` berisi JWT HS256 (`jose`) | Berlaku 12 jam, diperpanjang otomatis maksimal 7 hari sejak login. Token tidak pernah tersedia bagi JavaScript halaman |
+| Staf (skrip/API) | `Authorization: Bearer <JWT>` | Diperoleh dengan login `{"issueToken": true}` |
+| Agen AI | Header `X-AI-Key` | Bertindak sebagai admin dengan izin `AI_API_PERMISSIONS` (default hanya-baca) |
+| Pelanggan | JWT bertipe `client` | Login dengan ID/username PPPoE + nomor HP |
+| Cron | `Authorization: Bearer <CRON_SECRET>` | Dibandingkan constant-time |
+| Router MikroTik | Token per router (`syncToken`) di URL skrip | Untuk sinkronisasi isolir dan webhook sesi PPPoE |
+| FreeRADIUS | HTTP Basic `RADIUS_API_SECRET` + allowlist IP | `src/lib/radius-guard.ts` |
+| Gateway pembayaran | Signature / callback token per gateway, lalu konfirmasi ke API gateway | `src/lib/payment/verify.ts` |
+| Telegram | Header `X-Telegram-Bot-Api-Secret-Token` | Secret dibuat saat webhook didaftarkan |
+
+**Pencabutan sesi.** Token staf membawa `ver` yang harus sama dengan `Staff.tokenVersion`; versi dinaikkan saat logout dari semua perangkat, ganti password/peran, atau penonaktifan. Token pelanggan memakai `Customer.clientTokenVersion`.
+
+**CSRF.** Permintaan berbasis cookie dengan metode POST/PUT/PATCH/DELETE harus berasal dari origin yang sama, diperiksa dengan Fetch Metadata (`Sec-Fetch-Site`) atau `Origin`/`Referer` dibandingkan dengan host (termasuk `X-Forwarded-Host`). Implementasi: `src/lib/csrf.ts`.
+
+---
+
+## 4. Otorisasi
+
+### 4.1 Model
+
+- Izin didefinisikan sebagai `Action` di `src/lib/permissions.ts`; setiap peran memiliki daftar izin (`ROLE_PERMISSIONS`), diperiksa dengan `can(user, Action.X)`.
+- Route API memakai guard `requireStaff(req, Action.X)`, `requireAnyStaff`, atau `requireReseller` dari `src/lib/auth.ts`.
+- `src/lib/route-policy.ts` mencatat kebijakan setiap route dan metode. Test `test/authz/coverage.test.ts` gagal bila ada route tanpa kebijakan, dan `matrix.test.ts` menguji setiap peran terhadap setiap route.
+- Peringkat peran: owner 5, admin 4, noc 3, kasir 3, teknisi 2, reseller 1. Staf hanya dapat memberi atau mengubah peran di bawah peringkatnya sendiri; owner aktif terakhir tidak dapat diturunkan atau dinonaktifkan. Bila belum ada owner aktif, admin dapat membuatnya.
+
+### 4.2 Matriks akses
+
+✅ penuh · 👁️ lihat saja · ❌ tidak ada akses
+
+| Modul | Owner | Admin | NOC | Kasir | Teknisi | Reseller |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Pengaturan Sistem** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Staf / Karyawan** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Pelanggan PPPoE & Hotspot** | ✅ | ✅ | 👁️ | 👁️ | 👁️ | ❌ |
-| **Billing & Invoice** | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| **Konfigurasi Router & OLT** | ✅ | ✅ | ✅ | ❌ | 👁️ | ❌ |
-| **Laporan Keuangan** | ✅ | ✅ | ❌ | 👁️ | ❌ | ❌ |
-| **Portal Reseller** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| Pengaturan ISP | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Pengaturan gateway pembayaran | ✅ | ✅¹ | ❌ | ❌ | ❌ | ❌ |
+| Karyawan | ✅ | ✅ | 👁️ | ❌ | ❌ | ❌ |
+| Absensi sendiri | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Pelanggan | ✅ | ✅ | 👁️ | ✅ | 👁️ | ❌ |
+| Password PPPoE & data sensitif pelanggan | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
+| Billing & tagihan | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Verifikasi bukti transfer | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Laporan keuangan & pengeluaran | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Router, OLT, jaringan | ✅ | ✅ | ✅ | ❌² | 👁️ | ❌ |
+| Kredensial perangkat | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Hotspot & voucher, mitra | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Registrasi lapangan (mengajukan) | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
+| Registrasi lapangan (menyetujui) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Tiket helpdesk | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Job order teknisi | ✅ | ✅ | ✅ | ❌ | 👁️ | ❌ |
+| Live chat | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| WhatsApp blast & template | ✅ | ✅ | ❌ | ✅³ | ❌ | ❌ |
+| Inventaris | ✅ | ✅ | ✅ | 👁️ | 👁️⁴ | ❌ |
+| Log aktivitas & audit | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Ekspor backup | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Restore backup | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Portal reseller | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+
+¹ Hanya bila belum ada owner aktif. ² Kasir menerima daftar nama router saja untuk menautkan pelanggan. ³ Mengirim pesan; pengaturan kanal WhatsApp hanya owner/admin. ⁴ Teknisi dapat memakai stok untuk pekerjaan.
+
+Sumber kebenaran adalah `ROLE_PERMISSIONS`; tabel ini ringkasannya.
 
 ---
 
-## 3. Keamanan & Rate Limiting
+## 5. Pembayaran
 
-Untuk mencegah serangan brute-force pada formulir login admin/staf serta endpoint publik, sistem menerapkan pembatasan rate limiting berbasis memori:
+Semua pelunasan melewati satu layanan idempoten, `settleInvoices` (`src/lib/payment/settle-invoice.ts`), baik dari pelunasan manual, verifikasi bukti transfer, maupun webhook. Callback ganda tidak melunasi atau menerbitkan voucher dua kali.
 
-### A. Strategi Kunci Rate Limiting
-- **Login (`/api/auth/login`)**: Dibatasi maksimal **10 percobaan per menit** per IP address untuk mencegah brute-force kata sandi.
-- **Client Checkout (`/api/public/checkout`)**: Dibatasi maksimal **10 checkout per menit** per IP pelanggan untuk menghindari duplikasi transaksi atau spam gateway pembayaran (Xendit/Midtrans).
-- **Referral Registration**: Dibatasi maksimal **5 registrasi per menit** per IP.
+| Gateway | Endpoint callback | Verifikasi |
+| :--- | :--- | :--- |
+| Midtrans | `/api/payment/webhook` | Signature SHA-512, lalu cek status ke API Midtrans |
+| Xendit | `/api/payment/webhook` | Callback token, lalu cek invoice ke API Xendit berdasarkan `external_id` milik kita |
+| Tripay | `/api/payment/tripay/webhook` | HMAC private key (constant-time) |
+| Duitku | `/api/payment/duitku/webhook` | Signature MD5 (constant-time) |
+| Simulator | `/api/payment/simulator/webhook` | HMAC `SIMULATOR_SECRET`; nonaktif di produksi kecuali `ENABLE_PAYMENT_SIMULATOR=true` |
 
-### B. Enkripsi Kredensial MikroTik
-Kredensial login router MikroTik (IP/Domain, Port, Username, Password) disimpan di database dengan enkripsi **AES-256-GCM** menggunakan kunci enkripsi server (`ENCRYPTION_KEY`). Ini memastikan password router aman dari kebocoran meskipun file database SQLite terunduh.
+Untuk setiap gateway, nominal yang dibayar wajib mencukupi tagihan. Tripay, Duitku, dan simulator mengidentifikasi pembayaran lewat `PaymentTransaction.externalRef`; Midtrans dan Xendit lewat `Invoice.externalId`. Pembelian voucher hotspot ditandai catatan `HOTSPOT_VOUCHER:` pada tagihan dan dipenuhi oleh `src/lib/payment/fulfillment.ts`.
+
+---
+
+## 6. Integrasi jaringan
+
+- **MikroTik:** API RouterOS (`node-routeros`) untuk PPPoE, hotspot, dan monitoring. Skrip yang dibangkitkan (Setup Guide, sinkronisasi isolir) disanitasi lewat `src/lib/routeros-script.ts`.
+- **RADIUS:** FreeRADIUS `rlm_rest` memanggil `/api/radius/auth` dan `/api/radius/acct`; atribut dikembalikan dalam format objek `rlm_rest`.
+- **OLT:** Telnet/SSH langsung atau lewat agen bridge (`src/lib/olt/agent`). Semua masukan CLI divalidasi di `src/lib/olt/validate.ts`.
+
+---
+
+## 7. Kontrol keamanan lain
+
+| Kontrol | Implementasi |
+| :--- | :--- |
+| Rate limit per IP tepercaya | `src/lib/rate-limit.ts`, `src/lib/client-ip.ts`. Login 10/menit per IP + 5 kegagalan per akun per 15 menit; checkout 10/menit; login pelanggan 20/menit; lookup isolir 30/menit; webhook 300/menit. Penyimpanan `memory` atau `db` |
+| Faktor kedua untuk halaman publik | `/bayar` dan pencarian manual `/isolir` meminta 4 digit terakhir nomor HP |
+| Header keamanan | `src/lib/security-headers.ts`: CSP (anti-clickjacking ditegakkan, kebijakan penuh report-only atau `CSP_ENFORCE=true`), HSTS, nosniff, Referrer-Policy |
+| Error | `serverError()` mencatat detail di log server dan mengembalikan pesan umum dengan kode referensi |
+| Audit | `auditSecurity()` mencatat `security.*` (login, perubahan staf/pengaturan, backup, verifikasi pembayaran) beserta IP |
+| Validasi startup | `src/lib/env.ts` menolak secret kosong, pendek, atau berisi nilai contoh |

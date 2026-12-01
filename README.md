@@ -11,9 +11,10 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16.x-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-7.x-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
+[![Versi](https://img.shields.io/badge/versi-5.0.0-22C55E?style=for-the-badge)](lightbill-app/CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/USERNAME/LightBill)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/lightnet19/LightBill&root-directory=lightbill-app)
 
 </div>
 
@@ -69,8 +70,9 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 
 ### 🤖 Pembayaran & OCR Otomatis
 - Integrasi **Midtrans**, **Xendit**, **Tripay**, **Duitku**
-- Webhook closed-loop dengan verifikasi signature
-- **OCR Engine** (OCR Space) untuk baca bukti transfer manual
+- Webhook terverifikasi (signature + konfirmasi ke gateway) dan pelunasan idempoten
+- **Portal voucher hotspot** publik: bayar online, voucher langsung terbit
+- **OCR bukti transfer**: lokal (Tesseract.js) secara default, atau OCR.space bila ISP mengisi API key
 - Konfirmasi pembayaran instan via WhatsApp
 
 ### 📊 Laporan & Monitoring
@@ -81,7 +83,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 - **Activity Log & Audit Trail** dengan filter & export
 
 ### 👥 Manajemen Tim & Operasional
-- **Role-based Access**: Admin, Kasir, Teknisi, NOC, Reseller
+- **Hak akses berbasis izin** untuk 6 peran: Owner, Admin, NOC, Kasir, Teknisi, Reseller
 - Sistem **Penggajian & Insentif Teknisi** (HR & Payroll)
 - **Absensi GPS** untuk staf lapangan
 - **Job Order** & tracking tugas teknisi
@@ -102,12 +104,13 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 | **Database ORM** | Prisma 7 | Schema migration, query builder |
 | **Database Engine** | SQLite / PostgreSQL | SQLite untuk lokal/VPS, PostgreSQL untuk cloud |
 | **Autentikasi** | JWT (jose) + bcrypt | Role-based session, HttpOnly Cookie |
-| **Enkripsi** | AES-256-GCM | Kredensial MikroTik terenkripsi di DB |
+| **Enkripsi** | AES-256-GCM | Kredensial gateway, bot, router, OLT, dan password PPPoE |
 | **WhatsApp** | Baileys (Multi-Device) | Gateway resmi tanpa API berbayar |
 | **Telegram** | Telegram Bot API | Notifikasi real-time gratis |
 | **Payment** | Midtrans / Xendit / Tripay / Duitku | Multi-gateway dengan webhook |
 | **Grafik** | Recharts | Monitoring bandwidth & keuangan |
-| **Styling** | Vanilla CSS + TailwindCSS | Dark mode, glassmorphism, animasi |
+| **Styling** | Vanilla CSS (token HSL) + CSS Modules | Tema gelap/terang, responsif hingga 390px |
+| **Testing** | Vitest + GitHub Actions | 1.200+ test: otorisasi, pembayaran, keamanan |
 | **Deployment** | Vercel / VPS + PM2 | Fleksibel sesuai infrastruktur |
 
 ---
@@ -115,15 +118,15 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 ## 🚀 Cara Mulai (Quick Start)
 
 ### Prasyarat
-- **Node.js** v18 atau lebih baru
-- **npm** atau **pnpm**
-- (Opsional untuk produksi) PostgreSQL / VPS / Vercel
+- **Node.js 22 LTS** (minimal 20.19; Prisma 7 menolak versi lebih lama)
+- **npm**
+- Untuk produksi: VPS/mini-PC dengan domain dan HTTPS (lihat [Panduan Deploy](docs/DEPLOYMENT.md))
 
 ### Instalasi Lokal
 
 ```bash
 # 1. Kloning repositori
-git clone https://github.com/USERNAME/LightBill.git
+git clone https://github.com/lightnet19/LightBill.git
 cd LightBill/lightbill-app
 
 # 2. Instal dependensi
@@ -153,152 +156,69 @@ Buka **[http://localhost:3000](http://localhost:3000)** di browser Anda.
 | Kasir | `kasir` | `kasir123` |
 | Teknisi | `teknisi` | `teknisi123` |
 
-> ⚠️ Ganti semua password dan aktifkan `NEXT_PUBLIC_DEMO_MODE=false` sebelum go-live!
+> ⚠️ Akun dan data seed hanya untuk mencoba di lokal. Untuk produksi, buat ISP dan akun owner dengan `scripts/create-tenant.ts` (lihat [DEPLOYMENT.md](docs/DEPLOYMENT.md)). Bila `NODE_ENV=production`, seed membuat password acak.
 
 ---
 
 ## ⚙️ Konfigurasi Environment Variables
 
-Salin `.env.example` ke `.env` dan sesuaikan nilai-nilainya. Panduan deploy produksi langkah demi langkah ada di [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Salin `lightbill-app/.env.example` ke `.env`. Berkas itu memuat **semua** variabel yang dibaca aplikasi beserta penjelasannya. Yang wajib di produksi:
+
+| Variabel | Keterangan |
+| :--- | :--- |
+| `DATABASE_URL` | `file:/path/ke/db.sqlite` (SQLite) atau URL PostgreSQL |
+| `NEXTAUTH_SECRET` | ≥ 32 karakter acak; menandatangani sesi |
+| `ENCRYPTION_KEY` | ≥ 32 karakter acak; mengenkripsi kredensial. **Simpan baik-baik**, ganti hanya lewat prosedur rotasi |
+| `CRON_SECRET` | ≥ 24 karakter acak; dikirim sebagai `Authorization: Bearer` |
+| `NEXTAUTH_URL`, `NEXT_PUBLIC_APP_URL` | URL publik aplikasi |
+| `TRUSTED_PROXY_HOPS` / `TRUSTED_IP_HEADER` | Agar IP klien terbaca benar di belakang Nginx/Cloudflare |
+
+Buat nilai acak dengan:
 
 ```bash
-# === DATABASE ===
-DATABASE_URL="file:./dev.db"                    # SQLite (lokal/VPS)
-# DATABASE_URL="postgresql://..."               # PostgreSQL (cloud)
-
-# === AUTENTIKASI — WAJIB DIGANTI DI PRODUKSI! ===
-# Generate: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-NEXTAUTH_SECRET="ganti-dengan-string-acak-64-karakter"
-NEXTAUTH_URL="http://localhost:3000"            # URL publik aplikasi Anda
-
-# === ENKRIPSI MIKROTIK — WAJIB DIGANTI DI PRODUKSI! ===
-# Generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-ENCRYPTION_KEY="ganti-dengan-string-acak-32-karakter"
-
-# === CRON JOB SECURITY — WAJIB DIISI DI PRODUKSI! ===
-CRON_SECRET="ganti-dengan-string-acak-32-karakter"
-
-# === MODE APLIKASI ===
-NEXT_PUBLIC_DEMO_MODE="true"                    # false di produksi
-MIKROTIK_SIMULATION="true"                      # false untuk koneksi router nyata
-# ENABLE_PAYMENT_SIMULATOR="true"               # simulator pembayaran; default aktif di dev, NONAKTIF di produksi
-
-# === PROXY & RATE LIMIT ===
-TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depan app (Nginx/Cloudflare); 0 jika tanpa proxy
-# TRUSTED_IP_HEADER="x-real-ip"                 # alternatif: header IP klien dari proxy (cf-connecting-ip, x-vercel-forwarded-for)
-# RATE_LIMIT_STORE="db"                         # "memory" (default, 1 proses) atau "db" (Vercel / multi-instance)
-
-# === PENYIMPANAN BUKTI TRANSFER ===
-# RECEIPT_STORAGE_DIR="/var/lib/lightbill/receipts"  # default: ./storage/receipts (di luar public/, wajib persisten & di-backup)
-# SIMULATOR_SECRET="..."                        # wajib bila simulator pembayaran diaktifkan di produksi
-
-# === RADIUS (bila memakai FreeRADIUS) ===
-# RADIUS_API_SECRET="..."                       # password HTTP Basic dari rlm_rest (dicetak oleh scripts/radius-setup.sh)
-# RADIUS_ALLOWED_IPS="10.0.0.5"                 # IP server FreeRADIUS
-# RADIUS_AUTH_ENFORCE="false"                   # HANYA sementara saat migrasi; default menolak permintaan tanpa auth
-
-# === AI AGENT API (opsional) ===
-# AI_API_KEY="..."                              # aktifkan header X-AI-Key
-# AI_API_PERMISSIONS=""                         # kosong = read-only; "*" = semua izin admin; atau daftar izin dipisah koma
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
+
+Di produksi server **berhenti saat start** bila salah satu secret wajib kosong, terlalu pendek, atau masih nilai contoh. Variabel opsional (RADIUS, OCR, AI agent, CSP, simulator pembayaran) dijelaskan di `.env.example` dan [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
 ## 🌩️ Deployment Produksi
 
+📘 **Panduan langkah demi langkah: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** — instalasi VPS (Node 22, PM2, Nginx, HTTPS, cron), konfigurasi awal di dashboard, upgrade dari 4.x ke 5.0, Vercel, backup, rotasi kunci, dan pemecahan masalah.
+
 ### Pilih target deployment
 
 | Fitur | VPS / mini-PC (disarankan) | Vercel (serverless) |
 | :--- | :---: | :---: |
-| Database | SQLite (bawaan, dengan migrasi) atau PostgreSQL | PostgreSQL (ganti `provider`, lihat di bawah) |
-| Akses langsung ke MikroTik/OLT di jaringan lokal | ✅ | ❌ (perlu IP publik/VPN/Bridge Agent) |
-| WhatsApp Baileys (mode lokal) | ✅ | ❌ (pakai mode cloud/API) |
-| Bukti transfer (`RECEIPT_STORAGE_DIR`) | ✅ disk lokal | ❌ filesystem tidak persisten |
+| Database | SQLite (bawaan, dengan migrasi) atau PostgreSQL | PostgreSQL |
+| Akses langsung ke MikroTik/OLT di jaringan lokal | ✅ | ❌ (perlu IP publik/VPN/agen bridge) |
+| WhatsApp Baileys (mode lokal) | ✅ | ❌ (pakai mode cloud) |
+| Unggah bukti transfer | ✅ disk lokal | ❌ filesystem tidak persisten |
 | Rate limit | `RATE_LIMIT_STORE=memory` | `RATE_LIMIT_STORE=db` |
 | Cron | crontab (5 job) | Vercel Cron (paket gratis: 2 job) |
 
-### Upgrade dari versi tanpa migrasi
-
-Instalasi lama yang dibuat dengan `prisma db push` belum memiliki riwayat migrasi. Setelah menarik versi ini:
+### Ringkasan instalasi produksi
 
 ```bash
-npx prisma db push                                # tambahkan kolom/tabel baru
-npx prisma migrate resolve --applied 0001_init   # tandai baseline sebagai sudah diterapkan
-npx tsx scripts/backfill-invoice-period-key.ts   # laporan; tambahkan --apply untuk menulis
+cd lightbill-app && npm ci
+cp .env.example .env            # isi secret, DATABASE_URL, URL publik; lihat DEPLOYMENT.md 3.3
+npx prisma migrate deploy
+npx tsx --env-file=.env scripts/create-tenant.ts --name "Nama ISP" --slug nama-isp --owner-username owner
+npm run build && npm start      # di produksi: jalankan lewat PM2 di belakang Nginx + HTTPS
 ```
 
-Selanjutnya gunakan `npx prisma migrate deploy` untuk setiap upgrade.
+> ⚠️ Jangan menjalankan `prisma db seed` di produksi — seed mengisi data demo. Server menolak start bila secret wajib kosong, terlalu pendek, atau masih nilai contoh.
 
-### Opsi A — Vercel
+### Upgrade dari 4.x
 
-1. **Fork** repositori ini ke akun GitHub Anda.
-2. Buka [vercel.com](https://vercel.com) dan **Import Project** dari GitHub.
-3. Atur **Environment Variables** di Settings → Environment Variables Vercel:
-
-   | Variabel | Nilai |
-   | :--- | :--- |
-   | `DATABASE_URL` | URL PostgreSQL produksi Anda |
-   | `NEXTAUTH_SECRET` | String acak 64 karakter |
-   | `ENCRYPTION_KEY` | String acak ≥ 32 karakter (jangan diganti tanpa prosedur rotasi) |
-   | `CRON_SECRET` | String acak ≥ 32 karakter |
-   | `NEXTAUTH_URL` | `https://domain-anda.com` |
-   | `NEXT_PUBLIC_DEMO_MODE` | `false` |
-
-4. Siapkan skema PostgreSQL. Migrasi di `prisma/migrations` dibuat untuk SQLite, jadi untuk PostgreSQL ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`, lalu:
-   ```bash
-   npx prisma db push
-   ```
-5. Set juga `RATE_LIMIT_STORE=db` dan `TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
-6. **Deploy!** Perhatikan keterbatasan pada tabel di atas (bukti transfer, WhatsApp lokal, akses router lokal).
-
-> ⚠️ **Catatan Vercel Free Tier:** Hanya mendukung **2 cron job**. Edit `vercel.json` dan pertahankan hanya 2 dari 5 cron yang ada (disarankan: `invoices` & `bandwidth`). Untuk semua 5 cron aktif, gunakan Vercel Pro atau self-host.
-
----
-
-### Opsi B — Self-Host VPS (Ubuntu/Debian)
-
-Ideal untuk terhubung langsung ke router MikroTik di jaringan lokal.
-
-```bash
-# 1. Build aplikasi
-npm run build
-
-# 2. Jalankan dengan PM2 (process manager)
-npm install -g pm2
-pm2 start npm --name "lightbill" -- start
-pm2 save && pm2 startup
-
-# 3. Setup Cron Job via OS crontab
-crontab -e
-```
-
-Tambahkan baris berikut ke crontab:
-
-```cron
-# Simpan secret di file yang hanya bisa dibaca root, mis. /etc/lightbill/cron.env berisi: CRON_SECRET=...
-# Cek bandwidth setiap 5 menit
-*/5 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/bandwidth
-
-# Generate tagihan & auto-isolir setiap pukul 00:00 WIB (17:00 UTC)
-0 17 * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/invoices
-
-# OLT health check setiap 10 menit
-*/10 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/ont-health
-
-# Network ping & alert setiap 5 menit
-*/5 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/network-ping
-
-# OLT ZTP setiap 1 jam
-0 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/olt-ztp
-```
-
-> Secret dikirim lewat header, bukan query string (`?secret=`), agar tidak tercatat di log server/proxy. Bila crontab lama masih memakai `?secret=`, set sementara `ALLOW_CRON_QUERY_SECRET=true`. Job yang masih berjalan tidak akan dijalankan ganda (respons 409).
+Versi 5.0 mengubah skema database, penyimpanan kredensial, dan beberapa integrasi (cron, RADIUS, Xendit, Telegram, router). Ikuti **[DEPLOYMENT.md bagian 6](docs/DEPLOYMENT.md#6-upgrade-dari-lightbill-4x-ke-50)** dan baca bagian *Breaking Changes* di [CHANGELOG](lightbill-app/CHANGELOG.md).
 
 ---
 
 ## 🤖 AI Agent API & MCP Integration
 
-Light.Bill punya API lengkap (124+ routes) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
+Light.Bill punya API lengkap (125 route) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
 
 ### AI Agent API Key (`X-AI-Key`)
 
@@ -354,12 +274,14 @@ Light.Bill dirancang dengan prinsip **Security by Default**:
 | **Header Keamanan** | CSP (anti-clickjacking ditegakkan; kebijakan penuh report-only, `CSP_ENFORCE=true` untuk menegakkan), HSTS, nosniff |
 | **Audit Trail** | Login, perubahan staf/pengaturan, backup, verifikasi pembayaran tercatat sebagai `security.*` |
 | **Password** | Di-hash dengan `bcrypt` (cost factor 10) |
-| **Cron Endpoints** | Wajib `CRON_SECRET` — tolak `500` jika tidak dikonfigurasi |
-| **Rate Limiting** | Login, checkout, & webhook endpoint dibatasi per-IP |
+| **Otorisasi** | Izin per peran untuk setiap route API (`src/lib/route-policy.ts`), dicek otomatis oleh test |
+| **Pembayaran** | Webhook diverifikasi signature + konfirmasi ke gateway; nominal dicek; pelunasan idempoten |
+| **Cron Endpoints** | `Authorization: Bearer <CRON_SECRET>` (constant-time), dengan lock agar tidak berjalan ganda |
+| **Rate Limiting** | Login (per IP tepercaya dan per akun), checkout, lookup publik, & webhook |
+| **Log Sanitization** | Error internal tidak dikirim ke klien; dicatat dengan kode referensi |
 | **Startup Validation** | Di produksi app berhenti (exit 1) bila `NEXTAUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, atau `DATABASE_URL` kosong/lemah |
 
-Model ancaman lengkap: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
-| **Log Sanitization** | Payload webhook sensitif tidak dicetak di log produksi |
+Arsitektur dan matriks hak akses: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Model ancaman: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). Laporkan celah keamanan secara privat ke pemelihara, bukan lewat Issues publik.
 
 ---
 
@@ -367,24 +289,32 @@ Model ancaman lengkap: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ```
 LightBill/
-├── lightbill-app/          # Aplikasi Next.js utama
-│   ├── prisma/             # Schema database & seed data
+├── lightbill-app/              # Aplikasi Next.js utama
+│   ├── prisma/                 # Schema, migrasi, seed data demo
+│   ├── scripts/                # create-tenant, reencrypt, migrasi data upgrade
 │   ├── src/
-│   │   ├── app/            # App Router: pages & API routes
-│   │   │   ├── api/        # Backend API endpoints
-│   │   │   ├── dashboard/  # Halaman dashboard staff
-│   │   │   ├── client/     # Portal mandiri pelanggan
-│   │   │   └── bayar/      # Halaman checkout publik
-│   │   └── lib/            # Utilities: auth, crypto, billing, mikrotik
-│   ├── .env.example        # Template konfigurasi
-│   └── vercel.json         # Konfigurasi cron Vercel
-├── docs/                   # Dokumentasi proyek
-│   ├── devplan.md          # Rencana pengembangan
-│   ├── devlog.md           # Catatan teknis harian
-│   └── ROADMAP.md          # Roadmap fitur & status
-├── CONTRIBUTING.md         # Panduan berkontribusi
-├── LICENSE                 # MIT License
-└── README.md               # Dokumentasi ini
+│   │   ├── app/                # App Router: halaman & API routes
+│   │   │   ├── api/            # 125 endpoint API
+│   │   │   ├── dashboard/      # Dashboard staf
+│   │   │   ├── reseller/       # Portal reseller
+│   │   │   ├── client/         # Portal mandiri pelanggan
+│   │   │   ├── bayar/ invoice/ # Pembayaran publik
+│   │   │   └── hotspot/        # Beli voucher hotspot
+│   │   ├── lib/                # auth, permissions, route-policy, crypto, billing, payment, mikrotik, olt
+│   │   └── proxy.ts            # Penjaga halaman dashboard/reseller
+│   ├── test/                   # Vitest: otorisasi, keamanan, billing
+│   ├── .env.example            # Template konfigurasi
+│   ├── CHANGELOG.md            # Riwayat perubahan
+│   └── vercel.json             # Konfigurasi cron Vercel
+├── docs/
+│   ├── DEPLOYMENT.md           # Panduan deploy & upgrade
+│   ├── ARCHITECTURE.md         # Arsitektur & matriks hak akses
+│   ├── THREAT_MODEL.md         # Model ancaman
+│   └── ROADMAP.md              # Roadmap fitur & status
+├── scripts/radius-setup.sh     # Instalasi FreeRADIUS
+├── CONTRIBUTING.md             # Panduan berkontribusi
+├── LICENSE                     # MIT License
+└── README.md
 ```
 
 ---
@@ -411,6 +341,7 @@ Semua fase pengembangan utama telah **selesai**. Berikut status modul yang sudah
 | Activity Log & Audit Trail | ✅ |
 | Network Topology Map | ✅ |
 | Production Hardening & Open-Source Ready | ✅ |
+| Audit & Pengerasan Keamanan (rilis 5.0) | ✅ |
 
 Lihat **[ROADMAP.md](docs/ROADMAP.md)** untuk detail lengkap dan rencana pengembangan berikutnya.
 
