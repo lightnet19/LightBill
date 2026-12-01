@@ -1,6 +1,18 @@
 import fs from 'fs';
 import Tesseract from 'tesseract.js';
 
+// OCR is best-effort: uploads must not hang when OCR.space is unreachable or
+// Tesseract cannot load its language data. Results then go to manual review.
+const OCR_API_TIMEOUT_MS = 15_000;
+const OCR_LOCAL_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`OCR timeout after ${ms} ms`)), ms).unref()),
+  ]);
+}
+
 /**
  * Perform OCR on a local file or buffer using OCR.space Free API.
  * Uses 'helloworld' as default key if no API key is specified in process.env.
@@ -18,6 +30,7 @@ export async function performOcr(imageBuffer: Buffer, ocrApiKey?: string | null)
 
     const response = await fetch('https://api.ocr.space/parse/image', {
       method: 'POST',
+      signal: AbortSignal.timeout(OCR_API_TIMEOUT_MS),
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
@@ -41,7 +54,7 @@ export async function performOcr(imageBuffer: Buffer, ocrApiKey?: string | null)
   } catch (error) {
     console.warn('OCR.space API failed, falling back to local Tesseract.js...', error);
     try {
-      const { data: { text } } = await Tesseract.recognize(imageBuffer, 'ind');
+      const { data: { text } } = await withTimeout(Tesseract.recognize(imageBuffer, 'ind'), OCR_LOCAL_TIMEOUT_MS);
       console.log('Tesseract.js OCR fallback successful.');
       const amount = extractAmount(text);
       return { text, amount };

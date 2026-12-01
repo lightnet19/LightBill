@@ -24,7 +24,7 @@ export const RECEIPT_URL_PREFIX = '/api/finance/receipts/';
 export class ReceiptError extends Error {}
 
 export function receiptStorageDir(): string {
-  return process.env.RECEIPT_STORAGE_DIR || path.join(process.cwd(), 'storage', 'receipts');
+  return process.env.RECEIPT_STORAGE_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), 'storage', 'receipts');
 }
 
 export function detectImageType(buf: Buffer): 'jpeg' | 'png' | 'webp' | null {
@@ -58,18 +58,18 @@ export async function saveReceiptImage(input: Buffer): Promise<{ url: string; ke
 
   const now = new Date();
   const key = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${randomUUID()}.jpg`;
-  const target = path.join(receiptStorageDir(), key);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, jpeg, { mode: 0o640 });
+  const target = path.join(/*turbopackIgnore: true*/ receiptStorageDir(), key);
+  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(target), { recursive: true });
+  fs.writeFileSync(/*turbopackIgnore: true*/ target, jpeg, { mode: 0o640 });
   return { url: RECEIPT_URL_PREFIX + key, key, jpeg };
 }
 
 /** Read a stored receipt by key; null if the key is invalid or missing. */
 export function readReceiptImage(key: string): Buffer | null {
   if (!RECEIPT_KEY.test(key)) return null;
-  const file = path.join(receiptStorageDir(), key);
+  const file = path.join(/*turbopackIgnore: true*/ receiptStorageDir(), key);
   try {
-    return fs.readFileSync(file);
+    return fs.readFileSync(/*turbopackIgnore: true*/ file);
   } catch {
     return null;
   }

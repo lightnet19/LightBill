@@ -47,3 +47,4 @@ next-env.d.ts
 /src/app/api/test-*/
 /test/.tmp/
 /storage/
+/public/uploads/
