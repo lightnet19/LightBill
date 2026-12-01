@@ -4,6 +4,10 @@ import { limitByIp } from '@/lib/rate-limit';
 import { fulfillPayment } from '@/lib/payment/fulfillment';
 import { midtransSignature, parseAmount, safeEqual } from '@/lib/payment/verify';
 
+/** Untyped JSON object from a gateway (fields are validated where used). */
+type Json = Record<string, unknown>;
+const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+
 /**
  * Payment notifications from Midtrans and Xendit.
  *
@@ -17,7 +21,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const body = await req.json().catch(() => null);
+    const body = (await req.json().catch(() => null)) as Json | null;
     if (!body || typeof body !== 'object') {
       return Response.json({ error: 'Payload webhook tidak dikenal.' }, { status: 400 });
     }
@@ -41,7 +45,7 @@ async function findTenantForExternalId(externalId: string) {
   return invoice?.tenant ?? null;
 }
 
-async function handleMidtrans(body: any) {
+async function handleMidtrans(body: Json) {
   const orderId = String(body.order_id);
   const tenant = await findTenantForExternalId(orderId);
   if (!tenant) return Response.json({ error: 'Tagihan tidak ditemukan.' }, { status: 404 });
@@ -57,10 +61,10 @@ async function handleMidtrans(body: any) {
   // 2. Confirm the status with Midtrans for our order id.
   const base = tenant.midtransIsProduction ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com';
   const auth = Buffer.from(tenant.midtransServerKey + ':').toString('base64');
-  let status: any;
+  let status: Json;
   try {
     const res = await fetch(`${base}/v2/${encodeURIComponent(orderId)}/status`, { headers: { Authorization: `Basic ${auth}` } });
-    status = await res.json();
+    status = ((await res.json()) ?? {}) as Json;
   } catch (err) {
     console.error('[Webhook Verification Exception]', err);
     return Response.json({ error: 'Gagal memverifikasi status pembayaran.' }, { status: 502 });
@@ -79,14 +83,14 @@ async function handleMidtrans(body: any) {
   const result = await fulfillPayment({
     externalId: orderId,
     gateway: 'midtrans',
-    paymentType: status.payment_type || 'online',
-    paymentToken: status.transaction_id || '',
+    paymentType: str(status.payment_type) || 'online',
+    paymentToken: str(status.transaction_id),
     receivedAmount: amount,
   });
   return result.success ? Response.json(result) : Response.json({ error: result.error }, { status: 400 });
 }
 
-async function handleXendit(req: NextRequest, body: any) {
+async function handleXendit(req: NextRequest, body: Json) {
   const externalId = String(body.external_id);
   const tenant = await findTenantForExternalId(externalId);
   if (!tenant) return Response.json({ error: 'Tagihan tidak ditemukan.' }, { status: 404 });
@@ -104,13 +108,13 @@ async function handleXendit(req: NextRequest, body: any) {
 
   // 2. Look the payment up by OUR external id (never by an id from the body).
   const auth = Buffer.from(tenant.xenditApiKey + ':').toString('base64');
-  let found: any[];
+  let found: Json[];
   try {
     const res = await fetch(`https://api.xendit.co/v2/invoices?external_id=${encodeURIComponent(externalId)}`, {
       headers: { Authorization: `Basic ${auth}` },
     });
     const data = await res.json();
-    found = Array.isArray(data) ? data : [];
+    found = Array.isArray(data) ? (data as Json[]) : [];
   } catch (err) {
     console.error('[Webhook Verification Exception]', err);
     return Response.json({ error: 'Gagal memverifikasi status pembayaran.' }, { status: 502 });
@@ -125,8 +129,8 @@ async function handleXendit(req: NextRequest, body: any) {
   const result = await fulfillPayment({
     externalId,
     gateway: 'xendit',
-    paymentType: paid.payment_method || 'ewallet',
-    paymentToken: paid.id || '',
+    paymentType: str(paid.payment_method) || 'ewallet',
+    paymentToken: str(paid.id),
     receivedAmount: amount,
   });
   return result.success ? Response.json(result) : Response.json({ error: result.error }, { status: 400 });

@@ -28,6 +28,9 @@ describe('route policy coverage', () => {
   it.each(routes)('$route enforces documented staff actions', ({ route, file }) => {
     const src = fs.readFileSync(file, 'utf8');
     for (const policy of Object.values(ROUTE_POLICY[route] ?? {})) {
+      if (policy?.kind === 'staffAnyOf') {
+        for (const action of policy.actions) expect(src).toContain(`Action.${action}`);
+      }
       if (policy?.kind === 'staff') {
         expect(src, `${route} should call requireStaff(..., Action.${policy.action})`).toContain(`Action.${policy.action}`);
       }

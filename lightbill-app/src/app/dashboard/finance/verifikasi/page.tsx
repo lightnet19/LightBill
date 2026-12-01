@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch, formatRupiah, formatDateTime, timeAgo, getUser } from '@/lib/api';
+import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
 
 interface Customer {
   id: string;
@@ -109,6 +110,7 @@ export default function VerificationPage() {
   };
 
   const selectedItem = verifications.find(v => v.id === selectedId);
+  const selectedImageUrl = useAuthorizedImage(selectedItem?.imageUrl);
 
   // Filters
   const filteredVerifications = verifications.filter(v => {
@@ -341,7 +343,7 @@ export default function VerificationPage() {
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}>
-                    <img 
+                    <AuthImage 
                       src={selectedItem.imageUrl} 
                       alt="Resi Transfer Pelanggan" 
                       style={{ 
@@ -357,7 +359,7 @@ export default function VerificationPage() {
 
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <a 
-                      href={selectedItem.imageUrl} 
+                      href={selectedImageUrl ?? '#'} 
                       target="_blank" 
                       rel="noopener noreferrer" 
                       className="btn btn-ghost btn-sm" 
@@ -617,7 +619,7 @@ export default function VerificationPage() {
           >
             ×
           </button>
-          <img 
+          <AuthImage 
             src={fullscreenImage} 
             alt="Bukti Transfer Penuh" 
             style={{

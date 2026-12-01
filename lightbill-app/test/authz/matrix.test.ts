@@ -18,6 +18,7 @@ for (const [route, methods] of Object.entries(ROUTE_POLICY)) {
   for (const [method, policy] of Object.entries(methods) as [Method, NonNullable<(typeof methods)[Method]>][]) {
     let allowed: Role[] | null = null;
     if (policy.kind === 'staff') allowed = ROLES.filter((r) => ROLE_PERMISSIONS[r].includes(policy.action));
+    else if (policy.kind === 'staffAnyOf') allowed = ROLES.filter((r) => policy.actions.some((a) => ROLE_PERMISSIONS[r].includes(a)));
     else if (policy.kind === 'anyStaff') allowed = ROLES.filter((r) => (STAFF_ROLES as readonly string[]).includes(r));
     else if (policy.kind === 'reseller') allowed = ['reseller'];
     if (allowed) cases.push({ route, method, allowed });

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { apiFetch, formatDate, formatDateTime, timeAgo } from '@/lib/api';
+import AuthImage from '@/components/AuthImage';
 
 interface Customer {
   id: string;
@@ -535,7 +536,7 @@ export default function LiveChatPage() {
                     >
                       {msg.contentType === 'image' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <img
+                          <AuthImage
                             src={msg.content}
                             alt="Attachment"
                             style={{
@@ -545,7 +546,7 @@ export default function LiveChatPage() {
                               cursor: 'pointer',
                               border: '1px solid rgba(255,255,255,0.1)',
                             }}
-                            onClick={() => window.open(msg.content, '_blank')}
+                            onClick={(e) => window.open(e.currentTarget.src, '_blank')}
                           />
                           {msg.metadata && (
                             <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', fontStyle: 'italic' }}>

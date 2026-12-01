@@ -46,3 +46,4 @@ next-env.d.ts
 /scratch/
 /src/app/api/test-*/
 /test/.tmp/
+/storage/

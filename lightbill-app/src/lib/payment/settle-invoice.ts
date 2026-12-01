@@ -94,7 +94,7 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
   // concurrent calls cannot settle (and notify for) the same invoice twice.
   const settledIds: string[] = [];
   const now = new Date();
-  await prisma.$transaction(async (tx: any) => {
+  await prisma.$transaction(async (tx) => {
     for (const inv of unpaid) {
       const res = await tx.invoice.updateMany({
         where: { id: inv.id, status: { not: 'lunas' } },
@@ -167,9 +167,9 @@ export async function reactivateIfClear(customerId: string): Promise<Reactivatio
     // Drop the current session so the customer redials with the full profile.
     await client.removePPPoEActiveConnection(customer.pppoeUser);
     return 'success';
-  } catch (err: any) {
+  } catch (err) {
     console.error(`[Reactivation] ${customer.pppoeUser}:`, err);
-    return `failed_error: ${err?.message || err}`;
+    return `failed_error: ${err instanceof Error ? err.message : String(err)}`;
   }
 }
 

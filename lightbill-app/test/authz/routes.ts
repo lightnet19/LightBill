@@ -23,9 +23,9 @@ export function listRoutes(): { route: string; file: string }[] {
 
 /** Replace dynamic segments with placeholder values. */
 export function concreteUrl(route: string) {
-  const params: Record<string, string> = {};
-  const url = route.replace(/\[(\w+)\]/g, (_, name) => {
-    params[name] = 'nonexistent-id';
+  const params: Record<string, string | string[]> = {};
+  const url = route.replace(/\[(\.\.\.)?(\w+)\]/g, (_, rest, name) => {
+    params[name] = rest ? ['nonexistent-id'] : 'nonexistent-id';
     return 'nonexistent-id';
   });
   return { url, params };

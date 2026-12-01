@@ -188,6 +188,10 @@ TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depa
 # TRUSTED_IP_HEADER="x-real-ip"                 # alternatif: header IP klien dari proxy (cf-connecting-ip, x-vercel-forwarded-for)
 # RATE_LIMIT_STORE="db"                         # "memory" (default, 1 proses) atau "db" (Vercel / multi-instance)
 
+# === PENYIMPANAN BUKTI TRANSFER ===
+# RECEIPT_STORAGE_DIR="/var/lib/lightbill/receipts"  # default: ./storage/receipts (di luar public/, wajib persisten & di-backup)
+# SIMULATOR_SECRET="..."                        # wajib bila simulator pembayaran diaktifkan di produksi
+
 # === AI AGENT API (opsional) ===
 # AI_API_KEY="..."                              # aktifkan header X-AI-Key
 # AI_API_PERMISSIONS=""                         # kosong = read-only; "*" = semua izin admin; atau daftar izin dipisah koma

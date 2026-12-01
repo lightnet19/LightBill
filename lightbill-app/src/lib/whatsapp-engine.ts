@@ -12,6 +12,7 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from './prisma';
 import { performOcr } from './ocr';
+import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
 
 // ─────────────────────────────────────────────
@@ -868,29 +869,28 @@ async function handleImageMessage(
   try {
     // 1. Download media content
     const stream = await downloadContentFromMessage(imageMessage, 'image');
-    let buffer = Buffer.from([]);
+    const chunks: Buffer[] = [];
+    let received = 0;
     for await (const chunk of stream) {
-      buffer = Buffer.concat([buffer, chunk]);
+      received += chunk.length;
+      if (received > MAX_RECEIPT_BYTES) break; // rejected below
+      chunks.push(chunk as Buffer);
     }
 
-    // 2. Setup path under /public/uploads/receipts/[year]/[month]/
-    const now = new Date();
-    const year = now.getFullYear().toString();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    
-    const relativeDir = path.join('uploads', 'receipts', year, month);
-    const absoluteDir = path.join(process.cwd(), 'public', relativeDir);
-    
-    if (!fs.existsSync(absoluteDir)) {
-      fs.mkdirSync(absoluteDir, { recursive: true });
+    // 2. Validate, sanitize and store outside public/ (lib/receipt-storage.ts)
+    let relativeUrl: string;
+    let buffer: Buffer;
+    try {
+      if (received > MAX_RECEIPT_BYTES) throw new ReceiptError('Ukuran gambar harus di bawah 5 MB.');
+      const saved = await saveReceiptImage(Buffer.concat(chunks));
+      relativeUrl = saved.url;
+      buffer = saved.jpeg;
+    } catch (err: any) {
+      addEngineLog(`[BOT] Gambar bukti bayar ditolak: ${err?.message || err}`);
+      await sock.sendMessage(senderJid, { text: '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.' });
+      return;
     }
-    
-    const fileName = `${Date.now()}_${senderNum}.jpg`;
-    const absolutePath = path.join(absoluteDir, fileName);
-    const relativeUrl = `/${relativeDir}/${fileName}`.replace(/\\/g, '/'); // ensure forward slashes for URLs
-    
-    fs.writeFileSync(absolutePath, buffer);
-    addEngineLog(`[BOT] Gambar bukti bayar disimpan ke: ${absolutePath}`);
+    addEngineLog(`[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
 
     // 3. Query Customer first to retrieve Tenant specific OCR API Key
     let matchedCust = await prisma.customer.findFirst({

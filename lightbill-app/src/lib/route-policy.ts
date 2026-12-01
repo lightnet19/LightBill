@@ -8,6 +8,7 @@
  *
  * Kinds:
  *   staff     - logged-in staff member holding `action`
+ *   staffAnyOf - logged-in staff member holding at least one of `actions`
  *   anyStaff  - any logged-in staff member (results scoped to the caller)
  *   reseller  - logged-in reseller (partner portal)
  *   client    - customer portal session
@@ -22,6 +23,7 @@ import { Action } from '@/lib/permissions';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type RoutePolicy =
   | { kind: 'staff'; action: Action }
+  | { kind: 'staffAnyOf'; actions: Action[] }
   | { kind: 'anyStaff' | 'reseller' | 'client' | 'cron' | 'machine' | 'token' | 'public' };
 
 export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> = {
@@ -64,6 +66,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/field-registration/[id]/approve': { POST: { kind: 'staff', action: Action.APPROVE_REGISTRATION } },
   '/api/field-registration/[id]/reject': { POST: { kind: 'staff', action: Action.APPROVE_REGISTRATION } },
   '/api/field-registration': { GET: { kind: 'anyStaff' }, POST: { kind: 'staff', action: Action.SUBMIT_REGISTRATION } },
+  '/api/finance/receipts/[...key]': { GET: { kind: 'staffAnyOf', actions: [Action.VERIFY_PAYMENTS, Action.USE_LIVECHAT] } },
   '/api/finance/report/daily': { GET: { kind: 'staff', action: Action.VIEW_FINANCIALS } },
   '/api/finance/report/monthly': { GET: { kind: 'staff', action: Action.VIEW_FINANCIALS } },
   '/api/finance/report/yearly': { GET: { kind: 'staff', action: Action.VIEW_FINANCIALS } },

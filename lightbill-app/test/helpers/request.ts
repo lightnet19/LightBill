@@ -9,7 +9,7 @@ export interface CallOptions {
   headers?: Record<string, string>;
   body?: unknown;
   form?: FormData;
-  params?: Record<string, string>;
+  params?: Record<string, string | string[]>;
 }
 
 /** Invoke a Next.js route handler directly, without an HTTP server. */
