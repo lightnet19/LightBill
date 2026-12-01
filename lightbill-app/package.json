@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "tsx e2e/prepare.ts && playwright test"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -40,6 +41,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@types/adm-zip": "^0.5.8",
     "@types/bcryptjs": "^2.4.6",

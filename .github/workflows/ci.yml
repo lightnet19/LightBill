@@ -98,3 +98,41 @@ jobs:
 
       - name: Generate PostgreSQL client and type check
         run: npx prisma generate && npx tsc --noEmit
+
+  e2e:
+    # Production build + Playwright: every page for every role on desktop and
+    # phone widths (JS errors, failed requests, CSP violations, sideways
+    # scrolling) and the key flows (cookie session/CSRF, hotspot purchase,
+    # staff 2FA). See lightbill-app/e2e.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lightbill-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lightbill-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npx next build
+
+      - name: E2E tests
+        run: npm run test:e2e
+
+      - name: Upload failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: lightbill-app/test-results
+          retention-days: 7
