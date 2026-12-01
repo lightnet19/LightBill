@@ -39,7 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     });
 
-    const formatted = usages.map((u: any) => {
+    const formatted = usages.map((u) => {
       const bytesIn = Number(u.totalBytesIn);
       const bytesOut = Number(u.totalBytesOut);
       const totalGiB = parseFloat(((bytesIn + bytesOut) / (1024 * 1024 * 1024)).toFixed(2));
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       };
     });
 
-    formatted.sort((a: any, b: any) => b.totalGiB - a.totalGiB);
+    formatted.sort((a, b) => b.totalGiB - a.totalGiB);
 
     return Response.json({
       success: true,

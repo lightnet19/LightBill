@@ -41,7 +41,7 @@ export async function approveRegistration(
   }
 
   // 3. Atomically perform all DB operations
-  const result = await prisma.$transaction(async (tx: any) => {
+  const result = await prisma.$transaction(async (tx) => {
     // A. Create the Customer
     const newCustomer = await tx.customer.create({
       data: {

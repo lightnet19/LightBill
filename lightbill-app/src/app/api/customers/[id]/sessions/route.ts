@@ -55,7 +55,7 @@ export async function GET(
       })
     ]);
 
-    const serializedSessions = sessions.map((session: any) => ({
+    const serializedSessions = sessions.map((session) => ({
       ...session,
       bytesIn: Number(session.bytesIn),
       bytesOut: Number(session.bytesOut),

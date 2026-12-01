@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
       take: 10
     });
 
-    const serializedSessions = sessions.map((s: any) => ({
+    const serializedSessions = sessions.map((s) => ({
       ...s,
       bytesIn: Number(s.bytesIn),
       bytesOut: Number(s.bytesOut)

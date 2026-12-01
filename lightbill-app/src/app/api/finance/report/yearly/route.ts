@@ -103,7 +103,7 @@ export async function GET(request: Request) {
     }
 
     // Populate invoices
-    paidInvoices.forEach((inv: any) => {
+    paidInvoices.forEach((inv) => {
       if (!inv.paidDate) return;
       const mIdx = getMonthIndex(inv.paidDate);
       if (mIdx >= 0 && mIdx < 12) {
@@ -112,7 +112,7 @@ export async function GET(request: Request) {
     });
 
     // Populate mitra purchases
-    mitraPurchases.forEach((tx: any) => {
+    mitraPurchases.forEach((tx) => {
       const mIdx = getMonthIndex(tx.createdAt);
       if (mIdx >= 0 && mIdx < 12) {
         monthsData[mIdx].income += Math.abs(tx.amount);
@@ -120,7 +120,7 @@ export async function GET(request: Request) {
     });
 
     // Populate expenses
-    expenses.forEach((exp: any) => {
+    expenses.forEach((exp) => {
       const mIdx = getMonthIndex(exp.date);
       if (mIdx >= 0 && mIdx < 12) {
         monthsData[mIdx].expense += exp.amount;
@@ -128,12 +128,12 @@ export async function GET(request: Request) {
     });
 
     // Calculate profit for each month
-    monthsData.forEach((item: any) => {
+    monthsData.forEach((item) => {
       item.profit = item.income - item.expense;
     });
 
     // Calculate total summary
-    const summary = monthsData.reduce((acc: any, curr: any) => {
+    const summary = monthsData.reduce((acc, curr) => {
       acc.total_income += curr.income;
       acc.total_expense += curr.expense;
       acc.total_profit += curr.profit;

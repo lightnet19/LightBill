@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
           );
 
           try {
-          await prisma.$transaction(async (tx: any) => {
+          await prisma.$transaction(async (tx) => {
             const newInvoice = await tx.invoice.create({
               data: {
                 tenantId: user.tenantId,
@@ -299,7 +299,7 @@ export async function POST(req: NextRequest) {
     );
 
     let invoice: any;
-    await prisma.$transaction(async (tx: any) => {
+    await prisma.$transaction(async (tx) => {
       const newInvoice = await tx.invoice.create({
         data: {
           tenantId: user.tenantId,

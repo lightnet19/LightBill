@@ -42,8 +42,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const onlyInMikrotik: any[] = [];
     const mismatched: any[] = [];
 
-    const dbMap = new Map(customers.map((c: any) => [c.pppoeUser?.toLowerCase(), c]));
-    const mkMap = new Map(secrets.map((s: any) => [s.name.toLowerCase(), s]));
+    const dbMap = new Map(customers.map((c) => [c.pppoeUser?.toLowerCase(), c]));
+    const mkMap = new Map(secrets.map((s) => [s.name.toLowerCase(), s]));
 
     // Find "Only in DB" and "Mismatched" / "Match" from DB perspective
     for (const customer of customers) {
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     return Response.json({
       routerName: router.name,
-      packages: packages.map((p: any) => ({ id: p.id, name: p.name, profileName: p.profileName })),
+      packages: packages.map((p) => ({ id: p.id, name: p.name, profileName: p.profileName })),
       summary: {
         totalDb: customers.length,
         totalMikrotik: secrets.length,

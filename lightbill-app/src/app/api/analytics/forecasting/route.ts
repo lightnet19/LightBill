@@ -182,7 +182,7 @@ export async function GET(req: NextRequest) {
     const monthlyActuals: Record<string, { revenue: number; customers: number }> = {};
 
     // Base customer counting by installation date
-    customers.forEach((c: any) => {
+    customers.forEach((c) => {
       const date = c.installDate || c.createdAt;
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       if (!monthlyActuals[key]) {
@@ -192,7 +192,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Accumulate total paid invoice amounts by their invoice period
-    invoices.forEach((inv: any) => {
+    invoices.forEach((inv) => {
       const key = inv.period; // e.g. "2026-06"
       if (!monthlyActuals[key]) {
         monthlyActuals[key] = { revenue: 0, customers: 0 };

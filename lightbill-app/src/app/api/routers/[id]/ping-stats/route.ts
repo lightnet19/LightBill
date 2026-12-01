@@ -85,11 +85,11 @@ export async function GET(
     let avgPacketLoss = 0;
 
     if (logs24h.length > 0) {
-      const activeLogs = logs24h.filter((l: any) => l.status !== 'offline');
-      const sumLatency = activeLogs.reduce((acc: number, curr: any) => acc + curr.latency, 0);
+      const activeLogs = logs24h.filter((l) => l.status !== 'offline');
+      const sumLatency = activeLogs.reduce((acc: number, curr) => acc + curr.latency, 0);
       avgLatency = activeLogs.length > 0 ? Math.round(sumLatency / activeLogs.length) : 0;
       
-      const sumLoss = logs24h.reduce((acc: number, curr: any) => acc + curr.packetLoss, 0);
+      const sumLoss = logs24h.reduce((acc: number, curr) => acc + curr.packetLoss, 0);
       avgPacketLoss = Math.round((sumLoss / logs24h.length) * 100) / 100;
     }
 

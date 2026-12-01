@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const totalUnpaid = invoices.reduce((sum: number, inv: any) => sum + (inv.amount || 0), 0);
+    const totalUnpaid = invoices.reduce((sum: number, inv) => sum + (inv.amount || 0), 0);
 
     return Response.json({
       found: true,
@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
         name: customer.tenant.name,
         phone: customer.tenant.phone,
       },
-      invoices: invoices.map((inv: any) => ({
+      invoices: invoices.map((inv) => ({
         id: inv.id,
         period: inv.period,
         amount: inv.amount,

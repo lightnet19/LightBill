@@ -72,7 +72,7 @@ async function runJob(req: NextRequest) {
       });
 
       const currentOffline = status === 'offline';
-      const isThreeConsecutiveOffline = recentLogs.length >= 3 && recentLogs.slice(0, 3).every((l: any) => l.status === 'offline');
+      const isThreeConsecutiveOffline = recentLogs.length >= 3 && recentLogs.slice(0, 3).every((l) => l.status === 'offline');
       
       // We only alert on the 3rd consecutive check failing, so we check if the 4th one (if exists) was NOT offline
       const isTransitionToOffline = isThreeConsecutiveOffline && 

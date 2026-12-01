@@ -67,8 +67,8 @@ async function runJob(req: NextRequest) {
           });
 
           // Match by PON port specifically, or fallback to 'ALL'
-          const profile = profiles.find((p: any) => p.ponPort === ont.ponPort) || 
-                          profiles.find((p: any) => p.ponPort === 'ALL');
+          const profile = profiles.find((p) => p.ponPort === ont.ponPort) || 
+                          profiles.find((p) => p.ponPort === 'ALL');
 
           if (!profile) {
             summary.push({
@@ -84,7 +84,7 @@ async function runJob(req: NextRequest) {
             where: { oltId: olt.id, ponPort: ont.ponPort },
             select: { onuId: true },
           });
-          const usedOnuIds = new Set(registeredOnPon.map((o: any) => o.onuId).filter((id: any) => id !== null));
+          const usedOnuIds = new Set(registeredOnPon.map((o) => o.onuId).filter((id) => id !== null));
           let nextOnuId = 1;
           while (usedOnuIds.has(nextOnuId)) {
             nextOnuId++;

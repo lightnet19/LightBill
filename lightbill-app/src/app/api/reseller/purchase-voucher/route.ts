@@ -145,7 +145,7 @@ export async function POST(request: Request) {
     // concurrent purchases cannot overdraw it, then write the batch.
     let result: { batchId: string; vouchers: { username: string; password: string }[] };
     try {
-    result = await prisma.$transaction(async (tx: any) => {
+    result = await prisma.$transaction(async (tx) => {
       const debit = await tx.mitra.updateMany({
         where: { id: mitra.id, balance: { gte: netPrice } },
         data: { balance: { decrement: netPrice } }

@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
       packageName: packageMap[c.packageId] || c.packageId,
       count: c._count,
     })),
-    recentLogs: recentLogs.map((l: any) => ({
+    recentLogs: recentLogs.map((l) => ({
       id: l.id,
       action: l.action,
       detail: l.detail,
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
       staffRole: l.staff?.role || '',
       createdAt: l.createdAt,
     })),
-    activeOutages: activeOutages.map((o: any) => ({
+    activeOutages: activeOutages.map((o) => ({
       id: o.id,
       customerId: o.customerId,
       customerName: o.customer?.name || 'Pelanggan',

@@ -705,7 +705,7 @@ async function handleBotReply(
           reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
         } else {
           let listStr = '';
-          pkgs.forEach((p: any, idx: number) => {
+          pkgs.forEach((p, idx: number) => {
             listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
           });
           

@@ -290,8 +290,7 @@ export async function PUT(req: NextRequest) {
       'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode',
       'duitkuMerchantCode', 'duitkuApiKey', 'chargeFeeToCustomer'];
     const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
-    const paymentChanged = PAYMENT_FIELDS.some(
-      (f) => updateData[f] !== undefined && (before as any)?.[f] !== updateData[f]
+    const paymentChanged = PAYMENT_FIELDS.some((f) => updateData[f] !== undefined && (before as any)?.[f] !== updateData[f]
     );
     if (paymentChanged && !(await canOwnerAction(user, Action.MANAGE_PAYMENT_SETTINGS))) {
       return Response.json(

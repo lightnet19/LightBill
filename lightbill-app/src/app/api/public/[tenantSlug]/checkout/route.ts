@@ -65,9 +65,9 @@ export async function POST(
     
     // Take the oldest expectedUnpaidCount invoices from allUnpaidInvoices
     const expectedInvoicesToPay = allUnpaidInvoices.slice(0, expectedUnpaidCount);
-    const expectedIds = expectedInvoicesToPay.map((inv: any) => inv.id);
+    const expectedIds = expectedInvoicesToPay.map((inv) => inv.id);
 
-    const isValidSequence = expectedIds.every((id: any) => selectedIdsSet.has(id));
+    const isValidSequence = expectedIds.every((id) => selectedIdsSet.has(id));
     if (!isValidSequence) {
       return Response.json({ 
         error: 'Urutan pembayaran tidak valid. Anda harus membayar tagihan bulan sebelumnya terlebih dahulu.' 
@@ -75,7 +75,7 @@ export async function POST(
     }
 
     // Fetch the actual details of selected invoices
-    const selectedInvoices = allUnpaidInvoices.filter((inv: any) => selectedIdsSet.has(inv.id));
+    const selectedInvoices = allUnpaidInvoices.filter((inv) => selectedIdsSet.has(inv.id));
     
     // Double check that we found all of them
     if (selectedInvoices.length !== invoiceIds.length) {
@@ -83,7 +83,7 @@ export async function POST(
     }
 
     // Calculate total amount
-    const totalAmount = selectedInvoices.reduce((sum: number, inv: any) => sum + (inv.totalAmount ?? inv.amount), 0);
+    const totalAmount = selectedInvoices.reduce((sum: number, inv) => sum + (inv.totalAmount ?? inv.amount), 0);
     const uniqueOrderId = `INV-G-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     let paymentUrl = '';
@@ -119,7 +119,7 @@ export async function POST(
               address: customer.address || undefined
             }
           },
-          item_details: selectedInvoices.map((inv: any) => ({
+          item_details: selectedInvoices.map((inv) => ({
             id: inv.id,
             price: inv.totalAmount ?? inv.amount,
             quantity: 1,
@@ -159,7 +159,7 @@ export async function POST(
             given_names: customer.name,
             mobile_number: customer.phone || undefined
           },
-          success_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}/sukses?customerId=${customer.id}&invoiceIds=${selectedInvoices.map((i: any) => i.id).join(',')}`,
+          success_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}/sukses?customerId=${customer.id}&invoiceIds=${selectedInvoices.map((i) => i.id).join(',')}`,
           failure_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}?customerId=${customer.id}`
         })
       });

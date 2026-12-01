@@ -88,8 +88,7 @@ const OWNER_ONLY: Action[] = [
 
 const RESELLER_ONLY: Action[] = [Action.ACCESS_RESELLER_PORTAL];
 
-const ADMIN: Action[] = Object.values(Action).filter(
-  (a) => !OWNER_ONLY.includes(a) && !RESELLER_ONLY.includes(a)
+const ADMIN: Action[] = Object.values(Action).filter((a) => !OWNER_ONLY.includes(a) && !RESELLER_ONLY.includes(a)
 );
 
 export const ROLE_PERMISSIONS: Record<Role, Action[]> = {

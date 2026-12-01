@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const totalIncentive = incentives.reduce((sum: number, item: any) => sum + item.amount, 0);
+      const totalIncentive = incentives.reduce((sum: number, item) => sum + item.amount, 0);
 
       // 3. Tax / Deduction logic
       let totalDeduction = 0;

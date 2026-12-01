@@ -3,6 +3,11 @@ import prisma from './prisma';
 import { decrypt } from './crypto';
 import { errorMessage } from '@/lib/errors';
 
+/** A record from the RouterOS API: every field arrives as a string. */
+type RosItem = Record<string, string>;
+/** Request body sent to RouterOS / the PHP bridge. */
+type RosPayload = Record<string, string | number | boolean | undefined>;
+
 export interface IpPool {
   name: string;
   ranges: string;
@@ -143,7 +148,7 @@ interface GlobalMockStorage {
   secrets: Map<string, PPPoESecret[]>;
   active: Map<string, PPPoEActive[]>;
   hotspotUsers: Map<string, HotspotUser[]>;
-  hotspotActive: Map<string, any[]>;
+  hotspotActive: Map<string, RosItem[]>;
 }
 
 // Extend globalThis safely in Next.js development environment
@@ -247,14 +252,14 @@ export class RouterOSv7Client implements RouterClient {
     });
     if (!res.ok) throw new Error(`HTTP Error ${res.status}: Gagal mengambil PPPoE Secrets dari MikroTik`);
     const data = await res.json();
-    return (data || []).map((item: any) => ({
+    return (data || []).map((item: RosItem) => ({
       id: item['.id'] || item.id,
       name: item.name,
       password: item.password,
       service: item.service || 'any',
       profile: item.profile,
       comment: item.comment,
-      disabled: item.disabled === true || item.disabled === 'true',
+      disabled: String(item.disabled) === 'true', // string from REST, boolean from some bridges
       'remote-address': item['remote-address'],
     }));
   }
@@ -285,7 +290,7 @@ export class RouterOSv7Client implements RouterClient {
   }
 
   async createPPPoESecret(secret: PPPoEInput): Promise<boolean> {
-    const payload: any = {
+    const payload: RosPayload = {
       name: secret.name,
       password: secret.password,
       service: secret.service,
@@ -309,7 +314,7 @@ export class RouterOSv7Client implements RouterClient {
     const id = await this.findSecretIdByName(name);
     if (!id) throw new Error(`Secret "${name}" tidak ditemukan di MikroTik`);
 
-    const payload: any = {};
+    const payload: RosPayload = {};
     if (fields.password !== undefined) payload.password = fields.password;
     if (fields.service !== undefined) payload.service = fields.service;
     if (fields.profile !== undefined) payload.profile = fields.profile;
@@ -343,7 +348,7 @@ export class RouterOSv7Client implements RouterClient {
     });
     if (!res.ok) throw new Error(`HTTP Error ${res.status}: Gagal mengambil PPPoE Active Connections dari MikroTik`);
     const data = await res.json();
-    return (data || []).map((item: any) => ({
+    return (data || []).map((item: RosItem) => ({
       id: item['.id'] || item.id,
       name: item.name,
       service: item.service,
@@ -363,7 +368,7 @@ export class RouterOSv7Client implements RouterClient {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const active = (data || []).find((item: any) => item.name === name);
+      const active = (data || []).find((item: RosItem) => item.name === name);
       if (!active) return true; // Already inactive
 
       const id = active['.id'] || active.id;
@@ -433,7 +438,7 @@ export class RouterOSv7Client implements RouterClient {
       if (!res.ok) return [];
       const data = await res.json();
       const logs = Array.isArray(data) ? data : [];
-      return logs.slice(-limit).map((item: any) => ({
+      return logs.slice(-limit).map((item: RosItem) => ({
         id: item['.id'] || item.id || Math.random().toString(),
         time: item.time || '',
         topics: item.topics || '',
@@ -467,7 +472,7 @@ export class RouterOSv7Client implements RouterClient {
 
   async createHotspotUser(user: HotspotUserInput): Promise<boolean> {
     try {
-      const payload: any = {
+      const payload: RosPayload = {
         name: user.name,
         password: user.password || '',
         profile: user.profile,
@@ -509,7 +514,7 @@ export class RouterOSv7Client implements RouterClient {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const active = (data || []).find((item: any) => item.user === username);
+      const active = (data || []).find((item: RosItem) => item.user === username);
       if (!active) return true; // Already inactive
 
       const id = active['.id'] || active.id;
@@ -531,7 +536,7 @@ export class RouterOSv7Client implements RouterClient {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const queue = (data || []).find((item: any) => item.name === username || item.name.includes(username));
+      const queue = (data || []).find((item: RosItem) => item.name === username || item.name.includes(username));
       if (!queue) return false;
 
       const id = queue['.id'] || queue.id;
@@ -570,7 +575,7 @@ export class RouterOSv7Client implements RouterClient {
 
       const usedIpNums = Array.from(usedIps).map(ip => ipToNum(ip));
 
-      return (pools || []).map((p: any) => {
+      return (pools || []).map((p: RosItem) => {
         const name = p.name || 'unknown';
         const rangesStr = p.ranges || '';
         const ranges = parseRanges(rangesStr);
@@ -603,7 +608,7 @@ export class RouterOSv7Client implements RouterClient {
 // ==========================================
 export class RouterOSv6BridgeClient implements RouterClient {
   private bridgeUrl: string;
-  private routerConfig: any;
+  private routerConfig: { host: string; port: number; username: string; password: string };
 
   constructor(router: Router) {
     if (!router.bridgeUrl) throw new Error('Bridge URL harus diisi untuk RouterOS v6');
@@ -616,7 +621,8 @@ export class RouterOSv6BridgeClient implements RouterClient {
     };
   }
 
-  private async postBridge(action: string, params: any = {}): Promise<any> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bridge replies vary per action; callers map the fields they use
+  private async postBridge(action: string, params: RosPayload = {}): Promise<any> {
     const res = await fetchWithTimeout(this.bridgeUrl, {
       method: 'POST',
       headers: {
@@ -664,14 +670,14 @@ export class RouterOSv6BridgeClient implements RouterClient {
 
   async getPPPoESecrets(): Promise<PPPoESecret[]> {
     const data = await this.postBridge('ppp_secret_get');
-    return (data || []).map((item: any) => ({
+    return (data || []).map((item: RosItem) => ({
       id: item['.id'] || item.id,
       name: item.name,
       password: item.password,
       service: item.service || 'any',
       profile: item.profile,
       comment: item.comment,
-      disabled: item.disabled === true || item.disabled === 'true',
+      disabled: String(item.disabled) === 'true', // string from REST, boolean from some bridges
       'remote-address': item['remote-address'],
     }));
   }
@@ -690,7 +696,7 @@ export class RouterOSv6BridgeClient implements RouterClient {
   }
 
   async updatePPPoESecret(name: string, fields: Partial<PPPoEInput>): Promise<boolean> {
-    const payload: any = { name };
+    const payload: RosPayload = { name };
     if (fields.password !== undefined) payload.password = fields.password;
     if (fields.service !== undefined) payload.service = fields.service;
     if (fields.profile !== undefined) payload.profile = fields.profile;
@@ -709,7 +715,7 @@ export class RouterOSv6BridgeClient implements RouterClient {
 
   async getPPPoEActiveConnections(): Promise<PPPoEActive[]> {
     const data = await this.postBridge('ppp_active_get');
-    return (data || []).map((item: any) => ({
+    return (data || []).map((item: RosItem) => ({
       id: item['.id'] || item.id,
       name: item.name,
       service: item.service,
@@ -745,7 +751,7 @@ export class RouterOSv6BridgeClient implements RouterClient {
     try {
       const data = await this.postBridge('log_get');
       const logs = Array.isArray(data) ? data : [];
-      return logs.slice(-limit).map((item: any) => ({
+      return logs.slice(-limit).map((item: RosItem) => ({
         id: item['.id'] || item.id || Math.random().toString(),
         time: item.time || '',
         topics: item.topics || '',
@@ -825,7 +831,7 @@ export class RouterOSv6BridgeClient implements RouterClient {
 
       const usedIpNums = Array.from(usedIps).map(ip => ipToNum(ip));
 
-      return (pools || []).map((p: any) => {
+      return (pools || []).map((p: RosItem) => {
         const name = p.name || 'unknown';
         const rangesStr = p.ranges || '';
         const ranges = parseRanges(rangesStr);
@@ -873,7 +879,7 @@ export class RouterOSApiNativeClient implements RouterClient {
   }
 
   // Buka koneksi, jalankan fn, tutup koneksi — selalu bersih
-  private async withConnection<T>(fn: (api: any) => Promise<T>): Promise<T> {
+  private async withConnection<T>(fn: (api: import('node-routeros').RouterOSAPI) => Promise<T>): Promise<T> {
     const { RouterOSAPI } = await import('node-routeros');
     const api = new RouterOSAPI({
       host:     this.host,
@@ -919,14 +925,14 @@ export class RouterOSApiNativeClient implements RouterClient {
   async getPPPoESecrets(): Promise<PPPoESecret[]> {
     return this.withConnection(async (api) => {
       const data = await api.write('/ppp/secret/print');
-      return (data || []).map((item: any) => ({
+      return (data || []).map((item: RosItem) => ({
         id:               item['.id'] || item.id,
         name:             item.name,
         password:         item.password,
         service:          item.service || 'any',
         profile:          item.profile,
         comment:          item.comment,
-        disabled:         item.disabled === 'true' || item.disabled === true,
+        disabled:         String(item.disabled) === 'true',
         'remote-address': item['remote-address'],
       }));
     });
@@ -976,7 +982,7 @@ export class RouterOSApiNativeClient implements RouterClient {
   async getPPPoEActiveConnections(): Promise<PPPoEActive[]> {
     return this.withConnection(async (api) => {
       const data = await api.write('/ppp/active/print');
-      return (data || []).map((item: any) => ({
+      return (data || []).map((item: RosItem) => ({
         id:          item['.id'] || item.id,
         name:        item.name,
         service:     item.service,
@@ -1021,7 +1027,7 @@ export class RouterOSApiNativeClient implements RouterClient {
       return await this.withConnection(async (api) => {
         const data = await api.write('/log/print', ['?detail=']);
         const logs = Array.isArray(data) ? data : [];
-        return logs.slice(-limit).map((item: any) => ({
+        return logs.slice(-limit).map((item: RosItem) => ({
           id: item['.id'] || item.id || Math.random().toString(),
           time: item.time || '',
           topics: item.topics || '',
@@ -1083,7 +1089,7 @@ export class RouterOSApiNativeClient implements RouterClient {
         const found = await api.write('/queue/simple/print', [`?name=${username}`]);
         if (!found?.length) {
           const all = await api.write('/queue/simple/print');
-          const matched = all.find((q: any) => q.name && q.name.includes(username));
+          const matched = all.find((q: RosItem) => q.name && q.name.includes(username));
           if (!matched) return false;
           await api.write('/queue/simple/set', [
             `=.id=${matched['.id']}`,
@@ -1119,7 +1125,7 @@ export class RouterOSApiNativeClient implements RouterClient {
 
         const usedIpNums = Array.from(usedIps).map(ip => ipToNum(ip));
 
-        return (pools || []).map((p: any) => {
+        return (pools || []).map((p: RosItem) => {
           const name = p.name || 'unknown';
           const rangesStr = p.ranges || '';
           const ranges = parseRanges(rangesStr);
@@ -1172,8 +1178,8 @@ export class RouterSimulationClient implements RouterClient {
         });
 
         const secrets: PPPoESecret[] = customers
-          .filter((c: any) => !!c.pppoeUser)
-          .map((c: any, index: number) => ({
+          .filter((c) => !!c.pppoeUser)
+          .map((c, index: number) => ({
             id: `secret-${c.id}`,
             name: c.pppoeUser!,
             password: c.pppoePass || '12345',
@@ -1186,9 +1192,9 @@ export class RouterSimulationClient implements RouterClient {
 
         // Generate active connections for 80% of enabled PPPoE secrets
         const active: PPPoEActive[] = secrets
-          .filter((s: any) => !s.disabled)
+          .filter((s) => !s.disabled)
           .slice(0, Math.ceil(secrets.length * 0.8))
-          .map((s: any, index: number) => ({
+          .map((s, index: number) => ({
             id: `sim-sess-${s.id.slice(-12)}`,
             name: s.name,
             service: 'pppoe',
@@ -1203,7 +1209,7 @@ export class RouterSimulationClient implements RouterClient {
         mockStorage.active.set(this.routerId, active);
         mockStorage.hotspotUsers.set(this.routerId, []);
         mockStorage.hotspotActive.set(this.routerId, []);
-      } catch (err) {
+      } catch {
         // Static fallback if DB is not reachable/ready
         mockStorage.secrets.set(this.routerId, []);
         mockStorage.active.set(this.routerId, []);
@@ -1411,7 +1417,7 @@ export class RouterSimulationClient implements RouterClient {
     return true;
   }
 
-  async changeSimpleQueueSpeed(username: string, rateLimit: string): Promise<boolean> {
+  async changeSimpleQueueSpeed(_username: string, _rateLimit: string): Promise<boolean> {
     await this.ensureInitialized();
     // Simulate speed modification - returns true
     return true;
@@ -1460,23 +1466,24 @@ export class MultiChannelRouterClient implements RouterClient {
 
   constructor(router: Router & RouterWithConnectionOptions, channelOrder: RouterClient[]) {
     this.routerName = router.name;
-    this.simClient = new RouterSimulationClient(router as any);
+    this.simClient = new RouterSimulationClient(router);
     this.channels = channelOrder;
   }
 
   private async executeWithFallback<T>(
     method: keyof RouterClient,
-    args: any[] = []
+    args: unknown[] = []
   ): Promise<T> {
+    type AnyMethod = (...a: unknown[]) => Promise<T>;
     for (const channel of this.channels) {
       try {
-        return await (channel[method] as Function)(...args);
+        return await (channel[method] as unknown as AnyMethod).apply(channel, args);
       } catch (err) {
         console.warn(`⚠️ [MikroTik] Channel gagal untuk "${this.routerName}": ${errorMessage(err) || err}`);
       }
     }
     console.warn(`🔄 [MikroTik] Semua channel gagal untuk "${this.routerName}". Fallback ke simulasi.`);
-    return (this.simClient[method] as Function)(...args);
+    return (this.simClient[method] as unknown as AnyMethod).apply(this.simClient, args);
   }
 
   async ping(): Promise<boolean> {
@@ -1545,16 +1552,16 @@ function isPrivateIP(host: string): boolean {
 
 function buildClientFromUrl(router: Router, url: string): RouterClient {
   if (router.version === 'v6') {
-    return new RouterOSv6BridgeClient({ ...router, bridgeUrl: url } as any);
+    return new RouterOSv6BridgeClient({ ...router, bridgeUrl: url });
   }
-  return new RouterOSv7Client(router as any, url);
+  return new RouterOSv7Client(router, url);
 }
 
 function buildDirectClient(router: Router): RouterClient {
   if (router.version === 'v6') {
     return new RouterOSv6BridgeClient(router);
   }
-  return new RouterOSv7Client(router as any);
+  return new RouterOSv7Client(router);
 }
 
 // ==========================================

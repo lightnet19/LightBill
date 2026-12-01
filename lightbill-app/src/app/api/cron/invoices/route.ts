@@ -109,7 +109,7 @@ async function runJob(req: NextRequest) {
             );
 
             try {
-            await prisma.$transaction(async (tx: any) => {
+            await prisma.$transaction(async (tx) => {
               const newInvoice = await tx.invoice.create({
                 data: {
                   tenantId: tenant.id,

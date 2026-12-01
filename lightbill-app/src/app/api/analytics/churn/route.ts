@@ -264,13 +264,11 @@ export async function POST(req: NextRequest) {
 
     for (const cust of customers) {
       // 1. Late invoices count
-      const lateInvoicesCount = cust.invoices.filter(
-        (inv: any) => inv.paidDate && inv.dueDate && new Date(inv.paidDate) > new Date(inv.dueDate)
+      const lateInvoicesCount = cust.invoices.filter((inv) => inv.paidDate && inv.dueDate && new Date(inv.paidDate) > new Date(inv.dueDate)
       ).length;
 
       // 2. Overdue unpaid invoice
-      const hasUnpaidOverdueInvoice = cust.invoices.some(
-        (inv: any) => inv.status !== 'lunas' && inv.status !== 'batal' && new Date(inv.dueDate) < now
+      const hasUnpaidOverdueInvoice = cust.invoices.some((inv) => inv.status !== 'lunas' && inv.status !== 'batal' && new Date(inv.dueDate) < now
       );
 
       // 3. Disconnect count & downtime in last 7 days
@@ -278,7 +276,7 @@ export async function POST(req: NextRequest) {
       let totalDowntimeMinutes = 0;
       let lastDisconnectTime: Date | null = null;
 
-      cust.sessionHistories.forEach((sess: any) => {
+      cust.sessionHistories.forEach((sess) => {
         if (sess.disconnectedAt) {
           disconnectCount++;
           lastDisconnectTime = new Date(sess.disconnectedAt);

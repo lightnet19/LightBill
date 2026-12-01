@@ -38,7 +38,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       take: 12,
     });
 
-    const usage = records.map((r: any) => {
+    const usage = records.map((r) => {
       const dGiB = Number(r.totalBytesIn) / (1024 * 1024 * 1024);
       const uGiB = Number(r.totalBytesOut) / (1024 * 1024 * 1024);
       return {

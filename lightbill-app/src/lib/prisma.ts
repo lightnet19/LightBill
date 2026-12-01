@@ -134,3 +134,6 @@ export const prisma = withReferralCodes
   });
 
 export default prisma;
+
+/** The client passed to `prisma.$transaction(async (tx) => …)` callbacks. */
+export type PrismaTx = Omit<typeof prisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;

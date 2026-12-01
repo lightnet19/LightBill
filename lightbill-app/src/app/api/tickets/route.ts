@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     const SLA_LIMIT_MS = 24 * 60 * 60 * 1000; // 24 Hours
 
     // Map tickets to calculate dynamic SLA breach status
-    const ticketsWithSla = tickets.map((ticket: any) => {
+    const ticketsWithSla = tickets.map((ticket) => {
       const isGangguan = ticket.category === 'GANGGUAN';
       const isNotResolved = ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
       const createdTime = new Date(ticket.createdAt).getTime();
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Sort: SLA Breached & OPEN/IN_PROGRESS first, then rest by createdAt desc
-    ticketsWithSla.sort((a: any, b: any) => {
+    ticketsWithSla.sort((a, b) => {
       const aScore = (a.isSlaBreached ? 1000 : 0) + (['OPEN', 'IN_PROGRESS'].includes(a.status) ? 100 : 0);
       const bScore = (b.isSlaBreached ? 1000 : 0) + (['OPEN', 'IN_PROGRESS'].includes(b.status) ? 100 : 0);
       if (aScore !== bScore) {

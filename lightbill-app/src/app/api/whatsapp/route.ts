@@ -243,7 +243,7 @@ export async function POST(request: Request) {
         });
       } else if (cohort === 'mitra') {
         const mitras = await prisma.mitra.findMany({ where: { tenantId: user.tenantId } });
-        customers = mitras.filter((m: any) => m.phone).map((m: any) => ({ id: m.id, name: m.name, phone: m.phone }));
+        customers = mitras.filter((m) => m.phone).map((m) => ({ id: m.id, name: m.name, phone: m.phone }));
       }
 
       if (customers.length === 0) {
@@ -255,7 +255,7 @@ export async function POST(request: Request) {
       const portalUrl = `${protocol}://${host}/client/login`;
 
       // Build queue with personalised messages using actual database values
-      const queue: BlastQueueItem[] = customers.map((c: any) => {
+      const queue: BlastQueueItem[] = customers.map((c) => {
         const inv = c.matchedInvoice || (c.invoices && c.invoices[0]);
         const tagihanAmt = inv ? `Rp ${inv.amount.toLocaleString('id-ID')}` : 'Rp 150.000';
         const jatuhTempoStr = inv ? new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '20 Juni 2026';
@@ -443,7 +443,7 @@ export async function POST(request: Request) {
             reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
           } else {
             let listStr = '';
-            pkgs.forEach((p: any, idx: number) => {
+            pkgs.forEach((p, idx: number) => {
               listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
             });
             

@@ -59,22 +59,22 @@ export async function GET(request: Request) {
       name: "Light.Bill NOC Central",
       type: "noc",
       id: "noc-root",
-      children: odcs.map((odc: any) => {
-        const odcOdps = odps.filter((o: any) => o.odcId === odc.id);
+      children: odcs.map((odc) => {
+        const odcOdps = odps.filter((o) => o.odcId === odc.id);
         return {
           id: odc.id,
           name: odc.name,
           type: "odc",
           location: odc.location,
           capacity: odc.capacity,
-          children: odcOdps.map((odp: any) => {
+          children: odcOdps.map((odp) => {
             return {
               id: odp.id,
               name: odp.name,
               type: "odp",
               location: odp.location,
               capacity: odp.capacity,
-              children: odp.customers.map((cust: any) => ({
+              children: odp.customers.map((cust) => ({
                 id: cust.id,
                 name: cust.name,
                 type: "customer",
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
                 attenuation: cust.attenuation,
                 pppoeUser: cust.pppoeUser,
                 packageName: cust.package?.name
-              })).sort((a: any, b: any) => (a.port || 0) - (b.port || 0))
+              })).sort((a, b) => (a.port || 0) - (b.port || 0))
             };
           })
         };

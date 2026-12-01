@@ -48,7 +48,7 @@ export async function GET(
   });
 
   return NextResponse.json({
-    history: history.map((h: any) => ({
+    history: history.map((h) => ({
       rxPower: h.rxPower,
       txPower: h.txPower,
       status: h.status,
