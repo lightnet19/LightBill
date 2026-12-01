@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.2.2] - 2026-12-01
+
+Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.2.1: `npm ci`, `npm run build`, lalu restart.
+
 ### Changed
 - **Seluruh proyek bebas temuan lint dan diwajibkan di CI** (`npx eslint . --max-warnings 0`): 436 temuan di halaman UI dibereskan. State hasil API kini bertipe (bukan `any`); effect tidak lagi memanggil `setState` secara sinkron: loader data berjalan sesaat setelah effect (`afterEffect`) lewat `useEffectEvent`, yang sekaligus membatalkan request ganda dari React Strict Mode; profil staf dibaca dengan `useSyncExternalStore` (`useStoredUser`); logo statis memakai `next/image`.
 
