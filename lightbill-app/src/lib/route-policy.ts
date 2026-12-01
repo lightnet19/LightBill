@@ -33,6 +33,8 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/attendance': { GET: { kind: 'staff', action: Action.RECORD_ATTENDANCE }, POST: { kind: 'staff', action: Action.RECORD_ATTENDANCE } },
   '/api/auth/login': { POST: { kind: 'public' } },
   '/api/auth/logout': { POST: { kind: 'public' } },
+  '/api/auth/login/totp': { POST: { kind: 'public' } },
+  '/api/auth/totp': { GET: { kind: 'anyStaff' }, POST: { kind: 'anyStaff' } },
   '/api/auth/refresh': { POST: { kind: 'token' } },
   '/api/backup/export': { POST: { kind: 'staff', action: Action.EXPORT_BACKUP } },
   '/api/backup/logs': { GET: { kind: 'staff', action: Action.EXPORT_BACKUP } },

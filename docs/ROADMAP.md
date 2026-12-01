@@ -509,7 +509,7 @@ npm install csv-stringify archiver
 - [x] Leaflet dibundel lokal (tanpa unpkg.com).
 - [x] OTP WhatsApp untuk login portal pelanggan (opsional per ISP).
 - [x] Migrasi Prisma untuk PostgreSQL, diuji CI pada PostgreSQL 16.
-- [ ] TOTP (aplikasi authenticator) untuk akun owner/admin.
+- [x] TOTP (aplikasi authenticator) untuk staf, dapat diwajibkan untuk owner/admin.
 - [ ] Gaya inline dipindah ke kelas CSS agar `style-src` tanpa `'unsafe-inline'`.
 - [ ] Alat migrasi data SQLite → PostgreSQL.
 

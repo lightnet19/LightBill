@@ -30,13 +30,15 @@ export async function GET(request: Request) {
         role: true,
         isActive: true,
         createdAt: true,
+        totpEnabledAt: true,
       },
       orderBy: { name: 'asc' },
     });
 
     return NextResponse.json({
       success: true,
-      staff: staffList,
+      // Only whether 2FA is on; secrets are never selected.
+      staff: staffList.map(({ totpEnabledAt, ...rest }) => ({ ...rest, totpEnabled: !!totpEnabledAt })),
     });
   } catch (error: any) {
     console.error('Error fetching staff:', error);
@@ -213,6 +215,24 @@ export async function POST(request: Request) {
         message: `Sukses memperbarui data karyawan "${name}".`,
         staff: { id: updated.id, name: updated.name, role: updated.role },
       });
+    }
+
+    if (action === 'reset_totp') {
+      // For a colleague who lost their authenticator: they set 2FA up again
+      // at their next login (mandatory when the ISP requires it).
+      const target = id ? await prisma.staff.findFirst({ where: { id, tenantId: user.tenantId } }) : null;
+      if (!target) {
+        return NextResponse.json({ success: false, error: 'Karyawan tidak ditemukan.' }, { status: 404 });
+      }
+      if (target.id === user.id || !mayManage(target)) {
+        return NextResponse.json({ success: false, error: 'Anda tidak berwenang mereset 2FA akun ini.' }, { status: 403 });
+      }
+      await prisma.staff.update({
+        where: { id: target.id },
+        data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, totpLastStep: null, totpRecoveryCodes: null, tokenVersion: { increment: 1 } },
+      });
+      await auditSecurity(request, 'totp.reset', { tenantId: user.tenantId, staffId: user.id }, `2FA ${target.username} direset`);
+      return NextResponse.json({ success: true, message: `2FA untuk "${target.name}" telah direset. Sesi akun tersebut diakhiri.` });
     }
 
     if (action === 'delete') {

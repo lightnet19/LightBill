@@ -67,6 +67,7 @@ export async function GET(req: NextRequest) {
       oltHistoryRetentionDays: tenant.oltHistoryRetentionDays,
       requireAdminApproval: tenant.requireAdminApproval,
       clientLoginOtp: tenant.clientLoginOtp,
+      requireAdminTotp: tenant.requireAdminTotp,
       requireAssetHandover: tenant.requireAssetHandover,
       notificationRouting: tenant.notificationRouting,
       telegramBotToken: tenant.telegramBotToken ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
@@ -129,6 +130,7 @@ export async function PUT(req: NextRequest) {
       oltHistoryRetentionDays,
       requireAdminApproval,
       clientLoginOtp,
+      requireAdminTotp,
       requireAssetHandover,
       notificationRouting,
       telegramBotToken,
@@ -172,6 +174,18 @@ export async function PUT(req: NextRequest) {
     if (oltHistoryRetentionDays !== undefined) updateData.oltHistoryRetentionDays = parseInt(oltHistoryRetentionDays) || 30;
     if (requireAdminApproval !== undefined) updateData.requireAdminApproval = requireAdminApproval;
     if (clientLoginOtp !== undefined) updateData.clientLoginOtp = clientLoginOtp === true;
+    // Making 2FA mandatory for owners/admins is an owner decision.
+    let totpRequirementChanged = false;
+    if (requireAdminTotp !== undefined) {
+      const current = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { requireAdminTotp: true } });
+      if (current && current.requireAdminTotp !== (requireAdminTotp === true)) {
+        if (!(await canOwnerAction(user, Action.MANAGE_PAYMENT_SETTINGS))) {
+          return Response.json({ error: 'Hanya owner yang dapat mengubah kewajiban 2FA.' }, { status: 403 });
+        }
+        updateData.requireAdminTotp = requireAdminTotp === true;
+        totpRequirementChanged = true;
+      }
+    }
     if (requireAssetHandover !== undefined) updateData.requireAssetHandover = requireAssetHandover;
 
     if (notificationRouting !== undefined) updateData.notificationRouting = notificationRouting;
@@ -290,6 +304,9 @@ export async function PUT(req: NextRequest) {
       where: { id: user.tenantId },
       data: updateData
     });
+    if (totpRequirementChanged) {
+      await auditSecurity(req, 'settings.require_totp', { tenantId: user.tenantId, staffId: user.id }, updateData.requireAdminTotp ? 'diwajibkan' : 'tidak diwajibkan');
+    }
     await auditSecurity(req, paymentChanged ? 'settings.payment' : 'settings.tenant', { tenantId: user.tenantId, staffId: user.id },
       `kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
 

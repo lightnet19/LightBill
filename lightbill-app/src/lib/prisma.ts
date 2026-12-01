@@ -41,6 +41,7 @@ export const ENCRYPTED_FIELDS = {
   ],
   customer: ['pppoePass'],
   customerRegistration: ['pppoePass'],
+  staff: ['totpSecret', 'totpPendingSecret'],
 } as const;
 
 type AnyRecord = Record<string, unknown>;
@@ -120,6 +121,7 @@ export const prisma = withReferralCodes
       tenant: encryptingQueries(ENCRYPTED_FIELDS.tenant),
       customer: encryptingQueries(ENCRYPTED_FIELDS.customer),
       customerRegistration: encryptingQueries(ENCRYPTED_FIELDS.customerRegistration),
+      staff: encryptingQueries(ENCRYPTED_FIELDS.staff),
     },
   })
   .$extends({
@@ -127,6 +129,7 @@ export const prisma = withReferralCodes
       tenant: decryptingResults(ENCRYPTED_FIELDS.tenant),
       customer: decryptingResults(ENCRYPTED_FIELDS.customer),
       customerRegistration: decryptingRequiredResults(ENCRYPTED_FIELDS.customerRegistration),
+      staff: decryptingResults(ENCRYPTED_FIELDS.staff),
     },
   });
 

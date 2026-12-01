@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Verifikasi dua langkah (2FA/TOTP) untuk staf**: halaman *Keamanan Akun* (QR untuk Google/Microsoft Authenticator, Authy, dsb.), login dua langkah, 10 kode cadangan sekali pakai, buat ulang kode cadangan, dan mematikan 2FA (dengan password + kode).
+- Pengaturan ISP: **wajibkan 2FA untuk owner & admin** (hanya owner yang dapat mengubah). Akun yang belum menyiapkan 2FA hanya dapat membuka halaman Keamanan Akun; berlaku juga untuk sesi yang sudah ada.
+- Owner/atasan dapat **mereset 2FA** staf yang kehilangan ponsel (menu Karyawan); sesi akun tersebut diakhiri.
+- Audit `security.totp.*` dan `security.settings.require_totp`.
+
+### Security
+- Rahasia TOTP disimpan terenkripsi; kode cadangan disimpan sebagai hash HMAC. Kode TOTP tidak dapat dipakai ulang (langkah waktu terakhir dicatat) dan kode salah ikut menghitung penguncian akun login.
+- Respons perubahan status tugas teknisi (`/api/jobs`) tidak lagi menyertakan data staf lengkap (termasuk hash password).
+- Ekspor backup staf tidak pernah menyertakan rahasia 2FA.
+
+### Breaking Changes
+- Migrasi `0003_staff_totp` harus diterapkan (`npx prisma migrate deploy`).
+
 ## [5.1.0] - 2026-12-01
 
 Rilis fitur dan pengerasan lanjutan. Langkah upgrade dari 5.0.0: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart (lihat *Breaking Changes*).

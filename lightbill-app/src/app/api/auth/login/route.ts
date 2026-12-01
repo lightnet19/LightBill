@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { compareSync } from 'bcryptjs';
-import { issueStaffToken, STAFF_COOKIE, staffCookieOptions } from '@/lib/staff-session';
+import { issueMfaChallenge } from '@/lib/staff-session';
+import { completeStaffLogin } from '@/lib/staff-login';
 import { limitByIp, isRateLimited, recordFailure, resetRateLimit } from '@/lib/rate-limit';
 import { auditSecurity } from '@/lib/audit';
 
@@ -43,42 +44,16 @@ export async function POST(req: NextRequest) {
       if (staff) await auditSecurity(req, 'login.failure', { tenantId: staff.tenantId, staffId: staff.id }, 'password salah');
       return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
     }
+    // Accounts with two-factor authentication get a short-lived challenge
+    // instead of a session; /api/auth/login/totp exchanges it for one. The
+    // per-account failure counter is reset only after the second factor.
+    if (staff.totpEnabledAt) {
+      const challenge = await issueMfaChallenge(staff);
+      return NextResponse.json({ totpRequired: true, challenge });
+    }
+
     await resetRateLimit(accountKey);
-    await auditSecurity(req, 'login.success', { tenantId: staff.tenantId, staffId: staff.id });
-
-    // Generate JWT token
-    const token = await issueStaffToken(staff);
-
-    // Buat log login
-    await prisma.activityLog.create({
-      data: {
-        tenantId: staff.tenantId,
-        staffId: staff.id,
-        action: 'login',
-        detail: `${staff.name} login sebagai ${staff.role}`,
-      },
-    });
-
-    const response = NextResponse.json({
-      // Browsers rely on the HttpOnly cookie only. API clients that need a
-      // Bearer token must ask for it explicitly with { "issueToken": true }.
-      ...(issueToken === true ? { token } : {}),
-      user: {
-        id: staff.id,
-        name: staff.name,
-        username: staff.username,
-        role: staff.role,
-        avatar: staff.avatar,
-        tenantId: staff.tenantId,
-        tenantName: staff.tenant.name,
-        tenantSlug: staff.tenant.slug,
-        isPlatformAdmin: false
-      },
-    });
-
-    response.cookies.set(STAFF_COOKIE, token, staffCookieOptions(60 * 60 * 12));
-
-    return response;
+    return completeStaffLogin(req, staff, { issueToken: issueToken === true });
   } catch (error) {
     console.error('Login error:', error);
     return NextResponse.json({ error: 'Terjadi kesalahan server' }, { status: 500 });

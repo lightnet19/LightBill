@@ -124,6 +124,7 @@ model Tenant {
   referralRefereeRewardType    String           @default("flat") // flat, percentage
   referralRefereeRewardValue   Float            @default(0)
   clientLoginOtp               Boolean          @default(false) // portal pelanggan: wajib kode OTP setelah ID + nomor HP cocok
+  requireAdminTotp             Boolean          @default(false) // wajibkan 2FA (TOTP) untuk owner & admin
   referralRewards              ReferralReward[]
 }
 
@@ -139,6 +140,14 @@ model Staff {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // Two-factor authentication (TOTP, RFC 6238). Secrets are encrypted at
+  // rest (ENCRYPTED_FIELDS); recovery codes are stored as HMAC hashes.
+  totpSecret        String?
+  totpPendingSecret String?
+  totpEnabledAt     DateTime?
+  totpLastStep      Int?
+  totpRecoveryCodes String? // JSON array of hashes
 
   tenant                 Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   logs                   ActivityLog[]

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getUser } from '@/lib/api';
 
 interface Staff {
   id: string;
@@ -9,6 +9,7 @@ interface Staff {
   role: string;
   isActive: boolean;
   createdAt: string;
+  totpEnabled?: boolean;
 }
 
 interface Attendance {
@@ -175,6 +176,18 @@ export default function StaffPage() {
       role: staff.role,
       isActive: staff.isActive,
     });
+  };
+
+  const handleTotpReset = async (staff: Staff) => {
+    if (!confirm(`Reset 2FA untuk ${staff.name}? Gunakan hanya bila ponsel/aplikasi authenticator-nya hilang. Sesi akun tersebut akan diakhiri.`)) return;
+    try {
+      const res = await apiFetch('/api/staff', { method: 'POST', body: JSON.stringify({ action: 'reset_totp', id: staff.id }) });
+      const data = await res.json();
+      alert(res.ok ? data.message : `Gagal: ${data.error}`);
+      if (res.ok) await loadData();
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    }
   };
 
   const handleStaffDelete = async (id: string) => {
@@ -436,6 +449,7 @@ export default function StaffPage() {
                     <th>Username</th>
                     <th>Peran (Role)</th>
                     <th>Status</th>
+                    <th>2FA</th>
                     <th style={{ textAlign: 'right' }}>Aksi</th>
                   </tr>
                 </thead>
@@ -450,7 +464,13 @@ export default function StaffPage() {
                           {staff.isActive ? 'Aktif' : 'Nonaktif'}
                         </span>
                       </td>
+                      <td>
+                        <span className={`badge ${staff.totpEnabled ? 'badge-active' : 'badge-draft'}`}>{staff.totpEnabled ? 'Aktif' : '—'}</span>
+                      </td>
                       <td style={{ textAlign: 'right', display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                        {staff.totpEnabled && staff.id !== getUser()?.id && (
+                          <button className="btn btn-ghost btn-sm" title="Reset 2FA (ponsel hilang)" aria-label={`Reset 2FA ${staff.name}`} onClick={() => handleTotpReset(staff)}>🔐</button>
+                        )}
                         <button className="btn btn-ghost btn-sm" onClick={() => handleStaffEditClick(staff)}>✏️</button>
                         <button className="btn btn-ghost btn-sm" style={{ color: 'var(--error)' }} onClick={() => handleStaffDelete(staff.id)}>✕</button>
                       </td>

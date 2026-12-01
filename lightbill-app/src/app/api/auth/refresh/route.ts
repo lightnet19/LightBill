@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/jwt';
 import prisma from '@/lib/prisma';
-import { issueStaffToken, MAX_SESSION_AGE_SECONDS, STAFF_COOKIE, staffCookieOptions } from '@/lib/staff-session';
+import { issueStaffToken, MAX_SESSION_AGE_SECONDS, needsTotpSetup, STAFF_COOKIE, staffCookieOptions } from '@/lib/staff-session';
 import { isSameOriginRequest } from '@/lib/csrf';
 
 export async function POST(req: NextRequest) {
@@ -35,7 +35,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User is inactive or not found' }, { status: 401 });
     }
 
-    const token = await issueStaffToken(staff, authTime);
+    // Recomputed on every refresh so a 2FA requirement cannot be shed by refreshing.
+    const token = await issueStaffToken(staff, authTime, { mfaSetup: needsTotpSetup(staff, staff.tenant) });
     // The token is only echoed to Bearer clients; browser sessions never see it.
     const response = NextResponse.json(viaBearer ? { token } : { success: true });
     response.cookies.set(STAFF_COOKIE, token, staffCookieOptions(60 * 60 * 12));

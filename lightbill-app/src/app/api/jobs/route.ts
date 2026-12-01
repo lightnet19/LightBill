@@ -119,7 +119,8 @@ export async function POST(request: Request) {
       const job = await prisma.technicianJob.update({
         where: { id: existingJob.id },
         data: updateData,
-        include: { staff: true },
+        // Never send password hashes or 2FA secrets to the client.
+        include: { staff: { select: { id: true, name: true, username: true, role: true } } },
       });
 
       await prisma.activityLog.create({

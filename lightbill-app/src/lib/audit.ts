@@ -12,7 +12,8 @@ export type SecurityEvent =
   | 'settings.payment' | 'settings.tenant'
   | 'backup.export' | 'backup.restore'
   | 'payment.verify'
-  | 'secrets.view';
+  | 'secrets.view'
+  | 'totp.enable' | 'totp.disable' | 'totp.recovery_regenerate' | 'totp.reset' | 'settings.require_totp';
 
 export async function auditSecurity(
   req: Request | null,

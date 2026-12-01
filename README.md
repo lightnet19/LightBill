@@ -272,6 +272,7 @@ Light.Bill dirancang dengan prinsip **Security by Default**:
 | **JWT** | HS256 via `jose`, expiry 12 jam, diperpanjang maksimal 7 hari sejak login; dapat dicabut (`tokenVersion`) |
 | **Enkripsi Data** | Kredensial gateway, bot, SMTP, router, OLT, dan password PPPoE dienkripsi AES-256-GCM. Rotasi kunci: `ENCRYPTION_KEY_PREVIOUS` + `scripts/reencrypt.ts --apply` |
 | **Header Keamanan** | CSP ber-nonce per request ditegakkan (tanpa `'unsafe-inline'` untuk skrip), HSTS, nosniff |
+| **2FA Staf** | TOTP (Google/Microsoft Authenticator, Authy) dengan kode cadangan; dapat diwajibkan untuk owner & admin |
 | **Portal Pelanggan** | OTP 6 digit lewat WhatsApp/Telegram/email (opsional per ISP) |
 | **Audit Trail** | Login, perubahan staf/pengaturan, backup, verifikasi pembayaran tercatat sebagai `security.*` |
 | **Password** | Di-hash dengan `bcrypt` (cost factor 10) |
