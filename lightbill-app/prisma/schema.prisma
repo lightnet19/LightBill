@@ -46,6 +46,7 @@ model Tenant {
   midtransServerKey    String?
   midtransIsProduction Boolean                     @default(false)
   xenditApiKey         String?
+  xenditCallbackToken  String? // Xendit webhook verification token (x-callback-token)
   ocrSpaceApiKey       String?
 
   // === TRIPAY ===

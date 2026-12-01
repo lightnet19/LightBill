@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { forbidden, requireAnyStaff } from '@/lib/auth';
-import { Action, can, ROLE_RANK, type Role } from '@/lib/permissions';
+import { canOwnerAction, forbidden, requireAnyStaff } from '@/lib/auth';
+import { Action, ROLE_RANK, type Role } from '@/lib/permissions';
 import { parse } from 'csv-parse/sync';
 import AdmZip from 'adm-zip';
 import { randomBytes } from 'crypto';
@@ -26,16 +26,9 @@ export async function POST(request: Request) {
     if (!guard.ok) return guard.response;
     const user = guard.user;
 
-    // Restore can overwrite or wipe business data: RESTORE_BACKUP (owner only).
-    // Installations without an active owner account fall back to admin, since
-    // the default seed data has no owner.
-    if (!can(user, Action.RESTORE_BACKUP)) {
-      const ownerExists = await prisma.staff.count({
-        where: { tenantId: user.tenantId, role: 'owner', isActive: true },
-      });
-      const isAdminLevel = (ROLE_RANK[user.role as Role] ?? 0) >= ROLE_RANK.admin;
-      if (!isAdminLevel || ownerExists > 0 || user.actorType === 'ai-agent') return forbidden();
-    }
+    // Restore can overwrite or wipe business data: RESTORE_BACKUP (owner only,
+    // or admin while no owner account exists).
+    if (!(await canOwnerAction(user, Action.RESTORE_BACKUP))) return forbidden();
 
     const formData = await request.formData();
     const file = formData.get('file');

@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { fulfillPayment } from '@/lib/payment/fulfillment';
+import { signSimulatorPayload } from '@/lib/payment/simulator-engine';
+import { safeEqual } from '@/lib/payment/verify';
 
 /**
  * The payment simulator is a development/demo tool. It is disabled in
@@ -19,8 +21,19 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Not found' }, { status: 404 });
   }
 
+  // Signed callbacks: required in production and whenever SIMULATOR_SECRET is set.
+  const rawBody = await req.text();
+  const mustSign = process.env.NODE_ENV === 'production' || !!process.env.SIMULATOR_SECRET;
+  if (mustSign) {
+    const expected = signSimulatorPayload(rawBody);
+    if (!expected || !safeEqual(req.headers.get('x-simulator-signature'), expected)) {
+      return Response.json({ error: 'Signature simulator tidak valid.' }, { status: 401 });
+    }
+  }
+
   try {
-    const body = await req.json().catch(() => ({}));
+    let body: any = {};
+    try { body = JSON.parse(rawBody); } catch { /* handled below */ }
     const { externalRef, status } = body;
 
     if (typeof externalRef !== 'string' || !externalRef || status !== 'paid') {
@@ -50,7 +63,8 @@ export async function POST(req: NextRequest) {
       externalId: externalRef,
       gateway: 'simulator',
       paymentType: paymentTx.paymentChannel || 'simulator',
-      paymentToken: externalRef
+      paymentToken: externalRef,
+      receivedAmount: paymentTx.totalPaid,
     });
 
     if (!result.success) {

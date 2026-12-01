@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { safeEqual } from './verify';
 import prisma from '../prisma';
 
 export interface DuitkuConfig {
@@ -34,7 +35,7 @@ export function verifyDuitkuCallbackSignature(params: {
 }): boolean {
   const raw = params.merchantCode + params.amount + params.merchantOrderId + params.apiKey;
   const calculated = crypto.createHash('md5').update(raw).digest('hex');
-  return calculated === params.receivedSignature;
+  return safeEqual(calculated, params.receivedSignature);
 }
 
 export function mapChannelToDuitkuMethod(channel: string): string {

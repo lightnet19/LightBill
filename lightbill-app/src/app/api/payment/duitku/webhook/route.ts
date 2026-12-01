@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyDuitkuCallbackSignature } from '@/lib/payment/duitku-engine';
 import { fulfillPayment } from '@/lib/payment/fulfillment';
+import { parseAmount } from '@/lib/payment/verify';
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     }
 
     const tx = await prisma.paymentTransaction.findFirst({
-      where: { externalRef: merchantOrderId },
+      where: { externalRef: merchantOrderId, gateway: 'duitku' },
       include: { tenant: true }
     });
 
@@ -67,7 +68,9 @@ export async function POST(req: NextRequest) {
       externalId: merchantOrderId,
       gateway: 'duitku',
       paymentType: paymentCode || tx.paymentChannel || 'duitku',
-      paymentToken: merchantOrderId
+      paymentToken: merchantOrderId,
+      // `amount` is covered by the callback signature.
+      receivedAmount: parseAmount(amount) ?? 0,
     });
 
     if (!result.success) {

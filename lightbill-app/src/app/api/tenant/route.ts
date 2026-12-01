@@ -1,6 +1,9 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireStaff } from '@/lib/auth';
+import { canOwnerAction, requireStaff } from '@/lib/auth';
+
+/** Values the settings UI shows instead of stored secrets ("✏️ DIISI/Tersimpan (KUNCI DIKUNCI)"). */
+const isMaskedSecret = (v: unknown) => typeof v === 'string' && v.includes('(KUNCI DIKUNCI)');
 import { Action } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
@@ -41,6 +44,7 @@ export async function GET(req: NextRequest) {
       midtransServerKey: tenant.midtransServerKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       midtransIsProduction: tenant.midtransIsProduction,
       xenditApiKey: tenant.xenditApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      xenditCallbackToken: tenant.xenditCallbackToken ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       tripayApiKey: tenant.tripayApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       tripayPrivateKey: tenant.tripayPrivateKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       tripayMerchantCode: tenant.tripayMerchantCode || '',
@@ -101,6 +105,7 @@ export async function PUT(req: NextRequest) {
       midtransServerKey,
       midtransIsProduction,
       xenditApiKey,
+      xenditCallbackToken,
       tripayApiKey,
       tripayPrivateKey,
       tripayMerchantCode,
@@ -229,33 +234,52 @@ export async function PUT(req: NextRequest) {
     }
 
     // Only update keys if they are not the masked placeholder text
-    if (midtransServerKey && midtransServerKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (midtransServerKey && !isMaskedSecret(midtransServerKey)) {
       updateData.midtransServerKey = midtransServerKey;
     }
-    if (xenditApiKey && xenditApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (xenditApiKey && !isMaskedSecret(xenditApiKey)) {
       updateData.xenditApiKey = xenditApiKey;
     }
-    if (tripayApiKey !== undefined && tripayApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (xenditCallbackToken && !isMaskedSecret(xenditCallbackToken)) {
+      updateData.xenditCallbackToken = xenditCallbackToken;
+    }
+    if (tripayApiKey !== undefined && !isMaskedSecret(tripayApiKey)) {
       updateData.tripayApiKey = tripayApiKey || null;
     }
-    if (tripayPrivateKey !== undefined && tripayPrivateKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (tripayPrivateKey !== undefined && !isMaskedSecret(tripayPrivateKey)) {
       updateData.tripayPrivateKey = tripayPrivateKey || null;
     }
-    if (duitkuApiKey !== undefined && duitkuApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (duitkuApiKey !== undefined && !isMaskedSecret(duitkuApiKey)) {
       updateData.duitkuApiKey = duitkuApiKey || null;
     }
-    if (ocrSpaceApiKey !== undefined && ocrSpaceApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (ocrSpaceApiKey !== undefined && !isMaskedSecret(ocrSpaceApiKey)) {
       updateData.ocrSpaceApiKey = ocrSpaceApiKey || null;
     }
 
-    if (telegramBotToken !== undefined && telegramBotToken !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (telegramBotToken !== undefined && !isMaskedSecret(telegramBotToken)) {
       updateData.telegramBotToken = telegramBotToken || null;
     }
-    if (emailSmtpPass !== undefined && emailSmtpPass !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (emailSmtpPass !== undefined && !isMaskedSecret(emailSmtpPass)) {
       updateData.emailSmtpPass = emailSmtpPass || null;
     }
-    if (resendApiKey !== undefined && resendApiKey !== '✏️ DIISI (KUNCI DIKUNCI)') {
+    if (resendApiKey !== undefined && !isMaskedSecret(resendApiKey)) {
       updateData.resendApiKey = resendApiKey || null;
+    }
+
+    // Payment-gateway settings decide where customer money goes: owner only
+    // (or admin while no owner account exists).
+    const PAYMENT_FIELDS = ['paymentGateway', 'midtransClientKey', 'midtransServerKey', 'midtransIsProduction',
+      'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode',
+      'duitkuMerchantCode', 'duitkuApiKey', 'chargeFeeToCustomer'];
+    const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
+    const paymentChanged = PAYMENT_FIELDS.some(
+      (f) => updateData[f] !== undefined && (before as any)?.[f] !== updateData[f]
+    );
+    if (paymentChanged && !(await canOwnerAction(user, Action.MANAGE_PAYMENT_SETTINGS))) {
+      return Response.json(
+        { error: 'Hanya owner yang dapat mengubah pengaturan payment gateway.' },
+        { status: 403 }
+      );
     }
 
     const updatedTenant = await prisma.tenant.update({
@@ -264,7 +288,7 @@ export async function PUT(req: NextRequest) {
     });
 
     // Automatically set up telegram webhook if token was modified
-    if (telegramBotToken !== undefined && telegramBotToken !== '✏️ DIISI (KUNCI DIKUNCI)' && telegramBotToken) {
+    if (telegramBotToken !== undefined && !isMaskedSecret(telegramBotToken) && telegramBotToken) {
       try {
         const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
         const { getServerBaseUrl } = await import('@/lib/server-url');

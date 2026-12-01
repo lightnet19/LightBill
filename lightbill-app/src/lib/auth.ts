@@ -165,3 +165,16 @@ export async function requireReseller(request: Request): Promise<GuardResult<Aut
   if (!user || !can(user, Action.ACCESS_RESELLER_PORTAL)) return { ok: false, response: unauthorized() };
   return { ok: true, user };
 }
+
+/**
+ * Owner-only actions (payment credentials, backup restore). Installations
+ * without an active owner account (e.g. the default seed) let an admin-level
+ * staff member act as owner until an owner exists. Never available to the
+ * AI agent key.
+ */
+export async function canOwnerAction(user: AuthUser, action: Action): Promise<boolean> {
+  if (can(user, action)) return true;
+  if (user.actorType === 'ai-agent' || user.role !== 'admin') return false;
+  const owners = await prisma.staff.count({ where: { tenantId: user.tenantId, role: 'owner', isActive: true } });
+  return owners === 0;
+}

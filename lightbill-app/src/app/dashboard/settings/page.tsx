@@ -30,6 +30,7 @@ interface TenantSettings {
   midtransServerKey: string;
   midtransIsProduction: boolean;
   xenditApiKey: string;
+  xenditCallbackToken: string;
   tripayApiKey: string;
   tripayPrivateKey: string;
   tripayMerchantCode: string;
@@ -78,6 +79,7 @@ export default function SettingsPage() {
     midtransServerKey: '',
     midtransIsProduction: false,
     xenditApiKey: '',
+    xenditCallbackToken: '',
     tripayApiKey: '',
     tripayPrivateKey: '',
     tripayMerchantCode: '',
@@ -144,6 +146,7 @@ export default function SettingsPage() {
             midtransServerKey: data.midtransServerKey || '',
             midtransIsProduction: !!data.midtransIsProduction,
             xenditApiKey: data.xenditApiKey || '',
+            xenditCallbackToken: data.xenditCallbackToken || '',
             tripayApiKey: data.tripayApiKey || '',
             tripayPrivateKey: data.tripayPrivateKey || '',
             tripayMerchantCode: data.tripayMerchantCode || '',
@@ -261,6 +264,9 @@ export default function SettingsPage() {
         }
         if (settings.xenditApiKey && !settings.xenditApiKey.includes('DIKUNCI')) {
           setSettings(prev => ({ ...prev, xenditApiKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
+        }
+        if (settings.xenditCallbackToken && !settings.xenditCallbackToken.includes('DIKUNCI')) {
+          setSettings(prev => ({ ...prev, xenditCallbackToken: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
         }
         if (settings.tripayApiKey && !settings.tripayApiKey.includes('DIKUNCI')) {
           setSettings(prev => ({ ...prev, tripayApiKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
@@ -551,6 +557,21 @@ export default function SettingsPage() {
                   />
                   <p className="text-xs text-muted mt-6 leading-relaxed">
                     Pastikan API Key dibuat di dashboard Xendit dengan izin baca-tulis pada menu <strong>Invoices</strong>.
+                  </p>
+                </div>
+                <div className="form-group mb-0 mt-12">
+                  <label className="form-label flex items-center gap-4">
+                    <Lock size={12} style={{ color: 'var(--primary)' }} /> Xendit Callback Verification Token
+                  </label>
+                  <input
+                    type="password"
+                    className="form-control font-mono text-xs"
+                    value={settings.xenditCallbackToken}
+                    onChange={e => setSettings({ ...settings, xenditCallbackToken: e.target.value })}
+                    placeholder="Token dari Xendit Dashboard → Settings → Webhooks"
+                  />
+                  <p className="text-xs text-muted mt-6 leading-relaxed">
+                    Wajib diisi. Webhook Xendit tanpa token yang cocok akan ditolak.
                   </p>
                 </div>
               </div>

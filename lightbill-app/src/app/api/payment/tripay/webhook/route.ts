@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyTripayCallbackSignature } from '@/lib/payment/tripay-engine';
 import { fulfillPayment } from '@/lib/payment/fulfillment';
+import { parseAmount } from '@/lib/payment/verify';
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,14 +16,14 @@ export async function POST(req: NextRequest) {
     }
 
     const payload = JSON.parse(rawBody);
-    const { merchant_ref, status, payment_method, reference } = payload;
+    const { merchant_ref, status, payment_method, reference, total_amount } = payload;
 
     if (!merchant_ref) {
       return Response.json({ error: 'Payload tidak memiliki merchant_ref.' }, { status: 400 });
     }
 
     const tx = await prisma.paymentTransaction.findFirst({
-      where: { externalRef: merchant_ref },
+      where: { externalRef: merchant_ref, gateway: 'tripay' },
       include: { tenant: true }
     });
 
@@ -56,7 +57,9 @@ export async function POST(req: NextRequest) {
       externalId: merchant_ref,
       gateway: 'tripay',
       paymentType: payment_method || tx.paymentChannel || 'tripay',
-      paymentToken: reference || merchant_ref
+      paymentToken: reference || merchant_ref,
+      // Amount the customer paid (signed callback body).
+      receivedAmount: parseAmount(total_amount) ?? 0,
     });
 
     if (!result.success) {
