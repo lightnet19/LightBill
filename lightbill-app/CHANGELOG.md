@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **OLT Huawei dan VSOL tidak bisa terhubung sama sekali sejak 5.0**: driver mengirim baris kosong sebagai `"\n"`, yang ditolak pemeriksaan karakter kontrol sesi. Kini dikirim sebagai perintah kosong.
+- **OLT ZTE yang hostname-nya bukan "ZXAN"** (mis. sudah diganti ISP) membuat setiap perintah tertahan sampai timeout; prompt kini dikenali untuk hostname apa pun. Reboot ONU kini masuk mode konfigurasi lebih dulu.
+- **Perintah yang ditolak OLT kini menjadi error** (Huawei `Failure:`, ZTE `%Error`, `% Unknown command`, dll.). Sebelumnya registrasi, hapus, atau reboot ONU yang ditolak dilaporkan berhasil. Driver VSOL tidak lagi diam-diam melewati langkah profil/VLAN yang gagal, dan driver Huawei/VSOL selalu keluar dari mode interface setelah perintah gagal.
+- **ONU OLT VSOL** (alamat port `0/N`) kini lolos validasi sehingga dapat didaftarkan, dicek, dihapus, dan di-reboot.
+- **Profil ZTP dengan port `ALL`** (nilai bawaan formulir) kini dapat disimpan.
+- Parser keluaran OLT menerima format umum vendor: blok autofind Huawei, daya optik Huawei `Rx optical power(dBm)`, daftar `gpon-onu_` ZTE, dan redaman ZTE baris `up`/`down` (format lama tetap terbaca). Nomor seri 16 digit tidak lagi terpotong.
+
+### Added
+- Tes driver OLT ZTE, Huawei, dan VSOL terhadap CLI simulasi (mode, prompt, hostname yang diganti, error vendor).
+
 ## [5.3.0] - 2026-12-01
 
 Tanpa migrasi database. Upgrade dari 5.2.x: `npm ci`, `npm run build`, lalu restart.

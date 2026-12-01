@@ -10,7 +10,8 @@ export class OltInputError extends Error {}
 
 const PATTERNS = {
   sn: /^[A-Za-z0-9-]{8,20}$/,
-  ponPort: /^\d{1,2}\/\d{1,2}\/\d{1,3}$/,
+  // rack/shelf/port (ZTE, Huawei) or slot/port (VSOL "0/3")
+  ponPort: /^\d{1,2}(\/\d{1,2})?\/\d{1,3}$/,
   identifier: /^[A-Za-z0-9_.-]{1,32}$/, // onu type, line/service profile
   ssid: /^[A-Za-z0-9 _.-]{1,32}$/,
   credential: /^[\x21-\x7E]{1,64}$/, // printable ASCII, no spaces
@@ -58,7 +59,8 @@ export function validateOntRegisterParams(p: Partial<OntRegisterParams> & Record
 
 /** ZTP profile fields that are later sent to the OLT CLI. */
 export function validateZtpProfileInput(p: Record<string, unknown>): void {
-  check(p.ponPort, PATTERNS.ponPort, 'PON port');
+  // 'ALL' applies the profile to every PON port (see cron/olt-ztp).
+  if (p.ponPort !== 'ALL') check(p.ponPort, PATTERNS.ponPort, 'PON port');
   checkInt(p.vlanId, 1, 4094, 'VLAN');
   if (p.lineProfile) check(p.lineProfile, PATTERNS.identifier, 'line profile');
   if (p.srvProfile) check(p.srvProfile, PATTERNS.identifier, 'service profile');

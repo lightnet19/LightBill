@@ -2,6 +2,53 @@ import { OltClient, OltSystemInfo, UnconfiguredOnt, OntRegisterParams, OntStatus
 import { TelnetSession } from '../TelnetSession';
 import { SshSession } from '../SshSession';
 import { BridgeSession } from '../BridgeSession';
+import { assertCommandOk, splitFrameSlotPort } from '../cli';
+
+const USER_MODE = />\s*$/;
+
+/** Hostname from the prompt at the end of a command's output ("MA5608T(config)#"). */
+export function huaweiHostname(output: string): string {
+  const lines = output.trim().split(/\r?\n/);
+  const m = lines[lines.length - 1]?.match(/^([\w.-]+)(\([\w/-]+\))?[#>]\s*$/);
+  return m ? m[1] : 'Huawei-OLT';
+}
+
+/**
+ * "display ont autofind all". MA56xx prints one block per ONT:
+ *   Number              : 1
+ *   F/S/P               : 0/1/0
+ *   Ont SN              : 48575443A1B2C3D4 (HWTC-A1B2C3D4)
+ * A one-line table ("1  0/1/0  HWTC  48575443A1B2C3D4") is accepted too.
+ */
+export function parseHuaweiAutofind(output: string): UnconfiguredOnt[] {
+  const onts: UnconfiguredOnt[] = [];
+  let port: string | null = null;
+  for (const line of output.split(/[\r\n]+/)) {
+    const fsp = line.match(/^\s*F\/S\/P\s*:\s*(\d+\/\d+\/\d+)/i);
+    if (fsp) { port = fsp[1]; continue; }
+    const sn = line.match(/^\s*Ont\s+SN\s*:\s*([A-F0-9]{16}|[A-Z0-9]{12,16})\b/i);
+    if (sn && port) { onts.push({ ponPort: port, sn: sn[1].toUpperCase() }); port = null; continue; }
+    const row = line.match(/^\s*\d+\s+(\d+\/\d+\/\d+)\s+\S+\s+([A-Z0-9]{12,16})\b/i);
+    if (row) onts.push({ ponPort: row[1], sn: row[2].toUpperCase() });
+  }
+  return onts;
+}
+
+/** "Run state : online" from "display ont info". */
+export function parseHuaweiRunState(output: string): 'online' | 'offline' | 'los' {
+  const m = output.match(/Run state\s*:\s*([^\r\n]+)/i);
+  const state = m ? m[1].trim().toLowerCase() : '';
+  if (state.includes('online')) return 'online';
+  if (state.includes('los') || state.includes('lost') || state.includes('dying-gasp')) return 'los';
+  return 'offline';
+}
+
+/** "Rx optical power(dBm) : -18.24" from "display ont optical-info". */
+export function parseHuaweiOptical(output: string): { rxPower: number | null; txPower: number | null } {
+  const rx = output.match(/Rx\s+optical\s+power\s*(?:\(dBm\))?\s*:\s*(-?[\d.]+)/i);
+  const tx = output.match(/Tx\s+optical\s+power\s*(?:\(dBm\))?\s*:\s*(-?[\d.]+)/i);
+  return { rxPower: rx ? parseFloat(rx[1]) : null, txPower: tx ? parseFloat(tx[1]) : null };
+}
 
 export class HuaweiOltClient implements OltClient {
   private host: string;
@@ -54,8 +101,8 @@ export class HuaweiOltClient implements OltClient {
       });
 
       // Escalate to enable mode if user mode
-      const promptCheck = await this.bridgeSession.sendCommand('\n');
-      if (promptCheck.includes('>')) {
+      const promptCheck = await this.bridgeSession.sendCommand('');
+      if (USER_MODE.test(promptCheck)) {
         await this.bridgeSession.sendCommand('enable', /Password:/i);
         await this.bridgeSession.sendCommand(this.enablePass || '', promptRegex);
       }
@@ -78,8 +125,8 @@ export class HuaweiOltClient implements OltClient {
       });
 
       // Escalate to enable mode if user mode
-      const promptCheck = await this.telnetSession.sendCommand('\n');
-      if (promptCheck.includes('>')) {
+      const promptCheck = await this.telnetSession.sendCommand('');
+      if (USER_MODE.test(promptCheck)) {
         await this.telnetSession.sendCommand('enable', /Password:/i);
         await this.telnetSession.sendCommand(this.enablePass || '', promptRegex);
       }
@@ -102,8 +149,8 @@ export class HuaweiOltClient implements OltClient {
       });
 
       // Escalate to enable mode if user mode
-      const promptCheck = await this.sshSession.sendCommand('\n');
-      if (promptCheck.includes('>')) {
+      const promptCheck = await this.sshSession.sendCommand('');
+      if (USER_MODE.test(promptCheck)) {
         await this.sshSession.sendCommand('enable', /Password:/i);
         await this.sshSession.sendCommand(this.enablePass || '', promptRegex);
       }
@@ -142,14 +189,24 @@ export class HuaweiOltClient implements OltClient {
       await this.connect();
     }
     if (this.connectMode === 'bridge' && this.bridgeSession) {
-      return await this.bridgeSession.sendCommand(cmd, customPrompt);
+      return assertCommandOk(cmd, await this.bridgeSession.sendCommand(cmd, customPrompt));
     }
     if (this.protocol === 'telnet' && this.telnetSession) {
-      return await this.telnetSession.sendCommand(cmd, customPrompt);
+      return assertCommandOk(cmd, await this.telnetSession.sendCommand(cmd, customPrompt));
     } else if (this.protocol === 'ssh' && this.sshSession) {
-      return await this.sshSession.sendCommand(cmd, customPrompt);
+      return assertCommandOk(cmd, await this.sshSession.sendCommand(cmd, customPrompt));
     }
     throw new Error('OLT Client not connected');
+  }
+
+  /** Runs `fn` inside "interface gpon F/S" and always returns to config mode. */
+  private async inGponInterface(frame: string, slot: string, fn: () => Promise<unknown>): Promise<void> {
+    await this.execute(`interface gpon ${frame}/${slot}`);
+    try {
+      await fn();
+    } finally {
+      await this.execute('quit').catch(() => {});
+    }
   }
 
   async ping(): Promise<boolean> {
@@ -163,66 +220,27 @@ export class HuaweiOltClient implements OltClient {
 
   async getSystemInfo(): Promise<OltSystemInfo> {
     const output = await this.execute('display version');
-    const hostnameOutput = await this.execute('\n');
-    
-    // Parse version info
-    const versionMatch = output.match(/(PRODUCT VERSION|Product Version):\s*([^\r\n]+)/i);
-    const version = versionMatch ? versionMatch[2].trim() : 'MA5600 Series';
-    
-    // Clean hostname prompt
-    const hostname = hostnameOutput.replace(/[<>#\(\)\r\n]/g, '').replace('config', '').trim() || 'Huawei-OLT';
-
+    const versionMatch = output.match(/(PRODUCT VERSION|Product Version|VERSION)\s*:\s*([^\r\n]+)/i);
     return {
-      hostname,
-      version,
-      uptime: 'N/A',
+      hostname: huaweiHostname(output),
+      version: versionMatch ? versionMatch[2].trim() : 'MA5600 Series',
+      uptime: null,
     };
   }
 
   async getUnconfiguredOnts(): Promise<UnconfiguredOnt[]> {
-    const output = await this.execute('display ont autofind all');
-    const lines = output.split(/[\r\n]+/);
-    const onts: UnconfiguredOnt[] = [];
-
-    // Parse Huawei autofind output table
-    for (const line of lines) {
-      const match = line.match(/\s*\d+\s+(\d+\/\d+\/\d+)\s+\S+\s+([A-Z0-9]{12,16})/i);
-      if (match) {
-        onts.push({
-          ponPort: match[1],
-          sn: match[2],
-        });
-      }
-    }
-    return onts;
+    return parseHuaweiAutofind(await this.execute('display ont autofind all'));
   }
 
   async registerOnt(params: OntRegisterParams): Promise<void> {
     const lp = params.lineProfile || 'default';
     const sp = params.srvProfile || 'default';
 
-    // Parse PON Port (frame/slot/port)
-    const parts = params.ponPort.split('/');
-    let frame = '0', slot = '0', port = '0';
-    if (parts.length === 3) {
-      frame = parts[0];
-      slot = parts[1];
-      port = parts[2];
-    } else if (parts.length === 2) {
-      slot = parts[0];
-      port = parts[1];
-    }
+    const { frame, slot, port } = splitFrameSlotPort(params.ponPort);
 
-    // Enter GPON interface mode
-    await this.execute(`interface gpon ${frame}/${slot}`);
-    
-    // Register ONT
-    await this.execute(
-      `ont add ${port} ${params.onuId} sn-auth ${params.sn} omci ont-lineprofile-id ${lp} ont-srvprofile-id ${sp}`
-    );
-    
-    // Quit to config mode
-    await this.execute('quit');
+    await this.inGponInterface(frame, slot, () => this.execute(
+      `ont add ${port} ${params.onuId} sn-auth ${params.sn} omci ont-lineprofile-id ${lp} ont-srvprofile-id ${sp}`,
+    ));
 
     // Configure service port for VLAN
     // service-port vlan {vlan} gpon {f/s/p} ont {onuId} gemport 1 rx-ctag {vlan} tx-ctag {vlan}
@@ -235,17 +253,7 @@ export class HuaweiOltClient implements OltClient {
   }
 
   async deleteOnt(ponPort: string, onuId: number): Promise<void> {
-    // Parse PON Port
-    const parts = ponPort.split('/');
-    let frame = '0', slot = '0', port = '0';
-    if (parts.length === 3) {
-      frame = parts[0];
-      slot = parts[1];
-      port = parts[2];
-    } else if (parts.length === 2) {
-      slot = parts[0];
-      port = parts[1];
-    }
+    const { frame, slot, port } = splitFrameSlotPort(ponPort);
 
     // Try to delete service-port first (needs to be searched or just deleted by ONT references)
     // Huawei OLT allows deleting service-port by ONT info:
@@ -256,77 +264,28 @@ export class HuaweiOltClient implements OltClient {
     }
 
     // Enter GPON interface
-    await this.execute(`interface gpon ${frame}/${slot}`);
-    await this.execute(`ont delete ${port} ${onuId}`);
-    await this.execute('quit');
+    await this.inGponInterface(frame, slot, () => this.execute(`ont delete ${port} ${onuId}`));
     await this.execute('save');
   }
 
   async getOntStatus(ponPort: string, onuId: number): Promise<OntStatusInfo> {
-    const parts = ponPort.split('/');
-    let frame = '0', slot = '0', port = '0';
-    if (parts.length === 3) {
-      frame = parts[0];
-      slot = parts[1];
-      port = parts[2];
-    } else if (parts.length === 2) {
-      slot = parts[0];
-      port = parts[1];
-    }
+    const { frame, slot, port } = splitFrameSlotPort(ponPort);
 
-    // 1. Get status info
-    const infoOutput = await this.execute(`display ont info ${frame}/${slot} ${port} ${onuId}`);
-    let status: 'online' | 'offline' | 'los' = 'offline';
-    
-    const runStateMatch = infoOutput.match(/Run state\s*:\s*([^\r\n]+)/i);
-    if (runStateMatch) {
-      const state = runStateMatch[1].trim().toLowerCase();
-      if (state.includes('online')) {
-        status = 'online';
-      } else if (state.includes('los') || state.includes('lost') || state.includes('dying-gasp')) {
-        status = 'los';
-      }
-    }
-
-    let rxPower: number | null = null;
-    let txPower: number | null = null;
-
-    // 2. Get optical power if online
+    const status = parseHuaweiRunState(await this.execute(`display ont info ${frame}/${slot} ${port} ${onuId}`));
+    let power: { rxPower: number | null; txPower: number | null } = { rxPower: null, txPower: null };
     if (status === 'online') {
       try {
-        const opticalOutput = await this.execute(`display ont optical-info ${frame}/${slot} ${port} ${onuId}`);
-        const rxMatch = opticalOutput.match(/Rx\s+optical\s+power\s*:\s*(-?[\d.]+)/i);
-        const txMatch = opticalOutput.match(/Tx\s+optical\s+power\s*:\s*(-?[\d.]+)/i);
-        
-        if (rxMatch) rxPower = parseFloat(rxMatch[1]);
-        if (txMatch) txPower = parseFloat(txMatch[1]);
+        power = parseHuaweiOptical(await this.execute(`display ont optical-info ${frame}/${slot} ${port} ${onuId}`));
       } catch {
-        // optical info not supported or failed
+        // Optical readings are not supported by every ONT.
       }
     }
-
-    return {
-      status,
-      rxPower,
-      txPower,
-      uptime: null,
-    };
+    return { status, ...power, uptime: null };
   }
 
   async rebootOnt(ponPort: string, onuId: number): Promise<void> {
-    const parts = ponPort.split('/');
-    let frame = '0', slot = '0', port = '0';
-    if (parts.length === 3) {
-      frame = parts[0];
-      slot = parts[1];
-      port = parts[2];
-    } else if (parts.length === 2) {
-      slot = parts[0];
-      port = parts[1];
-    }
+    const { frame, slot, port } = splitFrameSlotPort(ponPort);
 
-    await this.execute(`interface gpon ${frame}/${slot}`);
-    await this.execute(`ont reset ${port} ${onuId}`);
-    await this.execute('quit');
+    await this.inGponInterface(frame, slot, () => this.execute(`ont reset ${port} ${onuId}`));
   }
 }
