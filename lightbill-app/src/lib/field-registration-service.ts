@@ -5,12 +5,19 @@ import { buildInvoiceBreakdown } from '@/lib/billing';
 import { sendNotification } from '@/lib/notification-service';
 import { processReferral, redeemReferralRewards } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
+import { periodOf, zonedParts } from '@/lib/time';
 
 export interface ApproveResult {
   customer: Customer;
   registration: CustomerRegistration;
   invoice: Invoice | null;
+  /** False when the router did not take the PPPoE account (see routerError). */
+  routerProvisioned: boolean;
+  routerError?: string;
 }
+
+/** A reason the approval cannot go ahead, safe to show to the admin. */
+export class RegistrationError extends Error {}
 
 /**
  * Approve a field technician registration, provision MikroTik, calculate prorata,
@@ -28,7 +35,7 @@ export async function approveRegistration(
   });
 
   if (!reg) {
-    throw new Error('Registrasi tidak ditemukan atau sudah diproses sebelumnya.');
+    throw new RegistrationError('Registrasi tidak ditemukan atau sudah diproses sebelumnya.');
   }
 
   // 2. Duplicate checking for PPPoE Username
@@ -37,12 +44,22 @@ export async function approveRegistration(
       where: { tenantId, pppoeUser: reg.pppoeUser }
     });
     if (duplicateCustomer) {
-      throw new Error(`Username PPPoE "${reg.pppoeUser}" sudah digunakan oleh pelanggan lain.`);
+      throw new RegistrationError(`Username PPPoE "${reg.pppoeUser}" sudah digunakan oleh pelanggan lain.`);
     }
   }
 
   // 3. Atomically perform all DB operations
   const result = await prisma.$transaction(async (tx) => {
+    // Claim the registration first: of two approvals running at the same
+    // time only one moves it out of "pending"; the other stops here.
+    const claimed = await tx.customerRegistration.updateMany({
+      where: { id: registrationId, tenantId, status: 'pending' },
+      data: { status: 'approved', reviewedBy: reviewedByStaffId, reviewedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new RegistrationError('Registrasi tidak ditemukan atau sudah diproses sebelumnya.');
+    }
+
     // A. Create the Customer
     const newCustomer = await tx.customer.create({
       data: {
@@ -72,12 +89,7 @@ export async function approveRegistration(
     // B. Update CustomerRegistration status
     const updatedReg = await tx.customerRegistration.update({
       where: { id: registrationId },
-      data: {
-        status: 'approved',
-        reviewedBy: reviewedByStaffId,
-        reviewedAt: new Date(),
-        customerId: newCustomer.id
-      }
+      data: { customerId: newCustomer.id },
     });
 
     // Process Referral if referralCode is present in registration
@@ -90,7 +102,9 @@ export async function approveRegistration(
     }
 
     // C. Calculate & Create prorata/initial invoice
-    const currentPeriod = new Date().toISOString().slice(0, 7); // YYYY-MM
+    // Billing period in the ISP's time zone (APP_TIMEZONE, default WIB):
+    // 1 January 01:30 WIB is still December in UTC.
+    const currentPeriod = periodOf(zonedParts(new Date()));
     
     // Read invoice options from Tenant configuration
     const isTaxEnabled = reg.tenant.enablePPN;
@@ -196,10 +210,13 @@ export async function approveRegistration(
     return { customer: newCustomer, registration: updatedReg, invoice: newInvoice };
   });
 
-  // 4. Provision MikroTik Router (Out-of-transaction for resilience)
+  // 4. Provision MikroTik Router (outside the transaction: the customer stays
+  // approved; a failure is reported so the admin can sync the router).
+  let routerProvisioned = false;
+  let routerError: string | undefined;
   try {
     const client = getRouterClient(reg.router);
-    await client.createPPPoESecret({
+    routerProvisioned = await client.createPPPoESecret({
       name: reg.pppoeUser,
       password: reg.pppoePass,
       service: 'pppoe',
@@ -207,16 +224,19 @@ export async function approveRegistration(
       disabled: false,
       comment: `TechReg: ${reg.nameKtp}`
     });
+    if (!routerProvisioned) routerError = 'Router menolak pembuatan akun PPPoE.';
   } catch (err) {
-    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${errorMessage(err)}`);
-    // We do not roll back DB transaction because user is already created
+    routerError = errorMessage(err);
+  }
+  if (routerError) {
+    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${routerError}`);
   }
 
-  // 5. Send WhatsApp Notification to Customer
-  if (result.customer.phone) {
-    // Dynamic login link based on tenant config or standard path
+  // 5. Tell the customer, but only once the account exists on the router:
+  // credentials that do not work yet would only generate complaints.
+  if (routerProvisioned && result.customer.phone) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const loginLink = `${appUrl}/login/pelanggan`;
+    const loginLink = `${appUrl}/client/login`;
     const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${result.invoice.dueDate.toLocaleDateString('id-ID')})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
 
     sendNotification(result.customer.id, {
@@ -227,5 +247,5 @@ export async function approveRegistration(
     });
   }
 
-  return result;
+  return { ...result, routerProvisioned, routerError };
 }
