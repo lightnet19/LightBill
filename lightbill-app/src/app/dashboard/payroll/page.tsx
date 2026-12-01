@@ -1,5 +1,6 @@
 'use client';
 
+import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
@@ -49,7 +50,7 @@ interface IncentiveLog {
 }
 
 export default function PayrollPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [loading, setLoading] = useState(true);
   
   // Settings Tab states (Admin)
@@ -92,7 +93,7 @@ export default function PayrollPage() {
     if (!hasSession()) return;
 
     try {
-      if (user.role === 'admin') {
+      if (user?.role === 'admin') {
         // Load Settings
         const settingsRes = await fetch('/api/hr/settings', {
           credentials: 'same-origin'
@@ -706,8 +707,8 @@ export default function PayrollPage() {
                 <div className="grid grid-cols-2 gap-16 mb-24" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
                   <div>
                     <span className="text-xs text-muted block">Nama Karyawan</span>
-                    <strong className="text-sm block">{user.name}</strong>
-                    <span className="text-xs block text-muted" style={{ textTransform: 'capitalize' }}>Jabatan: {user.role}</span>
+                    <strong className="text-sm block">{user?.name}</strong>
+                    <span className="text-xs block text-muted" style={{ textTransform: 'capitalize' }}>Jabatan: {user?.role}</span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span className="text-xs text-muted block">ID Karyawan</span>

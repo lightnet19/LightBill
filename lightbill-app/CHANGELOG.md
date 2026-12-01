@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Seluruh proyek bebas temuan lint dan diwajibkan di CI** (`npx eslint . --max-warnings 0`): 436 temuan di halaman UI dibereskan. State hasil API kini bertipe (bukan `any`); effect tidak lagi memanggil `setState` secara sinkron: loader data berjalan sesaat setelah effect (`afterEffect`) lewat `useEffectEvent`, yang sekaligus membatalkan request ganda dari React Strict Mode; profil staf dibaca dengan `useSyncExternalStore` (`useStoredUser`); logo statis memakai `next/image`.
+
+### Fixed
+- **Hapus pengeluaran di halaman Keuangan** tidak pernah berhasil: API tidak mengirim `id` sehingga tombol ✕ selalu ditolak.
+- **Halaman WhatsApp**: polling 2,5 detik menimpa isian form pengaturan gateway dan teks blast yang sedang diketik.
+- **Halaman beli voucher hotspot**: tombol "Mulai internet" kini hanya mengarah ke URL `link-login` http/https; sebelumnya nilai dari query string dipakai apa adanya, sehingga `javascript:` dapat menjalankan skrip di origin aplikasi.
+- **Port Manager ODP** yang dibuka dari pohon topologi kini menampilkan pelanggan per port (sebelumnya menerima node pohon, bukan data ODP).
+- Banner pengumuman platform yang tidak pernah terisi dihapus dari layout dashboard.
+
 ## [5.2.1] - 2026-12-01
 
 Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.2.0: `npm ci`, `npm run build`, lalu restart.

@@ -50,6 +50,9 @@ interface VoucherBatch {
   _count: { vouchers: number };
 }
 
+interface BatchVoucher { id: string; username: string; password: string }
+type VoucherBatchDetail = VoucherBatch & { vouchers?: BatchVoucher[] };
+
 export default function HotspotPage() {
   const [activeTab, setActiveTab] = useState<'batches' | 'generate' | 'mitra'>('batches');
   const [loading, setLoading] = useState(true);
@@ -61,7 +64,7 @@ export default function HotspotPage() {
   const [mitras, setMitras] = useState<Mitra[]>([]);
 
   // Selected details
-  const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
+  const [selectedBatch, setSelectedBatch] = useState<VoucherBatchDetail | null>(null);
   const [printMode, setPrintMode] = useState<'card' | 'thermal'>('card');
 
   // Generator form state
@@ -695,7 +698,7 @@ export default function HotspotPage() {
                 margin: '0 auto',
                 boxShadow: printMode === 'thermal' ? '0 10px 25px -5px rgba(0, 0, 0, 0.1)' : 'none',
               }}>
-                {selectedBatch.vouchers?.map((v: any, idx: number) => (
+                {selectedBatch.vouchers?.map((v, idx: number) => (
                   <div key={v.id} style={{
                     width: '100%',
                     maxWidth: printMode === 'thermal' ? '250px' : '200px',

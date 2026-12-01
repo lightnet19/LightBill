@@ -84,7 +84,7 @@ export default function ResellerVouchersPage() {
 
   // Details Modal State
   const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
+  const [selectedBatch, setSelectedBatch] = useState<(VoucherBatch & { vouchers?: Voucher[] }) | null>(null);
   const [selectedBatchVouchers, setSelectedBatchVouchers] = useState<Voucher[]>([]);
   const [detailsLoading, setDetailsLoading] = useState(false);
 
@@ -560,7 +560,7 @@ export default function ResellerVouchersPage() {
                   <span className="text-xs text-muted">Daftar Akun Voucher Hotspot ({selectedBatchVouchers.length} lembar)</span>
                   <button 
                     className="btn btn-secondary btn-sm flex items-center gap-6"
-                    onClick={() => downloadBatchTxt(selectedBatch, selectedBatchVouchers)}
+                    onClick={() => selectedBatch && downloadBatchTxt(selectedBatch, selectedBatchVouchers)}
                   >
                     <Download style={{ width: '14px', height: '14px' }} />
                     <span>Download TXT</span>

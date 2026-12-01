@@ -485,7 +485,7 @@ export default function SettingsPage() {
               <select
                 className="form-control"
                 value={settings.paymentGateway}
-                onChange={e => setSettings({ ...settings, paymentGateway: e.target.value as any })}
+                onChange={e => setSettings({ ...settings, paymentGateway: e.target.value as TenantSettings['paymentGateway'] })}
               >
                 <option value="none">Tidak Menggunakan (Hanya Pembayaran Manual/Kasir)</option>
                 <option value="midtrans">Midtrans (Virtual Account, QRIS, ShopeePay, Alfamart)</option>
@@ -728,7 +728,7 @@ export default function SettingsPage() {
               <select
                 className="form-control"
                 value={settings.notificationRouting}
-                onChange={e => setSettings({ ...settings, notificationRouting: e.target.value as any })}
+                onChange={e => setSettings({ ...settings, notificationRouting: e.target.value as TenantSettings['notificationRouting'] })}
               >
                 <option value="wa_primary_telegram_fallback">WhatsApp Utama (Fallback ke Telegram, lalu Email jika WA offline)</option>
                 <option value="send_all">Kirim ke Semua (Kirim ke WhatsApp, Telegram, &amp; Email sekaligus)</option>
@@ -787,7 +787,7 @@ export default function SettingsPage() {
                 <select
                   className="form-control"
                   value={settings.emailProvider}
-                  onChange={e => setSettings({ ...settings, emailProvider: e.target.value as any })}
+                  onChange={e => setSettings({ ...settings, emailProvider: e.target.value as TenantSettings['emailProvider'] })}
                 >
                   <option value="none">Tidak Menggunakan Email</option>
                   <option value="smtp">Protokol SMTP Standar (Host, Port, User, Pass)</option>
@@ -930,7 +930,7 @@ export default function SettingsPage() {
                     <select
                       className="form-control"
                       value={settings.ppnType}
-                      onChange={e => setSettings({ ...settings, ppnType: e.target.value as any })}
+                      onChange={e => setSettings({ ...settings, ppnType: e.target.value as TenantSettings['ppnType'] })}
                     >
                       <option value="exclusive">Eksklusif (Ditambahkan di luar harga paket)</option>
                       <option value="inclusive">Inklusif (Sudah termasuk di dalam harga paket)</option>
@@ -969,7 +969,7 @@ export default function SettingsPage() {
                     <select
                       className="form-control"
                       value={settings.adminFeeType}
-                      onChange={e => setSettings({ ...settings, adminFeeType: e.target.value as any })}
+                      onChange={e => setSettings({ ...settings, adminFeeType: e.target.value as TenantSettings['adminFeeType'] })}
                     >
                       <option value="flat">Flat (Rupiah Tetap)</option>
                       <option value="percent">Persentase (%)</option>

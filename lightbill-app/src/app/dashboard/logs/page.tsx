@@ -13,8 +13,17 @@ const ACTIVITY_ACTIONS = [
   'SYSTEM_BACKUP', 'SYSTEM_RESTORE', 'OTHER'
 ];
 
+interface ActivityLog {
+  id: string;
+  action: string;
+  detail: string | null;
+  ip: string | null;
+  createdAt: string;
+  staff?: { name: string } | null;
+}
+
 export default function ActivityLogsPage() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('ALL');

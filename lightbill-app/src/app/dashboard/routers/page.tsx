@@ -1,4 +1,5 @@
 'use client';
+import type { SystemResource } from '@/lib/mikrotik';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -101,7 +102,7 @@ export default function RoutersPage() {
   const [modalTestResult, setModalTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // System resource states for live monitoring
-  const [expandedResources, setExpandedResources] = useState<Record<string, any | null>>({});
+  const [expandedResources, setExpandedResources] = useState<Record<string, SystemResource | null>>({});
   const [resourceLoading, setResourceLoading] = useState<Record<string, boolean>>({});
   const [resourceError, setResourceError] = useState<Record<string, string | null>>({});
 
@@ -484,24 +485,24 @@ export default function RoutersPage() {
                   }} className="animate-in">
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
                       <span>Versi OS:</span>
-                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id].version}</strong>
+                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id]!.version}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
                       <span>Uptime:</span>
-                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id].uptime}</strong>
+                      <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id]!.uptime}</strong>
                     </div>
 
                     {/* CPU Progress Bar */}
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: 'var(--text-muted)' }}>
                         <span>Beban CPU:</span>
-                        <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{expandedResources[r.id]['cpu-load']}%</span>
+                        <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{expandedResources[r.id]!['cpu-load']}%</span>
                       </div>
                       <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
                         <div style={{
                           height: '100%',
-                          width: `${expandedResources[r.id]['cpu-load']}%`,
-                          background: expandedResources[r.id]['cpu-load'] > 80 ? 'var(--danger)' : expandedResources[r.id]['cpu-load'] > 50 ? 'var(--warning)' : 'var(--success)',
+                          width: `${expandedResources[r.id]!['cpu-load']}%`,
+                          background: expandedResources[r.id]!['cpu-load'] > 80 ? 'var(--danger)' : expandedResources[r.id]!['cpu-load'] > 50 ? 'var(--warning)' : 'var(--success)',
                           borderRadius: '3px',
                           transition: 'width 0.3s ease'
                         }} />
@@ -510,8 +511,8 @@ export default function RoutersPage() {
 
                     {/* RAM Progress Bar */}
                     {(() => {
-                      const totalMem = expandedResources[r.id]['total-memory'];
-                      const freeMem = expandedResources[r.id]['free-memory'];
+                      const totalMem = expandedResources[r.id]!['total-memory'];
+                      const freeMem = expandedResources[r.id]!['free-memory'];
                       const usedMem = totalMem - freeMem;
                       const ramPercent = totalMem > 0 ? (usedMem / totalMem) * 100 : 0;
                       return (
@@ -535,8 +536,8 @@ export default function RoutersPage() {
 
                     {/* HDD Progress Bar */}
                     {(() => {
-                      const totalHdd = expandedResources[r.id]['total-hdd-space'];
-                      const freeHdd = expandedResources[r.id]['free-hdd-space'];
+                      const totalHdd = expandedResources[r.id]!['total-hdd-space'];
+                      const freeHdd = expandedResources[r.id]!['free-hdd-space'];
                       const usedHdd = totalHdd - freeHdd;
                       const hddPercent = totalHdd > 0 ? (usedHdd / totalHdd) * 100 : 0;
                       return (

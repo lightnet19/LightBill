@@ -9,7 +9,7 @@ async function main() {
     }
   });
 
-  const orphans = allRewards.filter((r: any) =>
+  const orphans = allRewards.filter((r) =>
     r.beneficiary && r.beneficiary.tenantId !== r.tenantId
   );
 

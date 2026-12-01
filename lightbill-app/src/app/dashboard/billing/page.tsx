@@ -131,7 +131,7 @@ export default function BillingPage() {
       const res = await apiFetch('/api/customers');
       if (res.ok) {
         const data = await res.json();
-        setCustomers(data.map((c: any) => ({ id: c.id, name: c.name, pppoeUser: c.pppoeUser })));
+        setCustomers(data.map((c: CustomerOption) => ({ id: c.id, name: c.name, pppoeUser: c.pppoeUser })));
       }
     } catch (err) {
       console.error('Gagal memuat data pelanggan:', err);

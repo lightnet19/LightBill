@@ -84,6 +84,25 @@ const formatDuration = (startStr: string, endStr: string | null) => {
   return `${diffSecs}d`;
 };
 
+interface UsageMonth {
+  year: number;
+  monthName: string;
+  downloadGiB: number;
+  uploadGiB: number;
+  totalGiB: number;
+}
+
+interface SessionRecord {
+  id: string;
+  connectedAt: string;
+  disconnectedAt: string | null;
+  ipAddress: string | null;
+  macAddress: string | null;
+  bytesIn: number;
+  bytesOut: number;
+  terminateCause: string | null;
+}
+
 export default function PelangganPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [routers, setRouters] = useState<Router[]>([]);
@@ -142,14 +161,14 @@ export default function PelangganPage() {
   const [graceSaving, setGraceSaving] = useState(false);
 
   // Bandwidth history states
-  const [usageHistory, setUsageHistory] = useState<any[]>([]);
+  const [usageHistory, setUsageHistory] = useState<UsageMonth[]>([]);
   const [usageLoading, setUsageLoading] = useState(false);
 
   // Profile Tab state
   const [activeProfileTab, setActiveProfileTab] = useState<'profile' | 'usage' | 'sessions' | 'assets'>('profile');
 
   // Session history states
-  const [sessionHistory, setSessionHistory] = useState<any[]>([]);
+  const [sessionHistory, setSessionHistory] = useState<SessionRecord[]>([]);
   const [sessionLoading, setSessionLoading] = useState(false);
   const [sessionPage, setSessionPage] = useState(1);
   const [sessionTotalPages, setSessionTotalPages] = useState(1);
@@ -1507,7 +1526,7 @@ export default function PelangganPage() {
                             <YAxis tickLine={false} axisLine={false} style={{ fontSize: '10px', fill: 'var(--text-muted)' }} tickFormatter={(val) => `${val} GiB`} />
                             <RechartsTooltip
                               contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '6px', fontSize: '11px', color: 'var(--foreground)' }}
-                              formatter={(val: any, name: any) => [`${val} GiB`, name === 'downloadGiB' ? 'Download' : 'Upload'] as [string, string]}
+                              formatter={(val, name) => [`${val} GiB`, name === 'downloadGiB' ? 'Download' : 'Upload'] as [string, string]}
                             />
                             <Bar dataKey="downloadGiB" fill="#3b82f6" name="Download" radius={[3, 3, 0, 0]} />
                             <Bar dataKey="uploadGiB" fill="#f97316" name="Upload" radius={[3, 3, 0, 0]} />

@@ -44,14 +44,9 @@ jobs:
       - name: Build
         run: npx next build
 
-      # Server code, tests and shared libraries must stay lint-clean.
-      - name: Lint (server code, blocking)
-        run: npx eslint src/lib src/app/api src/proxy.ts src/instrumentation.ts test e2e --max-warnings 0
-
-      # Remaining lint debt is in UI pages; reported until it is paid down.
-      - name: Lint pages (non-blocking)
-        run: npx eslint src/app src/components --quiet
-        continue-on-error: true
+      # The whole project, UI pages included, must stay lint-clean.
+      - name: Lint
+        run: npx eslint . --max-warnings 0
 
       - name: Dependency audit (non-blocking)
         run: npm audit --omit=dev --audit-level=high

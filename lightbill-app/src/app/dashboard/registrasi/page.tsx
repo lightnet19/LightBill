@@ -77,9 +77,9 @@ export default function RegistrasiPage() {
   const [rejectingReg, setRejectingReg] = useState<Registration | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [approvedResult, setApprovedResult] = useState<{
-    customer: any;
-    registration: any;
-    invoice: any;
+    customer: { name: string };
+    registration: { pppoeUser: string | null; pppoePass: string | null };
+    invoice: { totalAmount: number; dueDate: string; prorataNote?: string | null };
   } | null>(null);
 
   // Fetch registrations based on filters

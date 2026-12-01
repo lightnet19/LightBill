@@ -84,7 +84,7 @@ export default function InvoicePaymentPage() {
   // Play success sound using Web Audio API
   const playSuccessBeep = () => {
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const audioCtx = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!)();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       
@@ -169,7 +169,7 @@ export default function InvoicePaymentPage() {
         pollIntervalRef.current = null;
       }
     }
-  }, [transaction]);
+  }, [transaction, invoiceId]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);

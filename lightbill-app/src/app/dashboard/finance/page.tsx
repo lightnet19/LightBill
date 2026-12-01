@@ -28,6 +28,7 @@ interface RawIncome {
 }
 
 interface RawExpense {
+  id: string;
   category: string;
   description: string | null;
   amount: number;
@@ -365,8 +366,8 @@ export default function FinancePage() {
                     <td colSpan={4} className="text-center text-muted" style={{ padding: '40px 0' }}>Belum ada pengeluaran terdaftar.</td>
                   </tr>
                 ) : (
-                  expensesList.map((exp: any, index) => (
-                    <tr key={exp.id || index}>
+                  expensesList.map((exp) => (
+                    <tr key={exp.id}>
                       <td><code style={{ fontSize: '11px' }}>{new Date(exp.date).toLocaleDateString('id-ID')}</code></td>
                       <td>
                         <div style={{ fontWeight: 'bold' }}>📂 {exp.category}</div>

@@ -43,6 +43,7 @@ export async function GET(request: Request) {
         tenantId: user.tenantId,
       },
       select: {
+        id: true,
         amount: true,
         category: true,
         description: true,
@@ -138,6 +139,7 @@ export async function GET(request: Request) {
         })),
       ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
       rawExpenses: expenses.map((exp) => ({
+        id: exp.id,
         category: exp.category,
         description: exp.description,
         amount: exp.amount,

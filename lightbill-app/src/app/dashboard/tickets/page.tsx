@@ -1,4 +1,5 @@
 'use client';
+import type { StoredUser } from '@/lib/use-stored-user';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
@@ -54,7 +55,7 @@ interface Ticket {
 }
 
 export default function TicketsDashboardPage() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<StoredUser | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -138,7 +139,7 @@ export default function TicketsDashboardPage() {
     return () => clearInterval(interval);
   }, [loadTickets]);
 
-  const handleAction = async (action: string, extraParams: Record<string, any> = {}) => {
+  const handleAction = async (action: string, extraParams: Record<string, unknown> = {}) => {
     if (!selectedTicket) return;
 
     try {

@@ -642,7 +642,7 @@ export default function InventoryPage() {
             className={`btn ${activeTab === t.id ? 'btn-primary' : 'btn-ghost'}`}
             style={{ borderRadius: '8px', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
             onClick={() => {
-              setActiveTab(t.id as any);
+              setActiveTab(t.id as typeof activeTab);
               setSearchQuery('');
               setFilterCategory('');
               setFilterStatus('');

@@ -1,5 +1,6 @@
 'use client';
 
+import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
@@ -36,7 +37,7 @@ interface ForecastPoint {
 }
 
 export default function AnalyticsPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'churn' | 'forecast' | 'settings'>('churn');
 
@@ -332,7 +333,7 @@ export default function AnalyticsPage() {
               />
               <select 
                 value={riskFilter}
-                onChange={(e) => setRiskFilter(e.target.value as any)}
+                onChange={(e) => setRiskFilter(e.target.value as typeof riskFilter)}
                 className="form-control"
                 style={{ width: '150px' }}
               >
@@ -471,7 +472,7 @@ export default function AnalyticsPage() {
                         <YAxis stroke="#64748b" fontSize={11} tickFormatter={(v) => `Rp ${v.toLocaleString('id-ID')}`} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)' }}
-                          formatter={(value: any) => value !== null ? `Rp ${value.toLocaleString('id-ID')}` : 'N/A'}
+                          formatter={(value) => value != null ? `Rp ${Number(value).toLocaleString('id-ID')}` : 'N/A'}
                         />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Line type="monotone" dataKey="Pendapatan Riil (Rp)" stroke="#3b82f6" strokeWidth={3} activeDot={{ r: 8 }} connectNulls />
