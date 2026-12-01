@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-01
+
+Verifikasi dua langkah (2FA/TOTP) untuk staf. Langkah upgrade dari 5.1.0: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Pastikan jam server tersinkron (NTP).
+
 ### Added
 - **Verifikasi dua langkah (2FA/TOTP) untuk staf**: halaman *Keamanan Akun* (QR untuk Google/Microsoft Authenticator, Authy, dsb.), login dua langkah, 10 kode cadangan sekali pakai, buat ulang kode cadangan, dan mematikan 2FA (dengan password + kode).
 - Pengaturan ISP: **wajibkan 2FA untuk owner & admin** (hanya owner yang dapat mengubah). Akun yang belum menyiapkan 2FA hanya dapat membuka halaman Keamanan Akun; berlaku juga untuk sesi yang sudah ada.
