@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { sendNotification } from '@/lib/notification-service';
-import { processReferral } from '@/lib/referral-service';
+import { processReferral, redeemReferralRewards } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
 
 export interface ApproveResult {
@@ -145,19 +145,13 @@ export async function approveRegistration(
     });
 
     // If Referee Discount was applied, mark the reward as REDEEMED
+    // (a first invoice smaller than the reward keeps the rest for later)
     if (discountAmount > 0) {
-      await tx.referralReward.updateMany({
-        where: {
-          tenantId,
-          refereeId: newCustomer.id,
-          beneficiaryId: newCustomer.id,
-          status: 'REWARDED'
-        },
-        data: {
-          status: 'REDEEMED',
-          invoiceId: newInvoice.id
-        }
+      const refereeRewards = await tx.referralReward.findMany({
+        where: { tenantId, refereeId: newCustomer.id, beneficiaryId: newCustomer.id, status: 'REWARDED' },
+        orderBy: { createdAt: 'asc' },
       });
+      await redeemReferralRewards(tx, refereeRewards, discountAmount, newInvoice.id);
     }
 
     // D. Create Activity Log

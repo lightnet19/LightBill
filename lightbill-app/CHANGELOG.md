@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Sisa diskon referral hangus**: bila kredit referral lebih besar dari tagihan, seluruh hadiah ditandai terpakai sehingga sisanya hilang (mis. kredit Rp130.000 pada tagihan Rp100.000 kehilangan Rp30.000). Kini hadiah yang terpakai sebagian dipecah dan sisanya tersimpan untuk tagihan berikutnya. Hal yang sama berlaku untuk invoice pertama pendaftaran lapangan yang lebih kecil dari diskon pelanggan baru (prorata).
+- **Hadiah referral ganda**: memproses kode referral dua kali untuk pelanggan yang sama (mis. persetujuan diulang) membuat hadiah kedua; kini diabaikan.
+- **Menghapus tagihan belum lunas** mengembalikan kredit referral yang terpakai di tagihan itu; sebelumnya kredit hilang.
+
+### Added
+- Tes layanan referral: pembuatan hadiah, kode tidak valid/milik ISP lain/diri sendiri, pembukaan hadiah setelah lunas, komisi mitra sekali per pelanggan, pemakaian kredit tanpa ganda dan tanpa hilang, serta penghapusan tagihan.
+
 ## [5.4.0] - 2026-12-01
 
 Tanpa migrasi database. Upgrade dari 5.3.x: `npm ci`, `npm run build`, lalu restart. **Pengguna bridge PHP RouterOS v6 wajib memasang token** (lihat Breaking Changes).
