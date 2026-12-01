@@ -4,7 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 
 const MAX_VOUCHER_QTY = 1000;
-import { getRouterClient } from '@/lib/mikrotik';
+import { getRouterClient, parseDataQuota } from '@/lib/mikrotik';
 import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
 
@@ -85,6 +85,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: voucherOpts.error }, { status: 400 });
     }
     const { qty, userLength, prefix, charType } = voucherOpts.value;
+    const limitBytesTotal = parseDataQuota(dataLimit);
+    if (limitBytesTotal === null) {
+      return NextResponse.json(
+        { success: false, error: 'Kuota data tidak valid. Contoh: 500MB, 2GB, atau kosongkan untuk tanpa batas.' },
+        { status: 400 }
+      );
+    }
 
     if (!routerId || !name || !profileName) {
       return NextResponse.json(
@@ -172,6 +179,7 @@ export async function POST(request: Request) {
           profile: profileName,
           comment: userComment,
           limitUptime: timeLimit || undefined,
+          limitBytesTotal,
         });
       }
     } catch (err) {

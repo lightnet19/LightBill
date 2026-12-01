@@ -180,7 +180,7 @@ export async function POST(
         if (Array.isArray(adminPhones)) {
           notifyNumbers.push(...adminPhones);
         }
-      } catch (e) {}
+      } catch {}
     }
     const uniqueNotify = Array.from(new Set(notifyNumbers.filter(Boolean)));
 

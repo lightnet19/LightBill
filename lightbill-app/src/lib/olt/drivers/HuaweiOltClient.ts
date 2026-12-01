@@ -66,10 +66,10 @@ export class HuaweiOltClient implements OltClient {
       // Disable interactive confirmation and pagination
       try {
         await this.bridgeSession.sendCommand('undo smart', promptRegex);
-      } catch (e) {}
+      } catch {}
       try {
         await this.bridgeSession.sendCommand('scroll 512', promptRegex);
-      } catch (e) {}
+      } catch {}
     } else if (this.protocol === 'telnet') {
       this.telnetSession = new TelnetSession(this.host, this.port, promptRegex);
       await this.telnetSession.connect({
@@ -90,10 +90,10 @@ export class HuaweiOltClient implements OltClient {
       // Disable interactive confirmation and pagination
       try {
         await this.telnetSession.sendCommand('undo smart', promptRegex);
-      } catch (e) {}
+      } catch {}
       try {
         await this.telnetSession.sendCommand('scroll 512', promptRegex);
-      } catch (e) {}
+      } catch {}
     } else {
       this.sshSession = new SshSession(this.host, this.port, promptRegex);
       await this.sshSession.connect({
@@ -113,10 +113,10 @@ export class HuaweiOltClient implements OltClient {
 
       try {
         await this.sshSession.sendCommand('undo smart', promptRegex);
-      } catch (e) {}
+      } catch {}
       try {
         await this.sshSession.sendCommand('scroll 512', promptRegex);
-      } catch (e) {}
+      } catch {}
     }
     this.isConnected = true;
   }
@@ -251,7 +251,7 @@ export class HuaweiOltClient implements OltClient {
     // Huawei OLT allows deleting service-port by ONT info:
     try {
       await this.execute(`undo service-port gpon ${frame}/${slot}/${port} ont ${onuId}`);
-    } catch (e) {
+    } catch {
       // Ignore if no service port exists
     }
 
@@ -300,7 +300,7 @@ export class HuaweiOltClient implements OltClient {
         
         if (rxMatch) rxPower = parseFloat(rxMatch[1]);
         if (txMatch) txPower = parseFloat(txMatch[1]);
-      } catch (e) {
+      } catch {
         // optical info not supported or failed
       }
     }

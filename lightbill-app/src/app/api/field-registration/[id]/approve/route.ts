@@ -1,5 +1,4 @@
 import { NextRequest } from 'next/server';
-import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { approveRegistration } from '@/lib/field-registration-service';

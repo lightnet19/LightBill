@@ -107,12 +107,31 @@ export interface SyslogEntry {
   message: string;
 }
 
+/**
+ * Parse a data quota such as "500MB", "2GB", "1.5 GB" or "750000" (bytes)
+ * into bytes (binary units, as RouterOS shows them). Empty means unlimited;
+ * anything unparseable returns null so the caller can reject it.
+ */
+export function parseDataQuota(input: string | null | undefined): number | undefined | null {
+  const v = (input ?? '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!v) return undefined;
+  const m = v.match(/^(\d+(?:[.,]\d+)?)(B|K|KB|M|MB|G|GB|T|TB)?$/);
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.'));
+  const unit = (m[2] || 'B')[0];
+  const mult: Record<string, number> = { B: 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 };
+  const bytes = Math.round(n * mult[unit]);
+  return bytes > 0 ? bytes : null;
+}
+
 export interface HotspotUserInput {
   name: string;
   password?: string;
   profile: string;
   comment?: string;
   limitUptime?: string;
+  /** Total data quota in bytes (RouterOS limit-bytes-total). */
+  limitBytesTotal?: number;
 }
 
 export interface HotspotUser {
@@ -122,6 +141,7 @@ export interface HotspotUser {
   profile: string;
   comment?: string;
   'limit-uptime'?: string;
+  'limit-bytes-total'?: string;
 }
 
 export interface RouterClient {
@@ -481,6 +501,9 @@ export class RouterOSv7Client implements RouterClient {
       if (user.limitUptime) {
         payload['limit-uptime'] = user.limitUptime;
       }
+      if (user.limitBytesTotal) {
+        payload['limit-bytes-total'] = String(user.limitBytesTotal);
+      }
       const res = await fetchWithTimeout(`${this.baseUrl}/ip/hotspot/user`, {
         method: 'POST',
         headers: this.getHeaders(),
@@ -770,6 +793,7 @@ export class RouterOSv6BridgeClient implements RouterClient {
         profile: user.profile,
         comment: user.comment,
         'limit-uptime': user.limitUptime,
+        ...(user.limitBytesTotal ? { 'limit-bytes-total': String(user.limitBytesTotal) } : {}),
       });
       return true;
     } catch {
@@ -1049,6 +1073,7 @@ export class RouterOSApiNativeClient implements RouterClient {
         ];
         if (user.comment) params.push(`=comment=${user.comment}`);
         if (user.limitUptime) params.push(`=limit-uptime=${user.limitUptime}`);
+        if (user.limitBytesTotal) params.push(`=limit-bytes-total=${user.limitBytesTotal}`);
         await api.write('/ip/hotspot/user/add', params);
       });
       return true;
@@ -1396,6 +1421,7 @@ export class RouterSimulationClient implements RouterClient {
       profile: user.profile,
       comment: user.comment,
       'limit-uptime': user.limitUptime,
+      ...(user.limitBytesTotal ? { 'limit-bytes-total': String(user.limitBytesTotal) } : {}),
     });
     mockStorage.hotspotUsers.set(this.routerId, users);
     return true;

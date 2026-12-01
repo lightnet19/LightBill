@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
-import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
+import { sendNotification } from '@/lib/notification-service';
 
 export async function POST(
   req: NextRequest,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
-import { sendWhatsAppMessage, waEngine } from '@/lib/whatsapp-engine';
+import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
@@ -55,7 +55,7 @@ async function runJob(req: NextRequest) {
       }
 
       // 2. Save ping log
-      const pingLog = await prisma.routerPingLog.create({
+      await prisma.routerPingLog.create({
         data: {
           routerId: router.id,
           status,
@@ -71,7 +71,6 @@ async function runJob(req: NextRequest) {
         take: 4,
       });
 
-      const currentOffline = status === 'offline';
       const isThreeConsecutiveOffline = recentLogs.length >= 3 && recentLogs.slice(0, 3).every((l) => l.status === 'offline');
       
       // We only alert on the 3rd consecutive check failing, so we check if the 4th one (if exists) was NOT offline

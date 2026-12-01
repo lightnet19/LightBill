@@ -8,7 +8,8 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   try {
     const body = await req.json();
-    let { tenantId, phone, packageId, routerId } = body;
+    const { phone, packageId } = body;
+    let { tenantId, routerId } = body;
 
     // Default tenant if not specified
     if (!tenantId) {

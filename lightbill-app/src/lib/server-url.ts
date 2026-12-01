@@ -51,7 +51,7 @@ export function getServerBaseUrl(
         const proto = headers.get('x-forwarded-proto') || 'http';
         return `${proto}://${host}`;
       }
-    } catch (e) {
+    } catch {
       // Ignored
     }
   }

@@ -76,7 +76,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_NETWORK);
   if (!guard.ok) return guard.response;
-  const user = guard.user;
 
   try {
     const body = await req.json();

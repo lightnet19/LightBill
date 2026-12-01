@@ -182,6 +182,8 @@ export async function startWhatsAppEngine() {
     const sessionDir = path.join(process.cwd(), 'whatsapp_session');
     if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
+    // Baileys helper, not a React hook (the name only starts with "use").
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
     addEngineLog('[ENGINE] Credentials storage dimuat.');
 

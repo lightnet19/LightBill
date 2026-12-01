@@ -14,7 +14,6 @@ import {
   pauseBlastJob,
   resumeBlastJob,
   BlastQueueItem,
-  BlastConfig,
 } from '@/lib/whatsapp-engine';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';

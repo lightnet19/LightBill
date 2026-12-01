@@ -87,7 +87,7 @@ export async function GET(request: Request) {
         const formatter = new Intl.DateTimeFormat('id-ID', { month: 'numeric', timeZone: 'Asia/Jakarta' });
         const formatted = formatter.format(date);
         return parseInt(formatted) - 1;
-      } catch (e) {
+      } catch {
         return date.getMonth();
       }
     };

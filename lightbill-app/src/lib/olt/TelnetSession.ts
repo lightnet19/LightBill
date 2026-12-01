@@ -48,7 +48,7 @@ export class TelnetSession {
   async disconnect(): Promise<void> {
     try {
       await this.connection.end();
-    } catch (err) {
+    } catch {
       // ignore
     }
   }

@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
   try {
     adminPhones = tenant.oltAlertAdminPhones ? JSON.parse(tenant.oltAlertAdminPhones) : [];
     techPhones = tenant.oltAlertTechPhones ? JSON.parse(tenant.oltAlertTechPhones) : [];
-  } catch (e) {}
+  } catch {}
 
   let polledCount = 0;
   let errorCount = 0;
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
           let statusInfo;
           try {
             statusInfo = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
-          } catch (e) {
+          } catch {
             statusInfo = {
               status: 'offline',
               rxPower: null,

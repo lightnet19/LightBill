@@ -98,7 +98,7 @@ app.post('/api/olt-proxy/connect', async (req, res) => {
       } else {
         existing.connection.end();
       }
-    } catch (e) {}
+    } catch {}
     sessions.delete(sessionKey);
   }
 
@@ -288,7 +288,7 @@ app.post('/api/olt-proxy/disconnect', async (req, res) => {
       } else {
         session.connection.end();
       }
-    } catch (e) {}
+    } catch {}
     sessions.delete(sessionKey);
   }
 
@@ -308,7 +308,7 @@ setInterval(() => {
         } else {
           value.connection.end();
         }
-      } catch (e) {}
+      } catch {}
       sessions.delete(key);
     }
   }

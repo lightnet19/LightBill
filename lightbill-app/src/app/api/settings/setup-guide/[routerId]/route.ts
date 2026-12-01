@@ -59,7 +59,6 @@ export async function GET(
       });
     }
 
-    const isV6 = router.version === 'v6';
 
     const scripts = [
       {

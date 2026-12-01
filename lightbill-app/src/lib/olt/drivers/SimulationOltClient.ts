@@ -136,7 +136,6 @@ export class SimulationOltClient implements OltClient {
     const key = `${ponPort}:${onuId}`;
     const ont = registeredOnts[key];
     if (ont) {
-      const oldStatus = ont.status;
       const oldRx = ont.rxPower;
       const oldTx = ont.txPower;
       

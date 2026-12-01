@@ -99,7 +99,7 @@ export class BridgeSession {
         }),
         signal: AbortSignal.timeout(5000)
       });
-    } catch (e) {
+    } catch {
       // Ignore disconnect errors
     }
   }

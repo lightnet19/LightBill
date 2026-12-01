@@ -36,7 +36,6 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Perangkat ini tidak ditugaskan kepada Anda.' }, { status: 403 });
   }
 
-  const currentStatus = device.status;
   const currentOwner = device.customer?.name 
     ? `pelanggan ${device.customer.name}` 
     : (device.staff?.name ? `teknisi ${device.staff.name}` : 'Gudang');

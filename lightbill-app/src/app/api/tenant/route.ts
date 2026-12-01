@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         const arr = JSON.parse(tenant.oltAlertTechPhones);
         if (Array.isArray(arr)) oltAlertTechPhonesStr = arr.join(', ');
       }
-    } catch (e) {}
+    } catch {}
 
     return Response.json({
       id: tenant.id,
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
       referralRefereeRewardValue: tenant.referralRefereeRewardValue
     });
 
-  } catch (err) {
+  } catch {
     return Response.json({ error: 'Gagal mengambil data pengaturan.' }, { status: 500 });
   }
 }

@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       available: !tenant,
       slug: cleanSlug
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ available: false, error: 'Error checking slug' });
   }
 }

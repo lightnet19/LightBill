@@ -97,8 +97,8 @@ async function runJob(req: NextRequest) {
           // We will attempt ZTP registration.
           // Since we want database and physical network components to be in sync,
           // we use try/catch to clean up if any steps fail.
-          let createdCustomer: any = null;
-          let createdOntDevice: any = null;
+          let createdCustomer: { id: string; name: string } | null = null;
+          let createdOntDevice: { id: string } | null = null;
           let createdMikrotikSecret = false;
           let registeredPhysicalOnt = false;
 
@@ -234,7 +234,14 @@ async function runJob(req: NextRequest) {
           } catch (provError) {
             console.error(`[ZTP Cron] Provisioning failed for ONT ${ont.sn}:`, provError);
             
-            // Rollback/cleanup:
+            // Rollback/cleanup, newest step first:
+            if (registeredPhysicalOnt) {
+              try {
+                await client.deleteOnt(ont.ponPort, nextOnuId);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to remove ONT ${ont.sn} from the OLT; remove it manually:`, errorMessage(cleanErr));
+              }
+            }
             if (createdMikrotikSecret) {
               try {
                 const routerClient = getRouterClient(profile.router);

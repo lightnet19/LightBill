@@ -51,7 +51,7 @@ async function runJob(request: NextRequest) {
       try {
         adminPhones = tenant.oltAlertAdminPhones ? JSON.parse(tenant.oltAlertAdminPhones) : [];
         techPhones = tenant.oltAlertTechPhones ? JSON.parse(tenant.oltAlertTechPhones) : [];
-      } catch (e) {
+      } catch {
         // Fallback if parsing fails
       }
 
@@ -67,7 +67,7 @@ async function runJob(request: NextRequest) {
               let statusInfo;
               try {
                 statusInfo = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
-              } catch (e) {
+              } catch {
                 // If it fails to fetch status for a single ONT, mark as offline/loss
                 statusInfo = {
                   status: 'offline',

@@ -190,12 +190,12 @@ export class VsolOltClient implements OltClient {
     try {
       await this.execute(`onu ${params.onuId} line-profile ${lp}`);
       await this.execute(`onu ${params.onuId} srv-profile ${sp}`);
-    } catch (e) {}
+    } catch {}
     
     // Configure user vlan
     try {
       await this.execute(`onu ${params.onuId} native-vlan 1 user-vlan ${params.vlan}`);
-    } catch (e) {}
+    } catch {}
 
     await this.execute('exit');
     await this.execute('exit');

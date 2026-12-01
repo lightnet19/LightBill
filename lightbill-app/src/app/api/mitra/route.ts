@@ -1,3 +1,4 @@
+import { hashSync } from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -83,7 +84,6 @@ export async function POST(request: Request) {
         username = `${username}_${Math.floor(100 + Math.random() * 900)}`;
       }
 
-      const { hashSync } = require('bcryptjs');
       const passwordHash = hashSync(password, 10);
       const staff = await prisma.staff.create({
         data: {

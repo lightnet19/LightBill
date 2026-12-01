@@ -325,7 +325,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Save/Upsert result
-      const analytics = await prisma.customerAnalytics.upsert({
+      await prisma.customerAnalytics.upsert({
         where: { customerId: cust.id },
         update: {
           churnRiskScore: calcResult.churnRiskScore,
