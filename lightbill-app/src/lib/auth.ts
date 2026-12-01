@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/jwt';
 import { Action, can, STAFF_ROLES } from '@/lib/permissions';
 import { isSameOriginRequest } from '@/lib/csrf';
-import { STAFF_COOKIE } from '@/lib/staff-session';
+import { STAFF_COOKIE, needsTotpSetup } from '@/lib/staff-session';
 
 export interface AuthUser {
   id: string;
@@ -93,12 +93,19 @@ function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-async function staffFromToken(token: string): Promise<AuthUser | null> {
+/** API paths a session that still has to set up 2FA may use. */
+const MFA_SETUP_PATHS = ['/api/auth/totp', '/api/auth/logout', '/api/auth/refresh'];
+
+async function staffFromToken(token: string, request: Request): Promise<AuthUser | null> {
   try {
     const payload = await verifyToken(token);
     // Only staff tokens are accepted here. Customer-portal tokens are signed
     // with the same key but carry type 'client' and no staff id.
     if (!payload || payload.type !== 'staff' || typeof payload.id !== 'string' || !payload.id) return null;
+    let path = '';
+    try { path = new URL(request.url).pathname; } catch { /* ignore */ }
+    const setupPathOnly = MFA_SETUP_PATHS.some((p) => path === p || path.startsWith(p + '/'));
+    if (payload.mfaSetup === true && !setupPathOnly) return null;
 
     const staff = await prisma.staff.findFirst({
       where: { id: payload.id, isActive: true },
@@ -109,6 +116,9 @@ async function staffFromToken(token: string): Promise<AuthUser | null> {
     // password/role change, deactivation). Tokens issued before versioning
     // carry no `ver` and count as version 0.
     if ((typeof payload.ver === 'number' ? payload.ver : 0) !== staff.tokenVersion) return null;
+    // Checked on every request (not only via the token claim), so existing
+    // sessions are restricted as soon as an owner makes 2FA mandatory.
+    if (needsTotpSetup(staff, staff.tenant) && !setupPathOnly) return null;
 
     return {
       id: staff.id,
@@ -138,14 +148,14 @@ export async function getAuthUser(request: Request): Promise<AuthUser | null> {
 
   const authHeader = request.headers.get('authorization');
   if (authHeader?.startsWith('Bearer ')) {
-    const user = await staffFromToken(authHeader.slice(7));
+    const user = await staffFromToken(authHeader.slice(7), request);
     if (user) return user;
   }
 
   const cookieToken = readCookie(request, STAFF_COOKIE);
   if (cookieToken) {
     if (!isSameOriginRequest(request)) return null;
-    return staffFromToken(cookieToken);
+    return staffFromToken(cookieToken, request);
   }
   return null;
 }

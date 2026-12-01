@@ -72,7 +72,7 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 
 | Aktor | Kredensial | Detail |
 | :--- | :--- | :--- |
-| Staf & reseller (browser) | Cookie HttpOnly `lnb_token` berisi JWT HS256 (`jose`) | Berlaku 12 jam, diperpanjang otomatis maksimal 7 hari sejak login. Token tidak pernah tersedia bagi JavaScript halaman |
+| Staf & reseller (browser) | Cookie HttpOnly `lnb_token` berisi JWT HS256 (`jose`) | Berlaku 12 jam, diperpanjang otomatis maksimal 7 hari sejak login. Token tidak pernah tersedia bagi JavaScript halaman. Akun dengan 2FA: password menghasilkan *challenge* 5 menit (`/api/auth/login`), lalu kode TOTP atau kode cadangan menukarnya dengan sesi (`/api/auth/login/totp`) |
 | Staf (skrip/API) | `Authorization: Bearer <JWT>` | Diperoleh dengan login `{"issueToken": true}` |
 | Agen AI | Header `X-AI-Key` | Bertindak sebagai admin dengan izin `AI_API_PERMISSIONS` (default hanya-baca) |
 | Pelanggan | JWT bertipe `client` | Login dengan ID/username PPPoE + nomor HP, ditambah kode OTP bila `Tenant.clientLoginOtp` aktif (`src/lib/client-otp.ts`) |
@@ -81,6 +81,8 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 | FreeRADIUS | HTTP Basic `RADIUS_API_SECRET` + allowlist IP | `src/lib/radius-guard.ts` |
 | Gateway pembayaran | Signature / callback token per gateway, lalu konfirmasi ke API gateway | `src/lib/payment/verify.ts` |
 | Telegram | Header `X-Telegram-Bot-Api-Secret-Token` | Secret dibuat saat webhook didaftarkan |
+
+**2FA (TOTP).** RFC 6238 (`src/lib/totp.ts`), rahasia terenkripsi di `Staff.totpSecret`, kode cadangan sebagai hash HMAC, `totpLastStep` mencegah pemakaian ulang kode. Bila `Tenant.requireAdminTotp` aktif, owner/admin tanpa 2FA hanya boleh memakai `/api/auth/totp`, `/api/auth/refresh`, dan `/api/auth/logout`; diperiksa dari data akun pada setiap request (`src/lib/auth.ts`), dan halaman lain dialihkan ke `/dashboard/security` oleh `src/proxy.ts`.
 
 **Pencabutan sesi.** Token staf membawa `ver` yang harus sama dengan `Staff.tokenVersion`; versi dinaikkan saat logout dari semua perangkat, ganti password/peran, atau penonaktifan. Token pelanggan memakai `Customer.clientTokenVersion`.
 

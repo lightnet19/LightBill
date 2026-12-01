@@ -368,7 +368,21 @@ Tanpa API key, nominal di bukti transfer dibaca secara lokal (lebih lambat, kura
 
 **Pengaturan ISP → Login Portal Pelanggan dengan Kode OTP.** Bila aktif, pelanggan yang memasukkan ID/username PPPoE dan nomor HP yang cocok menerima kode 6 digit lewat WhatsApp (cadangan Telegram/email sesuai urutan notifikasi). Kode berlaku 5 menit, maksimal 5 percobaan, dan dapat dikirim ulang setiap 60 detik (maks. 5 kali per jam). Aktifkan hanya setelah WhatsApp gateway tersambung (5.5).
 
-### 5.10 Karyawan
+### 5.10 Verifikasi dua langkah (2FA) untuk staf
+
+Setiap staf dapat mengaktifkan 2FA di menu **Keamanan Akun**: pindai QR dengan aplikasi authenticator, masukkan kode 6 digit, lalu **simpan 10 kode cadangan** yang ditampilkan sekali.
+
+Disarankan: setelah owner sendiri mengaktifkan 2FA, centang **Pengaturan ISP → Wajibkan Verifikasi Dua Langkah untuk Owner & Admin** (hanya owner yang dapat mengubahnya). Owner/admin yang belum menyiapkan 2FA hanya dapat membuka halaman Keamanan Akun sampai 2FA aktif.
+
+Bila staf kehilangan ponsel dan kode cadangannya, atasannya (owner) dapat menekan tombol 🔐 di menu **Karyawan & Absensi** untuk mereset 2FA. Bila owner satu-satunya yang kehilangan akses, reset langsung di database:
+
+```bash
+sqlite3 /var/lib/lightbill/lightbill.db "UPDATE Staff SET totpSecret=NULL, totpPendingSecret=NULL, totpEnabledAt=NULL, totpLastStep=NULL, totpRecoveryCodes=NULL, tokenVersion=tokenVersion+1 WHERE username='owner';"
+```
+
+Pastikan jam server tepat (NTP aktif, `timedatectl status`): kode TOTP bergantung pada waktu.
+
+### 5.11 Karyawan
 
 **Karyawan & Absensi** → buat akun admin, kasir, teknisi sesuai kebutuhan. Setiap peran hanya bisa memberi peran di bawahnya; owner terakhir tidak bisa dinonaktifkan.
 
@@ -571,6 +585,7 @@ Rotasi `NEXTAUTH_SECRET` membuat semua staf harus login ulang; tidak ada langkah
 | Unggah bukti transfer gagal | Folder `RECEIPT_STORAGE_DIR` tidak bisa ditulis, atau `client_max_body_size` terlalu kecil | `chown lightbill` folder; periksa Nginx |
 | Peta jaringan tanpa latar peta | Browser tidak bisa memuat tile dari `*.basemaps.cartocdn.com` | Izinkan domain tersebut di jaringan kantor (pustaka peta sudah dibundel) |
 | Halaman kosong, konsol menampilkan "Content Security Policy" | Skrip pihak ketiga yang ditambahkan sendiri diblokir CSP | Set sementara `CSP_REPORT_ONLY=true`, lalu tambahkan domainnya di `src/lib/security-headers.ts` |
+| Kode 2FA staf selalu ditolak | Jam server atau ponsel tidak sinkron | Aktifkan NTP di server (`timedatectl set-ntp true`) dan sinkronisasi otomatis di ponsel |
 | Pelanggan tidak bisa login, pesan "Kode verifikasi tidak dapat dikirim" | OTP portal aktif tetapi WhatsApp/Telegram/email tidak tersambung | Sambungkan WhatsApp, atau matikan OTP di Pengaturan ISP |
 
 Untuk model ancaman dan kontrol keamanan, lihat `docs/THREAT_MODEL.md`.

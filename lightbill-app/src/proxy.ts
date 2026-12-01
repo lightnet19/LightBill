@@ -35,6 +35,11 @@ export async function proxy(request: NextRequest) {
     if (isDashboard && decoded.role === 'reseller') {
       return NextResponse.redirect(new URL('/reseller', request.url));
     }
+
+    // The ISP requires 2FA and this account has not set it up yet.
+    if (decoded.mfaSetup === true && pathname !== '/dashboard/security') {
+      return NextResponse.redirect(new URL('/dashboard/security', request.url));
+    }
   }
 
   const nonce = createNonce();

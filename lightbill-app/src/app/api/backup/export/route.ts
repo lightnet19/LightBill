@@ -86,7 +86,9 @@ export async function POST(request: Request) {
         case 'staff':
           data = (await prisma.staff.findMany({
             where: { tenantId: user.tenantId },
-          })).map(({ passwordHash, tokenVersion: _tokenVersion, ...rest }: { passwordHash: string; tokenVersion: number } & Record<string, unknown>) =>
+          // 2FA secrets and recovery codes never leave the server; restored
+          // accounts set up 2FA again.
+          })).map(({ passwordHash, tokenVersion: _tokenVersion, totpSecret: _s, totpPendingSecret: _p, totpRecoveryCodes: _r, totpLastStep: _l, totpEnabledAt: _e, ...rest }: { passwordHash: string; tokenVersion: number } & Record<string, unknown>) =>
             includeStaffPasswords ? { ...rest, passwordHash } : rest);
           csvName = 'staff.csv';
           break;

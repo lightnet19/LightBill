@@ -40,6 +40,7 @@ const NAV_ITEMS = [
     { href: '/dashboard/settings/setup-guide', label: 'Setup Guide & Isolir', icon: '🛠️', actions: [Action.MANAGE_NETWORK] },
     { href: '/dashboard/settings/changelog', label: 'Changelog Sistem', icon: '📜', actions: [Action.MANAGE_SETTINGS] },
     { href: '/dashboard/settings', label: 'Pengaturan ISP', icon: '⚙️', actions: [Action.MANAGE_SETTINGS] },
+    { href: '/dashboard/security', label: 'Keamanan Akun', icon: '🔐' },
   ]},
 ];
 

@@ -52,6 +52,7 @@ interface TenantSettings {
   oltHistoryRetentionDays: number;
   requireAdminApproval: boolean;
   clientLoginOtp: boolean;
+  requireAdminTotp: boolean;
   notificationRouting: 'wa_primary_telegram_fallback' | 'send_all';
   telegramBotToken: string;
   telegramBotName: string;
@@ -102,6 +103,7 @@ export default function SettingsPage() {
     oltHistoryRetentionDays: 30,
     requireAdminApproval: true,
     clientLoginOtp: false,
+    requireAdminTotp: false,
     notificationRouting: 'wa_primary_telegram_fallback',
     telegramBotToken: '',
     telegramBotName: '',
@@ -170,6 +172,7 @@ export default function SettingsPage() {
             oltHistoryRetentionDays: data.oltHistoryRetentionDays !== undefined ? Number(data.oltHistoryRetentionDays) : 30,
             requireAdminApproval: data.requireAdminApproval !== undefined ? !!data.requireAdminApproval : true,
             clientLoginOtp: !!data.clientLoginOtp,
+            requireAdminTotp: !!data.requireAdminTotp,
             notificationRouting: data.notificationRouting || 'wa_primary_telegram_fallback',
             telegramBotToken: data.telegramBotToken || '',
             telegramBotName: data.telegramBotName || '',
@@ -441,6 +444,23 @@ export default function SettingsPage() {
                   Setelah ID dan nomor HP cocok, pelanggan harus memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan: Telegram/email sesuai urutan notifikasi). Aktifkan hanya bila WhatsApp gateway tersambung; tanpa kanal pengiriman, pelanggan tidak dapat masuk.
                 </span>
               </div>
+            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
+              <input
+                type="checkbox"
+                id="requireAdminTotp"
+                checked={settings.requireAdminTotp}
+                onChange={e => setSettings({ ...settings, requireAdminTotp: e.target.checked })}
+                style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+              />
+              <div>
+                <label htmlFor="requireAdminTotp" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
+                  Wajibkan Verifikasi Dua Langkah (2FA) untuk Owner &amp; Admin
+                </label>
+                <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
+                  Owner dan admin harus memakai aplikasi authenticator saat login. Akun yang belum mengaktifkan 2FA hanya dapat membuka halaman Keamanan Akun sampai 2FA aktif. Hanya owner yang dapat mengubah pengaturan ini.
+                </span>
+              </div>
+            </div>
             </div>
           </div>
         </div>

@@ -39,6 +39,7 @@ Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, 
 | | Tagihan ganda | `@@unique([customerId, periodKey])` + `CronLock` | `prisma/schema.prisma` |
 | **Repudiation** | Staf menyangkal perubahan peran/pengaturan | Audit `security.*` dengan IP | `lib/audit.ts` |
 | **Information disclosure** | XSS mencuri token | Token tidak pernah ke JavaScript (HttpOnly); instruksi bayar dirender sebagai teks; CSP ber-nonce tanpa `'unsafe-inline'` untuk skrip | `lib/api.ts`, `lib/security-headers.ts`, `proxy.ts` |
+| **Spoofing** | Password admin bocor (phishing, dipakai ulang) | 2FA TOTP dengan kode cadangan; dapat diwajibkan untuk owner/admin; kode salah ikut mengunci akun | `lib/totp.ts`, `api/auth/login/totp`, `api/auth/totp` |
 | **Spoofing** | Login portal pelanggan hanya dengan ID + nomor HP (data yang mudah diketahui orang lain) | OTP opsional per ISP: kode 6 digit, hash HMAC, 5 menit, 5 percobaan, sekali pakai | `lib/client-otp.ts` |
 | | Kebocoran rahasia dari DB/backup | Enkripsi kolom; ekspor tanpa hash password & password portal | `lib/prisma.ts`, `api/backup/export` |
 | | Pesan error membocorkan internal | `serverError()` dengan kode referensi | `lib/http.ts` |
@@ -67,7 +68,8 @@ Server menolak start (exit 1) bila `NEXTAUTH_SECRET`/`JWT_SECRET`, `ENCRYPTION_K
 | Tile peta dari `*.basemaps.cartocdn.com` | Data gambar saja, bukan skrip | Server tile sendiri bila dibutuhkan |
 | Bukti transfer dikirim ke OCR.space bila ISP mengisi API key | Pilihan sadar ISP demi akurasi OCR | Tanpa key, OCR berjalan lokal (sejak 5.0.0) |
 | `npm audit`: `prisma` CLI → `effect` (ReDoS), `archiver` → `minimatch` | Hanya tooling / jalur glob yang tidak dipakai | Pantau rilis upstream |
-| Tanpa MFA untuk staf; OTP pelanggan opsional | OTP pelanggan bergantung pada kanal WhatsApp/Telegram/email | TOTP untuk akun owner/admin |
+| 2FA staf opsional kecuali ISP mewajibkannya untuk owner/admin | Peran lain (kasir, teknisi) jarang memegang aksi berisiko tinggi | Aktifkan kewajiban 2FA; pertimbangkan untuk semua peran |
+| Reset 2FA owner tunggal memerlukan akses database | Tidak ada pemulihan lewat kanal lain | Simpan kode cadangan di tempat aman; prosedur di `DEPLOYMENT.md` 5.10 |
 | Kunci enkripsi berada di env proses yang sama dengan DB | Tidak ada KMS | KMS/secret manager bila tersedia |
 
 ## 6. Cara melaporkan kerentanan
