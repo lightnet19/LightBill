@@ -2,25 +2,10 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
 import { getRouterClient } from '@/lib/mikrotik';
+import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
 
-function generateRandomString(length: number, type: string): string {
-  const charsMap: Record<string, string> = {
-    lower: 'abcdefghijklmnopqrstuvwxyz',
-    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    upplow: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    num: '1234567890',
-    mix: '23456789abcdefghijkmnpqrstuvwxyz', // avoided ambiguous chars o, 0, l, 1, I
-    mix1: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ',
-    mix2: '23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ',
-  };
+class InsufficientBalanceError extends Error {}
 
-  const chars = charsMap[type] || charsMap['mix'];
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
-}
 
 export async function GET(request: Request) {
   try {
@@ -101,15 +86,24 @@ export async function POST(request: Request) {
       routerId,
       packageId,
       name,
-      qty,
+      qty: rawQty,
       userMode = 'vc', // 'vc' (voucher / user=pass) or 'up' (user & pass)
-      userLength = 6,
-      prefix = '',
-      charType = 'mix',
+      userLength: rawUserLength,
+      prefix: rawPrefix,
+      charType: rawCharType,
       comment = ''
     } = body;
 
-    if (!routerId || !packageId || !name || !qty || qty <= 0) {
+    const voucherOpts = validateVoucherOptions(
+      { qty: rawQty, userLength: rawUserLength, prefix: rawPrefix, charType: rawCharType },
+      500
+    );
+    if (!voucherOpts.ok) {
+      return NextResponse.json({ success: false, error: voucherOpts.error }, { status: 400 });
+    }
+    const { qty, userLength, prefix, charType } = voucherOpts.value;
+
+    if (!routerId || !packageId || !name) {
       return NextResponse.json(
         { success: false, error: 'Data input tidak lengkap.' },
         { status: 400 }
@@ -148,8 +142,17 @@ export async function POST(request: Request) {
     const profileName = pkg.profileName || 'default';
     const isMacLocked = pkg.macLock ?? false;
 
-    // 1. Transaction to write records and deduct balance
-    const result = await prisma.$transaction(async (tx: any) => {
+    // 1. Transaction: debit the balance first with a conditional update so
+    // concurrent purchases cannot overdraw it, then write the batch.
+    let result: { batchId: string; vouchers: { username: string; password: string }[] };
+    try {
+    result = await prisma.$transaction(async (tx: any) => {
+      const debit = await tx.mitra.updateMany({
+        where: { id: mitra.id, balance: { gte: netPrice } },
+        data: { balance: { decrement: netPrice } }
+      });
+      if (debit.count !== 1) throw new InsufficientBalanceError();
+
       // A. Create batch
       const batch = await tx.voucherBatch.create({
         data: {
@@ -159,7 +162,7 @@ export async function POST(request: Request) {
           name,
           profileName,
           price: pkg.price,
-          qty: parseInt(qty),
+          qty,
           comment: comment || 'Pembelian oleh Reseller',
           mitraId: mitra.id
         }
@@ -174,7 +177,7 @@ export async function POST(request: Request) {
         let password = '';
         
         do {
-          const randPart = generateRandomString(userLength, charType);
+          const randPart = randomVoucherString(userLength, charType);
           username = `${prefix}${randPart}`;
         } while (generatedUsernames.has(username));
         
@@ -183,7 +186,7 @@ export async function POST(request: Request) {
         if (userMode === 'vc') {
           password = username;
         } else {
-          password = generateRandomString(userLength, charType);
+          password = randomVoucherString(userLength, charType);
         }
 
         vouchersData.push({
@@ -198,12 +201,6 @@ export async function POST(request: Request) {
       // C. Batch insert vouchers to DB
       await tx.voucher.createMany({
         data: vouchersData
-      });
-
-      // D. Deduct balance from Mitra
-      await tx.mitra.update({
-        where: { id: mitra.id },
-        data: { balance: { decrement: netPrice } }
       });
 
       // E. Add Mitra transaction history
@@ -232,6 +229,12 @@ export async function POST(request: Request) {
         vouchers: vouchersData
       };
     });
+    } catch (err) {
+      if (err instanceof InsufficientBalanceError) {
+        return NextResponse.json({ success: false, error: 'Saldo tidak mencukupi.' }, { status: 400 });
+      }
+      throw err;
+    }
 
     // 2. Push to MikroTik Hotspot (outside transaction)
     try {

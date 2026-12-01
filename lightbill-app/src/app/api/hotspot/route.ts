@@ -5,26 +5,8 @@ import { Action } from '@/lib/permissions';
 
 const MAX_VOUCHER_QTY = 1000;
 import { getRouterClient } from '@/lib/mikrotik';
+import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
 
-// Helper to generate random string
-function generateRandomString(length: number, type: string): string {
-  const charsMap: Record<string, string> = {
-    lower: 'abcdefghijklmnopqrstuvwxyz',
-    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    upplow: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    num: '1234567890',
-    mix: '23456789abcdefghijkmnpqrstuvwxyz', // avoided ambiguous chars o, 0, l, 1, I
-    mix1: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ',
-    mix2: '23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ',
-  };
-
-  const chars = charsMap[type] || charsMap['mix'];
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
-}
 
 export async function GET(request: Request) {
   try {
@@ -86,18 +68,27 @@ export async function POST(request: Request) {
       name,
       profileName,
       price,
-      qty,
+      qty: rawQty,
       userMode = 'vc', // 'vc' (voucher / user=pass) or 'up' (user & pass)
-      userLength = 6,
-      prefix = '',
-      charType = 'mix',
+      userLength: rawUserLength,
+      prefix: rawPrefix,
+      charType: rawCharType,
       timeLimit = '',
       dataLimit = '',
       comment = '',
       mitraId,
     } = body;
 
-    if (!routerId || !name || !profileName || !Number.isInteger(Number(qty)) || Number(qty) <= 0 || Number(qty) > MAX_VOUCHER_QTY) {
+    const voucherOpts = validateVoucherOptions(
+      { qty: rawQty, userLength: rawUserLength, prefix: rawPrefix, charType: rawCharType },
+      MAX_VOUCHER_QTY
+    );
+    if (!voucherOpts.ok) {
+      return NextResponse.json({ success: false, error: voucherOpts.error }, { status: 400 });
+    }
+    const { qty, userLength, prefix, charType } = voucherOpts.value;
+
+    if (!routerId || !name || !profileName) {
       return NextResponse.json(
         { success: false, error: 'Data input tidak lengkap.' },
         { status: 400 }
@@ -127,7 +118,7 @@ export async function POST(request: Request) {
         name,
         profileName,
         price: parseInt(price) || 0,
-        qty: parseInt(qty),
+        qty,
         comment,
         mitraId: mitraId || null,
       },
@@ -143,7 +134,7 @@ export async function POST(request: Request) {
       
       // Ensure unique username
       do {
-        const randPart = generateRandomString(userLength, charType);
+        const randPart = randomVoucherString(userLength, charType);
         username = `${prefix}${randPart}`;
       } while (generatedUsernames.has(username));
       
@@ -152,7 +143,7 @@ export async function POST(request: Request) {
       if (userMode === 'vc') {
         password = username;
       } else {
-        password = generateRandomString(userLength, charType);
+        password = randomVoucherString(userLength, charType);
       }
 
       vouchersData.push({
