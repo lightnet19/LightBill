@@ -9,6 +9,8 @@ import * as hotspot from '@/app/api/hotspot/route';
 let reseller: string;
 beforeAll(async () => {
   reseller = await staffToken('reseller');
+  // Other suites (backup reset) may recreate the reseller account; re-link it.
+  await prisma.mitra.update({ where: { id: FX.mitraId }, data: { staffId: FX.staffId('reseller') } });
 });
 
 const buy = (body: Record<string, unknown>) =>
