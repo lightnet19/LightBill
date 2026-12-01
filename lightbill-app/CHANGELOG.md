@@ -15,17 +15,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Aturan pengelolaan staf: role hanya dapat diberikan di bawah peringkat pemberi, owner aktif terakhir dilindungi, panjang password minimum.
 - Restore backup memvalidasi data staf dan membatasi ukuran/isi arsip.
 - Pencarian tagihan publik (`/bayar`) memerlukan 4 digit terakhir nomor HP terdaftar.
+- Pelunasan tagihan melalui satu layanan yang atomik dan idempoten (manual, verifikasi bukti transfer, dan semua webhook gateway); callback ganda tidak lagi melunasi atau menerbitkan voucher dua kali.
+- Webhook pembayaran diverifikasi penuh: signature Midtrans, callback token Xendit (pengaturan baru), signature Tripay/Duitku secara constant-time, dan nominal yang dibayar wajib mencukupi tagihan.
+- Simulator pembayaran memakai signature HMAC (`SIMULATOR_SECRET`).
+- Pengaturan payment gateway hanya dapat diubah owner.
+- Saldo reseller tidak bisa minus akibat pembelian bersamaan; opsi batch voucher divalidasi.
+- Bukti transfer disimpan di luar `public/`, divalidasi sebagai gambar, dan hanya dapat dilihat staf berwenang.
+- ID pesanan voucher hotspot tidak lagi dapat ditebak.
 
 ### Breaking Changes
 - **AI Agent API key kini read-only secara default.** Atur `AI_API_PERMISSIONS` (mis. `*`) agar integrasi MCP/n8n dapat mengubah data.
 - Beberapa role kehilangan akses yang sebelumnya terbuka (mis. reseller/teknisi ke modul admin). Tinjau role staf setelah upgrade.
 - Halaman `/bayar` meminta 4 digit terakhir nomor HP pelanggan.
-- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, dan tabel `RateLimitBucket` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
+- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, dan tabel `RateLimitBucket` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
+- **Xendit:** isi *Callback Verification Token* di Pengaturan ISP; tanpa itu webhook Xendit ditolak.
+- **Bukti transfer lama** di `public/uploads/receipts` perlu dipindahkan: `npx tsx scripts/migrate-receipts.ts --apply`, lalu hapus folder tersebut. Folder penyimpanan baru (`RECEIPT_STORAGE_DIR`, default `storage/receipts`) harus persisten dan ikut di-backup.
 
 ### Fixed
 - Ekspor backup gagal di build produksi.
 - Form restore backup tidak mengirim token sehingga selalu ditolak.
 - Role `owner` tertolak di sejumlah endpoint yang hanya memeriksa role `admin`.
+- Menyimpan pengaturan dua kali tanpa memuat ulang halaman menimpa kunci gateway dengan teks placeholder.
+- Unggah bukti transfer dapat menggantung bila OCR tidak tersedia.
+- `next build` gagal bila addon native `ssh2` terpasang.
 
 ### Changed
 - `middleware.ts` diganti `proxy.ts` (konvensi Next.js 16).
