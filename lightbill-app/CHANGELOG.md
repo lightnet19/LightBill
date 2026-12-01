@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.3.2] - 2026-12-01
+
+Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.3.1: `npm ci`, `npm run build`, lalu restart.
+
 ### Security
 - **`ws` 8.21 → 8.23.1** (dibawa gateway WhatsApp lokal): menutup celah DoS kehabisan memori lewat balasan pong yang tidak dibatasi (`npm audit`, tingkat *high*).
 
