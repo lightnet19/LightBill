@@ -1,5 +1,18 @@
 import { NextRequest } from 'next/server';
+import { isIPv4 } from 'net';
 import prisma from '@/lib/prisma';
+import { safeEqual } from '@/lib/payment/verify';
+import { rscSafeComment, RSC_IDENTIFIER } from '@/lib/routeros-script';
+
+/**
+ * RouterOS script (.rsc) that a router downloads with `/tool fetch` and runs
+ * with `/import` to sync the address list of isolated DHCP/static customers.
+ *
+ * Everything written into the script is either a validated IPv4 address, a
+ * whitelisted list name, or a comment reduced to safe characters: customer
+ * names come from staff and public registration forms, and the router
+ * executes this file verbatim.
+ */
 
 export async function GET(
   req: NextRequest,
@@ -8,70 +21,60 @@ export async function GET(
   try {
     const { id } = await params;
     const searchParams = req.nextUrl.searchParams;
-    const token = searchParams.get('token');
+    const bearer = req.headers.get('authorization')?.startsWith('Bearer ')
+      ? req.headers.get('authorization')!.slice(7)
+      : null;
+    const token = bearer || searchParams.get('token');
 
     if (!token) {
       return new Response('Unauthorized: Missing token', { status: 401 });
     }
 
-    // Cari router berdasarkan id dan syncToken
-    const router = await prisma.router.findFirst({
-      where: {
-        id,
-        syncToken: token,
-      },
-    });
-
-    if (!router) {
+    const router = await prisma.router.findUnique({ where: { id } });
+    if (!router || !router.syncToken || !safeEqual(token, router.syncToken)) {
       return new Response('Unauthorized: Invalid token or router not found', { status: 401 });
     }
 
-    const isolirList = searchParams.get('list') || 'LNB-ISOLIR';
+    const requestedList = searchParams.get('list') || 'LNB-ISOLIR';
+    if (!RSC_IDENTIFIER.test(requestedList)) {
+      return new Response('Invalid list name', { status: 400 });
+    }
+    const isolirList = requestedList;
 
-    // Cari semua pelanggan terisolir yang terhubung ke router ini dan memiliki IP Address
     const isolatedCustomers = await prisma.customer.findMany({
       where: {
         routerId: id,
         status: 'isolir',
-        ipAddress: {
-          not: null,
-        },
+        ipAddress: { not: null },
       },
-      select: {
-        ipAddress: true,
-        name: true,
-      },
+      select: { ipAddress: true, name: true },
     });
 
-    // Buat script RouterOS (.rsc)
     const timestamp = new Date().toISOString();
-    let rscContent = `# LNB Automated Address List Sync\n`;
-    rscContent += `# Generated: ${timestamp}\n`;
-    rscContent += `# Router: ${router.name}\n\n`;
+    const lines: string[] = [
+      '# LNB Automated Address List Sync',
+      `# Generated: ${timestamp}`,
+      `# Router: ${rscSafeComment(router.name)}`,
+      '',
+      // 1. Remove entries previously added by this sync
+      `/ip firewall address-list remove [find list="${isolirList}" comment~"^LNB-DHCP-SYNC"]`,
+    ];
 
-    // 1. Bersihkan address-list lama yang ditandai comment LNB-DHCP-SYNC
-    rscContent += `/ip firewall address-list remove [find list="${isolirList}" comment="LNB-DHCP-SYNC"]\n`;
+    // 2. Re-add the IPs of currently isolated customers
+    for (const cust of isolatedCustomers) {
+      const ip = (cust.ipAddress || '').trim();
+      if (!isIPv4(ip) || ip === '0.0.0.0' || ip.startsWith('127.')) continue;
+      lines.push(`/ip firewall address-list add address=${ip} list="${isolirList}" comment="LNB-DHCP-SYNC - ${rscSafeComment(cust.name)}"`);
+    }
 
-    // 2. Tambah kembali address-list untuk IP pelanggan yang saat ini terisolir
-    isolatedCustomers.forEach((cust: any) => {
-      if (cust.ipAddress) {
-        const cleanIp = cust.ipAddress.trim();
-        // Skip IP kosong atau invalid
-        if (cleanIp && cleanIp !== '0.0.0.0' && cleanIp !== '127.0.0.1') {
-          const cleanName = cust.name.replace(/"/g, "'");
-          rscContent += `/ip firewall address-list add address=${cleanIp} list="${isolirList}" comment="LNB-DHCP-SYNC - ${cleanName}"\n`;
-        }
-      }
-    });
-
-    return new Response(rscContent, {
+    return new Response(lines.join('\n') + '\n', {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
-        'Content-Disposition': `attachment; filename="lnb-sync-${id}.rsc"`,
+        'Content-Disposition': `attachment; filename="lnb-sync-${router.id.replace(/[^A-Za-z0-9_-]/g, '')}.rsc"`,
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Sync Isolir API Error]:', error);
     return new Response('Internal Server Error', { status: 500 });
   }
