@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Pindah dari SQLite ke PostgreSQL beserta seluruh data**: `scripts/migrate-sqlite-to-postgres.ts --from file:... --to postgresql://... [--apply]`. Menyalin semua tabel dalam satu transaksi (kolom terenkripsi apa adanya), menolak bila versi migrasi berbeda atau database tujuan tidak kosong, dan memverifikasi jumlah baris sebelum menyimpan; tanpa `--apply` hanya uji coba. Diuji di CI pada PostgreSQL 16 dengan setiap tabel terisi. Langkah lengkap di `docs/DEPLOYMENT.md` 8.5.
+
 ## [5.2.2] - 2026-12-01
 
 Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.2.1: `npm ci`, `npm run build`, lalu restart.

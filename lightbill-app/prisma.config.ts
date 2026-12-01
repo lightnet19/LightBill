@@ -6,6 +6,10 @@ import { defineConfig } from "prisma/config";
 const url = process.env["DATABASE_URL"];
 const postgres = /^postgres(ql)?:\/\//.test(url ?? "");
 const dir = postgres ? "prisma/postgresql" : "prisma";
+// A shadow database only applies when it uses the same provider (e.g. CI
+// sets a PostgreSQL one while some steps run on SQLite).
+const shadow = process.env["SHADOW_DATABASE_URL"];
+const shadowMatches = !!shadow && /^postgres(ql)?:\/\//.test(shadow) === postgres;
 
 export default defineConfig({
   schema: `${dir}/schema.prisma`,
@@ -15,6 +19,6 @@ export default defineConfig({
   },
   datasource: {
     url,
-    ...(process.env["SHADOW_DATABASE_URL"] ? { shadowDatabaseUrl: process.env["SHADOW_DATABASE_URL"] } : {}),
+    ...(shadowMatches ? { shadowDatabaseUrl: shadow } : {}),
   },
 });

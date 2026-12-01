@@ -34,6 +34,7 @@ Light.Bill adalah aplikasi **Next.js 16 (App Router)** yang di-deploy mandiri ol
 
 - **SQLite** (adapter `better-sqlite3`) adalah default dan cocok untuk VPS atau mini-PC di NOC.
 - **PostgreSQL** (adapter `pg`) dipakai bila `DATABASE_URL` diawali `postgresql://`. `prisma.config.ts` lalu memakai `prisma/postgresql/schema.prisma` (salinan yang dibangkitkan dari skema SQLite oleh `scripts/sync-postgres-schema.mjs`) dan migrasi di `prisma/postgresql/migrations`. CI menerapkan migrasi itu ke PostgreSQL 16 sungguhan.
+- Instalasi SQLite dapat dipindah ke PostgreSQL dengan `scripts/migrate-sqlite-to-postgres.ts` (inti di `src/lib/sqlite-to-postgres.ts`): membaca dengan `better-sqlite3`, menulis dengan `pg` langsung (bukan lewat Prisma Client, yang terikat satu provider), urutan tabel dari foreign key PostgreSQL, satu transaksi. Langkahnya di `DEPLOYMENT.md` 8.5.
 - Perbedaan perilaku: pencarian teks (`contains`) di SQLite tidak membedakan huruf besar/kecil, sedangkan di PostgreSQL membedakan.
 
 ### 2.2 Tenant
