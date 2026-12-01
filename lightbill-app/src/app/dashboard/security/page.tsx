@@ -127,7 +127,7 @@ export default function SecurityPage() {
           </div>
           <div className="flex gap-8">
             <button className="btn btn-secondary btn-sm" onClick={copyCodes}>Salin</button>
-            <button className="btn btn-primary btn-sm" onClick={() => { setRecoveryCodes(null); if (status.enabled) window.location.href = '/dashboard'; }}>
+            <button className="btn btn-primary btn-sm" onClick={() => { setRecoveryCodes(null); if (status.enabled) window.location.assign(new URL('/dashboard', window.location.href)); }}>
               Sudah saya simpan
             </button>
           </div>
@@ -206,7 +206,7 @@ export default function SecurityPage() {
       )}
 
       {status.setupRequired && (
-        <button className="btn btn-ghost btn-sm" onClick={async () => { await logout(); window.location.href = '/login'; }}>Keluar</button>
+        <button className="btn btn-ghost btn-sm" onClick={async () => { await logout(); window.location.assign(new URL('/login', window.location.href)); }}>Keluar</button>
       )}
     </div>
   );

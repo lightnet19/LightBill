@@ -82,7 +82,10 @@ export default function ReferralLandingPage() {
       <header className="flex justify-between items-center w-full max-w-6xl mx-auto mb-40">
         <div className="flex items-center gap-12">
           {data.logo ? (
-            <img src={data.logo} alt="Logo" style={{ height: '40px', objectFit: 'contain' }} />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- tenant-supplied logo URL */}
+              <img src={data.logo} alt="Logo" style={{ height: '40px', objectFit: 'contain' }} />
+            </>
           ) : (
             <div className="sidebar-brand-icon" style={{ width: '40px', height: '40px', fontSize: '16px', background: data.brandColor }}>⚡</div>
           )}

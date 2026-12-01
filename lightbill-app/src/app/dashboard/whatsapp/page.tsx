@@ -25,12 +25,27 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
 
+interface WaTemplate { id: string; title: string; content: string; type: string }
+interface BotLog { id?: string; action: string; detail: string | null; createdAt: string }
+interface BlastJobView {
+  id: string;
+  cohort: string;
+  totalTargets: number;
+  sentCount: number;
+  failedCount: number;
+  status: 'running' | 'paused' | 'done' | 'cancelled' | string;
+  processedIndex: number;
+  progressPct: number;
+  logs: string[];
+}
+interface BlastCustomer { id: string; name: string; phone: string | null; pppoeUser: string | null }
+
 export default function WhatsAppDashboard() {
   const [activeTab, setActiveTab] = useState<'blast' | 'templates' | 'bot' | 'simulator'>('blast');
   
   // Data state
-  const [templates, setTemplates] = useState<any[]>([]);
-  const [botLogs, setBotLogs] = useState<any[]>([]);
+  const [templates, setTemplates] = useState<WaTemplate[]>([]);
+  const [botLogs, setBotLogs] = useState<BotLog[]>([]);
   const [localLogs, setLocalLogs] = useState<string[]>([]);
   
   const [settings, setSettings] = useState({
@@ -56,7 +71,7 @@ export default function WhatsAppDashboard() {
   });
 
   // Blast job live state
-  const [blastJob, setBlastJob] = useState<any | null>(null);
+  const [blastJob, setBlastJob] = useState<BlastJobView | null>(null);
   const [antiBanConfig, setAntiBanConfig] = useState({
     minDelayMs: 8000,
     maxDelayMs: 22000,
@@ -74,7 +89,7 @@ export default function WhatsAppDashboard() {
   // Blast Form State
   const [cohort, setCohort] = useState('all');
   const [customCustomerIds, setCustomCustomerIds] = useState<string[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<BlastCustomer[]>([]);
   const [searchCustomerQuery, setSearchCustomerQuery] = useState('');
   const [dueDateStart, setDueDateStart] = useState('');
   const [dueDateEnd, setDueDateEnd] = useState('');
@@ -97,7 +112,7 @@ export default function WhatsAppDashboard() {
   }, [cohort, customers.length]);
 
   // Template Form State
-  const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<WaTemplate | null>(null);
   const [templateForm, setTemplateForm] = useState({ id: '', title: '', content: '', type: 'reminder' });
   const [showTemplateModal, setShowTemplateModal] = useState(false);
 
@@ -138,6 +153,8 @@ export default function WhatsAppDashboard() {
     }
   }, [localLogs]);
 
+  const formSeededRef = useRef(false);
+
   const fetchData = async () => {
     try {
       const res = await apiFetch('/api/whatsapp');
@@ -149,6 +166,11 @@ export default function WhatsAppDashboard() {
         setBlastJob(data.blastJob || null);
         if (data.settings) {
           setSettings(data.settings);
+        }
+        // Seed the settings form once; the 2.5 s poll must not overwrite
+        // what the user is typing.
+        if (data.settings && !formSeededRef.current) {
+          formSeededRef.current = true;
           setGatewayModeInput(data.settings.gatewayMode || 'cloud');
           setApiUrlInput(data.settings.apiUrl || 'https://api.fonnte.com');
           setApiKeyInput(data.settings.apiKey || '');
@@ -169,23 +191,17 @@ export default function WhatsAppDashboard() {
   };
 
   useEffect(() => {
-    fetchData();
     // Poll console logs and settings every 2.5 seconds to track local status transitions
+    const first = setTimeout(fetchData, 0);
     const interval = setInterval(fetchData, 2500);
-    return () => clearInterval(interval);
+    return () => { clearTimeout(first); clearInterval(interval); };
   }, []);
 
-  // Handle template selection for autofilling blast text
-  useEffect(() => {
-    if (selectedTemplateForBlast) {
-      const templ = templates.find(t => t.id === selectedTemplateForBlast);
-      if (templ) {
-        setCustomText(templ.content);
-      }
-    } else {
-      setCustomText('');
-    }
-  }, [selectedTemplateForBlast, templates]);
+  // Choosing a template fills the blast text; later edits are kept.
+  const selectTemplateForBlast = (id: string) => {
+    setSelectedTemplateForBlast(id);
+    setCustomText(id ? templates.find((t) => t.id === id)?.content ?? '' : '');
+  };
 
   // Save Gateway Mode and credentials
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -329,7 +345,7 @@ export default function WhatsAppDashboard() {
     }
   };
 
-  const handleEditTemplate = (tmpl: any) => {
+  const handleEditTemplate = (tmpl: WaTemplate) => {
     setTemplateForm({
       id: tmpl.id,
       title: tmpl.title,
@@ -660,7 +676,7 @@ export default function WhatsAppDashboard() {
                     <label className="form-label block mb-6 font-semibold text-xs text-muted uppercase">2. Pilih Template Acuan (Optional)</label>
                     <select
                       value={selectedTemplateForBlast}
-                      onChange={(e) => setSelectedTemplateForBlast(e.target.value)}
+                      onChange={(e) => selectTemplateForBlast(e.target.value)}
                       className="form-control w-full"
                     >
                       <option value="">-- Tulis Kustom Manual / Pilih Template --</option>
@@ -1158,6 +1174,7 @@ export default function WhatsAppDashboard() {
                     <div className="space-y-12 text-center bg-white p-8 rounded border flex flex-col items-center">
                       {settings.localQrCode ? (
                         <div className="w-130 h-130 bg-white p-6 rounded flex items-center justify-center border border-primary">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- data: URL generated by the server */}
                           <img src={settings.localQrCode} alt="Scan QR Code" className="w-full h-full object-contain" />
                         </div>
                       ) : (

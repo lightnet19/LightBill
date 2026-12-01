@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -495,7 +496,7 @@ export default function HotspotPage() {
                 }}>
                   {/* Voucher Logo Header */}
                   <div style={{ display: 'flex', alignItems: 'center', borderBottom: '2px dashed #94a3b8', paddingBottom: '8px', marginBottom: '8px', gap: '8px' }}>
-                    <img src="/Logo Light.Net.png" alt="Logo" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
+                    <Image src="/Logo Light.Net.png" alt="Logo" width={28} height={28} style={{ objectFit: 'contain' }} />
                     <div>
                       <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Light.Bill</div>
                       <div style={{ fontSize: '8px', color: '#64748b' }}>ISP Hotspot Portal</div>

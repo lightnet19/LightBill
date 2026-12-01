@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState, useCallback, use } from 'react';
 import { apiFetch } from '@/lib/api';
 import RegisterModal from './register-modal';
@@ -373,7 +374,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       <div className="card text-center text-muted" style={{ padding: '60px' }}>
         <h3>OLT Tidak Ditemukan</h3>
         <p className="text-sm">Perangkat OLT yang dicari tidak tersedia atau Anda tidak memiliki akses.</p>
-        <a href="/dashboard/olt" className="btn btn-primary btn-sm" style={{ margin: '12px auto 0 auto' }}>Kembali ke Daftar</a>
+        <Link href="/dashboard/olt" className="btn btn-primary btn-sm" style={{ margin: '12px auto 0 auto' }}>Kembali ke Daftar</Link>
       </div>
     );
   }
@@ -385,7 +386,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <a href="/dashboard/olt" style={{ textDecoration: 'none', fontSize: '18px', marginRight: '6px' }}>⬅️</a>
+              <Link href="/dashboard/olt" style={{ textDecoration: 'none', fontSize: '18px', marginRight: '6px' }}>⬅️</Link>
               <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800 }}>{olt.name}</h2>
             </div>
             <p className="text-sm text-muted" style={{ margin: '6px 0 0 0' }}>

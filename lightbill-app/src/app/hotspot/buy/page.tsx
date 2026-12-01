@@ -16,7 +16,7 @@ interface HotspotPackage {
 function HotspotBuyContent() {
   const searchParams = useSearchParams();
   const tokenFromUrl = searchParams.get('token');
-  const linkLogin = searchParams.get('link-login') || searchParams.get('link_login') || '';
+  const linkLogin = hotspotLoginUrl(searchParams.get('link-login') || searchParams.get('link_login'));
 
   // Core State
   const [packages, setPackages] = useState<HotspotPackage[]>([]);
@@ -29,7 +29,7 @@ function HotspotBuyContent() {
   // Settle States
   const [invoiceToken, setInvoiceToken] = useState<string>(tokenFromUrl || '');
   const [payUrl, setPayUrl] = useState<string>('');
-  const [pollStatus, setPollStatus] = useState<'IDLE' | 'PENDING' | 'PAID'>('IDLE');
+  const [pollStatus, setPollStatus] = useState<'IDLE' | 'PENDING' | 'PAID'>(tokenFromUrl ? 'PENDING' : 'IDLE');
   const [voucherCode, setVoucherCode] = useState<string>('');
   const [voucherPass, setVoucherPass] = useState<string>('');
   const [voucherPrice, setVoucherPrice] = useState<number>(0);
@@ -37,10 +37,10 @@ function HotspotBuyContent() {
   const [ispName, setIspName] = useState<string>('');
 
   // Fetch Hotspot packages from public endpoint
+  const tenantSlug = searchParams.get('tenant');
   useEffect(() => {
     async function loadPublicPackages() {
       try {
-        const tenantSlug = searchParams.get('tenant');
         const res = await fetch(`/api/payment/hotspot/packages${tenantSlug ? `?tenant=${encodeURIComponent(tenantSlug)}` : ''}`);
         if (res.ok) {
           const json = await res.json();
@@ -59,14 +59,11 @@ function HotspotBuyContent() {
       }
     }
     loadPublicPackages();
-  }, []);
+  }, [tenantSlug]);
 
   // Poll status when invoiceToken is set
   useEffect(() => {
     if (!invoiceToken) return;
-
-    setPollStatus('PENDING');
-    let timer: NodeJS.Timeout;
 
     async function checkStatus() {
       try {
@@ -87,8 +84,8 @@ function HotspotBuyContent() {
     }
 
     // Check immediately and poll every 4 seconds
+    const timer = setInterval(checkStatus, 4000);
     checkStatus();
-    timer = setInterval(checkStatus, 4000);
 
     return () => clearInterval(timer);
   }, [invoiceToken]);
@@ -121,6 +118,7 @@ function HotspotBuyContent() {
 
       setPayUrl(data.paymentUrl);
       setInvoiceToken(data.token);
+      setPollStatus('PENDING');
       
       // Open redirect URL in new window/tab
       window.open(data.paymentUrl, '_blank');
@@ -142,15 +140,15 @@ function HotspotBuyContent() {
   const handleAutoLogin = () => {
     if (linkLogin) {
       // Standard MikroTik login redirect structure
-      window.location.href = `${linkLogin}?username=${encodeURIComponent(voucherCode)}&password=${encodeURIComponent(voucherPass || voucherCode)}`;
+      const target = new URL(linkLogin);
+      target.searchParams.set('username', voucherCode);
+      target.searchParams.set('password', voucherPass || voucherCode);
+      window.location.assign(target);
     } else {
       alert('Informasi router login tidak terdeteksi. Silakan salin kode dan masukkan manual pada portal hotspot Anda.');
     }
   };
 
-  const Bolt = () => (
-    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-  );
   const pkgMeta = (pkg: HotspotPackage) =>
     [pkg.speed && `Kecepatan ${pkg.speed}`, pkg.validDays > 0 && `Aktif ${pkg.validDays} hari`, pkg.description].filter(Boolean).join(' · ');
 
@@ -273,6 +271,27 @@ function HotspotBuyContent() {
       </div>
     </div>
   );
+}
+
+function Bolt() {
+  return (
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+  );
+}
+
+/**
+ * The router's `link-login` arrives in the query string, so anyone can craft
+ * it. Only plain http(s) URLs are accepted: a `javascript:` value would
+ * otherwise run script on this origin when the buyer taps "Mulai internet".
+ */
+function hotspotLoginUrl(raw: string | null): string {
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 export default function HotspotBuyPage() {
