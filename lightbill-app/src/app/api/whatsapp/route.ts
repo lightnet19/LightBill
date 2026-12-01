@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
@@ -490,7 +491,7 @@ export async function POST(request: Request) {
               }
 
               const currentMonth = new Date().toISOString().slice(0, 7);
-              const uniqueOrderId = `HOT-${cleanPhone}-${Date.now()}`;
+              const uniqueOrderId = `HOT-${randomUUID()}`;
 
               const invoice = await prisma.invoice.create({
                 data: {

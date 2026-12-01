@@ -12,6 +12,7 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from './prisma';
 import { performOcr } from './ocr';
+import { randomUUID } from 'crypto';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
 
@@ -749,7 +750,7 @@ async function handleBotReply(
             }
 
             const currentMonth = new Date().toISOString().slice(0, 7);
-            const uniqueOrderId = `HOT-${cleanPhone}-${Date.now()}`;
+            const uniqueOrderId = `HOT-${randomUUID()}`;
 
             const invoice = await prisma.invoice.create({
               data: {
