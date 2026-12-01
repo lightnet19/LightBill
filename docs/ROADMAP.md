@@ -510,7 +510,9 @@ npm install csv-stringify archiver
 - [x] OTP WhatsApp untuk login portal pelanggan (opsional per ISP).
 - [x] Migrasi Prisma untuk PostgreSQL, diuji CI pada PostgreSQL 16.
 - [x] TOTP (aplikasi authenticator) untuk staf, dapat diwajibkan untuk owner/admin.
-- [ ] Gaya inline dipindah ke kelas CSS agar `style-src` tanpa `'unsafe-inline'`.
+- [x] Uji end-to-end (Playwright) di CI untuk semua halaman, peran, dan lebar layar.
+- [ ] Gaya inline dipindah ke kelas CSS agar `style-src` tanpa `'unsafe-inline'` (kini aman dicicil karena regresi tampilan tertangkap uji E2E).
+- [ ] Utang lint (~730 temuan ESLint) dicicil sampai lint dapat diwajibkan di CI.
 - [ ] Alat migrasi data SQLite → PostgreSQL.
 
 ---

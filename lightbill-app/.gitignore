@@ -51,3 +51,8 @@ next-env.d.ts
 
 # Template konfigurasi (tanpa secret) boleh di-commit
 !.env.example
+
+# E2E (Playwright)
+/e2e/.tmp
+/test-results
+/playwright-report

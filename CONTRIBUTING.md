@@ -60,6 +60,13 @@ Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal An
    npm run build
    ```
    **Pastikan type check, test, dan build berhasil tanpa error/warning.** Test memakai database SQLite sementara, jadi tidak menyentuh `dev.db` Anda.
+
+   Untuk perubahan tampilan atau alur, jalankan juga uji end-to-end (memakai build dari langkah sebelumnya dan database sendiri di `e2e/.tmp`):
+   ```bash
+   npx playwright install chromium   # sekali saja
+   npm run test:e2e
+   ```
+   Halaman baru ditambahkan ke daftar di `e2e/pages.spec.ts`.
 4. Bila mengubah `prisma/schema.prisma`, buat migrasi dan commit folder migrasinya:
    ```bash
    npx prisma migrate dev --name deskripsi-perubahan
