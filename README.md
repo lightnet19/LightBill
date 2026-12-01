@@ -192,6 +192,11 @@ TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depa
 # RECEIPT_STORAGE_DIR="/var/lib/lightbill/receipts"  # default: ./storage/receipts (di luar public/, wajib persisten & di-backup)
 # SIMULATOR_SECRET="..."                        # wajib bila simulator pembayaran diaktifkan di produksi
 
+# === RADIUS (bila memakai FreeRADIUS) ===
+# RADIUS_API_SECRET="..."                       # password HTTP Basic dari rlm_rest (dicetak oleh scripts/radius-setup.sh)
+# RADIUS_ALLOWED_IPS="10.0.0.5"                 # IP server FreeRADIUS
+# RADIUS_AUTH_ENFORCE="false"                   # HANYA sementara saat migrasi; default menolak permintaan tanpa auth
+
 # === AI AGENT API (opsional) ===
 # AI_API_KEY="..."                              # aktifkan header X-AI-Key
 # AI_API_PERMISSIONS=""                         # kosong = read-only; "*" = semua izin admin; atau daftar izin dipisah koma

@@ -22,14 +22,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saldo reseller tidak bisa minus akibat pembelian bersamaan; opsi batch voucher divalidasi.
 - Bukti transfer disimpan di luar `public/`, divalidasi sebagai gambar, dan hanya dapat dilihat staf berwenang.
 - ID pesanan voucher hotspot tidak lagi dapat ditebak.
+- Script RouterOS `sync-isolir` tidak lagi dapat disusupi perintah lewat nama pelanggan; token router dibandingkan secara constant-time.
+- Endpoint RADIUS (`/api/radius/auth`, `/acct`) memerlukan HTTP Basic auth (`RADIUS_API_SECRET`) dan opsional allowlist IP; jawaban penolakan seragam; voucher diaktifkan atomik; sesi accounting tidak bisa dipalsukan untuk pelanggan lain.
+- Password PPPoE pelanggan baru dibuat acak (sebelumnya sama dengan username yang berasal dari nama + NIK).
+- Webhook sesi PPPoE router memerlukan token router.
+- Input ke CLI OLT (SN, port, VLAN, profil, SSID, kredensial PPPoE) divalidasi; agen bridge OLT wajib token kuat dan allowlist host.
+- Webhook Telegram diverifikasi dengan `secret_token`; token pairing lebih kuat.
+- Pencarian manual halaman isolir memerlukan 4 digit terakhir nomor HP.
+- Validasi data pelanggan (nama, alamat, HP, NIK, IP, MAC, kredensial PPPoE) di form staf, pendaftaran publik, dan registrasi lapangan.
 
 ### Breaking Changes
 - **AI Agent API key kini read-only secara default.** Atur `AI_API_PERMISSIONS` (mis. `*`) agar integrasi MCP/n8n dapat mengubah data.
 - Beberapa role kehilangan akses yang sebelumnya terbuka (mis. reseller/teknisi ke modul admin). Tinjau role staf setelah upgrade.
 - Halaman `/bayar` meminta 4 digit terakhir nomor HP pelanggan.
-- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, dan tabel `RateLimitBucket` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
+- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, `Tenant.telegramWebhookSecret`, dan tabel `RateLimitBucket` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
 - **Xendit:** isi *Callback Verification Token* di Pengaturan ISP; tanpa itu webhook Xendit ditolak.
 - **Bukti transfer lama** di `public/uploads/receipts` perlu dipindahkan: `npx tsx scripts/migrate-receipts.ts --apply`, lalu hapus folder tersebut. Folder penyimpanan baru (`RECEIPT_STORAGE_DIR`, default `storage/receipts`) harus persisten dan ikut di-backup.
+- Simulator pembayaran di produksi memerlukan `SIMULATOR_SECRET`.
+- **RADIUS:** set `RADIUS_API_SECRET` (dan disarankan `RADIUS_ALLOWED_IPS`) sebelum upgrade, lalu jalankan ulang `scripts/radius-setup.sh` atau tambahkan Basic auth di konfigurasi `rlm_rest`. Tanpa secret, endpoint RADIUS menolak permintaan di produksi; untuk transisi singkat dapat diset `RADIUS_AUTH_ENFORCE=false`. Script setup kini membuat secret RADIUS acak (bukan `testing123`), jadi perbarui secret di semua router.
+- **Webhook sesi PPPoE:** salin ulang script "PPPoE Session History" dari Setup Guide ke setiap router (kini menyertakan token).
+- **Telegram:** simpan Pengaturan ISP sekali agar webhook didaftarkan ulang dengan secret; sebelum itu pesan bot ditolak.
+- **Agen bridge OLT:** wajib `AGENT_TOKEN` (≥ 32 karakter) dan `OLT_ALLOWED_HOSTS`; agen kini default mendengarkan di `127.0.0.1` (atur `HOST`).
+- Halaman isolir meminta 4 digit terakhir nomor HP untuk pencarian manual.
 
 ### Fixed
 - Ekspor backup gagal di build produksi.
@@ -38,6 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Menyimpan pengaturan dua kali tanpa memuat ulang halaman menimpa kunci gateway dengan teks placeholder.
 - Unggah bukti transfer dapat menggantung bila OCR tidak tersedia.
 - `next build` gagal bila addon native `ssh2` terpasang.
+- Sinkronisasi isolir tidak pernah menghapus entri address-list lama, sehingga pelanggan yang sudah membayar tetap terisolir di router.
+- Webhook sesi PPPoE selalu membalas 500 (nilai BigInt pada respons JSON).
+- Prompt berflag (mis. `/Password:/i`) tidak pernah cocok di agen bridge OLT.
 
 ### Changed
 - `middleware.ts` diganti `proxy.ts` (konvensi Next.js 16).
