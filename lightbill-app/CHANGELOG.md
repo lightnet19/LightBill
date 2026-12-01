@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-01
+
+Rilis fitur dan pengerasan lanjutan. Langkah upgrade dari 5.0.0: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart (lihat *Breaking Changes*).
+
 ### Added
 - **OTP login portal pelanggan** (opsional, Pengaturan ISP): setelah ID dan nomor HP cocok, pelanggan memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan Telegram/email). Kode disimpan sebagai hash, berlaku 5 menit, 5 percobaan, sekali pakai; kirim ulang tiap 60 detik, maks. 5 per jam.
 - **Migrasi PostgreSQL**: `prisma/postgresql/` (skema yang dibangkitkan + migrasi). Prisma memilih SQLite atau PostgreSQL otomatis dari `DATABASE_URL`; CI menguji migrasi pada PostgreSQL 16.
