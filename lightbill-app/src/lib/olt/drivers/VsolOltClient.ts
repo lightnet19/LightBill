@@ -2,6 +2,48 @@ import { OltClient, OltSystemInfo, UnconfiguredOnt, OntRegisterParams, OntStatus
 import { TelnetSession } from '../TelnetSession';
 import { SshSession } from '../SshSession';
 import { BridgeSession } from '../BridgeSession';
+import { assertCommandOk, lastPortNumber } from '../cli';
+
+const USER_MODE = />\s*$/;
+
+/** Hostname from the prompt at the end of a command's output. */
+export function vsolHostname(output: string): string {
+  const lines = output.trim().split(/\r?\n/);
+  const m = lines[lines.length - 1]?.match(/^([\w.-]+)(\([\w/ -]+\))?[#>]\s*$/);
+  return m ? m[1] : 'VSOL-OLT';
+}
+
+/** "show onu auto-find": rows like "1  gpon-olt 0/3  GPON12345678". */
+export function parseVsolAutofind(output: string): UnconfiguredOnt[] {
+  const onts: UnconfiguredOnt[] = [];
+  for (const line of output.split(/[\r\n]+/)) {
+    const m = line.match(/\d+\s+gpon-olt\s+0\/(\d+)\s+([A-Z0-9]{12,16})\b/i);
+    if (m) onts.push({ ponPort: `0/${m[1]}`, sn: m[2].toUpperCase() });
+  }
+  return onts;
+}
+
+/** One ONU row of "show onu status": "<id> <state> <rx dBm> <tx dBm> ...". */
+export function parseVsolStatus(output: string, onuId: number): OntStatusInfo {
+  let status: OntStatusInfo['status'] = 'offline';
+  let rxPower: number | null = null;
+  let txPower: number | null = null;
+  for (const line of output.split(/[\r\n]+/)) {
+    const tokens = line.trim().split(/\s+/);
+    if (tokens[0] !== String(onuId) || tokens.length < 3) continue;
+    const state = tokens[1].toLowerCase();
+    if (state.includes('online') || state === 'up' || state.includes('work')) status = 'online';
+    else if (state.includes('los') || state.includes('dying') || state === 'down') status = 'los';
+    if (status === 'online') {
+      const rx = parseFloat(tokens[2]);
+      const tx = parseFloat(tokens[3]);
+      rxPower = Number.isNaN(rx) ? null : rx;
+      txPower = Number.isNaN(tx) ? null : tx;
+    }
+    break;
+  }
+  return { status, rxPower, txPower, uptime: null };
+}
 
 export class VsolOltClient implements OltClient {
   private host: string;
@@ -54,8 +96,8 @@ export class VsolOltClient implements OltClient {
       });
 
       // Escalate to enable mode if needed
-      const promptCheck = await this.bridgeSession.sendCommand('\n');
-      if (promptCheck.includes('>')) {
+      const promptCheck = await this.bridgeSession.sendCommand('');
+      if (USER_MODE.test(promptCheck)) {
         await this.bridgeSession.sendCommand('enable', /Password:/i);
         await this.bridgeSession.sendCommand(this.enablePass || '', promptRegex);
       }
@@ -70,8 +112,8 @@ export class VsolOltClient implements OltClient {
       });
       
       // Escalate to enable mode if needed
-      const promptCheck = await this.telnetSession.sendCommand('\n');
-      if (promptCheck.includes('>')) {
+      const promptCheck = await this.telnetSession.sendCommand('');
+      if (USER_MODE.test(promptCheck)) {
         await this.telnetSession.sendCommand('enable', /Password:/i);
         await this.telnetSession.sendCommand(this.enablePass || '', promptRegex);
       }
@@ -86,8 +128,8 @@ export class VsolOltClient implements OltClient {
       });
 
       // Escalate to enable if needed
-      const promptCheck = await this.sshSession.sendCommand('\n');
-      if (promptCheck.includes('>')) {
+      const promptCheck = await this.sshSession.sendCommand('');
+      if (USER_MODE.test(promptCheck)) {
         await this.sshSession.sendCommand('enable', /Password:/i);
         await this.sshSession.sendCommand(this.enablePass || '', promptRegex);
       }
@@ -118,14 +160,29 @@ export class VsolOltClient implements OltClient {
       await this.connect();
     }
     if (this.connectMode === 'bridge' && this.bridgeSession) {
-      return await this.bridgeSession.sendCommand(cmd, customPrompt);
+      return assertCommandOk(cmd, await this.bridgeSession.sendCommand(cmd, customPrompt));
     }
     if (this.protocol === 'telnet' && this.telnetSession) {
-      return await this.telnetSession.sendCommand(cmd, customPrompt);
+      return assertCommandOk(cmd, await this.telnetSession.sendCommand(cmd, customPrompt));
     } else if (this.protocol === 'ssh' && this.sshSession) {
-      return await this.sshSession.sendCommand(cmd, customPrompt);
+      return assertCommandOk(cmd, await this.sshSession.sendCommand(cmd, customPrompt));
     }
     throw new Error('OLT Client not connected');
+  }
+
+  /** Runs `fn` inside "interface gpon-olt 0/N" and always leaves config mode. */
+  private async inGponPort(port: string, fn: () => Promise<unknown>): Promise<void> {
+    await this.execute('config');
+    try {
+      await this.execute(`interface gpon-olt 0/${port}`);
+      try {
+        await fn();
+      } finally {
+        await this.execute('exit').catch(() => {});
+      }
+    } finally {
+      await this.execute('exit').catch(() => {});
+    }
   }
 
   async ping(): Promise<boolean> {
@@ -139,134 +196,45 @@ export class VsolOltClient implements OltClient {
 
   async getSystemInfo(): Promise<OltSystemInfo> {
     const output = await this.execute('show version');
-    const hostnameOutput = await this.execute('\n');
-    
-    // Parse version info
-    const versionMatch = output.match(/version\s*([^\r\n]+)/i) || output.match(/OLT\s*([^\r\n]+)/i);
-    const version = versionMatch ? versionMatch[1].trim() : 'VSOL OLT';
-    
-    // Clean hostname prompt
-    const hostname = hostnameOutput.replace(/[<>#\r\n]/g, '').trim() || 'VSOL-OLT';
-
+    const versionMatch = output.match(/version\s*:?\s*([^\r\n]+)/i) || output.match(/OLT\s*([^\r\n]+)/i);
     return {
-      hostname,
-      version,
-      uptime: 'N/A',
+      hostname: vsolHostname(output),
+      version: versionMatch ? versionMatch[1].trim() : 'VSOL OLT',
+      uptime: null,
     };
   }
 
   async getUnconfiguredOnts(): Promise<UnconfiguredOnt[]> {
-    const output = await this.execute('show onu auto-find');
-    const lines = output.split(/[\r\n]+/);
-    const onts: UnconfiguredOnt[] = [];
-
-    // Parse VSOL auto-find output
-    for (const line of lines) {
-      const match = line.match(/\d+\s+gpon-olt\s+0\/(\d+)\s+([A-Z0-9]{12,16})/i);
-      if (match) {
-        onts.push({
-          ponPort: `0/${match[1]}`,
-          sn: match[2],
-        });
-      }
-    }
-    return onts;
+    return parseVsolAutofind(await this.execute('show onu auto-find'));
   }
 
   async registerOnt(params: OntRegisterParams): Promise<void> {
     const lp = params.lineProfile || 'default';
     const sp = params.srvProfile || 'default';
 
-    // Parse PON Port (e.g. 0/1 or 1)
-    const parts = params.ponPort.split('/');
-    const port = parts.length === 2 ? parts[1] : params.ponPort;
+    const port = lastPortNumber(params.ponPort);
 
-    // Configure ONU via GPON port interface
-    await this.execute('config');
-    await this.execute(`interface gpon-olt 0/${port}`);
-    await this.execute(`onu add ${params.onuId} sn ${params.sn}`);
-    
-    // Bind profiles
-    try {
+    // A failed profile or VLAN step is an error: an ONU registered without
+    // them gives the customer no service, and the caller (ZTP) rolls back.
+    await this.inGponPort(port, async () => {
+      await this.execute(`onu add ${params.onuId} sn ${params.sn}`);
       await this.execute(`onu ${params.onuId} line-profile ${lp}`);
       await this.execute(`onu ${params.onuId} srv-profile ${sp}`);
-    } catch {}
-    
-    // Configure user vlan
-    try {
       await this.execute(`onu ${params.onuId} native-vlan 1 user-vlan ${params.vlan}`);
-    } catch {}
-
-    await this.execute('exit');
-    await this.execute('exit');
+    });
     await this.execute('write');
   }
 
   async deleteOnt(ponPort: string, onuId: number): Promise<void> {
-    const parts = ponPort.split('/');
-    const port = parts.length === 2 ? parts[1] : ponPort;
-
-    await this.execute('config');
-    await this.execute(`interface gpon-olt 0/${port}`);
-    await this.execute(`no onu ${onuId}`);
-    await this.execute('exit');
-    await this.execute('exit');
+    await this.inGponPort(lastPortNumber(ponPort), () => this.execute(`no onu ${onuId}`));
     await this.execute('write');
   }
 
   async getOntStatus(ponPort: string, onuId: number): Promise<OntStatusInfo> {
-    const parts = ponPort.split('/');
-    const port = parts.length === 2 ? parts[1] : ponPort;
-
-    const output = await this.execute(`show onu status gpon-olt 0/${port}`);
-    const lines = output.split(/[\r\n]+/);
-    
-    let status: 'online' | 'offline' | 'los' = 'offline';
-    let rxPower: number | null = null;
-    let txPower: number | null = null;
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      const tokens = trimmed.split(/\s+/);
-      
-      // Look for the specific ONU-ID (e.g. first token is ONU-ID)
-      if (tokens[0] === onuId.toString() && tokens.length >= 3) {
-        const state = tokens[1].toLowerCase();
-        if (state.includes('online') || state.includes('up') || state.includes('work')) {
-          status = 'online';
-        } else if (state.includes('los') || state.includes('dying') || state.includes('down')) {
-          status = 'los';
-        }
-        
-        // Parse RX/TX power if online
-        if (status === 'online' && tokens[2] && tokens[2] !== 'N/A' && tokens[2] !== '-') {
-          const power = parseFloat(tokens[2]);
-          if (!isNaN(power)) rxPower = power;
-        }
-        if (status === 'online' && tokens[3] && tokens[3] !== 'N/A' && tokens[3] !== '-') {
-          const power = parseFloat(tokens[3]);
-          if (!isNaN(power)) txPower = power;
-        }
-        break;
-      }
-    }
-
-    return {
-      status,
-      rxPower,
-      txPower,
-      uptime: null,
-    };
+    return parseVsolStatus(await this.execute(`show onu status gpon-olt 0/${lastPortNumber(ponPort)}`), onuId);
   }
 
   async rebootOnt(ponPort: string, onuId: number): Promise<void> {
-    const parts = ponPort.split('/');
-    const port = parts.length === 2 ? parts[1] : ponPort;
-
-    await this.execute('config');
-    await this.execute(`interface gpon-olt 0/${port}`);
-    await this.execute(`onu reboot ${onuId}`);
-    await this.execute('exit');
-    await this.execute('exit');
+    await this.inGponPort(lastPortNumber(ponPort), () => this.execute(`onu reboot ${onuId}`));
   }
 }

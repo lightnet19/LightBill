@@ -261,8 +261,9 @@ npm install csv-stringify archiver
 - [x] **Card ONT di Profil Pelanggan**: Status live (Online/Offline/LOS), RX Power, tombol Reboot/Unbind
 
 ### Target Deliverables Sprint 2 (Huawei + VSOL):
-- [ ] **`HuaweiOltClient.ts`** (Prioritas 2): Driver Huawei MA5608T/MA5683T
-- [ ] **`VsolOltClient.ts`** (Prioritas 3): Driver VSOL V1600G/V2802
+- [x] **`HuaweiOltClient.ts`** (Prioritas 2): Driver Huawei MA5608T/MA5683T
+- [x] **`VsolOltClient.ts`** (Prioritas 3): Driver VSOL V1600G/V2802
+- [x] Tes driver ZTE/Huawei/VSOL terhadap CLI simulasi (`test/olt-drivers.test.ts`); contoh keluaran perlu dicocokkan dengan tangkapan dari perangkat nyata.
 
 ---
 
