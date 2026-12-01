@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking Changes
+- **Bridge PHP RouterOS v6 (`public/bridge.php`) kini wajib token.** Isi `BRIDGE_TOKEN` (≥ 32 karakter) di file atau env `LIGHTBILL_BRIDGE_TOKEN`, lalu tambahkan `?token=...` pada Bridge URL router. Tanpa token, bridge menolak semua permintaan. Sebelumnya bridge terbuka untuk siapa pun dan mengizinkan CORS dari mana saja. Langkah di `docs/DEPLOYMENT.md` 5.3.
+- **Router yang tidak terjangkau tidak lagi dijawab oleh simulasi.** Bila semua jalur ke router gagal (atau mode public/vpn/tunnel dipilih tanpa alamatnya), operasi kini gagal dengan pesan jelas dan status router *offline*. Sebelumnya isolir, buka isolir, dan akun PPPoE baru dilaporkan berhasil padahal router tidak tersentuh, dan `ping` selalu *online*. Simulasi hanya aktif bila mode router `simulation` atau `MIKROTIK_SIMULATION=true`.
+
+### Fixed
+- **RouterOS v7 (REST)**: akun PPPoE dan voucher hotspot dibuat dengan `PUT` sesuai REST API RouterOS (sebelumnya `POST`, yang ditolak sebagai perintah tak dikenal); nilai boolean dikirim sebagai string; `monitor-traffic` memakai flag `once` yang benar. Fallback lalu lintas tidak lagi menampilkan total byte sebagai kecepatan.
+- **Ubah kecepatan queue** (REST, API native, bridge) hanya mengenai queue pelanggan itu (`nama` atau `<pppoe-nama>`). Sebelumnya pencocokan "mengandung" bisa mengubah kecepatan pelanggan lain (mis. `budi` mengenai `budiman`).
+- **Bridge PHP v6** praktis tidak berfungsi: kata atribut dikirim tanpa awalan `=` sehingga tambah/ubah/hapus akun ditolak router; setiap balasan menunggu timeout soket 5 detik; balasan tidak pernah terurai (daftar selalu kosong, error router tidak terdeteksi); lima aksi yang dipakai aplikasi (lalu lintas, log, kick hotspot, queue, IP pool) belum ada. Semua diperbaiki; port API kini mengikuti port router (sebelumnya selalu 8728).
+- **API native**: perubahan `service` PPPoE kini ikut dikirim; log dibaca tanpa query yang salah.
+
+### Added
+- Tes klien MikroTik: REST v7 terhadap API REST tiruan, API native dan `bridge.php` (dijalankan dengan `php -S`) terhadap server protokol API RouterOS tiruan, perilaku multi-jalur, dan pemeriksaan bahwa setiap aksi bridge yang dipakai klien tersedia.
+
 ## [5.3.2] - 2026-12-01
 
 Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.3.1: `npm ci`, `npm run build`, lalu restart.

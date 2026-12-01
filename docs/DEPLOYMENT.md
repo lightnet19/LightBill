@@ -327,7 +327,15 @@ Lalu di browser:
 
 1. **Router Manager** → tambah router (alamat, port API, username, password). Password disimpan terenkripsi.
 2. **Pengaturan ISP → Setup Guide** → pilih router, salin semua skrip, tempel di terminal MikroTik. Skrip sudah berisi token router untuk sinkronisasi isolir dan riwayat sesi PPPoE.
-3. Kembali ke Router Manager dan pastikan status router **online**.
+3. Kembali ke Router Manager dan pastikan status router **online**. Status kini mencerminkan router yang sebenarnya: bila tidak ada jalur yang terjangkau, router tampil offline dan aksi isolir dilaporkan gagal (sebelumnya diam-diam dijalankan pada simulasi).
+
+**RouterOS v6 lewat bridge PHP.** Unggah `lightbill-app/public/bridge.php` ke hosting PHP yang dapat menjangkau API router (port 8728). Bridge wajib token:
+
+1. Buat token: `openssl rand -hex 24`.
+2. Isi `const BRIDGE_TOKEN = '...';` di `bridge.php`, atau set env `LIGHTBILL_BRIDGE_TOKEN` di hosting. Tanpa token minimal 32 karakter, bridge menolak semua permintaan (HTTP 503).
+3. Di Router Manager, isi **Bridge URL** dengan `https://host-anda/bridge.php?token=TOKEN` dan **port** dengan port API router (biasanya 8728).
+
+Bridge tanpa token dapat dipakai siapa pun untuk mencoba login ke router yang dapat dijangkau hosting tersebut, termasuk router di jaringan privat.
 
 ### 5.4 Gateway pembayaran
 

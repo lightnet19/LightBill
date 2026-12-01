@@ -183,6 +183,23 @@ if (!globalForMock.mockRouterStorage) {
 }
 const mockStorage = globalForMock.mockRouterStorage;
 
+/** RouterOS booleans are strings in the REST API ("true"/"false"). */
+function rosBool(v: boolean | undefined): string | undefined {
+  return v === undefined ? undefined : v ? 'true' : 'false';
+}
+
+/**
+ * Simple queue of a customer. PPPoE servers create dynamic queues named
+ * "<pppoe-USERNAME>"; static queues are usually named after the username.
+ * Matching on "contains" would also hit "budiman" when changing "budi".
+ */
+export function findCustomerQueue<T extends { name?: string }>(queues: T[], username: string): T | undefined {
+  return queues.find((q) => q.name === username) ?? queues.find((q) => q.name === `<pppoe-${username}>`);
+}
+
+/** The router could not be reached on any configured channel. */
+export class RouterUnavailableError extends Error {}
+
 // Resilient fetch helper with timeout support
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 10000) {
   const controller = new AbortController();
@@ -316,14 +333,15 @@ export class RouterOSv7Client implements RouterClient {
       service: secret.service,
       profile: secret.profile,
       comment: secret.comment,
-      disabled: secret.disabled,
+      disabled: rosBool(secret.disabled),
     };
     if (secret.remoteAddress) {
       payload['remote-address'] = secret.remoteAddress;
     }
 
+    // RouterOS REST: PUT on a menu adds a record; POST is for commands.
     const res = await fetchWithTimeout(`${this.baseUrl}/ppp/secret`, {
-      method: 'POST',
+      method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(payload),
     });
@@ -339,7 +357,7 @@ export class RouterOSv7Client implements RouterClient {
     if (fields.service !== undefined) payload.service = fields.service;
     if (fields.profile !== undefined) payload.profile = fields.profile;
     if (fields.comment !== undefined) payload.comment = fields.comment;
-    if (fields.disabled !== undefined) payload.disabled = fields.disabled;
+    if (fields.disabled !== undefined) payload.disabled = rosBool(fields.disabled);
     if (fields.remoteAddress !== undefined) payload['remote-address'] = fields.remoteAddress;
 
     const res = await fetchWithTimeout(`${this.baseUrl}/ppp/secret/${id}`, {
@@ -409,7 +427,7 @@ export class RouterOSv7Client implements RouterClient {
         headers: this.getHeaders(),
         body: JSON.stringify({
           interface: interfaceName,
-          once: true
+          once: '', // a flag: present with an empty value
         })
       }, 5000);
       if (!res.ok) {
@@ -430,22 +448,12 @@ export class RouterOSv7Client implements RouterClient {
     }
   }
 
-  private async getInterfaceBytesFallback(interfaceName: string): Promise<{ rx: number; tx: number }> {
-    try {
-      const res = await fetchWithTimeout(`${this.baseUrl}/interface?name=${encodeURIComponent(interfaceName)}`, {
-        method: 'GET',
-        headers: this.getHeaders()
-      }, 5000);
-      if (!res.ok) return { rx: 0, tx: 0 };
-      const data = await res.json();
-      const item = Array.isArray(data) ? data[0] : data;
-      if (item) {
-        return {
-          rx: parseInt(item['rx-byte']) * 8 || 0, // dynamic rate approximation from absolute counter
-          tx: parseInt(item['tx-byte']) * 8 || 0
-        };
-      }
-    } catch {}
+  /**
+   * When monitor-traffic is unavailable no rate can be derived from a single
+   * request (rx-byte/tx-byte are totals since boot), so report zero instead
+   * of totals that would show as an impossible bit rate.
+   */
+  private async getInterfaceBytesFallback(_interfaceName: string): Promise<{ rx: number; tx: number }> {
     return { rx: 0, tx: 0 };
   }
 
@@ -505,7 +513,7 @@ export class RouterOSv7Client implements RouterClient {
         payload['limit-bytes-total'] = String(user.limitBytesTotal);
       }
       const res = await fetchWithTimeout(`${this.baseUrl}/ip/hotspot/user`, {
-        method: 'POST',
+        method: 'PUT',
         headers: this.getHeaders(),
         body: JSON.stringify(payload),
       }, 5000);
@@ -559,7 +567,7 @@ export class RouterOSv7Client implements RouterClient {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const queue = (data || []).find((item: RosItem) => item.name === username || item.name.includes(username));
+      const queue = findCustomerQueue<RosItem>(data || [], username);
       if (!queue) return false;
 
       const id = queue['.id'] || queue.id;
@@ -638,7 +646,8 @@ export class RouterOSv6BridgeClient implements RouterClient {
     this.bridgeUrl = router.bridgeUrl;
     this.routerConfig = {
       host: router.host,
-      port: 8728,
+      // RouterOS API port of the router (8728 unless the ISP changed it).
+      port: router.port || 8728,
       username: router.username,
       password: router.password,
     };
@@ -821,29 +830,17 @@ export class RouterOSv6BridgeClient implements RouterClient {
 
   async changeSimpleQueueSpeed(username: string, rateLimit: string): Promise<boolean> {
     try {
-      await this.postBridge('queue_simple_set', { name: username, 'max-limit': rateLimit });
-      return true;
+      return (await this.postBridge('queue_simple_set', { name: username, 'max-limit': rateLimit })) === true;
     } catch {
-      // The raw-command fallback interpolates both values into RouterOS
-      // syntax, so only accept plain identifiers and rate limits.
-      if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(username) || !/^\d+[kKmMgG]?\/\d+[kKmMgG]?$/.test(rateLimit)) {
-        return false;
-      }
-      try {
-        await this.postBridge('run', { command: `/queue/simple/set [find name="${username}"] max-limit=${rateLimit}` });
-        return true;
-      } catch {
-        return false;
-      }
+      return false;
     }
   }
 
-
   async getIpPools(): Promise<IpPool[]> {
     try {
-      const pools = await this.postBridge('run', { command: '/ip/pool/print' }).catch(() => []);
-      const leases = await this.postBridge('run', { command: '/ip/dhcp-server/lease/print' }).catch(() => []);
-      const actives = await this.postBridge('run', { command: '/ppp/active/print' }).catch(() => []);
+      const pools = await this.postBridge('ip_pool_get').catch(() => []);
+      const leases = await this.postBridge('dhcp_lease_get').catch(() => []);
+      const actives = await this.postBridge('ppp_active_get').catch(() => []);
 
       const usedIps = new Set<string>();
       for (const lease of (leases || [])) {
@@ -985,6 +982,7 @@ export class RouterOSApiNativeClient implements RouterClient {
       const id = found[0]['.id'];
       const params = [`=.id=${id}`];
       if (fields.password      !== undefined) params.push(`=password=${fields.password}`);
+      if (fields.service       !== undefined) params.push(`=service=${fields.service}`);
       if (fields.profile       !== undefined) params.push(`=profile=${fields.profile}`);
       if (fields.disabled      !== undefined) params.push(`=disabled=${fields.disabled ? 'yes' : 'no'}`);
       if (fields.comment       !== undefined) params.push(`=comment=${fields.comment}`);
@@ -1049,7 +1047,7 @@ export class RouterOSApiNativeClient implements RouterClient {
   async getSyslog(limit: number = 100): Promise<SyslogEntry[]> {
     try {
       return await this.withConnection(async (api) => {
-        const data = await api.write('/log/print', ['?detail=']);
+        const data = await api.write('/log/print');
         const logs = Array.isArray(data) ? data : [];
         return logs.slice(-limit).map((item: RosItem) => ({
           id: item['.id'] || item.id || Math.random().toString(),
@@ -1111,21 +1109,9 @@ export class RouterOSApiNativeClient implements RouterClient {
   async changeSimpleQueueSpeed(username: string, rateLimit: string): Promise<boolean> {
     try {
       return await this.withConnection(async (api) => {
-        const found = await api.write('/queue/simple/print', [`?name=${username}`]);
-        if (!found?.length) {
-          const all = await api.write('/queue/simple/print');
-          const matched = all.find((q: RosItem) => q.name && q.name.includes(username));
-          if (!matched) return false;
-          await api.write('/queue/simple/set', [
-            `=.id=${matched['.id']}`,
-            `=max-limit=${rateLimit}`
-          ]);
-          return true;
-        }
-        await api.write('/queue/simple/set', [
-          `=.id=${found[0]['.id']}`,
-          `=max-limit=${rateLimit}`
-        ]);
+        const queue = findCustomerQueue<RosItem>(await api.write('/queue/simple/print'), username);
+        if (!queue) return false;
+        await api.write('/queue/simple/set', [`=.id=${queue['.id']}`, `=max-limit=${rateLimit}`]);
         return true;
       });
     } catch {
@@ -1487,13 +1473,18 @@ export class RouterSimulationClient implements RouterClient {
 // ==========================================
 export class MultiChannelRouterClient implements RouterClient {
   private channels: RouterClient[];
-  private simClient: RouterSimulationClient;
   private routerName: string;
+  private reason: string | undefined;
 
-  constructor(router: Router & RouterWithConnectionOptions, channelOrder: RouterClient[]) {
+  /**
+   * Tries each channel in order. When every channel fails the call fails:
+   * answering from the simulator instead would report an isolation, a new
+   * PPPoE account or an online router that never reached the device.
+   */
+  constructor(router: Router & RouterWithConnectionOptions, channelOrder: RouterClient[], reason?: string) {
     this.routerName = router.name;
-    this.simClient = new RouterSimulationClient(router);
     this.channels = channelOrder;
+    this.reason = reason;
   }
 
   private async executeWithFallback<T>(
@@ -1501,25 +1492,26 @@ export class MultiChannelRouterClient implements RouterClient {
     args: unknown[] = []
   ): Promise<T> {
     type AnyMethod = (...a: unknown[]) => Promise<T>;
+    let lastError: unknown;
     for (const channel of this.channels) {
       try {
         return await (channel[method] as unknown as AnyMethod).apply(channel, args);
       } catch (err) {
+        lastError = err;
         console.warn(`⚠️ [MikroTik] Channel gagal untuk "${this.routerName}": ${errorMessage(err) || err}`);
       }
     }
-    console.warn(`🔄 [MikroTik] Semua channel gagal untuk "${this.routerName}". Fallback ke simulasi.`);
-    return (this.simClient[method] as unknown as AnyMethod).apply(this.simClient, args);
+    const why = this.reason ?? (lastError ? errorMessage(lastError) : 'tidak ada jalur koneksi');
+    throw new RouterUnavailableError(`Router "${this.routerName}" tidak dapat dihubungi: ${why}`);
   }
 
   async ping(): Promise<boolean> {
     for (const channel of this.channels) {
       try {
-        const ok = await channel.ping();
-        if (ok) return true;
+        if (await channel.ping()) return true;
       } catch {}
     }
-    return true;
+    return false;
   }
 
   async getSystemResource() { return this.executeWithFallback<SystemResource>('getSystemResource'); }
@@ -1634,8 +1626,7 @@ export function getRouterClient(router: Router): RouterClient {
   }
   if (mode === 'public') {
     if (!publicUrl) {
-      console.warn(`⚠️ [MikroTik] Mode 'public' dipilih tetapi host publik tidak dikonfigurasi. Fallback ke simulasi.`);
-      return new RouterSimulationClient(decryptedRouter);
+      return new MultiChannelRouterClient(decryptedRouter, [], `mode 'public' dipilih tetapi host publik belum diisi`);
     }
     return new MultiChannelRouterClient(decryptedRouter, [
       buildClientFromUrl(decryptedRouter, publicUrl)
@@ -1643,8 +1634,7 @@ export function getRouterClient(router: Router): RouterClient {
   }
   if (mode === 'vpn') {
     if (!vpnUrl) {
-      console.warn(`⚠️ [MikroTik] Mode 'vpn' dipilih tetapi host VPN tidak dikonfigurasi. Fallback ke simulasi.`);
-      return new RouterSimulationClient(decryptedRouter);
+      return new MultiChannelRouterClient(decryptedRouter, [], `mode 'vpn' dipilih tetapi host VPN belum diisi`);
     }
     return new MultiChannelRouterClient(decryptedRouter, [
       buildClientFromUrl(decryptedRouter, vpnUrl)
@@ -1652,8 +1642,7 @@ export function getRouterClient(router: Router): RouterClient {
   }
   if (mode === 'tunnel') {
     if (!tunnelUrl) {
-      console.warn(`⚠️ [MikroTik] Mode 'tunnel' dipilih tetapi tunnel URL tidak dikonfigurasi. Fallback ke simulasi.`);
-      return new RouterSimulationClient(decryptedRouter);
+      return new MultiChannelRouterClient(decryptedRouter, [], `mode 'tunnel' dipilih tetapi tunnel URL belum diisi`);
     }
     return new MultiChannelRouterClient(decryptedRouter, [
       buildClientFromUrl(decryptedRouter, tunnelUrl)
@@ -1678,8 +1667,8 @@ export function getRouterClient(router: Router): RouterClient {
   }
 
   if (channels.length === 0) {
-    console.log(`📡 [MikroTik] Tidak ada channel valid untuk "${decryptedRouter.name}". Mode Simulasi.`);
-    return new RouterSimulationClient(decryptedRouter);
+    return new MultiChannelRouterClient(decryptedRouter, [],
+      'tidak ada jalur yang dapat dipakai dari server ini (alamat router privat; isi host publik, VPN, atau tunnel)');
   }
 
   return new MultiChannelRouterClient(decryptedRouter, channels);
