@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { apiFetch, getUser } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Staff {
   id: string;
@@ -159,8 +160,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setStaffActionLoading(false);
     }
@@ -185,8 +186,8 @@ export default function StaffPage() {
       const data = await res.json();
       alert(res.ok ? data.message : `Gagal: ${data.error}`);
       if (res.ok) await loadData();
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -204,8 +205,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -227,8 +228,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -248,8 +249,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setJobActionLoading(false);
     }
@@ -278,8 +279,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -300,8 +301,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 
@@ -319,8 +320,8 @@ export default function StaffPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 

@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback, use } from 'react';
 import { apiFetch } from '@/lib/api';
 import RegisterModal from './register-modal';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
+import { errorMessage } from '@/lib/errors';
 
 interface OltDetails {
   id: string;
@@ -121,8 +122,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setZtpError(data.error || 'Gagal memuat konfigurasi ZTP.');
       }
-    } catch (err: any) {
-      setZtpError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setZtpError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingZtp(false);
     }
@@ -159,8 +160,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setZtpError(data.error || 'Gagal menyimpan profil ZTP.');
       }
-    } catch (err: any) {
-      setZtpError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setZtpError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingZtp(false);
     }
@@ -180,8 +181,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setZtpError(data.error || 'Gagal menghapus profil ZTP.');
       }
-    } catch (err: any) {
-      setZtpError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setZtpError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingZtp(false);
     }
@@ -246,8 +247,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setDiscoveryError(data.error || 'Gagal memuat unconfigured ONT.');
       }
-    } catch (err: any) {
-      setDiscoveryError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setDiscoveryError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingDiscovery(false);
     }
@@ -264,8 +265,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         setSystemError(data.error || 'Gagal memuat informasi system hardware OLT.');
       }
-    } catch (err: any) {
-      setSystemError(err.message || 'Koneksi error.');
+    } catch (err) {
+      setSystemError(errorMessage(err) || 'Koneksi error.');
     } finally {
       setLoadingSystem(false);
     }
@@ -291,8 +292,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         alert(updated.error || 'Gagal merefresh status ONT.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setPollingId(null);
     }
@@ -310,8 +311,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       } else {
         alert(data.error || 'Gagal me-reboot ONT.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setRebootingId(null);
     }
@@ -328,8 +329,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         const data = await res.json();
         alert(data.error || 'Gagal menghapus registrasi ONT.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setDeletingId(null);
     }

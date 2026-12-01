@@ -12,6 +12,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { errorMessage } from '@/lib/errors';
 
 interface CustomerAnalytics {
   id: string;
@@ -154,8 +155,8 @@ export default function AnalyticsPage() {
         const error = await res.json();
         alert(`Recalculation failed: ${error.error}`);
       }
-    } catch (err: any) {
-      alert(err.message || 'System error during recalculation');
+    } catch (err) {
+      alert(errorMessage(err) || 'System error during recalculation');
     } finally {
       setRecalculating(false);
     }
@@ -190,8 +191,8 @@ export default function AnalyticsPage() {
         const err = await res.json();
         alert(err.error || 'Failed to update settings');
       }
-    } catch (err: any) {
-      alert(err.message || 'Error saving settings');
+    } catch (err) {
+      alert(errorMessage(err) || 'Error saving settings');
     } finally {
       setSavingSettings(false);
     }

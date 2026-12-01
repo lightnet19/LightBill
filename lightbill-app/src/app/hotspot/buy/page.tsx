@@ -2,6 +2,7 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import s from './hotspot.module.css';
+import { errorMessage } from '@/lib/errors';
 
 interface HotspotPackage {
   id: string;
@@ -124,8 +125,8 @@ function HotspotBuyContent() {
       // Open redirect URL in new window/tab
       window.open(data.paymentUrl, '_blank');
 
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     } finally {
       setLoading(false);
     }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface RadiusSession {
   id: string;
@@ -86,8 +87,8 @@ export default function RadiusSessionsMonitorPage() {
       } else {
         setErrorMsg(data.error || 'Gagal memuat sesi RADIUS.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      setErrorMsg(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setLoading(false);
     }
@@ -141,8 +142,8 @@ export default function RadiusSessionsMonitorPage() {
       } else {
         alert(data.error || 'Gagal mengeksekusi aksi.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setActioningId(null);
     }

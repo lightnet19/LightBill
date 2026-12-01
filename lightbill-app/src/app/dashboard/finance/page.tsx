@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import Link from 'next/link';
+import { errorMessage } from '@/lib/errors';
 
 interface FinancialSummary {
   invoiceIncome: number;
@@ -104,8 +105,8 @@ export default function FinancePage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setExpenseActionLoading(false);
     }
@@ -125,8 +126,8 @@ export default function FinancePage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     }
   };
 

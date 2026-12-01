@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
+import { errorMessage } from '@/lib/errors';
 
 interface Registration {
   id: string;
@@ -228,8 +229,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -254,8 +255,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal menyetujui: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -283,8 +284,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal menolak: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -304,8 +305,8 @@ export default function RegistrasiPage() {
       } else {
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Error: ${err.message}`);
+    } catch (err) {
+      alert(`Error: ${errorMessage(err)}`);
     } finally {
       setConfigSaving(false);
     }

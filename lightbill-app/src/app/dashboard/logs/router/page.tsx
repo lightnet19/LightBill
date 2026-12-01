@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { TerminalSquare, RefreshCw, Server, AlertCircle, Play, Pause, Download } from 'lucide-react';
 import Link from 'next/link';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterInfo {
   id: string;
@@ -40,8 +41,8 @@ export default function RouterSyslogPage() {
         if (list.length > 0) {
           setSelectedRouter(list[0].id);
         }
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err) {
+        setError(errorMessage(err));
       }
     };
     fetchRouters();
@@ -64,9 +65,9 @@ export default function RouterSyslogPage() {
       if (logsEndRef.current) {
         logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.message);
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }

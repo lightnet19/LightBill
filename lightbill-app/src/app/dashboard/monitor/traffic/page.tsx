@@ -5,6 +5,7 @@ import { apiFetch, hasSession } from '@/lib/api';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { useRouter } from 'next/navigation';
 import { Users, RefreshCw, } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterNode {
   id: string;
@@ -80,8 +81,8 @@ export default function TrafficMonitorPage() {
       } else {
         setErrorMsg(data.error || 'Gagal memuat data konsumen teratas.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Terjadi kesalahan saat memuat data konsumen.');
+    } catch (err) {
+      setErrorMsg(errorMessage(err) || 'Terjadi kesalahan saat memuat data konsumen.');
     } finally {
       setLoadingConsumers(false);
     }

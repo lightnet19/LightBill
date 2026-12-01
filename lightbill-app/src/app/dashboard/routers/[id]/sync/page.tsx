@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface CategoryItem {
   id?: string;
@@ -81,8 +82,8 @@ export default function RouterSyncPage() {
         const errJson = await res.json();
         setError(errJson.error || 'Gagal terhubung dengan router.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Gagal memuat data sinkronisasi.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Gagal memuat data sinkronisasi.');
     } finally {
       setLoading(false);
     }
@@ -110,8 +111,8 @@ export default function RouterSyncPage() {
       } else {
         alert(`Gagal: ${resJson.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setActionLoading(prev => ({ ...prev, [`push-${customerId}`]: false }));
     }
@@ -164,8 +165,8 @@ export default function RouterSyncPage() {
       } else {
         alert(`Gagal: ${resJson.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setActionLoading(prev => ({ ...prev, [`fix-${customerId}`]: false }));
     }
@@ -219,8 +220,8 @@ export default function RouterSyncPage() {
       } else {
         alert(`Gagal: ${resJson.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setActionLoading(prev => ({ ...prev, [`del-${username}`]: false }));
     }
@@ -260,8 +261,8 @@ export default function RouterSyncPage() {
       } else {
         alert(`Gagal: ${resJson.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setActionLoading(prev => ({ ...prev, [`import-${importingItem.username}`]: false }));
     }

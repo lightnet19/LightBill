@@ -35,7 +35,7 @@ export default function ActivityLogsPage() {
       const data = await res.json();
       setLogs(data.logs);
       setPagination(data.pagination);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);

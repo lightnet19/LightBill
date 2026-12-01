@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Play, Pause, RefreshCw, Activity, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 
 interface BandwidthVisualizerProps {
   token?: string;
@@ -64,9 +65,9 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         }
         return next;
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('[Traffic fetch error]', err);
-      setError(err.message || 'Gagal menghubungkan ke router.');
+      setError(errorMessage(err) || 'Gagal menghubungkan ke router.');
       setLoading(false);
     }
   };

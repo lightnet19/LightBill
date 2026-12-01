@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface OltNode {
   id: string;
@@ -102,8 +103,8 @@ export default function OltPage() {
       } else {
         alert(`Gagal memicu polling: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal memicu polling: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal memicu polling: ${errorMessage(err)}`);
     } finally {
       setPollingAll(false);
     }
@@ -119,8 +120,8 @@ export default function OltPage() {
         const data = await res.json();
         alert(`Gagal melakukan live check: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal melakukan live check: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal melakukan live check: ${errorMessage(err)}`);
     } finally {
       setPollingSingleId(null);
     }
@@ -198,8 +199,8 @@ export default function OltPage() {
         const data = await res.json();
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menyimpan: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menyimpan: ${errorMessage(err)}`);
     }
   };
 
@@ -240,11 +241,11 @@ export default function OltPage() {
           message: data.error || 'Gagal terhubung ke perangkat OLT fisik.',
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       setTestResult({
         id,
         success: false,
-        message: err.message || 'Koneksi Gagal.',
+        message: errorMessage(err) || 'Koneksi Gagal.',
       });
     } finally {
       setTestingId(null);
@@ -290,10 +291,10 @@ export default function OltPage() {
           message: tempOlt.error || 'Gagal membuat instance koneksi uji.',
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       setModalTestResult({
         success: false,
-        message: err.message || 'Pengujian koneksi gagal.',
+        message: errorMessage(err) || 'Pengujian koneksi gagal.',
       });
     } finally {
       setModalTesting(false);

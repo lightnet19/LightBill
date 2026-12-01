@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterNode {
   id: string;
@@ -128,8 +129,8 @@ export default function RoutersPage() {
       } else {
         setResourceError(prev => ({ ...prev, [id]: data.error || 'Gagal memuat info router.' }));
       }
-    } catch (err: any) {
-      setResourceError(prev => ({ ...prev, [id]: err.message || 'Terjadi kesalahan jaringan.' }));
+    } catch (err) {
+      setResourceError(prev => ({ ...prev, [id]: errorMessage(err) || 'Terjadi kesalahan jaringan.' }));
     } finally {
       setResourceLoading(prev => ({ ...prev, [id]: false }));
     }
@@ -218,8 +219,8 @@ export default function RoutersPage() {
         const data = await res.json();
         alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menyimpan: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menyimpan: ${errorMessage(err)}`);
     }
   };
 
@@ -248,8 +249,8 @@ export default function RoutersPage() {
         setTestResult({ id, success: false, message: data.error || 'Router Offline / Gagal tersambung.' });
       }
       load(); // Reload to update online badges
-    } catch (err: any) {
-      setTestResult({ id, success: false, message: err.message || 'Koneksi Gagal.' });
+    } catch (err) {
+      setTestResult({ id, success: false, message: errorMessage(err) || 'Koneksi Gagal.' });
     } finally {
       setPingingId(null);
     }
@@ -270,8 +271,8 @@ export default function RoutersPage() {
       } else {
         setModalTestResult({ success: false, message: data.error || 'Koneksi Gagal! Periksa host, port, username, password.' });
       }
-    } catch (err: any) {
-      setModalTestResult({ success: false, message: err.message || 'Koneksi Gagal.' });
+    } catch (err) {
+      setModalTestResult({ success: false, message: errorMessage(err) || 'Koneksi Gagal.' });
     } finally {
       setModalTesting(false);
     }

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface RegisterModalProps {
   oltId: string;
@@ -76,8 +77,8 @@ export default function RegisterModal({ oltId, prefillSn, prefillPon, onClose, o
         const data = await res.json();
         setError(data.error || 'Gagal meregistrasikan ONT pada OLT perangkat fisik');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     } finally {
       setSubmitting(false);
     }

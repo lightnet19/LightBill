@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { apiFetch, } from '@/lib/api';
 import {
@@ -37,6 +37,9 @@ import {
   ZoomOut,
   Maximize2
 } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
+import type { LatLngTuple, Map as LeafletMap } from 'leaflet';
+import type { IpPool, LayoutLine, LayoutNode, NocRouter, NocStats, Odc, Odp, OdpCustomer, TopologyNode } from './types';
 
 
 
@@ -44,24 +47,25 @@ export default function NetworkDashboard() {
   const [activeTab, setActiveTab] = useState<'map' | 'tree' | 'manager' | 'noc' | 'ipam'>('map');
   
   // NOC Monitor State
-  const [nocRouters, setNocRouters] = useState<any[]>([]);
+  const [nocRouters, setNocRouters] = useState<NocRouter[]>([]);
   const [selectedRouterForNoc, setSelectedRouterForNoc] = useState<string>('');
-  const [nocStats, setNocStats] = useState<any>(null);
-  const [nocLoading, setNocLoading] = useState(false);
+  const [nocStats, setNocStats] = useState<NocStats | null>(null);
+  // Router whose stats are on screen; loading is derived from a mismatch.
+  const [nocStatsFor, setNocStatsFor] = useState<string | null>(null);
   const [pingTesting, setPingTesting] = useState(false);
 
   // IPAM Monitor State
   const [selectedRouterForIpam, setSelectedRouterForIpam] = useState<string>('');
-  const [ipamPools, setIpamPools] = useState<any[]>([]);
-  const [ipamLoading, setIpamLoading] = useState(false);
+  const [ipamPools, setIpamPools] = useState<IpPool[]>([]);
+  const [ipamPoolsFor, setIpamPoolsFor] = useState<string | null>(null);
 
 
   
   // Data State
-  const [odcs, setOdcs] = useState<any[]>([]);
-  const [odps, setOdps] = useState<any[]>([]);
-  const [independentCustomers, setIndependentCustomers] = useState<any[]>([]);
-  const [topologyTree, setTopologyTree] = useState<any>(null);
+  const [odcs, setOdcs] = useState<Odc[]>([]);
+  const [odps, setOdps] = useState<Odp[]>([]);
+  const [independentCustomers, setIndependentCustomers] = useState<OdpCustomer[]>([]);
+  const [topologyTree, setTopologyTree] = useState<TopologyNode | null>(null);
   
   // UI State
   const [loading, setLoading] = useState(true);
@@ -70,14 +74,15 @@ export default function NetworkDashboard() {
   
   // Leaflet Map State & Refs
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<any>(null);
+  const mapInstanceRef = useRef<LeafletMap | null>(null);
+  const leafletRef = useRef<typeof import('leaflet') | null>(null);
   const [isLeafletReady, setIsLeafletReady] = useState(false);
 
   // Tree interactive state
   const [collapsedNodes, setCollapsedNodes] = useState<Record<string, boolean>>({});
   const [treeSearch, setTreeSearch] = useState('');
   const [treeViewMode, setTreeViewMode] = useState<'list' | 'svg'>('svg');
-  const [selectedTopologyNode, setSelectedTopologyNode] = useState<any | null>(null);
+  const [selectedTopologyNode, setSelectedTopologyNode] = useState<LayoutNode | null>(null);
   const [zoomScale, setZoomScale] = useState<number>(1.0);
 
   // Map interactive state
@@ -93,27 +98,18 @@ export default function NetworkDashboard() {
   const [odpModalMode, setOdpModalMode] = useState<'create' | 'edit'>('create');
 
   // Port Manager State
-  const [selectedOdpForPorts, setSelectedOdpForPorts] = useState<any | null>(null);
+  const [selectedOdpForPorts, setSelectedOdpForPorts] = useState<Odp | null>(null);
   const [portActionModal, setPortActionModal] = useState<{ odpId: string; portNumber: number; currentCustomerId?: string; currentAttenuation?: number } | null>(null);
   const [selectedCustomerForPort, setSelectedCustomerForPort] = useState('');
   const [attenuationInput, setAttenuationInput] = useState('-19.0');
 
-  // Load Leaflet scripts dynamically
+  // Leaflet is bundled with the app (no third-party script host), so the
+  // map works offline on the NOC network and fits a strict CSP.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    
-    // Check if Leaflet is already loaded
-    if ((window as any).L) {
-      setIsLeafletReady(true);
-      return;
-    }
-
-    // Leaflet is bundled with the app (no third-party script host), so the
-    // map works offline on the NOC network and fits a strict CSP.
     let cancelled = false;
     import('leaflet').then((mod) => {
       if (cancelled) return;
-      (window as any).L = (mod as any).default ?? mod;
+      leafletRef.current = mod.default ?? mod;
       setIsLeafletReady(true);
     });
     return () => { cancelled = true; };
@@ -121,8 +117,6 @@ export default function NetworkDashboard() {
 
   // Fetch all network data
   const fetchData = async () => {
-    setLoading(true);
-    setError(null);
     try {
       // 1. Fetch Topology
       const topRes = await apiFetch('/api/network/topology');
@@ -146,12 +140,18 @@ export default function NetworkDashboard() {
         setOdps(odpData.odps);
       }
 
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.message || 'Gagal memuat data infrastruktur jaringan.');
+      setError(errorMessage(err) || 'Gagal memuat data infrastruktur jaringan.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const reloadData = () => {
+    setLoading(true);
+    setError(null);
+    return fetchData();
   };
 
   const fetchNocRouters = async () => {
@@ -172,41 +172,40 @@ export default function NetworkDashboard() {
     }
   };
 
-  const fetchIpamPools = async (routerId: string) => {
-    if (!routerId) return;
-    setIpamLoading(true);
+  // Pure loaders: they return data and leave state updates to the caller,
+  // so effects can apply results asynchronously (and ignore stale ones).
+  const loadIpamPools = async (routerId: string): Promise<IpPool[] | null> => {
     try {
       const res = await apiFetch(`/api/routers/${routerId}/ip-pools`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setIpamPools(data.pools || []);
-        }
-      }
+      const data = res.ok ? await res.json() : null;
+      return data?.success ? data.pools || [] : null;
     } catch (err) {
       console.error('Gagal mengambil IP pools:', err);
-    } finally {
-      setIpamLoading(false);
+      return null;
     }
   };
 
-
-  const fetchNocStats = async (routerId: string) => {
-    if (!routerId) return;
-    setNocLoading(true);
+  const loadNocStats = async (routerId: string): Promise<NocStats | null> => {
     try {
       const res = await apiFetch(`/api/routers/${routerId}/ping-stats`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setNocStats(data);
-        }
-      }
+      const data = res.ok ? await res.json() : null;
+      return data?.success ? data : null;
     } catch (err) {
       console.error('Gagal mengambil stats NOC:', err);
-    } finally {
-      setNocLoading(false);
+      return null;
     }
+  };
+
+  const fetchIpamPools = async (routerId: string) => {
+    const pools = await loadIpamPools(routerId);
+    if (pools) setIpamPools(pools);
+    setIpamPoolsFor(routerId);
+  };
+
+  const fetchNocStats = async (routerId: string) => {
+    const stats = await loadNocStats(routerId);
+    if (stats) setNocStats(stats);
+    setNocStatsFor(routerId);
   };
 
   const handleTestPing = async () => {
@@ -223,48 +222,48 @@ export default function NetworkDashboard() {
       } else {
         setError('Gagal menjalankan sweep ping manual.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Gagal menjalankan sweep ping manual.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Gagal menjalankan sweep ping manual.');
     } finally {
       setPingTesting(false);
     }
   };
 
+  const nocLoading = !!selectedRouterForNoc && nocStatsFor !== selectedRouterForNoc;
+  const ipamLoading = !!selectedRouterForIpam && ipamPoolsFor !== selectedRouterForIpam;
+
+  const loadInitial = useEffectEvent(() => Promise.all([fetchData(), fetchNocRouters()]));
   useEffect(() => {
-    fetchData();
-    fetchNocRouters();
+    Promise.resolve().then(loadInitial);
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'noc' && selectedRouterForNoc) {
-      fetchNocStats(selectedRouterForNoc);
-    }
+    if (activeTab !== 'noc' || !selectedRouterForNoc) return;
+    let stale = false;
+    loadNocStats(selectedRouterForNoc).then((stats) => {
+      if (stale) return;
+      if (stats) setNocStats(stats);
+      setNocStatsFor(selectedRouterForNoc);
+    });
+    return () => { stale = true; };
   }, [activeTab, selectedRouterForNoc]);
 
   useEffect(() => {
-    if (activeTab === 'ipam' && selectedRouterForIpam) {
-      fetchIpamPools(selectedRouterForIpam);
-    }
+    if (activeTab !== 'ipam' || !selectedRouterForIpam) return;
+    let stale = false;
+    loadIpamPools(selectedRouterForIpam).then((pools) => {
+      if (stale) return;
+      if (pools) setIpamPools(pools);
+      setIpamPoolsFor(selectedRouterForIpam);
+    });
+    return () => { stale = true; };
   }, [activeTab, selectedRouterForIpam]);
-
-
-
-  // Trigger Leaflet map draw when active tab is map & leaflet is loaded
-  useEffect(() => {
-    if (activeTab === 'map' && isLeafletReady && odcs.length > 0) {
-      // Small timeout to allow container rendering
-      const timer = setTimeout(() => {
-        initMap();
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [activeTab, isLeafletReady, odcs, odps, mapSearch, mapFilterStatus]);
 
   // Initializing Leaflet map
   const initMap = () => {
-    if (!mapContainerRef.current || !(window as any).L) return;
+    if (!mapContainerRef.current || !leafletRef.current) return;
 
-    const L = (window as any).L;
+    const L = leafletRef.current;
 
     // Destroy existing map instance if any
     if (mapInstanceRef.current) {
@@ -273,9 +272,9 @@ export default function NetworkDashboard() {
     }
 
     // Set center based on ODC or default Jember coordinates
-    const defaultCenter = [-8.1721, 113.7003];
+    const defaultCenter: LatLngTuple = [-8.1721, 113.7003];
     const mapCenter = odcs.length > 0 && odcs[0].lat && odcs[0].lng
-      ? [odcs[0].lat, odcs[0].lng]
+      ? [odcs[0].lat, odcs[0].lng] as LatLngTuple
       : defaultCenter;
 
     const map = L.map(mapContainerRef.current, {
@@ -325,7 +324,7 @@ export default function NetworkDashboard() {
         const hasMatchingOdpOrCust = odps.some(odp => {
           if (odp.odcId !== odc.id) return false;
           const odpSelfMatch = odp.name.toLowerCase().includes(query);
-          const hasCustMatch = odp.customers?.some((cust: any) => 
+          const hasCustMatch = odp.customers?.some((cust) => 
             cust.name.toLowerCase().includes(query) || 
             (cust.pppoeUser && cust.pppoeUser.toLowerCase().includes(query))
           );
@@ -338,8 +337,8 @@ export default function NetworkDashboard() {
       if (mapFilterStatus !== 'all') {
         const hasMatchingChild = odps.some(odp => {
           if (odp.odcId !== odc.id) return false;
-          return odp.customers?.some((cust: any) => {
-            const att = cust.attenuation ? parseFloat(cust.attenuation) : 0;
+          return odp.customers?.some((cust) => {
+            const att = cust.attenuation ? Number(cust.attenuation) : 0;
             if (mapFilterStatus === 'critical') return att <= -27;
             if (mapFilterStatus === 'warning') return att <= -22;
             if (mapFilterStatus === 'isolir') return cust.status === 'isolir';
@@ -371,14 +370,15 @@ export default function NetworkDashboard() {
     // 2. Draw ODPs & Fiber Connection Lines
     odps.forEach(odp => {
       if (!odp.lat || !odp.lng) return;
+      const odpPos: LatLngTuple = [odp.lat, odp.lng];
 
       // Determine statuses
       let hasCritical = false;
       let hasWarning = false;
       let hasIsolir = false;
 
-      odp.customers?.forEach((cust: any) => {
-        const att = cust.attenuation ? parseFloat(cust.attenuation) : 0;
+      odp.customers?.forEach((cust) => {
+        const att = cust.attenuation ? Number(cust.attenuation) : 0;
         if (att <= -27) {
           hasCritical = true;
         } else if (att <= -22) {
@@ -403,11 +403,11 @@ export default function NetworkDashboard() {
         const query = mapSearch.toLowerCase();
         const odpSelfMatch = odp.name.toLowerCase().includes(query) || (odp.location && odp.location.toLowerCase().includes(query));
         const odcMatch = odp.odc?.name?.toLowerCase().includes(query);
-        const hasCustMatch = odp.customers?.some((cust: any) => 
+        const hasCustMatch = odp.customers?.some((cust) => 
           cust.name.toLowerCase().includes(query) || 
           (cust.pppoeUser && cust.pppoeUser.toLowerCase().includes(query))
         );
-        matchesOdpSearch = odpSelfMatch || odcMatch || hasCustMatch;
+        matchesOdpSearch = Boolean(odpSelfMatch || odcMatch || hasCustMatch);
       }
 
       if (!matchesOdpFilter || !matchesOdpSearch) return;
@@ -468,9 +468,9 @@ export default function NetworkDashboard() {
         const parentOdc = odcs.find(o => o.id === odp.odcId);
         if (parentOdc && parentOdc.lat && parentOdc.lng) {
           // Draw elegant glowing polyline
-          const pathPoints = [
+          const pathPoints: LatLngTuple[] = [
             [parentOdc.lat, parentOdc.lng],
-            [odp.lat, odp.lng]
+            odpPos
           ];
           
           L.polyline(pathPoints, {
@@ -484,12 +484,12 @@ export default function NetworkDashboard() {
       }
 
       // 3. Draw connected customers and ODP -> Customer drop cables
-      odp.customers?.forEach((cust: any) => {
+      odp.customers?.forEach((cust) => {
         if (!cust.lat || !cust.lng) return;
 
         const isIsolir = cust.status === 'isolir';
         const isNonaktif = cust.status === 'nonaktif';
-        const att = cust.attenuation ? parseFloat(cust.attenuation) : 0;
+        const att = cust.attenuation ? Number(cust.attenuation) : 0;
         const isCritical = att <= -27;
         const isWarning = att <= -22 && att > -27;
 
@@ -504,9 +504,9 @@ export default function NetworkDashboard() {
         let matchesCustSearch = true;
         if (mapSearch) {
           const query = mapSearch.toLowerCase();
-          matchesCustSearch = cust.name.toLowerCase().includes(query) || 
-                              (cust.pppoeUser && cust.pppoeUser.toLowerCase().includes(query)) ||
-                              (cust.address && cust.address.toLowerCase().includes(query));
+          matchesCustSearch = cust.name.toLowerCase().includes(query) ||
+                              !!cust.pppoeUser?.toLowerCase().includes(query) ||
+                              !!cust.address?.toLowerCase().includes(query);
         }
 
         if (!matchesCustFilter || !matchesCustSearch) return;
@@ -566,8 +566,8 @@ export default function NetworkDashboard() {
           .bindPopup(custPopup);
 
         // Draw drop cable line ODP -> Customer
-        const dropCable = [
-          [odp.lat, odp.lng],
+        const dropCable: LatLngTuple[] = [
+          odpPos,
           [cust.lat, cust.lng]
         ];
 
@@ -580,6 +580,17 @@ export default function NetworkDashboard() {
       });
     });
   };
+  // Trigger Leaflet map draw when active tab is map & leaflet is loaded
+  const drawMap = useEffectEvent(() => initMap());
+  useEffect(() => {
+    if (activeTab === 'map' && isLeafletReady && odcs.length > 0) {
+      // Small timeout to allow container rendering
+      const timer = setTimeout(drawMap, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTab, isLeafletReady, odcs, odps, mapSearch, mapFilterStatus]);
+
+
 
   // Node tree collapsibility
   const toggleNode = (id: string) => {
@@ -590,7 +601,7 @@ export default function NetworkDashboard() {
   const isCollapsed = (id: string) => !!collapsedNodes[id];
 
   // Helper: check if a node matches query or has a child matching query
-  const matchesSearch = (node: any): boolean => {
+  const matchesSearch = (node: TopologyNode): boolean => {
     if (!treeSearch) return true;
     const query = treeSearch.toLowerCase();
     
@@ -601,7 +612,7 @@ export default function NetworkDashboard() {
     
     // Check children recursively
     if (node.children && node.children.length > 0) {
-      return node.children.some((child: any) => matchesSearch(child));
+      return node.children.some((child) => matchesSearch(child));
     }
     
     return false;
@@ -630,17 +641,17 @@ export default function NetworkDashboard() {
         setSuccess(isEdit ? 'ODC berhasil diperbarui' : 'ODC baru berhasil dibuat');
         setShowOdcModal(false);
         setOdcForm({ id: '', name: '', location: '', lat: '', lng: '', capacity: '48', notes: '' });
-        fetchData();
+        reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
         setError(data.error || 'Terjadi kesalahan saat menyimpan ODC.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     }
   };
 
-  const handleEditOdc = (odc: any) => {
+  const handleEditOdc = (odc: Odc) => {
     setOdcForm({
       id: odc.id,
       name: odc.name,
@@ -664,13 +675,13 @@ export default function NetworkDashboard() {
       const data = await res.json();
       if (data.success) {
         setSuccess(`ODC "${name}" berhasil dihapus.`);
-        fetchData();
+        reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
         setError(data.error || 'Gagal menghapus ODC.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     }
   };
 
@@ -698,17 +709,17 @@ export default function NetworkDashboard() {
         setSuccess(isEdit ? 'ODP berhasil diperbarui' : 'ODP baru berhasil dibuat');
         setShowOdpModal(false);
         setOdpForm({ id: '', name: '', odcId: '', location: '', lat: '', lng: '', capacity: '8', notes: '' });
-        fetchData();
+        reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
         setError(data.error || 'Terjadi kesalahan saat menyimpan ODP.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     }
   };
 
-  const handleEditOdp = (odp: any) => {
+  const handleEditOdp = (odp: Odp) => {
     setOdpForm({
       id: odp.id,
       name: odp.name,
@@ -733,13 +744,13 @@ export default function NetworkDashboard() {
       const data = await res.json();
       if (data.success) {
         setSuccess(`ODP "${name}" berhasil dihapus.`);
-        fetchData();
+        reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
         setError(data.error || 'Gagal menghapus ODP.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     }
   };
 
@@ -783,7 +794,7 @@ export default function NetworkDashboard() {
         setSelectedCustomerForPort('');
         
         // Refresh local data state & rebuild port viewer
-        await fetchData();
+        await reloadData();
         
         // Find updated ODP for rendering ports list
         const updatedOdp = odps.find(o => o.id === portActionModal.odpId);
@@ -792,8 +803,8 @@ export default function NetworkDashboard() {
           const latestRes = await apiFetch('/api/network/odp');
           const latestData = await latestRes.json();
           if (latestData.success) {
-            const reloadedOdp = latestData.odps.find((o: any) => o.id === portActionModal.odpId);
-            setSelectedOdpForPorts(reloadedOdp);
+            const reloadedOdp = (latestData.odps as Odp[]).find((o) => o.id === portActionModal.odpId);
+            setSelectedOdpForPorts(reloadedOdp ?? null);
           }
         }
         
@@ -801,8 +812,8 @@ export default function NetworkDashboard() {
       } else {
         setError(data.error || 'Gagal mengubah setting Port.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     } finally {
       setLoading(false);
     }
@@ -812,18 +823,18 @@ export default function NetworkDashboard() {
   const buildSvgLayout = () => {
     if (!topologyTree) return { nodes: [], lines: [], width: 880, height: 400 };
 
-    const nodes: any[] = [];
-    const lines: any[] = [];
+    const nodes: LayoutNode[] = [];
+    const lines: LayoutLine[] = [];
 
     // 1. Compute heights of all visible nodes recursively
-    const computeHeights = (node: any): number => {
+    const computeHeights = (node: TopologyNode): number => {
       if (!node) return 0;
       
       const isVisible = matchesSearch(node);
       if (!isVisible) return 0;
 
       const collapsed = !!collapsedNodes[node.id];
-      const hasChildren = node.children && node.children.length > 0;
+      const hasChildren = !!node.children?.length;
 
       if (collapsed || !hasChildren) {
         node.totalHeight = 60; // 60px slot per visible leaf/collapsed node
@@ -831,7 +842,7 @@ export default function NetworkDashboard() {
       }
 
       let childrenHeight = 0;
-      node.children.forEach((child: any) => {
+      node.children!.forEach((child) => {
         childrenHeight += computeHeights(child);
       });
 
@@ -844,20 +855,20 @@ export default function NetworkDashboard() {
     const svgWidth = 880; // Fixed horizontal spacing: NOC (60), ODC (280), ODP (500), Customer (720)
 
     // 2. Assign coordinates recursively
-    const assignPositions = (node: any, x: number, yStart: number, parentNode?: any) => {
+    const assignPositions = (node: TopologyNode, x: number, yStart: number, parentNode?: TopologyNode) => {
       if (!node) return;
       
       const isVisible = matchesSearch(node);
       if (!isVisible) return;
 
       const collapsed = !!collapsedNodes[node.id];
-      const hasChildren = node.children && node.children.length > 0;
+      const hasChildren = !!node.children?.length;
 
       node.x = x;
       if (collapsed || !hasChildren) {
         node.y = yStart + 30; // Center of the 60px height slot
       } else {
-        node.y = yStart + node.totalHeight / 2;
+        node.y = yStart + (node.totalHeight ?? 0) / 2;
       }
 
       // Add to nodes list
@@ -872,8 +883,8 @@ export default function NetworkDashboard() {
         packageName: node.packageName,
         location: node.location,
         capacity: node.capacity,
-        x: node.x,
-        y: node.y,
+        x: node.x ?? 0,
+        y: node.y ?? 0,
         collapsed,
         hasChildren,
         rawNode: node
@@ -891,10 +902,10 @@ export default function NetworkDashboard() {
             strokeDasharray = '4 4';
           } else if (node.status === 'nonaktif') {
             strokeColor = 'rgba(156, 163, 175, 0.4)'; // Gray offline
-          } else if (node.attenuation && parseFloat(node.attenuation) < -25) {
+          } else if (node.attenuation && Number(node.attenuation) < -25) {
             strokeColor = 'rgba(239, 68, 68, 0.7)'; // Critical red
             isGlow = true;
-          } else if (node.attenuation && parseFloat(node.attenuation) < -22) {
+          } else if (node.attenuation && Number(node.attenuation) < -22) {
             strokeColor = 'rgba(245, 158, 11, 0.6)'; // Warning amber
           }
         } else {
@@ -904,8 +915,8 @@ export default function NetworkDashboard() {
 
         lines.push({
           id: `line-${parentNode.id}-${node.id}`,
-          x1: parentNode.x,
-          y1: parentNode.y,
+          x1: parentNode.x ?? 0,
+          y1: parentNode.y ?? 0,
           x2: node.x,
           y2: node.y,
           strokeColor,
@@ -917,7 +928,7 @@ export default function NetworkDashboard() {
       // Process children if not collapsed
       if (!collapsed && hasChildren) {
         let currentY = yStart;
-        node.children.forEach((child: any) => {
+        node.children!.forEach((child) => {
           const childHeight = child.totalHeight || 0;
           if (childHeight > 0) {
             assignPositions(child, x + 220, currentY, node);
@@ -933,12 +944,12 @@ export default function NetworkDashboard() {
   };
 
   // Node tree rendering function
-  const renderTreeNode = (node: any, level = 0) => {
+  const renderTreeNode = (node: TopologyNode, level = 0): React.ReactNode => {
     if (!matchesSearch(node)) return null;
 
     const isCollapsible = node.type !== 'customer';
     const collapsed = isCollapsed(node.id);
-    const hasChildren = node.children && node.children.length > 0;
+    const hasChildren = !!node.children?.length;
 
     // Visual themes for different node types
     let cardClass = 'tree-node-noc';
@@ -974,7 +985,7 @@ export default function NetworkDashboard() {
               {node.location && <span className="node-subtitle text-xs text-muted block truncate">{node.location}</span>}
               {node.type === 'customer' && (
                 <span className="node-subtitle text-xs text-muted block truncate">
-                  Port {node.port} • {node.packageName || 'Tanpa Paket'} • <span className={`dBm-tag ${parseFloat(node.attenuation) < -25 ? 'critical' : parseFloat(node.attenuation) < -22 ? 'warning' : 'good'}`}>{node.attenuation ? `${node.attenuation} dBm` : '-'}</span>
+                  Port {node.port} • {node.packageName || 'Tanpa Paket'} • <span className={`dBm-tag ${Number(node.attenuation) < -25 ? 'critical' : Number(node.attenuation) < -22 ? 'warning' : 'good'}`}>{node.attenuation ? `${node.attenuation} dBm` : '-'}</span>
                 </span>
               )}
             </div>
@@ -985,7 +996,7 @@ export default function NetworkDashboard() {
               className="btn btn-ghost btn-xs text-secondary flex items-center gap-4 px-8 ml-8"
               onClick={(e) => {
                 e.stopPropagation();
-                setSelectedOdpForPorts(node);
+                setSelectedOdpForPorts(odps.find((o) => o.id === node.id) ?? null);
                 setActiveTab('manager');
               }}
             >
@@ -996,7 +1007,7 @@ export default function NetworkDashboard() {
         
         {hasChildren && !collapsed && (
           <div className="tree-children-connector-line">
-            {node.children.map((child: any) => renderTreeNode(child, level + 1))}
+            {node.children?.map((child) => renderTreeNode(child, level + 1))}
           </div>
         )}
       </div>
@@ -1060,7 +1071,7 @@ export default function NetworkDashboard() {
           <div>
             <span className="text-muted text-xs uppercase font-bold tracking-wider">Redaman Buruk</span>
             <h3 className="text-2xl font-black mt-4 text-warning">
-              {odps.reduce((acc, o) => acc + (o.customers?.filter((c: any) => parseFloat(c.attenuation) < -24.0).length || 0), 0)}
+              {odps.reduce((acc, o) => acc + (o.customers?.filter((c) => Number(c.attenuation) < -24.0).length || 0), 0)}
             </h3>
             <span className="text-xs text-muted block mt-4">Di bawah -24.0 dBm (RFT)</span>
           </div>
@@ -1151,7 +1162,7 @@ export default function NetworkDashboard() {
                 <span className="text-xs text-muted whitespace-nowrap font-semibold">Filter Redaman:</span>
                 <select
                   value={mapFilterStatus}
-                  onChange={(e) => setMapFilterStatus(e.target.value as any)}
+                  onChange={(e) => setMapFilterStatus(e.target.value as typeof mapFilterStatus)}
                   className="form-control text-sm py-8 px-12"
                 >
                   <option value="all">Semua ODP & Pelanggan</option>
@@ -1167,7 +1178,7 @@ export default function NetworkDashboard() {
                   <span className="w-8 h-8 rounded-full bg-danger animate-pulse"></span>
                   Kritis: {
                     odps.reduce((acc, odp) => {
-                      const hasCrit = odp.customers?.some((c: any) => (c.attenuation ? parseFloat(c.attenuation) : 0) <= -27);
+                      const hasCrit = odp.customers?.some((c) => (c.attenuation ? Number(c.attenuation) : 0) <= -27);
                       return acc + (hasCrit ? 1 : 0);
                     }, 0)
                   } ODP
@@ -1176,8 +1187,8 @@ export default function NetworkDashboard() {
                   <span className="w-8 h-8 rounded-full bg-warning animate-pulse"></span>
                   Warning: {
                     odps.reduce((acc, odp) => {
-                      const hasWarn = odp.customers?.some((c: any) => {
-                        const att = c.attenuation ? parseFloat(c.attenuation) : 0;
+                      const hasWarn = odp.customers?.some((c) => {
+                        const att = c.attenuation ? Number(c.attenuation) : 0;
                         return att <= -22 && att > -27;
                       });
                       return acc + (hasWarn ? 1 : 0);
@@ -1294,7 +1305,7 @@ export default function NetworkDashboard() {
                               <rect width="100%" height="100%" fill="url(#grid)" />
 
                               {/* 1. Connection lines */}
-                              {layout.lines.map((line: any) => (
+                              {layout.lines.map((line) => (
                                 <g key={line.id}>
                                   {line.isGlow && (
                                     <path
@@ -1318,7 +1329,7 @@ export default function NetworkDashboard() {
                               ))}
 
                               {/* 2. Nodes */}
-                              {layout.nodes.map((node: any) => {
+                              {layout.nodes.map((node) => {
                                 const isSelected = selectedTopologyNode?.id === node.id;
                                 
                                 let nodeColorClass = 'node-noc-circle';
@@ -1512,7 +1523,7 @@ export default function NetworkDashboard() {
                               {selectedTopologyNode.attenuation && (
                                 <div className="flex justify-between border-b border-dashed pb-8">
                                   <span className="text-muted">Redaman Fiber (ONU)</span>
-                                  <span className={`font-bold px-6 py-2 rounded-md ${parseFloat(selectedTopologyNode.attenuation) < -25 ? 'bg-danger-bg text-danger' : parseFloat(selectedTopologyNode.attenuation) < -22 ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success'}`}>
+                                  <span className={`font-bold px-6 py-2 rounded-md ${Number(selectedTopologyNode.attenuation) < -25 ? 'bg-danger-bg text-danger' : Number(selectedTopologyNode.attenuation) < -22 ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success'}`}>
                                     {selectedTopologyNode.attenuation} dBm
                                   </span>
                                 </div>
@@ -1528,7 +1539,7 @@ export default function NetworkDashboard() {
                         <button
                           className="btn btn-primary btn-sm flex items-center justify-center gap-6 w-full"
                           onClick={() => {
-                            setSelectedOdpForPorts(selectedTopologyNode.rawNode);
+                            setSelectedOdpForPorts(odps.find((o) => o.id === selectedTopologyNode.id) ?? null);
                             setActiveTab('manager');
                           }}
                         >
@@ -1684,7 +1695,7 @@ export default function NetworkDashboard() {
                     <div className="port-grid grid grid-cols-2 gap-12 overflow-y-auto max-h-400 pr-4">
                       {Array.from({ length: selectedOdpForPorts.capacity || 8 }).map((_, idx) => {
                         const portNum = idx + 1;
-                        const linkedCust = selectedOdpForPorts.customers?.find((c: any) => c.odpPort === portNum);
+                        const linkedCust = selectedOdpForPorts.customers?.find((c) => c.odpPort === portNum);
 
                         return (
                           <div
@@ -1694,7 +1705,7 @@ export default function NetworkDashboard() {
                                 ? 'border-success bg-success-bg/10 hover:bg-success-bg/20'
                                 : 'border-dashed border-slate-600 bg-dark hover:border-slate-400'
                             }`}
-                            onClick={() => handleOpenPortAction(portNum, linkedCust?.id, linkedCust?.attenuation)}
+                            onClick={() => handleOpenPortAction(portNum, linkedCust?.id, linkedCust?.attenuation ?? undefined)}
                           >
                             <div className="flex justify-between items-center mb-6">
                               <span className="port-number bg-slate-800 text-slate-300 font-bold px-6 py-2 rounded text-xs">P-{portNum}</span>
@@ -1704,7 +1715,7 @@ export default function NetworkDashboard() {
                             {linkedCust ? (
                               <div className="port-details min-w-0">
                                 <p className="font-bold text-xs text-primary truncate">{linkedCust.name}</p>
-                                <p className={`text-10 font-bold mt-4 ${parseFloat(linkedCust.attenuation) < -25 ? 'text-danger' : parseFloat(linkedCust.attenuation) < -22 ? 'text-warning' : 'text-success'}`}>
+                                <p className={`text-10 font-bold mt-4 ${Number(linkedCust.attenuation) < -25 ? 'text-danger' : Number(linkedCust.attenuation) < -22 ? 'text-warning' : 'text-success'}`}>
                                   {linkedCust.attenuation ? `${linkedCust.attenuation} dBm` : '-'}
                                 </p>
                               </div>
@@ -1841,7 +1852,7 @@ export default function NetworkDashboard() {
                           {nocStats.logs && nocStats.logs.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
                               <AreaChart
-                                data={nocStats.logs.map((l: any) => ({
+                                data={nocStats.logs.map((l) => ({
                                   time: new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                                   latency: l.status === 'offline' ? 0 : l.latency,
                                   packetLoss: l.packetLoss
@@ -1876,7 +1887,7 @@ export default function NetworkDashboard() {
                                     color: 'var(--foreground)',
                                     fontSize: '11px',
                                   }}
-                                  formatter={(value: any) => [`${value} ms`, 'Latensi']}
+                                  formatter={(value) => [`${value} ms`, 'Latensi']}
                                   labelClassName="text-foreground font-semibold mb-1"
                                 />
                                 <Area
@@ -1912,7 +1923,7 @@ export default function NetworkDashboard() {
                             </thead>
                             <tbody>
                               {nocStats.logs && nocStats.logs.length > 0 ? (
-                                [...nocStats.logs].reverse().slice(0, 10).map((log: any) => {
+                                [...nocStats.logs].reverse().slice(0, 10).map((log) => {
                                   const logStatusColor = log.status === 'online' ? 'text-success bg-success-bg/15' :
                                                          log.status === 'degraded' ? 'text-warning bg-warning-bg/15' :
                                                          'text-danger bg-danger-bg/15';
@@ -1979,7 +1990,7 @@ export default function NetworkDashboard() {
               </span>
               <button 
                 className="btn btn-ghost btn-sm flex items-center gap-6" 
-                onClick={() => fetchIpamPools(selectedRouterForIpam)}
+                onClick={() => { setIpamPoolsFor(null); fetchIpamPools(selectedRouterForIpam); }}
                 disabled={ipamLoading}
               >
                 <RefreshCw size={14} className={ipamLoading ? 'animate-spin' : ''} />
@@ -2373,8 +2384,8 @@ export default function NetworkDashboard() {
                   {/* Show already connected customer as an option, plus all unmapped customers */}
                   {portActionModal.currentCustomerId && (() => {
                     // Try to find current customer in either mapped or independent pools
-                    const curr = odps.flatMap(o => o.customers || []).find((c: any) => c.id === portActionModal.currentCustomerId) 
-                      || independentCustomers.find((c: any) => c.id === portActionModal.currentCustomerId);
+                    const curr = odps.flatMap(o => o.customers || []).find((c) => c.id === portActionModal.currentCustomerId) 
+                      || independentCustomers.find((c) => c.id === portActionModal.currentCustomerId);
                     return curr ? <option key={curr.id} value={curr.id}>{curr.name} (Pelanggan Saat Ini)</option> : null;
                   })()}
                   {independentCustomers.map(cust => (

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch, formatRupiah } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Package {
   id: string;
@@ -111,8 +112,8 @@ export default function PaketPage() {
         const data = await res.json();
         alert(`Gagal menyimpan paket: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menyimpan: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menyimpan: ${errorMessage(err)}`);
     }
   };
 
@@ -129,8 +130,8 @@ export default function PaketPage() {
         const data = await res.json();
         alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal menghapus: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal menghapus: ${errorMessage(err)}`);
     }
   };
 

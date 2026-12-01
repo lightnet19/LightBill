@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch, formatRupiah, formatDate, getUser } from '@/lib/api';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { errorMessage } from '@/lib/errors';
 
 interface Customer {
   id: string;
@@ -232,8 +233,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     } finally {
       setGraceSaving(false);
     }
@@ -270,8 +271,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     } finally {
       setGraceSaving(false);
     }
@@ -303,8 +304,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     }
   };
 
@@ -332,8 +333,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     }
   };
 
@@ -353,8 +354,8 @@ export default function PelangganPage() {
       } else {
         alert(`Gagal mengirim: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     } finally {
       setSendingCredentialsId(null);
     }
@@ -480,8 +481,8 @@ export default function PelangganPage() {
         const err = await res.json();
         alert(`Gagal menyimpan: ${err.error || 'Terjadi kesalahan'}`);
       }
-    } catch (e: any) {
-      alert(`Error: ${e.message}`);
+    } catch (e) {
+      alert(`Error: ${errorMessage(e)}`);
     }
   };
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch, formatRupiah, formatDateTime, timeAgo, getUser } from '@/lib/api';
 import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
+import { errorMessage } from '@/lib/errors';
 
 interface Customer {
   id: string;
@@ -102,8 +103,8 @@ export default function VerificationPage() {
       } else {
         alert(`❌ Gagal: ${data.error || 'Terjadi kesalahan sistem.'}`);
       }
-    } catch (err: any) {
-      alert(`❌ Error: ${err.message || err}`);
+    } catch (err) {
+      alert(`❌ Error: ${errorMessage(err) || err}`);
     } finally {
       setSubmitting(false);
     }

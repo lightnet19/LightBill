@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { getUser, hasSession } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface PayrollProfile {
   id: string;
@@ -171,8 +172,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal memperbarui pengaturan');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan sistem');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan sistem');
     }
   };
 
@@ -209,8 +210,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal menyimpan profil gaji');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan sistem');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan sistem');
     }
   };
 
@@ -232,8 +233,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal men-generate penggajian');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan');
     } finally {
       setGenerating(false);
     }
@@ -258,8 +259,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal mengubah status');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan');
     }
   };
 
@@ -287,8 +288,8 @@ export default function PayrollPage() {
         const data = await res.json();
         alert(data.error || 'Gagal menyimpan potongan');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan');
     }
   };
 

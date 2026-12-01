@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
 import { BandwidthChart, BandwidthDataPoint, formatBps } from '@/components/BandwidthChart';
+import { errorMessage } from '@/lib/errors';
 
 interface RouterNode {
   id: string;
@@ -122,8 +123,8 @@ export default function ConnectionMonitorPage() {
         setErrorMsg(data.error || 'Gagal memuat koneksi aktif dari router.');
         setActiveConnections([]);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Terjadi kesalahan koneksi jaringan.');
+    } catch (err) {
+      setErrorMsg(errorMessage(err) || 'Terjadi kesalahan koneksi jaringan.');
       setActiveConnections([]);
     } finally {
       setLoading(false);
@@ -183,8 +184,8 @@ export default function ConnectionMonitorPage() {
       } else {
         alert(data.error || 'Gagal memutus koneksi aktif.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setActioningUser(null);
     }

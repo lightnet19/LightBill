@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { apiFetch, formatDateTime, timeAgo } from '@/lib/api';
 import AuthImage from '@/components/AuthImage';
+import { errorMessage } from '@/lib/errors';
 
 interface Customer {
   id: string;
@@ -150,8 +151,8 @@ export default function LiveChatPage() {
         const data = await res.json();
         alert(`Gagal mengirim pesan: ${data.error || 'Terjadi kesalahan'}`);
       }
-    } catch (err: any) {
-      alert(`Gagal mengirim: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal mengirim: ${errorMessage(err)}`);
     } finally {
       setSending(false);
     }
@@ -172,8 +173,8 @@ export default function LiveChatPage() {
         setSelectedChat(null);
         loadConversations();
       }
-    } catch (err: any) {
-      alert(`Gagal meresolusi chat: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal meresolusi chat: ${errorMessage(err)}`);
     }
   };
 
@@ -189,8 +190,8 @@ export default function LiveChatPage() {
         loadChatDetails(selectedId);
         loadConversations(true);
       }
-    } catch (err: any) {
-      alert(`Gagal mengambil alih chat: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal mengambil alih chat: ${errorMessage(err)}`);
     }
   };
 

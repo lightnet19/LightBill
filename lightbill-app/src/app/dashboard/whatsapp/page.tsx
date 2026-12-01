@@ -23,6 +23,7 @@ import {
   Power,
   Database
 } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 
 export default function WhatsAppDashboard() {
   const [activeTab, setActiveTab] = useState<'blast' | 'templates' | 'bot' | 'simulator'>('blast');
@@ -160,8 +161,8 @@ export default function WhatsAppDashboard() {
       } else {
         setError(data.error || 'Gagal memuat data WhatsApp.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
 
     }
@@ -213,8 +214,8 @@ export default function WhatsAppDashboard() {
       } else {
         setError(data.error || 'Gagal memperbarui pengaturan.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Kesalahan sistem.');
     } finally {
       setSavingSettings(false);
     }
@@ -323,8 +324,8 @@ export default function WhatsAppDashboard() {
       } else {
         setError(data.error || 'Gagal menyimpan template.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     }
   };
 
@@ -353,8 +354,8 @@ export default function WhatsAppDashboard() {
       setSuccess('Konfigurasi Anti-Ban disimpan.');
       setShowAntiBanPanel(false);
       setTimeout(() => setSuccess(null), 3000);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     }
   };
 
@@ -415,8 +416,8 @@ export default function WhatsAppDashboard() {
       } else {
         setError(data.error || 'Gagal mengirim blast.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
     } finally {
       setSendingBlast(false);
     }

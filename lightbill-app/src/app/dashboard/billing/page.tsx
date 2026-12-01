@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch, formatRupiah, formatDate } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Invoice {
   id: string;
@@ -197,8 +198,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal generate tautan pembayaran.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setGeneratingPayLink(false);
     }
@@ -231,8 +232,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal mengirim pesan WhatsApp. Pastikan gateway terhubung.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setSendingPayLink(false);
     }
@@ -260,8 +261,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal mencatat pembayaran.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setActioningId(null);
     }
@@ -289,8 +290,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal generate invoice.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setGenerating(false);
     }
@@ -312,8 +313,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal memproses isolir otomatis.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {
       setIsolating(false);
     }
@@ -334,8 +335,8 @@ export default function BillingPage() {
       } else {
         alert(data.error || 'Gagal membuat invoice manual.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     }
   };
 
@@ -353,8 +354,8 @@ export default function BillingPage() {
         const data = await res.json();
         alert(data.error || 'Gagal menghapus tagihan.');
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan jaringan.');
+    } catch (err) {
+      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     }
   };
 

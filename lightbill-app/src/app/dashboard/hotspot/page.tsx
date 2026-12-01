@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
 
 interface Router {
   id: string;
@@ -162,8 +163,8 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setLoading(false);
     }
@@ -178,8 +179,8 @@ export default function HotspotPage() {
       } else {
         alert('Gagal mengambil data detail batch.');
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
     }
   };
@@ -203,8 +204,8 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setMitraActionLoading(false);
     }
@@ -232,8 +233,8 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
-    } catch (err: any) {
-      alert(`Gagal: ${err.message}`);
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setMitraActionLoading(false);
     }
