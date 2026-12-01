@@ -239,8 +239,8 @@ Selanjutnya gunakan `npx prisma migrate deploy` untuk setiap upgrade.
    | :--- | :--- |
    | `DATABASE_URL` | URL PostgreSQL produksi Anda |
    | `NEXTAUTH_SECRET` | String acak 64 karakter |
-   | `ENCRYPTION_KEY` | String acak 32 karakter |
-   | `CRON_SECRET` | String acak 32 karakter |
+   | `ENCRYPTION_KEY` | String acak ≥ 32 karakter (jangan diganti tanpa prosedur rotasi) |
+   | `CRON_SECRET` | String acak ≥ 32 karakter |
    | `NEXTAUTH_URL` | `https://domain-anda.com` |
    | `NEXT_PUBLIC_DEMO_MODE` | `false` |
 
@@ -348,13 +348,17 @@ Light.Bill dirancang dengan prinsip **Security by Default**:
 
 | Mekanisme | Implementasi |
 | :--- | :--- |
-| **Session Cookie** | `HttpOnly: true` — tidak bisa diakses JavaScript (anti-XSS) |
-| **JWT** | Signed dengan `jose`, expiry 12 jam |
+| **Session Cookie** | Token staf hanya di cookie `HttpOnly`, tidak pernah di localStorage; POST/PUT/DELETE berbasis cookie wajib lolos cek CSRF (Fetch Metadata/Origin) |
+| **JWT** | HS256 via `jose`, expiry 12 jam, diperpanjang maksimal 7 hari sejak login; dapat dicabut (`tokenVersion`) |
+| **Enkripsi Data** | Kredensial gateway, bot, SMTP, router, OLT, dan password PPPoE dienkripsi AES-256-GCM. Rotasi kunci: `ENCRYPTION_KEY_PREVIOUS` + `scripts/reencrypt.ts --apply` |
+| **Header Keamanan** | CSP (anti-clickjacking ditegakkan; kebijakan penuh report-only, `CSP_ENFORCE=true` untuk menegakkan), HSTS, nosniff |
+| **Audit Trail** | Login, perubahan staf/pengaturan, backup, verifikasi pembayaran tercatat sebagai `security.*` |
 | **Password** | Di-hash dengan `bcrypt` (cost factor 10) |
-| **Kredensial Router** | Dienkripsi AES-256-GCM sebelum masuk database |
 | **Cron Endpoints** | Wajib `CRON_SECRET` — tolak `500` jika tidak dikonfigurasi |
 | **Rate Limiting** | Login, checkout, & webhook endpoint dibatasi per-IP |
-| **Startup Validation** | App menolak start jika `ENCRYPTION_KEY` / `NEXTAUTH_SECRET` tidak di-set di production |
+| **Startup Validation** | Di produksi app berhenti (exit 1) bila `NEXTAUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, atau `DATABASE_URL` kosong/lemah |
+
+Model ancaman lengkap: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 | **Log Sanitization** | Payload webhook sensitif tidak dicetak di log produksi |
 
 ---

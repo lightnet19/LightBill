@@ -33,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Secret cron dibandingkan constant-time; `?secret=` di URL hanya diterima dengan `ALLOW_CRON_QUERY_SECRET=true`.
 - Ekspor backup tidak lagi menyertakan hash password karyawan (kecuali diminta owner) dan password portal pelanggan; backup memuat manifest integritas.
 - Respons error API tidak lagi menyertakan pesan error internal; diganti pesan umum dengan kode referensi log.
+- Server menolak start (exit 1) di produksi bila secret wajib kosong, terlalu pendek, atau masih placeholder.
+- Dekripsi gagal tidak lagi diam-diam mengembalikan ciphertext; mendukung rotasi kunci (`ENCRYPTION_KEY_PREVIOUS`).
+- Kredensial gateway, bot, SMTP, API pihak ketiga, dan password PPPoE kini dienkripsi di database.
+- Sesi staf hanya disimpan di cookie HttpOnly (tidak lagi di localStorage) dengan perlindungan CSRF (Fetch Metadata/Origin).
+- Header keamanan (CSP, X-Frame-Options, HSTS, dll.); instruksi pembayaran tidak lagi dirender sebagai HTML; QR QRIS dibuat lokal.
+- Dependensi rentan diperbarui (Next.js 16.4.6, Prisma 7.10, nodemailer 10, sharp 0.35, csv-parse 7); `next-auth` dan `jimp` dihapus.
+- Audit trail peristiwa keamanan (`security.*` di log aktivitas). Model ancaman: `docs/THREAT_MODEL.md`.
 
 ### Breaking Changes
 - **AI Agent API key kini read-only secara default.** Atur `AI_API_PERMISSIONS` (mis. `*`) agar integrasi MCP/n8n dapat mengubah data.
@@ -50,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Migrasi database:** repo kini memiliki migrasi Prisma. Instalasi baru: `npx prisma migrate deploy`. Instalasi lama: `npx prisma db push`, lalu `npx prisma migrate resolve --applied 0001_init`, lalu `npx tsx scripts/backfill-invoice-period-key.ts` (laporan, `--apply` untuk menulis).
 - **Cron:** crontab sebaiknya mengirim header `Authorization: Bearer <CRON_SECRET>`; parameter `?secret=` ditolak kecuali `ALLOW_CRON_QUERY_SECRET=true`.
 - `prisma db seed` di `NODE_ENV=production` membuat password akun demo acak (set `SEED_DEMO_PASSWORDS=true` untuk demo publik).
+- **Env produksi wajib:** `NEXTAUTH_SECRET` (≥ 32), `ENCRYPTION_KEY` (≥ 32), `CRON_SECRET` (≥ 24), `DATABASE_URL`. Tanpa itu server berhenti saat start.
+- **Enkripsi rahasia lama:** jalankan `npx tsx scripts/reencrypt.ts` (laporan) lalu `--apply`.
+- **API login:** respons tidak lagi berisi `token`. Klien skrip yang butuh Bearer token mengirim `"issueToken": true`. Permintaan POST/PUT/DELETE berbasis cookie dari origin lain ditolak.
 
 ### Fixed
 - Ekspor backup gagal di build produksi.
