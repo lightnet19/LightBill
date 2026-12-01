@@ -34,11 +34,44 @@ describe('BUG-01 backup export', () => {
     expect(res.status).toBe(200);
     const buf = Buffer.from(await res.arrayBuffer());
     const names = new AdmZip(buf).getEntries().map((e) => e.entryName).sort();
-    expect(names).toEqual(['customers.csv', 'invoices.csv', 'packages.csv', 'routers.csv']);
+    expect(names).toEqual(['customers.csv', 'invoices.csv', 'manifest.json', 'packages.csv', 'routers.csv']);
     const r = await restore(form(new File([new Uint8Array(buf)], 'backup.zip')));
     expect(r.status).toBe(200);
     expect(r.json.errors).toEqual([]);
     expect(r.json.created).toBe(0); // everything already exists
+  });
+});
+
+describe('P4-1 export contents and integrity', () => {
+  const exportZip = async (token: string, body: Record<string, unknown>) => exportApi.POST(new Request('http://test.local/api/backup/export', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+
+  it('omits staff password hashes by default and never exports portal passwords', async () => {
+    const admin = await staffToken('admin');
+    const res = await exportZip(admin, { modules: ['staff', 'customers'] });
+    const zip = new AdmZip(Buffer.from(await res.arrayBuffer()));
+    expect(zip.readAsText('staff.csv')).not.toContain('passwordHash');
+    expect(zip.readAsText('staff.csv')).not.toContain('$2');
+    expect(zip.readAsText('customers.csv').split('\n')[0]).not.toContain('portalPassword');
+  });
+
+  it('only the owner can include staff password hashes', async () => {
+    expect((await exportZip(await staffToken('admin'), { modules: ['staff'], includeStaffPasswords: true })).status).toBe(403);
+    const res = await exportZip(owner, { modules: ['staff'], includeStaffPasswords: true });
+    expect(res.status).toBe(200);
+    const zip = new AdmZip(Buffer.from(await res.arrayBuffer()));
+    expect(zip.readAsText('staff.csv')).toContain('passwordHash');
+  });
+
+  it('restore rejects a backup whose file does not match the manifest', async () => {
+    const res = await exportZip(owner, { modules: ['packages'] });
+    const zip = new AdmZip(Buffer.from(await res.arrayBuffer()));
+    zip.updateFile('packages.csv', Buffer.from(zip.readAsText('packages.csv').replace('Paket 10M', 'Paket Gratis')));
+    const r = await restore(form(new File([new Uint8Array(zip.toBuffer())], 'backup.zip')));
+    expect(r.status).toBe(400);
   });
 });
 

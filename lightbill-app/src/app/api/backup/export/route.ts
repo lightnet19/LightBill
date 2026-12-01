@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireStaff } from '@/lib/auth';
+import { canOwnerAction, requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { createHash } from 'crypto';
 import { stringify } from 'csv-stringify/sync';
 import { ZipArchive } from 'archiver';
 
@@ -13,6 +14,13 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { modules, startDate, endDate } = body;
+    // Staff password hashes are exported only on explicit request by the owner
+    // (an admin must not be able to take the owner's hash offline).
+    const includeStaffPasswords = body.includeStaffPasswords === true;
+    if (includeStaffPasswords && !(await canOwnerAction(user, Action.RESTORE_BACKUP))) {
+      return NextResponse.json({ error: 'Hanya owner yang dapat mengekspor password karyawan.' }, { status: 403 });
+    }
+    const manifest: { file: string; rows: number; sha256: string }[] = [];
 
     if (!modules || !Array.isArray(modules) || modules.length === 0) {
       return NextResponse.json({ error: 'At least one module must be selected' }, { status: 400 });
@@ -74,15 +82,16 @@ export async function POST(request: Request) {
           csvName = 'packages.csv';
           break;
         case 'staff':
-          data = await prisma.staff.findMany({
+          data = (await prisma.staff.findMany({
             where: { tenantId: user.tenantId },
-          });
+          })).map(({ passwordHash, tokenVersion: _tokenVersion, ...rest }: { passwordHash: string; tokenVersion: number } & Record<string, unknown>) =>
+            includeStaffPasswords ? { ...rest, passwordHash } : rest);
           csvName = 'staff.csv';
           break;
         case 'customers':
-          data = await prisma.customer.findMany({
+          data = (await prisma.customer.findMany({
             where: { tenantId: user.tenantId },
-          });
+          })).map(({ portalPassword: _portalPassword, ...rest }: { portalPassword: string | null } & Record<string, unknown>) => rest);
           csvName = 'customers.csv';
           break;
         case 'invoices':
@@ -107,16 +116,19 @@ export async function POST(request: Request) {
           continue;
       }
 
-      if (data.length > 0) {
-        const serialized = data.map(serializeRow);
-        const csvContent = stringify(serialized, { header: true });
-        archive.append(csvContent, { name: csvName });
-      } else {
-        // Append empty CSV with headers if possible or just skip
-        const csvContent = stringify([], { header: true });
-        archive.append(csvContent, { name: csvName });
-      }
+      const csvContent = stringify(data.map(serializeRow), { header: true });
+      archive.append(csvContent, { name: csvName });
+      manifest.push({ file: csvName, rows: data.length, sha256: createHash('sha256').update(csvContent).digest('hex') });
     }
+
+    // Integrity manifest checked by the restore endpoint.
+    archive.append(JSON.stringify({
+      format: 'lightbill-backup',
+      version: 1,
+      createdAt: new Date().toISOString(),
+      includesStaffPasswords: includeStaffPasswords,
+      files: manifest,
+    }, null, 2), { name: 'manifest.json' });
 
     await archive.finalize();
     const zipBuffer = await bufferPromise;

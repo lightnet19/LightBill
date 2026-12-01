@@ -4,7 +4,7 @@ import { canOwnerAction, forbidden, requireAnyStaff } from '@/lib/auth';
 import { Action, ROLE_RANK, type Role } from '@/lib/permissions';
 import { parse } from 'csv-parse/sync';
 import AdmZip from 'adm-zip';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { hashSync } from 'bcryptjs';
 import { encrypt } from '@/lib/crypto';
 import { isRole } from '@/lib/permissions';
@@ -69,6 +69,16 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: 'Arsip berisi terlalu banyak file.' }, { status: 400 });
         }
         let total = 0;
+        let manifestFiles: { file: string; sha256: string }[] | null = null;
+        const manifestEntry = zipEntries.find(e => baseName(e.entryName) === 'manifest.json');
+        if (manifestEntry && manifestEntry.header.size < 100_000) {
+          try {
+            const parsed = JSON.parse(manifestEntry.getData().toString('utf8'));
+            if (Array.isArray(parsed?.files)) manifestFiles = parsed.files;
+          } catch {
+            return NextResponse.json({ error: 'manifest.json pada backup rusak.' }, { status: 400 });
+          }
+        }
         for (const entry of zipEntries) {
           const name = baseName(entry.entryName);
           if (!KNOWN_FILES.includes(name)) continue; // ignore unknown files
@@ -84,6 +94,10 @@ export async function POST(request: Request) {
           total += data.length;
           if (data.length > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES) {
             return NextResponse.json({ error: 'Isi arsip terlalu besar.' }, { status: 400 });
+          }
+          const expected = manifestFiles?.find(f => f.file === name)?.sha256;
+          if (expected && createHash('sha256').update(data).digest('hex') !== expected) {
+            return NextResponse.json({ error: `File ${name} tidak cocok dengan manifest (backup rusak atau diubah).` }, { status: 400 });
           }
           filesToProcess.push({ name, content: data.toString('utf8') });
         }

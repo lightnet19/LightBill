@@ -3,6 +3,18 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { Pool } from 'pg';
 import { hashSync } from 'bcryptjs';
+import { randomBytes } from 'crypto';
+
+// Demo passwords are only used outside production (or when explicitly
+// requested for a public demo). In production every seeded account gets a
+// random password, printed once at the end.
+const useDemoPasswords = process.env.NODE_ENV !== 'production' || process.env.SEED_DEMO_PASSWORDS === 'true';
+const seedPassword = (demo: string) => (useDemoPasswords ? demo : randomBytes(9).toString('base64url'));
+const passwords = {
+  admin: seedPassword('admin123'),
+  kasir: seedPassword('kasir123'),
+  teknisi: seedPassword('teknisi123'),
+};
 
 const databaseUrl = process.env.DATABASE_URL || 'file:./dev.db';
 let prisma: PrismaClient;
@@ -43,7 +55,7 @@ async function main() {
       tenantId: tenant.id,
       name: 'Administrator',
       username: 'admin',
-      passwordHash: hashSync('admin123', 10),
+      passwordHash: hashSync(passwords.admin, 10),
       role: 'admin',
     },
   });
@@ -55,7 +67,7 @@ async function main() {
       tenantId: tenant.id,
       name: 'Siti Rahayu',
       username: 'kasir',
-      passwordHash: hashSync('kasir123', 10),
+      passwordHash: hashSync(passwords.kasir, 10),
       role: 'kasir',
     },
   });
@@ -67,7 +79,7 @@ async function main() {
       tenantId: tenant.id,
       name: 'Budi Santoso',
       username: 'teknisi',
-      passwordHash: hashSync('teknisi123', 10),
+      passwordHash: hashSync(passwords.teknisi, 10),
       role: 'teknisi',
     },
   });
@@ -461,9 +473,10 @@ async function main() {
   console.log('  ✅ Activity Logs: 8 entries');
 
   console.log('\n🎉 Seeding complete! Login credentials:');
-  console.log('   Admin      : admin / admin123');
-  console.log('   Kasir      : kasir / kasir123');
-  console.log('   Teknisi    : teknisi / teknisi123');
+  console.log(`   Admin      : admin / ${passwords.admin}`);
+  console.log(`   Kasir      : kasir / ${passwords.kasir}`);
+  console.log(`   Teknisi    : teknisi / ${passwords.teknisi}`);
+  if (!useDemoPasswords) console.log('   (Password acak — simpan sekarang, tidak ditampilkan lagi.)');
 }
 
 main()
