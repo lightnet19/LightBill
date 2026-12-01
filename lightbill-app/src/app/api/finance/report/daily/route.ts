@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { zonedParts, startOfZonedDay, endOfZonedDay } from "@/lib/time";
 
 export async function GET(request: Request) {
   try {
@@ -12,18 +13,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const dateParam = searchParams.get('date'); // format: YYYY-MM-DD
     
-    let date = new Date();
+    // Selected day (YYYY-MM-DD) or today, as a calendar date in the ISP's
+    // timezone; boundaries are that day's local midnight and end of day.
+    let dayParts = zonedParts(new Date());
     if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
-      date = new Date(dateParam);
+      const [y, m, d] = dateParam.split('-').map(Number);
+      dayParts = { year: y, month: m, day: d };
     }
-
-    // Set boundary for the selected day in local timezone (Asia/Jakarta)
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const day = date.getDate();
-
-    const startDate = new Date(year, month, day, 0, 0, 0, 0);
-    const endDate = new Date(year, month, day, 23, 59, 59, 999);
+    const startDate = startOfZonedDay(dayParts);
+    const endDate = endOfZonedDay(dayParts);
 
     // 1. Fetch Invoices paid on this day
     const paidInvoices = await prisma.invoice.findMany({
@@ -154,7 +152,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
-      date: dateParam || date.toISOString().split('T')[0],
+      date: `${dayParts.year}-${String(dayParts.month).padStart(2, '0')}-${String(dayParts.day).padStart(2, '0')}`,
       summary: {
         totalInvoiceIncome,
         totalHotspotIncome,

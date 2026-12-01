@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { zonedParts, startOfZonedDay, endOfZonedDay, daysInMonth as monthLength } from '@/lib/time';
 
 export async function GET(request: Request) {
   try {
@@ -11,8 +12,9 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const monthParam = searchParams.get('month'); // format: YYYY-MM
-    let year = new Date().getFullYear();
-    let month = new Date().getMonth() + 1;
+    const nowParts = zonedParts(new Date());
+    let year = nowParts.year;
+    let month = nowParts.month;
 
     if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
       const parts = monthParam.split('-');
@@ -23,9 +25,9 @@ export async function GET(request: Request) {
     // Set local dates in Asia/Jakarta timezone equivalent (UTC+7)
     // Start date of month (00:00:00 WIB = YYYY-MM-01T00:00:00+07:00 => YYYY-MM-01T17:00:00-1day UTC)
     // To make query timezone-safe, let's create Date objects in local time
-    const startDate = new Date(year, month - 1, 1, 0, 0, 0, 0);
-    const endDate = new Date(year, month, 0, 23, 59, 59, 999);
-    const daysInMonth = new Date(year, month, 0).getDate();
+    const daysInMonth = monthLength(year, month);
+    const startDate = startOfZonedDay({ year, month, day: 1 });
+    const endDate = endOfZonedDay({ year, month, day: daysInMonth });
 
     // 1. Fetch successful invoices
     const paidInvoices = await prisma.invoice.findMany({

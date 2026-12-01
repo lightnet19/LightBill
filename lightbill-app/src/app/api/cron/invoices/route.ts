@@ -5,6 +5,7 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
+import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,21 +17,15 @@ export async function POST(req: NextRequest) {
   const summary: any[] = [];
 
   try {
-    // 1. Get current date in Asia/Jakarta (UTC+7)
+    // 1. Today's calendar date in the ISP's timezone (lib/time.ts)
     const now = new Date();
-    const jakartaTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-    const todayDate = jakartaTime.getUTCDate();
-    const todayMonth = jakartaTime.getUTCMonth(); // 0-11
-    const todayYear = jakartaTime.getUTCFullYear();
+    const today = zonedParts(now);
+    const todayDate = today.day;
+    const isLastDayOfMonth = today.day === daysInMonth(today.year, today.month);
 
-    // Check if today is the last day of the month
-    const nextDay = new Date(jakartaTime.getTime() + 24 * 60 * 60 * 1000);
-    const isLastDayOfMonth = nextDay.getUTCDate() === 1;
-
-    // Format current and previous periods (YYYY-MM)
-    const currentPeriod = `${todayYear}-${String(todayMonth + 1).padStart(2, '0')}`;
-    const prevDate = new Date(todayYear, todayMonth - 1, 1);
-    const previousPeriod = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    // Current and previous periods (YYYY-MM)
+    const currentPeriod = periodOf(today);
+    const previousPeriod = periodOf(addMonths(today, -1));
 
     // 2. Fetch all tenants
     const tenants = await prisma.tenant.findMany();
@@ -69,7 +64,7 @@ export async function POST(req: NextRequest) {
         if (cust.billingMode === 'CYCLE') {
           // Fallback to installDate or createdAt if activatedAt is missing
           const anchorDate = cust.activatedAt || cust.installDate || cust.createdAt;
-          billDay = new Date(anchorDate).getUTCDate();
+          billDay = zonedParts(new Date(anchorDate)).day;
         } else {
           billDay = cust.billingDayFixed || 1;
         }
@@ -89,7 +84,8 @@ export async function POST(req: NextRequest) {
           
           // Due Date: Prepaid has 3 days to pay, Postpaid has 5 days to pay
           const dueDays = isPrepaid ? 3 : 5;
-          const dueDate = new Date(jakartaTime.getTime() + dueDays * 24 * 60 * 60 * 1000);
+          // Due at the end of the local day, dueDays from today.
+          const dueDate = endOfZonedDay(addDays(today, dueDays));
 
           // Check if invoice already exists
           const exist = await prisma.invoice.findFirst({

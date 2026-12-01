@@ -1,4 +1,5 @@
 import { Tenant, Customer, Package } from '@prisma/client';
+import { zonedParts, daysInMonth } from '@/lib/time';
 
 export interface ProrataResult {
   factor: number;
@@ -39,23 +40,16 @@ export function calculateProrata(
 ): ProrataResult {
   const [yearStr, monthStr] = period.split('-');
   const year = parseInt(yearStr, 10);
-  const month = parseInt(monthStr, 10) - 1; // 0-indexed in JS
+  const month = parseInt(monthStr, 10); // 1-12
+  const totalDaysInMonth = daysInMonth(year, month);
 
-  // First day of billing month
-  const periodStart = new Date(year, month, 1);
-  // Last day of billing month
-  const periodEnd = new Date(year, month + 1, 0); // Day 0 of next month is last day of current month
-  const totalDaysInMonth = periodEnd.getDate();
-
-  // Reset times to midnight for accurate day calculations
-  periodStart.setHours(0, 0, 0, 0);
-  periodEnd.setHours(23, 59, 59, 999);
-  
-  const actDate = new Date(activationDate);
-  actDate.setHours(0, 0, 0, 0);
+  // Compare calendar dates in the ISP's timezone (not the server's).
+  const act = zonedParts(new Date(activationDate));
+  const actKey = act.year * 100 + act.month;
+  const periodKey = year * 100 + month;
 
   // Case 1: Activation is before this period -> Full billing
-  if (actDate < periodStart) {
+  if (actKey < periodKey) {
     return {
       factor: 1.0,
       baseAmount: packagePrice,
@@ -64,7 +58,7 @@ export function calculateProrata(
   }
 
   // Case 2: Activation is after this period -> No billing (0 amount)
-  if (actDate > periodEnd) {
+  if (actKey > periodKey) {
     return {
       factor: 0.0,
       baseAmount: 0,
@@ -73,15 +67,11 @@ export function calculateProrata(
   }
 
   // Case 3: Activation is inside this period -> Prorated billing
-  const activeDays = totalDaysInMonth - actDate.getDate() + 1;
+  const activeDays = totalDaysInMonth - act.day + 1;
   const factor = activeDays / totalDaysInMonth;
   const proratedAmount = Math.round(packagePrice * factor);
 
-  const formattedDate = actDate.toLocaleDateString('id-ID', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  });
+  const formattedDate = `${String(act.day).padStart(2, '0')}/${String(act.month).padStart(2, '0')}/${act.year}`;
 
   return {
     factor: parseFloat(factor.toFixed(4)),
