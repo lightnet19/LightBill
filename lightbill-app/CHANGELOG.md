@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.3.1] - 2026-12-01
+
+Rilis perbaikan OLT. Tanpa migrasi database. Upgrade dari 5.3.0: `npm ci`, `npm run build`, lalu restart.
+
 ### Fixed
 - **OLT Huawei dan VSOL tidak bisa terhubung sama sekali sejak 5.0**: driver mengirim baris kosong sebagai `"\n"`, yang ditolak pemeriksaan karakter kontrol sesi. Kini dikirim sebagai perintah kosong.
 - **OLT ZTE yang hostname-nya bukan "ZXAN"** (mis. sudah diganti ISP) membuat setiap perintah tertahan sampai timeout; prompt kini dikenali untuk hostname apa pun. Reboot ONU kini masuk mode konfigurasi lebih dulu.
