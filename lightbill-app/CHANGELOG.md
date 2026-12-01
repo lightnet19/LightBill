@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.4.1] - 2026-12-01
+
+Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.4.0: `npm ci`, `npm run build`, lalu restart.
+
 ### Fixed
 - **Sisa diskon referral hangus**: bila kredit referral lebih besar dari tagihan, seluruh hadiah ditandai terpakai sehingga sisanya hilang (mis. kredit Rp130.000 pada tagihan Rp100.000 kehilangan Rp30.000). Kini hadiah yang terpakai sebagian dipecah dan sisanya tersimpan untuk tagihan berikutnya. Hal yang sama berlaku untuk invoice pertama pendaftaran lapangan yang lebih kecil dari diskon pelanggan baru (prorata).
 - **Hadiah referral ganda**: memproses kode referral dua kali untuk pelanggan yang sama (mis. persetujuan diulang) membuat hadiah kedua; kini diabaikan.
