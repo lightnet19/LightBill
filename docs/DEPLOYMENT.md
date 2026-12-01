@@ -156,7 +156,7 @@ Penjelasan setiap variabel ada di `.env.example`. Server **menolak start** bila 
 npx prisma migrate deploy
 ```
 
-**Memakai PostgreSQL?** Isi `DATABASE_URL="postgresql://user:pass@host:5432/lightbill"`. Prisma otomatis memakai `prisma/postgresql/schema.prisma` beserta migrasinya, jadi perintah di panduan ini tetap sama. Setelah mengubah `DATABASE_URL` dari SQLite ke PostgreSQL (atau sebaliknya), jalankan `npx prisma generate` sebelum build. Belum ada alat untuk memindahkan seluruh data dari SQLite ke PostgreSQL; pilih database sejak instalasi awal. Menu Backup hanya mencakup sebagian modul (router, paket, pelanggan, tagihan, dll.).
+**Memakai PostgreSQL?** Isi `DATABASE_URL="postgresql://user:pass@host:5432/lightbill"`. Prisma otomatis memakai `prisma/postgresql/schema.prisma` beserta migrasinya, jadi perintah di panduan ini tetap sama. Setelah mengubah `DATABASE_URL` dari SQLite ke PostgreSQL (atau sebaliknya), jalankan `npx prisma generate` sebelum build. Instalasi SQLite yang sudah berjalan dapat dipindahkan ke PostgreSQL beserta seluruh datanya; lihat 8.5.
 
 **Jangan** menjalankan `npx prisma db seed` di produksi: seed mengisi data demo (20 pelanggan, 3 router, 15 tagihan). Buat ISP dan akun owner dengan:
 
@@ -569,6 +569,33 @@ Rotasi `NEXTAUTH_SECRET` membuat semua staf harus login ulang; tidak ada langkah
 
 **Log Aktivitas** mencatat peristiwa `security.*`: login berhasil/gagal, perubahan karyawan, perubahan pengaturan dan gateway, ekspor/restore backup, serta verifikasi pembayaran manual, lengkap dengan IP. Periksa secara berkala, terutama `security.login.failure` berulang.
 
+
+### 8.5 Pindah dari SQLite ke PostgreSQL
+
+`scripts/migrate-sqlite-to-postgres.ts` menyalin seluruh tabel ke database PostgreSQL kosong dalam satu transaksi. Kolom terenkripsi disalin apa adanya, jadi `ENCRYPTION_KEY` tetap sama. Skrip menolak berjalan bila versi migrasi kedua database berbeda atau database tujuan sudah berisi data, dan membandingkan jumlah baris setiap tabel sebelum menyimpan.
+
+1. Backup dulu (8.1) dan pastikan aplikasi versi terbaru (8.2).
+2. Buat database PostgreSQL kosong, lalu terapkan migrasinya (ganti URL sesuai server Anda):
+   ```bash
+   cd /opt/lightbill/app/lightbill-app
+   sudo -u lightbill env DATABASE_URL="postgresql://user:pass@host:5432/lightbill" npx prisma migrate deploy
+   ```
+3. Uji coba. Data disalin dan diverifikasi, lalu dibatalkan; tidak ada yang tersimpan:
+   ```bash
+   sudo -u lightbill npx tsx scripts/migrate-sqlite-to-postgres.ts --from file:/var/lib/lightbill/lightbill.db --to "postgresql://user:pass@host:5432/lightbill"
+   ```
+4. Hentikan aplikasi agar data SQLite tidak berubah selama penyalinan:
+   ```bash
+   sudo -u lightbill pm2 stop lightbill
+   ```
+5. Salin sungguhan dengan `--apply` (perintah langkah 3 ditambah `--apply`).
+6. Di `.env`, ganti `DATABASE_URL` ke URL PostgreSQL, lalu:
+   ```bash
+   sudo -u lightbill npx prisma generate && sudo -u lightbill npm run build && sudo -u lightbill pm2 restart lightbill
+   ```
+7. Login dan periksa data pelanggan, tagihan, serta gateway pembayaran. Simpan file SQLite lama sebagai cadangan. Bila ada masalah, kembalikan `DATABASE_URL` ke SQLite, `npx prisma generate`, build, dan restart.
+
+Backup harian di 8.1 memakai `sqlite3`; setelah pindah, ganti dengan `pg_dump`.
 ---
 
 ## 9. Pemecahan masalah

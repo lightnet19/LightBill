@@ -234,15 +234,13 @@ npm install csv-stringify archiver
 
 ---
 
-## 🟢 Fase O — Changelog & Version History (NICE-TO-HAVE)
+## ✅ Fase O — Changelog & Version History (DIGANTIKAN FASE S)
 
 **Estimasi:** 1 hari kerja
 **Dasar:** Transparansi update ke tenant; RadBooX punya `utility/changelog`
 
 ### Target Deliverables:
-- [ ] `CHANGELOG.md` (root) — format Keep a Changelog, mulai versi perdana
-- [ ] Halaman `src/app/dashboard/settings/changelog/page.tsx` yang parsing CHANGELOG.md
-- [ ] Badge per entri: NEW / FIX / IMPROVE / SECURITY
+- [x] Dikerjakan di Fase S: `lightbill-app/CHANGELOG.md` (Keep a Changelog) dan halaman changelog di dashboard.
 
 ---
 
@@ -514,7 +512,7 @@ npm install csv-stringify archiver
 - [ ] Gaya inline dipindah ke kelas CSS agar `style-src` tanpa `'unsafe-inline'` (kini aman dicicil karena regresi tampilan tertangkap uji E2E).
 - [x] Lint wajib di CI untuk kode server (`src/lib`, `src/app/api`), test, dan E2E.
 - [x] Utang lint di halaman UI (436 temuan) lunas; lint seluruh proyek diwajibkan di CI.
-- [ ] Alat migrasi data SQLite → PostgreSQL.
+- [x] Alat migrasi data SQLite → PostgreSQL (`scripts/migrate-sqlite-to-postgres.ts`), diuji CI pada PostgreSQL 16.
 
 ---
 

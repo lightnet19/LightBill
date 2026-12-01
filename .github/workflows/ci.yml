@@ -86,13 +86,21 @@ jobs:
 
       - name: Create databases
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE lightbill' -c 'CREATE DATABASE shadow'
+          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE lightbill' -c 'CREATE DATABASE shadow' -c 'CREATE DATABASE migrate_test'
 
       - name: Apply migrations
         run: npx prisma migrate deploy
 
       - name: Migrations match schema (PostgreSQL)
         run: npx prisma migrate diff --from-migrations prisma/postgresql/migrations --to-schema prisma/postgresql/schema.prisma --exit-code
+
+      # Copies a SQLite database with every table filled into PostgreSQL and
+      # compares each row. The test harness itself runs on SQLite, so the
+      # SQLite client is generated for this step.
+      - name: SQLite to PostgreSQL data migration
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/migrate_test
+        run: DATABASE_URL=file:./ci.db npx prisma generate && npx vitest run test/sqlite-to-postgres.test.ts
 
       - name: Generate PostgreSQL client and type check
         run: npx prisma generate && npx tsc --noEmit
