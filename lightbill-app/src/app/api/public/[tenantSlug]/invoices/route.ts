@@ -3,15 +3,11 @@ import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
 import { normalizeIdPhone } from '@/lib/phone';
+import { maskName } from '@/lib/mask';
 
 const NO_MATCH = 'Data pelanggan tidak cocok. Periksa ID/username dan 4 digit terakhir nomor HP.';
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
-/** "Ahmad Fauzi Rahman" -> "Ahmad F**** R*****" */
-function maskName(name: string): string {
-  const [first, ...rest] = name.trim().split(/\s+/);
-  return [first, ...rest.map(w => w[0] + '*'.repeat(Math.max(1, w.length - 1)))].join(' ');
-}
 
 export async function GET(
   req: NextRequest,

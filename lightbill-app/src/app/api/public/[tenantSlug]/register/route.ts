@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { sendDirectNotification } from '@/lib/notification-service';
+import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(
   req: NextRequest,
@@ -90,6 +91,8 @@ export async function POST(
     if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId) {
       return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
     }
+    const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
+    if (invalid) return invalid;
 
     // Verify package exists
     const selectedPackage = await prisma.package.findFirst({

@@ -5,6 +5,7 @@ import { Action, can } from '@/lib/permissions';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { approveRegistration } from '@/lib/field-registration-service';
 import { sendDirectNotification } from '@/lib/notification-service';
+import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -84,6 +85,8 @@ export async function POST(req: NextRequest) {
     if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId || !routerId) {
       return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
     }
+    const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
+    if (invalid) return invalid;
 
     // Verify tenant exists
     const tenant = await prisma.tenant.findUnique({

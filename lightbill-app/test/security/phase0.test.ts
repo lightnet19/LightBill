@@ -150,7 +150,7 @@ describe('SEC-H04 data-leaking endpoints', () => {
     expect(r.json.customer.address).toBeUndefined();
   });
   it('isolir lookup omits phone and address', async () => {
-    const r = await call(isolirLookup.GET, '/api/isolir/lookup?query=pppoe-isolir', { headers: { 'x-forwarded-for': '192.0.2.60' } });
+    const r = await call(isolirLookup.GET, '/api/isolir/lookup?query=pppoe-isolir&phone4=0002', { headers: { 'x-forwarded-for': '192.0.2.60' } });
     expect(r.json.found).toBe(true);
     expect(r.json.customer.phone).toBeUndefined();
     expect(r.json.customer.address).toBeUndefined();

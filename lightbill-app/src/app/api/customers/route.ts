@@ -5,6 +5,7 @@ import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { getRouterClient } from '@/lib/mikrotik';
+import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_CUSTOMERS);
@@ -250,6 +251,9 @@ export async function POST(req: NextRequest) {
     return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user) });
   }
 
+  const invalid = customerInputError(validateCustomerInput(body, { required: ['name'] }));
+  if (invalid) return invalid;
+
   const status = body.status || 'active';
   const activatedAt = status === 'active' ? new Date() : null;
 
@@ -302,6 +306,15 @@ export async function PUT(req: NextRequest) {
   if (!existingCustomer) {
     return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
   }
+
+  // Validate only fields that change, so records with legacy formats can
+  // still be edited (e.g. a status toggle resends every field unchanged).
+  const changed: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(body)) {
+    if ((existingCustomer as Record<string, unknown>)[k] !== v) changed[k] = v;
+  }
+  const invalidUpdate = customerInputError(validateCustomerInput(changed));
+  if (invalidUpdate) return invalidUpdate;
 
   // Callers who cannot see secret fields cannot change them either (their edit
   // form never received the current values). An empty password never
