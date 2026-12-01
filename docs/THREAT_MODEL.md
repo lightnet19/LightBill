@@ -62,9 +62,9 @@ Server menolak start (exit 1) bila `NEXTAUTH_SECRET`/`JWT_SECRET`, `ENCRYPTION_K
 | Risiko | Alasan | Mitigasi berikutnya |
 |---|---|---|
 | CSP penuh masih *report-only*; `script-src` memuat `'unsafe-inline'` | Next.js butuh nonce per request untuk skrip inline | Middleware nonce, lalu `CSP_ENFORCE=true` |
+| Tesseract.js mengunduh data bahasa dari CDN saat pertama dipakai | Hanya data model, bukan gambar pelanggan | Sediakan `langPath` lokal |
 | Leaflet dimuat dari unpkg.com tanpa SRI | Pemuatan dinamis di halaman peta | Bundel `leaflet` lewat npm |
-| Bukti transfer dikirim ke OCR.space (default kunci demo publik) | Fitur OCR otomatis | Aktifkan hanya bila kunci tenant diisi |
-| Gambar bukti transfer lama masih ada di riwayat git | Butuh penulisan ulang riwayat | Keputusan pemilik repo (`git filter-repo`) |
+| Bukti transfer dikirim ke OCR.space bila ISP mengisi API key | Pilihan sadar ISP demi akurasi OCR | Tanpa key, OCR berjalan lokal (sejak 5.0.0) |
 | `npm audit`: `prisma` CLI → `effect` (ReDoS), `archiver` → `minimatch` | Hanya tooling / jalur glob yang tidak dipakai | Pantau rilis upstream |
 | Tanpa MFA/OTP untuk staf maupun pelanggan | Di luar cakupan fase 5 | OTP WhatsApp (P5-6) |
 | Kunci enkripsi berada di env proses yang sama dengan DB | Tidak ada KMS | KMS/secret manager bila tersedia |

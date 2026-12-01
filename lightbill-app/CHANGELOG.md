@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-01
+
 ### Security
 - Otorisasi berbasis izin (permission) untuk seluruh 123 route API, terdokumentasi di `src/lib/route-policy.ts` dan diverifikasi test otomatis.
 - Data rahasia pelanggan (password PPPoE, nomor identitas), kredensial perangkat, dan data pairing WhatsApp hanya untuk role yang berwenang.
@@ -39,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sesi staf hanya disimpan di cookie HttpOnly (tidak lagi di localStorage) dengan perlindungan CSRF (Fetch Metadata/Origin).
 - Header keamanan (CSP, X-Frame-Options, HSTS, dll.); instruksi pembayaran tidak lagi dirender sebagai HTML; QR QRIS dibuat lokal.
 - Dependensi rentan diperbarui (Next.js 16.4.6, Prisma 7.10, nodemailer 10, sharp 0.35, csv-parse 7); `next-auth` dan `jimp` dihapus.
+- Bukti transfer hanya dikirim ke OCR.space bila ISP mengisi API key sendiri; tanpa key OCR berjalan lokal (Tesseract.js). Kunci demo publik `helloworld` tidak lagi dipakai.
 - Audit trail peristiwa keamanan (`security.*` di log aktivitas). Model ancaman: `docs/THREAT_MODEL.md`.
 
 ### Breaking Changes
@@ -59,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `prisma db seed` di `NODE_ENV=production` membuat password akun demo acak (set `SEED_DEMO_PASSWORDS=true` untuk demo publik).
 - **Env produksi wajib:** `NEXTAUTH_SECRET` (≥ 32), `ENCRYPTION_KEY` (≥ 32), `CRON_SECRET` (≥ 24), `DATABASE_URL`. Tanpa itu server berhenti saat start.
 - **Enkripsi rahasia lama:** jalankan `npx tsx scripts/reencrypt.ts` (laporan) lalu `--apply`.
+- **OCR bukti transfer:** tanpa OCR.space API key, pembacaan nominal memakai Tesseract.js lokal (lebih lambat/kurang akurat). Isi key di Pengaturan ISP bila ingin tetap memakai OCR.space.
 - **API login:** respons tidak lagi berisi `token`. Klien skrip yang butuh Bearer token mengirim `"issueToken": true`. Permintaan POST/PUT/DELETE berbasis cookie dari origin lain ditolak.
 
 ### Fixed
