@@ -51,6 +51,7 @@ interface TenantSettings {
   oltAlertTechPhones: string;
   oltHistoryRetentionDays: number;
   requireAdminApproval: boolean;
+  clientLoginOtp: boolean;
   notificationRouting: 'wa_primary_telegram_fallback' | 'send_all';
   telegramBotToken: string;
   telegramBotName: string;
@@ -100,6 +101,7 @@ export default function SettingsPage() {
     oltAlertTechPhones: '',
     oltHistoryRetentionDays: 30,
     requireAdminApproval: true,
+    clientLoginOtp: false,
     notificationRouting: 'wa_primary_telegram_fallback',
     telegramBotToken: '',
     telegramBotName: '',
@@ -167,6 +169,7 @@ export default function SettingsPage() {
             oltAlertTechPhones: data.oltAlertTechPhones || '',
             oltHistoryRetentionDays: data.oltHistoryRetentionDays !== undefined ? Number(data.oltHistoryRetentionDays) : 30,
             requireAdminApproval: data.requireAdminApproval !== undefined ? !!data.requireAdminApproval : true,
+            clientLoginOtp: !!data.clientLoginOtp,
             notificationRouting: data.notificationRouting || 'wa_primary_telegram_fallback',
             telegramBotToken: data.telegramBotToken || '',
             telegramBotName: data.telegramBotName || '',
@@ -419,6 +422,23 @@ export default function SettingsPage() {
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
                   Jika dicentang, pendaftaran pelanggan oleh teknisi lapangan akan masuk ke antrean "Menunggu Persetujuan". Jika dikosongkan (Auto-Approve), pelanggan akan langsung aktif di router MikroTik dan menerima notifikasi tagihan/WhatsApp saat teknisi mengirimkan form.
+                </span>
+              </div>
+            </div>
+            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
+              <input
+                type="checkbox"
+                id="clientLoginOtp"
+                checked={settings.clientLoginOtp}
+                onChange={e => setSettings({ ...settings, clientLoginOtp: e.target.checked })}
+                style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+              />
+              <div>
+                <label htmlFor="clientLoginOtp" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
+                  Login Portal Pelanggan dengan Kode OTP
+                </label>
+                <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
+                  Setelah ID dan nomor HP cocok, pelanggan harus memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan: Telegram/email sesuai urutan notifikasi). Aktifkan hanya bila WhatsApp gateway tersambung; tanpa kanal pengiriman, pelanggan tidak dapat masuk.
                 </span>
               </div>
             </div>

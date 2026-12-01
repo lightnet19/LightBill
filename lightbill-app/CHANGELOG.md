@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **OTP login portal pelanggan** (opsional, Pengaturan ISP): setelah ID dan nomor HP cocok, pelanggan memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan Telegram/email). Kode disimpan sebagai hash, berlaku 5 menit, 5 percobaan, sekali pakai; kirim ulang tiap 60 detik, maks. 5 per jam.
+- **Migrasi PostgreSQL**: `prisma/postgresql/` (skema yang dibangkitkan + migrasi). Prisma memilih SQLite atau PostgreSQL otomatis dari `DATABASE_URL`; CI menguji migrasi pada PostgreSQL 16.
+- `scripts/sync-postgres-schema.mjs` untuk menjaga skema PostgreSQL sinkron.
+
+### Security
+- **CSP ber-nonce ditegakkan** untuk semua halaman: `script-src 'self' 'nonce-…' 'strict-dynamic'` tanpa `'unsafe-inline'` dan tanpa host skrip pihak ketiga. Respons API memakai `default-src 'none'`.
+- Leaflet dibundel bersama aplikasi; tidak ada lagi skrip dari unpkg.com.
+
+### Changed
+- `CSP_ENFORCE` dihapus (kebijakan penuh kini selalu ditegakkan); gunakan `CSP_REPORT_ONLY=true` sementara untuk diagnosis.
+- Semua halaman dirender per request (dibutuhkan nonce CSP).
+- `npm install` / `npm ci` kini menjalankan `prisma generate` (`postinstall`); sebelumnya instalasi bersih gagal saat skrip pertama dijalankan.
+
+### Breaking Changes
+- Instalasi PostgreSQL yang dibuat dengan `prisma db push`: jalankan sekali `npx prisma migrate resolve --applied 0001_init`, lalu `npx prisma migrate deploy`.
+- Skrip pihak ketiga yang ditambahkan sendiri ke halaman akan diblokir CSP; tambahkan domainnya di `src/lib/security-headers.ts`.
+
 ## [5.0.0] - 2026-12-01
 
 Rilis keamanan dan stabilitas. Panduan instalasi dan upgrade langkah demi langkah ada di `docs/DEPLOYMENT.md`; baca bagian **Breaking Changes** sebelum upgrade.

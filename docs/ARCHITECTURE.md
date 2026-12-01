@@ -20,7 +20,7 @@ Light.Bill adalah aplikasi **Next.js 16 (App Router)** yang di-deploy mandiri ol
 | Lapisan | Lokasi | Catatan |
 | :--- | :--- | :--- |
 | Halaman | `src/app/**/page.tsx` | Komponen klien; data diambil dari API internal |
-| Penjaga halaman | `src/proxy.ts` | Mengarahkan `/dashboard` dan `/reseller` ke login bila sesi tidak valid |
+| Penjaga halaman | `src/proxy.ts` | Mengarahkan `/dashboard` dan `/reseller` ke login bila sesi tidak valid; membuat nonce CSP untuk setiap halaman |
 | API | `src/app/api/**/route.ts` | Setiap route memeriksa otorisasinya sendiri |
 | Logika domain | `src/lib/` | Billing, pembayaran, MikroTik, OLT, notifikasi, keamanan |
 | Data | `prisma/schema.prisma`, `prisma/migrations/` | Migrasi diperiksa sinkron oleh CI |
@@ -33,7 +33,8 @@ Light.Bill adalah aplikasi **Next.js 16 (App Router)** yang di-deploy mandiri ol
 ### 2.1 Database
 
 - **SQLite** (adapter `better-sqlite3`) adalah default dan cocok untuk VPS atau mini-PC di NOC.
-- **PostgreSQL** (adapter `pg`) dipakai bila `DATABASE_URL` bukan URL `file:`. Migrasi di repo ditulis untuk SQLite; untuk PostgreSQL ubah `provider` dan buat skema dengan `prisma db push` (lihat `DEPLOYMENT.md` bagian 7).
+- **PostgreSQL** (adapter `pg`) dipakai bila `DATABASE_URL` diawali `postgresql://`. `prisma.config.ts` lalu memakai `prisma/postgresql/schema.prisma` (salinan yang dibangkitkan dari skema SQLite oleh `scripts/sync-postgres-schema.mjs`) dan migrasi di `prisma/postgresql/migrations`. CI menerapkan migrasi itu ke PostgreSQL 16 sungguhan.
+- Perbedaan perilaku: pencarian teks (`contains`) di SQLite tidak membedakan huruf besar/kecil, sedangkan di PostgreSQL membedakan.
 
 ### 2.2 Tenant
 
@@ -74,7 +75,7 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 | Staf & reseller (browser) | Cookie HttpOnly `lnb_token` berisi JWT HS256 (`jose`) | Berlaku 12 jam, diperpanjang otomatis maksimal 7 hari sejak login. Token tidak pernah tersedia bagi JavaScript halaman |
 | Staf (skrip/API) | `Authorization: Bearer <JWT>` | Diperoleh dengan login `{"issueToken": true}` |
 | Agen AI | Header `X-AI-Key` | Bertindak sebagai admin dengan izin `AI_API_PERMISSIONS` (default hanya-baca) |
-| Pelanggan | JWT bertipe `client` | Login dengan ID/username PPPoE + nomor HP |
+| Pelanggan | JWT bertipe `client` | Login dengan ID/username PPPoE + nomor HP, ditambah kode OTP bila `Tenant.clientLoginOtp` aktif (`src/lib/client-otp.ts`) |
 | Cron | `Authorization: Bearer <CRON_SECRET>` | Dibandingkan constant-time |
 | Router MikroTik | Token per router (`syncToken`) di URL skrip | Untuk sinkronisasi isolir dan webhook sesi PPPoE |
 | FreeRADIUS | HTTP Basic `RADIUS_API_SECRET` + allowlist IP | `src/lib/radius-guard.ts` |
@@ -162,7 +163,7 @@ Untuk setiap gateway, nominal yang dibayar wajib mencukupi tagihan. Tripay, Duit
 | :--- | :--- |
 | Rate limit per IP tepercaya | `src/lib/rate-limit.ts`, `src/lib/client-ip.ts`. Login 10/menit per IP + 5 kegagalan per akun per 15 menit; checkout 10/menit; login pelanggan 20/menit; lookup isolir 30/menit; webhook 300/menit. Penyimpanan `memory` atau `db` |
 | Faktor kedua untuk halaman publik | `/bayar` dan pencarian manual `/isolir` meminta 4 digit terakhir nomor HP |
-| Header keamanan | `src/lib/security-headers.ts`: CSP (anti-clickjacking ditegakkan, kebijakan penuh report-only atau `CSP_ENFORCE=true`), HSTS, nosniff, Referrer-Policy |
+| Header keamanan | Halaman: CSP dengan nonce per request dari `src/proxy.ts` (`script-src 'nonce-…' 'strict-dynamic'`, tanpa `'unsafe-inline'`); API: `default-src 'none'`. Ditambah HSTS, nosniff, Referrer-Policy (`src/lib/security-headers.ts`). `CSP_REPORT_ONLY=true` untuk diagnosis |
 | Error | `serverError()` mencatat detail di log server dan mengembalikan pesan umum dengan kode referensi |
 | Audit | `auditSecurity()` mencatat `security.*` (login, perubahan staf/pengaturan, backup, verifikasi pembayaran) beserta IP |
 | Validasi startup | `src/lib/env.ts` menolak secret kosong, pendek, atau berisi nilai contoh |

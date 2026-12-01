@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { ThemeProvider } from "./theme-provider";
 
@@ -12,15 +13,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Reading request headers renders every page per request, which the CSP
+  // nonce (set in src/proxy.ts) requires. The theme script needs it too.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="id" suppressHydrationWarning>
       <body>
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem nonce={nonce}>
           {children}
         </ThemeProvider>
       </body>
     </html>
   );
 }
-

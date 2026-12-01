@@ -29,8 +29,11 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
-      - name: Migrations match schema
+      - name: Migrations match schema (SQLite)
         run: npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
+
+      - name: PostgreSQL schema copy is in sync
+        run: node scripts/sync-postgres-schema.mjs --check
 
       - name: Type check
         run: npx tsc --noEmit
@@ -50,3 +53,48 @@ jobs:
       - name: Dependency audit (non-blocking)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
+
+  postgres:
+    # PostgreSQL installs use prisma/postgresql (own schema copy and
+    # migrations). Apply the migrations to a real server and check they
+    # match the schema.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lightbill
+      SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shadow
+    defaults:
+      run:
+        working-directory: lightbill-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lightbill-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create databases
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE lightbill' -c 'CREATE DATABASE shadow'
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Migrations match schema (PostgreSQL)
+        run: npx prisma migrate diff --from-migrations prisma/postgresql/migrations --to-schema prisma/postgresql/schema.prisma --exit-code
+
+      - name: Generate PostgreSQL client and type check
+        run: npx prisma generate && npx tsc --noEmit

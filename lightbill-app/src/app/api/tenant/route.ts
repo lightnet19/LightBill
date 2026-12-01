@@ -66,6 +66,7 @@ export async function GET(req: NextRequest) {
       oltAlertTechPhones: oltAlertTechPhonesStr,
       oltHistoryRetentionDays: tenant.oltHistoryRetentionDays,
       requireAdminApproval: tenant.requireAdminApproval,
+      clientLoginOtp: tenant.clientLoginOtp,
       requireAssetHandover: tenant.requireAssetHandover,
       notificationRouting: tenant.notificationRouting,
       telegramBotToken: tenant.telegramBotToken ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
@@ -127,6 +128,7 @@ export async function PUT(req: NextRequest) {
       oltAlertTechPhones,
       oltHistoryRetentionDays,
       requireAdminApproval,
+      clientLoginOtp,
       requireAssetHandover,
       notificationRouting,
       telegramBotToken,
@@ -169,6 +171,7 @@ export async function PUT(req: NextRequest) {
     if (oltAlertThresholdCrit !== undefined) updateData.oltAlertThresholdCrit = parseFloat(oltAlertThresholdCrit) || -28.0;
     if (oltHistoryRetentionDays !== undefined) updateData.oltHistoryRetentionDays = parseInt(oltHistoryRetentionDays) || 30;
     if (requireAdminApproval !== undefined) updateData.requireAdminApproval = requireAdminApproval;
+    if (clientLoginOtp !== undefined) updateData.clientLoginOtp = clientLoginOtp === true;
     if (requireAssetHandover !== undefined) updateData.requireAssetHandover = requireAssetHandover;
 
     if (notificationRouting !== undefined) updateData.notificationRouting = notificationRouting;

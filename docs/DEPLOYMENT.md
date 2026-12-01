@@ -156,6 +156,8 @@ Penjelasan setiap variabel ada di `.env.example`. Server **menolak start** bila 
 npx prisma migrate deploy
 ```
 
+**Memakai PostgreSQL?** Isi `DATABASE_URL="postgresql://user:pass@host:5432/lightbill"`. Prisma otomatis memakai `prisma/postgresql/schema.prisma` beserta migrasinya, jadi perintah di panduan ini tetap sama. Setelah mengubah `DATABASE_URL` dari SQLite ke PostgreSQL (atau sebaliknya), jalankan `npx prisma generate` sebelum build. Belum ada alat untuk memindahkan seluruh data dari SQLite ke PostgreSQL; pilih database sejak instalasi awal. Menu Backup hanya mencakup sebagian modul (router, paket, pelanggan, tagihan, dll.).
+
 **Jangan** menjalankan `npx prisma db seed` di produksi: seed mengisi data demo (20 pelanggan, 3 router, 15 tagihan). Buat ISP dan akun owner dengan:
 
 ```bash
@@ -362,7 +364,11 @@ Bila autentikasi PPPoE terpusat lewat FreeRADIUS:
 
 Tanpa API key, nominal di bukti transfer dibaca secara lokal (lebih lambat, kurang akurat) dan gambar tidak keluar dari server. Isi API key OCR.space di Pengaturan bila ingin akurasi lebih baik; gambar bukti transfer kemudian dikirim ke OCR.space.
 
-### 5.9 Karyawan
+### 5.9 OTP login portal pelanggan (opsional)
+
+**Pengaturan ISP → Login Portal Pelanggan dengan Kode OTP.** Bila aktif, pelanggan yang memasukkan ID/username PPPoE dan nomor HP yang cocok menerima kode 6 digit lewat WhatsApp (cadangan Telegram/email sesuai urutan notifikasi). Kode berlaku 5 menit, maksimal 5 percobaan, dan dapat dikirim ulang setiap 60 detik (maks. 5 kali per jam). Aktifkan hanya setelah WhatsApp gateway tersambung (5.5).
+
+### 5.10 Karyawan
 
 **Karyawan & Absensi** → buat akun admin, kasir, teknisi sesuai kebutuhan. Setiap peran hanya bisa memberi peran di bawahnya; owner terakhir tidak bisa dinonaktifkan.
 
@@ -476,7 +482,7 @@ Kembalikan **database dari backup 6.1** (kolom baru dan kredensial terenkripsi t
 
 Gunakan hanya bila router dan OLT dapat dijangkau dari internet (IP publik/VPN) dan Anda tidak membutuhkan WhatsApp lokal.
 
-1. Siapkan PostgreSQL (mis. Neon, Supabase). Ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`. Migrasi di repo dibuat untuk SQLite, jadi skema PostgreSQL dibuat dengan `npx prisma db push` dari komputer Anda (dengan `DATABASE_URL` PostgreSQL).
+1. Siapkan PostgreSQL (mis. Neon, Supabase). Tidak perlu mengubah berkas apa pun: bila `DATABASE_URL` diawali `postgresql://`, Prisma otomatis memakai `prisma/postgresql/schema.prisma` dan migrasinya. Dari komputer Anda, dengan `DATABASE_URL` PostgreSQL, jalankan `npx prisma migrate deploy`.
 2. Import repo di Vercel, root directory `lightbill-app`.
 3. Isi environment variables seperti 3.3, ditambah `RATE_LIMIT_STORE=db` dan `TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
 4. Buat ISP dan owner dengan `scripts/create-tenant.ts` dari komputer Anda (memakai `DATABASE_URL` PostgreSQL).
@@ -563,6 +569,8 @@ Rotasi `NEXTAUTH_SECRET` membuat semua staf harus login ulang; tidak ada langkah
 | Kredensial router/gateway tampil kosong | `ENCRYPTION_KEY` berubah | Kembalikan kunci lama, atau isi ulang kredensial |
 | Cron membalas 409 | Job sebelumnya masih berjalan | Normal; job berikutnya akan berjalan |
 | Unggah bukti transfer gagal | Folder `RECEIPT_STORAGE_DIR` tidak bisa ditulis, atau `client_max_body_size` terlalu kecil | `chown lightbill` folder; periksa Nginx |
-| Peta jaringan kosong | Browser tidak bisa memuat unpkg.com / cartocdn.com | Izinkan domain tersebut di jaringan kantor |
+| Peta jaringan tanpa latar peta | Browser tidak bisa memuat tile dari `*.basemaps.cartocdn.com` | Izinkan domain tersebut di jaringan kantor (pustaka peta sudah dibundel) |
+| Halaman kosong, konsol menampilkan "Content Security Policy" | Skrip pihak ketiga yang ditambahkan sendiri diblokir CSP | Set sementara `CSP_REPORT_ONLY=true`, lalu tambahkan domainnya di `src/lib/security-headers.ts` |
+| Pelanggan tidak bisa login, pesan "Kode verifikasi tidak dapat dikirim" | OTP portal aktif tetapi WhatsApp/Telegram/email tidak tersambung | Sambungkan WhatsApp, atau matikan OTP di Pengaturan ISP |
 
 Untuk model ancaman dan kontrol keamanan, lihat `docs/THREAT_MODEL.md`.

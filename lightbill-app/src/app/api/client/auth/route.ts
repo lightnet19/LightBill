@@ -3,13 +3,14 @@ import prisma from '@/lib/prisma';
 import { limitByIp, isRateLimited, recordFailure, resetRateLimit } from '@/lib/rate-limit';
 import { phonesMatch } from '@/lib/phone';
 import { signClientToken } from '@/lib/auth-client';
+import { sendLoginOtp, verifyLoginOtp, maskDestination } from '@/lib/client-otp';
 
 const INVALID_CREDENTIALS = 'ID Pelanggan / PPPoE Username atau Nomor WhatsApp tidak cocok.';
 const WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   try {
-    const { identifier, phone } = await req.json();
+    const { identifier, phone, otp } = await req.json();
     if (!identifier || !phone) {
       return NextResponse.json(
         { error: 'ID Pelanggan / PPPoE Username dan Nomor HP WhatsApp harus diisi.' },
@@ -54,6 +55,39 @@ export async function POST(req: NextRequest) {
     if (!customer || !phonesMatch(phone, customer.phone)) {
       await recordFailure(accountKey, WINDOW_MS);
       return NextResponse.json({ error: INVALID_CREDENTIALS }, { status: 401 });
+    }
+    // Second factor (Tenant.clientLoginOtp): a code sent to the customer's
+    // registered WhatsApp/Telegram/email. Without `otp` in the request a new
+    // code is sent; with it, the code is checked.
+    if (customer.tenant.clientLoginOtp) {
+      if (typeof otp !== 'string' || !otp.trim()) {
+        const sent = await sendLoginOtp(customer.id, customer.tenant.name);
+        if (!sent.ok && sent.reason === 'undeliverable') {
+          return NextResponse.json(
+            { error: 'Kode verifikasi tidak dapat dikirim saat ini. Hubungi admin ISP Anda.' },
+            { status: 503 }
+          );
+        }
+        return NextResponse.json({
+          otpRequired: true,
+          channel: sent.ok ? sent.channel : undefined,
+          destination: maskDestination(customer.phone),
+          retryAfterSec: sent.retryAfterSec,
+          message: sent.ok
+            ? 'Kode verifikasi telah dikirim.'
+            : `Kode sudah dikirim. Kirim ulang dalam ${sent.retryAfterSec} detik.`,
+        });
+      }
+      const result = await verifyLoginOtp(customer.id, otp);
+      if (result !== 'ok') {
+        await recordFailure(accountKey, WINDOW_MS);
+        const message = result === 'invalid'
+          ? 'Kode verifikasi salah.'
+          : result === 'too_many_attempts'
+            ? 'Terlalu banyak kode salah. Minta kode baru.'
+            : 'Kode verifikasi kedaluwarsa. Minta kode baru.';
+        return NextResponse.json({ error: message, otpRequired: true }, { status: 401 });
+      }
     }
     await resetRateLimit(accountKey);
 

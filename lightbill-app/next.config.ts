@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./src/lib/security-headers";
+import { apiHeaders, securityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Loaded with Node's require instead of being bundled: ssh2 ships an
@@ -7,7 +7,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['node-routeros', 'ssh2'],
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders() }];
+    return [
+      { source: '/:path*', headers: securityHeaders() },
+      // Pages receive a per-request nonce CSP from src/proxy.ts.
+      { source: '/api/:path*', headers: apiHeaders() },
+    ];
   },
 };
 
