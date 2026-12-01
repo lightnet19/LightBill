@@ -1,7 +1,13 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
+import { normalizeIdPhone } from '@/lib/phone';
+import { maskName } from '@/lib/mask';
+
+const NO_MATCH = 'Data pelanggan tidak cocok. Periksa ID/username dan 4 digit terakhir nomor HP.';
+const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+
 
 export async function GET(
   req: NextRequest,
@@ -9,19 +15,8 @@ export async function GET(
 ) {
   const { tenantSlug } = await params;
   
-  const rateLimitKey = getRateLimitKey(req, 'public_invoices');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 30, 60000); // 30 requests per minute
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'public_invoices', 30, 60000);
+  if (limited) return limited;
 
   try {
     const tenant = await prisma.tenant.findUnique({
@@ -57,8 +52,28 @@ export async function GET(
       }
     });
 
-    if (!customer) {
-      return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+    // Second factor: the last 4 digits of the registered phone number, or an
+    // invoice ID of this customer (the payment success page holds those; they
+    // are unguessable and only given to the payer). Failed attempts are
+    // limited per identifier so the 4 digits cannot be brute-forced.
+    const failureKey = `public-invoices:${tenant.id}:${customerId.toLowerCase()}`;
+    if (await isRateLimited(failureKey, 5)) {
+      return Response.json({ error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' }, { status: 429 });
+    }
+    const phone4 = (req.nextUrl.searchParams.get('phone4') || '').replace(/\D/g, '');
+    const invoiceIds = (req.nextUrl.searchParams.get('invoiceIds') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 20);
+    let verified = false;
+    if (customer) {
+      const stored = normalizeIdPhone(customer.phone);
+      if (phone4.length === 4 && stored && stored.endsWith(phone4)) {
+        verified = true;
+      } else if (invoiceIds.length > 0) {
+        verified = (await prisma.invoice.count({ where: { id: { in: invoiceIds }, customerId: customer.id } })) > 0;
+      }
+    }
+    if (!customer || !verified) {
+      await recordFailure(failureKey, FAILURE_WINDOW_MS);
+      return Response.json({ error: NO_MATCH }, { status: 404 });
     }
 
     // Fetch all invoices for priority calculation
@@ -78,14 +93,35 @@ export async function GET(
       success: true,
       customer: {
         id: customer.id,
-        name: customer.name,
+        name: maskName(customer.name),
         status: customer.status,
         suspendType: customer.suspendType,
         packageName: customer.package?.name || '-',
         packagePrice: customer.package?.price || 0,
         packageSpeed: customer.package?.speed || '-'
       },
-      invoices: computedInvoices,
+      // Whitelist fields: never expose internal references (externalId,
+      // paymentToken, notes) or tenant/customer foreign keys publicly.
+      invoices: computedInvoices.map((inv) => ({
+        id: inv.id,
+        period: inv.period,
+        amount: inv.amount,
+        baseAmount: inv.baseAmount,
+        taxRate: inv.taxRate,
+        taxAmount: inv.taxAmount,
+        taxType: inv.taxType,
+        adminFee: inv.adminFee,
+        discountAmount: inv.discountAmount,
+        totalAmount: inv.totalAmount,
+        prorataFactor: inv.prorataFactor,
+        prorataNote: inv.prorataNote,
+        status: inv.status,
+        dueDate: inv.dueDate,
+        paidDate: inv.paidDate,
+        isPayable: inv.isPayable,
+        isSkipped: inv.isSkipped,
+        lockedReason: inv.lockedReason,
+      })),
       tenant: {
         name: tenant.name,
         slug: tenant.slug,

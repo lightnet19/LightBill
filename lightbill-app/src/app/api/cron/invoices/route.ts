@@ -5,10 +5,14 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
+import { isUniqueViolation } from '@/lib/prisma-errors';
+import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
+import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function runJob(req: NextRequest) {
   const authError = verifyCronRequest(req);
   if (authError) return authError;
 
@@ -16,21 +20,15 @@ export async function POST(req: NextRequest) {
   const summary: any[] = [];
 
   try {
-    // 1. Get current date in Asia/Jakarta (UTC+7)
+    // 1. Today's calendar date in the ISP's timezone (lib/time.ts)
     const now = new Date();
-    const jakartaTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-    const todayDate = jakartaTime.getUTCDate();
-    const todayMonth = jakartaTime.getUTCMonth(); // 0-11
-    const todayYear = jakartaTime.getUTCFullYear();
+    const today = zonedParts(now);
+    const todayDate = today.day;
+    const isLastDayOfMonth = today.day === daysInMonth(today.year, today.month);
 
-    // Check if today is the last day of the month
-    const nextDay = new Date(jakartaTime.getTime() + 24 * 60 * 60 * 1000);
-    const isLastDayOfMonth = nextDay.getUTCDate() === 1;
-
-    // Format current and previous periods (YYYY-MM)
-    const currentPeriod = `${todayYear}-${String(todayMonth + 1).padStart(2, '0')}`;
-    const prevDate = new Date(todayYear, todayMonth - 1, 1);
-    const previousPeriod = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    // Current and previous periods (YYYY-MM)
+    const currentPeriod = periodOf(today);
+    const previousPeriod = periodOf(addMonths(today, -1));
 
     // 2. Fetch all tenants
     const tenants = await prisma.tenant.findMany();
@@ -69,7 +67,7 @@ export async function POST(req: NextRequest) {
         if (cust.billingMode === 'CYCLE') {
           // Fallback to installDate or createdAt if activatedAt is missing
           const anchorDate = cust.activatedAt || cust.installDate || cust.createdAt;
-          billDay = new Date(anchorDate).getUTCDate();
+          billDay = zonedParts(new Date(anchorDate)).day;
         } else {
           billDay = cust.billingDayFixed || 1;
         }
@@ -89,7 +87,8 @@ export async function POST(req: NextRequest) {
           
           // Due Date: Prepaid has 3 days to pay, Postpaid has 5 days to pay
           const dueDays = isPrepaid ? 3 : 5;
-          const dueDate = new Date(jakartaTime.getTime() + dueDays * 24 * 60 * 60 * 1000);
+          // Due at the end of the local day, dueDays from today.
+          const dueDate = endOfZonedDay(addDays(today, dueDays));
 
           // Check if invoice already exists
           const exist = await prisma.invoice.findFirst({
@@ -108,12 +107,14 @@ export async function POST(req: NextRequest) {
               options
             );
 
+            try {
             await prisma.$transaction(async (tx: any) => {
               const newInvoice = await tx.invoice.create({
                 data: {
                   tenantId: tenant.id,
                   customerId: cust.id,
                   period,
+                  periodKey: period,
                   amount: cust.package.price,
                   baseAmount: breakdown.baseAmount,
                   taxRate: breakdown.taxRate,
@@ -146,6 +147,11 @@ export async function POST(req: NextRequest) {
                 });
               }
             });
+            } catch (err) {
+              // Another run created this period's invoice first.
+              if (isUniqueViolation(err)) continue;
+              throw err;
+            }
 
             generatedCount++;
           }
@@ -232,11 +238,24 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('[Cron Invoices Error]', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/cron/invoices');
   }
 }
 
-// Support GET requests for easy testing/manual trigger with secret parameter
+/**
+ * Cron entry points (GET for Vercel Cron, POST for crontab/curl). Requests
+ * must carry CRON_SECRET; overlapping runs of this job are skipped.
+ */
+export async function POST(req: NextRequest) {
+  const authError = verifyCronRequest(req);
+  if (authError) return authError;
+  const outcome = await withCronLock('cron:invoices', 1800000, () => runJob(req));
+  if (!outcome.ran) {
+    return NextResponse.json({ success: false, skipped: 'Job sedang berjalan.' }, { status: 409 });
+  }
+  return outcome.result;
+}
+
 export async function GET(req: NextRequest) {
   return POST(req);
 }

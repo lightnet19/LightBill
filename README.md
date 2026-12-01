@@ -134,8 +134,8 @@ cp .env.example .env
 # Edit .env sesuai kebutuhan Anda (lihat Konfigurasi di bawah)
 
 # 4. Inisialisasi database & isi data seed
-npx prisma db push
-npx prisma db seed
+npx prisma migrate deploy
+npx prisma db seed   # data demo; di NODE_ENV=production password akun dibuat acak
 
 # 5. Jalankan server pengembangan
 npm run dev
@@ -181,13 +181,55 @@ CRON_SECRET="ganti-dengan-string-acak-32-karakter"
 # === MODE APLIKASI ===
 NEXT_PUBLIC_DEMO_MODE="true"                    # false di produksi
 MIKROTIK_SIMULATION="true"                      # false untuk koneksi router nyata
+# ENABLE_PAYMENT_SIMULATOR="true"               # simulator pembayaran; default aktif di dev, NONAKTIF di produksi
+
+# === PROXY & RATE LIMIT ===
+TRUSTED_PROXY_HOPS="1"                          # jumlah proxy tepercaya di depan app (Nginx/Cloudflare); 0 jika tanpa proxy
+# TRUSTED_IP_HEADER="x-real-ip"                 # alternatif: header IP klien dari proxy (cf-connecting-ip, x-vercel-forwarded-for)
+# RATE_LIMIT_STORE="db"                         # "memory" (default, 1 proses) atau "db" (Vercel / multi-instance)
+
+# === PENYIMPANAN BUKTI TRANSFER ===
+# RECEIPT_STORAGE_DIR="/var/lib/lightbill/receipts"  # default: ./storage/receipts (di luar public/, wajib persisten & di-backup)
+# SIMULATOR_SECRET="..."                        # wajib bila simulator pembayaran diaktifkan di produksi
+
+# === RADIUS (bila memakai FreeRADIUS) ===
+# RADIUS_API_SECRET="..."                       # password HTTP Basic dari rlm_rest (dicetak oleh scripts/radius-setup.sh)
+# RADIUS_ALLOWED_IPS="10.0.0.5"                 # IP server FreeRADIUS
+# RADIUS_AUTH_ENFORCE="false"                   # HANYA sementara saat migrasi; default menolak permintaan tanpa auth
+
+# === AI AGENT API (opsional) ===
+# AI_API_KEY="..."                              # aktifkan header X-AI-Key
+# AI_API_PERMISSIONS=""                         # kosong = read-only; "*" = semua izin admin; atau daftar izin dipisah koma
 ```
 
 ---
 
 ## 🌩️ Deployment Produksi
 
-### Opsi A — Vercel (Rekomendasi Cloud)
+### Pilih target deployment
+
+| Fitur | VPS / mini-PC (disarankan) | Vercel (serverless) |
+| :--- | :---: | :---: |
+| Database | SQLite (bawaan, dengan migrasi) atau PostgreSQL | PostgreSQL (ganti `provider`, lihat di bawah) |
+| Akses langsung ke MikroTik/OLT di jaringan lokal | ✅ | ❌ (perlu IP publik/VPN/Bridge Agent) |
+| WhatsApp Baileys (mode lokal) | ✅ | ❌ (pakai mode cloud/API) |
+| Bukti transfer (`RECEIPT_STORAGE_DIR`) | ✅ disk lokal | ❌ filesystem tidak persisten |
+| Rate limit | `RATE_LIMIT_STORE=memory` | `RATE_LIMIT_STORE=db` |
+| Cron | crontab (5 job) | Vercel Cron (paket gratis: 2 job) |
+
+### Upgrade dari versi tanpa migrasi
+
+Instalasi lama yang dibuat dengan `prisma db push` belum memiliki riwayat migrasi. Setelah menarik versi ini:
+
+```bash
+npx prisma db push                                # tambahkan kolom/tabel baru
+npx prisma migrate resolve --applied 0001_init   # tandai baseline sebagai sudah diterapkan
+npx tsx scripts/backfill-invoice-period-key.ts   # laporan; tambahkan --apply untuk menulis
+```
+
+Selanjutnya gunakan `npx prisma migrate deploy` untuk setiap upgrade.
+
+### Opsi A — Vercel
 
 1. **Fork** repositori ini ke akun GitHub Anda.
 2. Buka [vercel.com](https://vercel.com) dan **Import Project** dari GitHub.
@@ -197,16 +239,17 @@ MIKROTIK_SIMULATION="true"                      # false untuk koneksi router nya
    | :--- | :--- |
    | `DATABASE_URL` | URL PostgreSQL produksi Anda |
    | `NEXTAUTH_SECRET` | String acak 64 karakter |
-   | `ENCRYPTION_KEY` | String acak 32 karakter |
-   | `CRON_SECRET` | String acak 32 karakter |
+   | `ENCRYPTION_KEY` | String acak ≥ 32 karakter (jangan diganti tanpa prosedur rotasi) |
+   | `CRON_SECRET` | String acak ≥ 32 karakter |
    | `NEXTAUTH_URL` | `https://domain-anda.com` |
    | `NEXT_PUBLIC_DEMO_MODE` | `false` |
 
-4. Jalankan migrasi database:
+4. Siapkan skema PostgreSQL. Migrasi di `prisma/migrations` dibuat untuk SQLite, jadi untuk PostgreSQL ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`, lalu:
    ```bash
-   npx prisma migrate deploy
+   npx prisma db push
    ```
-5. **Deploy!**
+5. Set juga `RATE_LIMIT_STORE=db` dan `TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
+6. **Deploy!** Perhatikan keterbatasan pada tabel di atas (bukti transfer, WhatsApp lokal, akses router lokal).
 
 > ⚠️ **Catatan Vercel Free Tier:** Hanya mendukung **2 cron job**. Edit `vercel.json` dan pertahankan hanya 2 dari 5 cron yang ada (disarankan: `invoices` & `bandwidth`). Untuk semua 5 cron aktif, gunakan Vercel Pro atau self-host.
 
@@ -232,21 +275,24 @@ crontab -e
 Tambahkan baris berikut ke crontab:
 
 ```cron
+# Simpan secret di file yang hanya bisa dibaca root, mis. /etc/lightbill/cron.env berisi: CRON_SECRET=...
 # Cek bandwidth setiap 5 menit
-*/5 * * * * curl -s -X POST https://your-domain.com/api/cron/bandwidth?secret=YOUR_CRON_SECRET
+*/5 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/bandwidth
 
 # Generate tagihan & auto-isolir setiap pukul 00:00 WIB (17:00 UTC)
-0 17 * * * curl -s -X POST https://your-domain.com/api/cron/invoices?secret=YOUR_CRON_SECRET
+0 17 * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/invoices
 
 # OLT health check setiap 10 menit
-*/10 * * * * curl -s -X POST https://your-domain.com/api/cron/ont-health?secret=YOUR_CRON_SECRET
+*/10 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/ont-health
 
 # Network ping & alert setiap 5 menit
-*/5 * * * * curl -s -X POST https://your-domain.com/api/cron/network-ping?secret=YOUR_CRON_SECRET
+*/5 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/network-ping
 
 # OLT ZTP setiap 1 jam
-0 * * * * curl -s -X POST https://your-domain.com/api/cron/olt-ztp?secret=YOUR_CRON_SECRET
+0 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/olt-ztp
 ```
+
+> Secret dikirim lewat header, bukan query string (`?secret=`), agar tidak tercatat di log server/proxy. Bila crontab lama masih memakai `?secret=`, set sementara `ALLOW_CRON_QUERY_SECRET=true`. Job yang masih berjalan tidak akan dijalankan ganda (respons 409).
 
 ---
 
@@ -256,7 +302,7 @@ Light.Bill punya API lengkap (124+ routes) dan **MCP Server resmi** — sehingga
 
 ### AI Agent API Key (`X-AI-Key`)
 
-Set `AI_API_KEY` di `.env`, lalu panggil endpoint mana pun dengan header `X-AI-Key` — tanpa flow login JWT:
+Set `AI_API_KEY` di `.env`, lalu panggil endpoint dengan header `X-AI-Key` — tanpa flow login JWT. Secara default kunci ini **read-only**; berikan izin tambahan lewat `AI_API_PERMISSIONS` (lihat dokumentasi di bawah):
 
 ```bash
 curl -H "X-AI-Key: your-ai-api-key" https://your-lightbill-domain.com/api/customers
@@ -302,13 +348,17 @@ Light.Bill dirancang dengan prinsip **Security by Default**:
 
 | Mekanisme | Implementasi |
 | :--- | :--- |
-| **Session Cookie** | `HttpOnly: true` — tidak bisa diakses JavaScript (anti-XSS) |
-| **JWT** | Signed dengan `jose`, expiry 12 jam |
+| **Session Cookie** | Token staf hanya di cookie `HttpOnly`, tidak pernah di localStorage; POST/PUT/DELETE berbasis cookie wajib lolos cek CSRF (Fetch Metadata/Origin) |
+| **JWT** | HS256 via `jose`, expiry 12 jam, diperpanjang maksimal 7 hari sejak login; dapat dicabut (`tokenVersion`) |
+| **Enkripsi Data** | Kredensial gateway, bot, SMTP, router, OLT, dan password PPPoE dienkripsi AES-256-GCM. Rotasi kunci: `ENCRYPTION_KEY_PREVIOUS` + `scripts/reencrypt.ts --apply` |
+| **Header Keamanan** | CSP (anti-clickjacking ditegakkan; kebijakan penuh report-only, `CSP_ENFORCE=true` untuk menegakkan), HSTS, nosniff |
+| **Audit Trail** | Login, perubahan staf/pengaturan, backup, verifikasi pembayaran tercatat sebagai `security.*` |
 | **Password** | Di-hash dengan `bcrypt` (cost factor 10) |
-| **Kredensial Router** | Dienkripsi AES-256-GCM sebelum masuk database |
 | **Cron Endpoints** | Wajib `CRON_SECRET` — tolak `500` jika tidak dikonfigurasi |
 | **Rate Limiting** | Login, checkout, & webhook endpoint dibatasi per-IP |
-| **Startup Validation** | App menolak start jika `ENCRYPTION_KEY` / `NEXTAUTH_SECRET` tidak di-set di production |
+| **Startup Validation** | Di produksi app berhenti (exit 1) bila `NEXTAUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, atau `DATABASE_URL` kosong/lemah |
+
+Model ancaman lengkap: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 | **Log Sanitization** | Payload webhook sensitif tidak dicetak di log produksi |
 
 ---
@@ -372,7 +422,8 @@ Kami sangat menyambut kontribusi dari siapapun! Untuk memulai:
 
 1. **Fork** repositori ini.
 2. Buat branch baru: `git checkout -b feat/fitur-baru`
-3. Lakukan perubahan, pastikan build bersih: `npm run build`
+3. Lakukan perubahan, pastikan test dan build lulus: `npm test` dan `npm run build`.
+   Setiap route API baru wajib memakai guard (`requireStaff`, dll.) dan didaftarkan di `src/lib/route-policy.ts` — test otomatis akan gagal bila tidak.
 4. **Pull Request** ke branch `main`
 
 Baca panduan lengkap di **[CONTRIBUTING.md](CONTRIBUTING.md)**.

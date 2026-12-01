@@ -1,13 +1,17 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff, requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { approveRegistration } from '@/lib/field-registration-service';
 import { sendDirectNotification } from '@/lib/notification-service';
+import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const status = req.nextUrl.searchParams.get('status') || '';
   const search = req.nextUrl.searchParams.get('search') || '';
@@ -15,8 +19,8 @@ export async function GET(req: NextRequest) {
   const where: Record<string, any> = { tenantId: user.tenantId };
   if (status) where.status = status;
 
-  // Role restriction: Technicians can only see their own submissions
-  if (user.role === 'teknisi') {
+  // Only approvers see every submission; everyone else sees their own.
+  if (!can(user, Action.APPROVE_REGISTRATION)) {
     where.submittedBy = user.id;
   }
 
@@ -44,24 +48,14 @@ export async function GET(req: NextRequest) {
 
     return Response.json(registrations);
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal mengambil data registrasi.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration', 'Gagal mengambil data registrasi.');
   }
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-
-  // Only Admin and Teknisi can submit registrations
-  if (user.role !== 'admin' && user.role !== 'teknisi') {
-    return Response.json(
-      { error: 'Hanya Admin atau Teknisi Lapangan yang dapat mendaftarkan pelanggan baru.' },
-      { status: 403 }
-    );
-  }
+  const guard = await requireStaff(req, Action.SUBMIT_REGISTRATION);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -89,6 +83,8 @@ export async function POST(req: NextRequest) {
     if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId || !routerId) {
       return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
     }
+    const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
+    if (invalid) return invalid;
 
     // Verify tenant exists
     const tenant = await prisma.tenant.findUnique({
@@ -113,7 +109,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
     }
 
-    // Generate PPPoE Username & Password (identical)
+    // Generate PPPoE username (readable) and random password
     const creds = generatePppoeCredentials(nickname, idNumber);
     const pppoeUser = creds.username;
     const pppoePass = creds.password;
@@ -258,9 +254,6 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('[Field Reg POST Error]', error);
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan internal sistem.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration', 'Terjadi kesalahan internal sistem.');
   }
 }

@@ -3,10 +3,12 @@ import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
+import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function runJob(req: NextRequest) {
   const authError = verifyCronRequest(req);
   if (authError) return authError;
 
@@ -166,11 +168,24 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[Cron Bandwidth Error]', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return serverError(err, 'api/cron/bandwidth');
   }
 }
 
-// Allow GET for easy browser/cron triggering in development
+/**
+ * Cron entry points (GET for Vercel Cron, POST for crontab/curl). Requests
+ * must carry CRON_SECRET; overlapping runs of this job are skipped.
+ */
+export async function POST(req: NextRequest) {
+  const authError = verifyCronRequest(req);
+  if (authError) return authError;
+  const outcome = await withCronLock('cron:bandwidth', 240000, () => runJob(req));
+  if (!outcome.ran) {
+    return NextResponse.json({ success: false, skipped: 'Job sedang berjalan.' }, { status: 409 });
+  }
+  return outcome.result;
+}
+
 export async function GET(req: NextRequest) {
   return POST(req);
 }

@@ -3,11 +3,13 @@ import { prisma } from '@/lib/prisma';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
 import { sendOltAlert, AlertLevel } from '@/lib/olt/alert';
 import { verifyCronRequest } from '@/lib/cron-auth';
+import { withCronLock } from '@/lib/cron-lock';
+import { serverError } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
 
-export async function GET(request: NextRequest) {
+async function runJob(request: NextRequest) {
   try {
     const authError = verifyCronRequest(request);
     if (authError) return authError;
@@ -147,6 +149,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, timestamp: now });
   } catch (error: any) {
     console.error('ONT Health Cron Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/cron/ont-health');
   }
+}
+
+/**
+ * Cron entry points (GET for Vercel Cron, POST for crontab/curl). Requests
+ * must carry CRON_SECRET; overlapping runs of this job are skipped.
+ */
+export async function POST(req: NextRequest) {
+  const authError = verifyCronRequest(req);
+  if (authError) return authError;
+  const outcome = await withCronLock('cron:ont-health', 540000, () => runJob(req));
+  if (!outcome.ran) {
+    return NextResponse.json({ success: false, skipped: 'Job sedang berjalan.' }, { status: 409 });
+  }
+  return outcome.result;
+}
+
+export async function GET(req: NextRequest) {
+  return POST(req);
 }

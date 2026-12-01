@@ -1,14 +1,17 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const olt = await prisma.oltDevice.findUnique({
@@ -34,9 +37,6 @@ export async function POST(
     try {
       await client.disconnect();
     } catch {}
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal terhubung ke OLT',
-    }, { status: 500 });
+    return serverError(error, 'api/olt/[oltId]/test', 'Gagal terhubung ke OLT');
   }
 }

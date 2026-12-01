@@ -1,14 +1,16 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
-import { encrypt, decrypt } from '@/lib/crypto';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { decrypt, decryptOrNull, encrypt } from '@/lib/crypto';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const olt = await prisma.oltDevice.findUnique({
@@ -19,12 +21,14 @@ export async function GET(
     return Response.json({ error: 'OLT not found' }, { status: 404 });
   }
 
+  // Device credentials only for VIEW_DEVICE_CREDENTIALS.
+  const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
   const decryptedOlt = {
     ...olt,
-    username: decrypt(olt.username),
-    password: decrypt(olt.password),
-    enablePass: olt.enablePass ? decrypt(olt.enablePass) : null,
-    agentToken: olt.agentToken ? decrypt(olt.agentToken) : null,
+    username: decryptOrNull(olt.username),
+    password: showCredentials ? decryptOrNull(olt.password) : undefined,
+    enablePass: showCredentials && olt.enablePass ? decryptOrNull(olt.enablePass) : null,
+    agentToken: showCredentials && olt.agentToken ? decryptOrNull(olt.agentToken) : null,
   };
 
   return Response.json(decryptedOlt);
@@ -34,9 +38,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const body = await req.json();
@@ -61,10 +65,12 @@ export async function PUT(
   if (body.password) {
     dataToUpdate.password = encrypt(body.password);
   }
-  if (body.enablePass !== undefined) {
+  // null/undefined = keep current value (callers without credential access never see it)
+  if (typeof body.enablePass === 'string') {
     dataToUpdate.enablePass = body.enablePass ? encrypt(body.enablePass) : null;
   }
-  if (body.agentToken !== undefined) {
+  // null/undefined = keep current value (callers without credential access never see it)
+  if (typeof body.agentToken === 'string') {
     dataToUpdate.agentToken = body.agentToken ? encrypt(body.agentToken) : null;
   }
 
@@ -97,9 +103,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const olt = await prisma.oltDevice.findUnique({

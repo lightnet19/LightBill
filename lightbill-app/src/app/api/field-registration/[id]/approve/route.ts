@@ -1,22 +1,19 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { approveRegistration } from '@/lib/field-registration-service';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.APPROVE_REGISTRATION);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   // Only Admin can approve registrations manually
-  if (user.role !== 'admin') {
-    return Response.json(
-      { error: 'Hanya Admin yang dapat menyetujui pendaftaran pelanggan baru.' },
-      { status: 403 }
-    );
-  }
 
   const { id } = await params;
 
@@ -32,9 +29,6 @@ export async function POST(
     });
   } catch (error: any) {
     console.error('[Manual Approve Error]', error);
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal memproses persetujuan registrasi.',
-    }, { status: 500 });
+    return serverError(error, 'api/field-registration/[id]/approve', 'Gagal memproses persetujuan registrasi.');
   }
 }

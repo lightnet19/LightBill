@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthUser(request);
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireStaff(request, Action.VIEW_LOGS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1', 10);
@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Activity Logs API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch activity logs', details: error.message },
+      { error: 'Failed to fetch activity logs' },
       { status: 500 }
     );
   }

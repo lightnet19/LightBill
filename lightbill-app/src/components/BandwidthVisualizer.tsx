@@ -32,13 +32,11 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
   // Fetch bandwidth data from the API
   const fetchTrafficData = async () => {
     try {
+      // Customer portal passes its client token; the staff dashboard relies on
+      // the HttpOnly session cookie and passes no token.
       const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-      const res = await fetch(apiUrl, {
-        headers
-      });
+      if (token && token !== 'session') headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(apiUrl, { headers, credentials: 'same-origin' });
       const data = await res.json();
       
       if (!res.ok) {

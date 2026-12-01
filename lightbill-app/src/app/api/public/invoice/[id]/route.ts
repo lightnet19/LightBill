@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
 import { createMockTransaction } from '@/lib/payment/simulator-engine';
 import { createTripayTransaction } from '@/lib/payment/tripay-engine';
 import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
+import { buildPaymentInstructions } from '@/lib/payment/instructions';
+import QRCode from 'qrcode';
 
 export async function GET(
   req: NextRequest,
@@ -22,9 +24,6 @@ export async function GET(
           select: {
             id: true,
             name: true,
-            phone: true,
-            address: true,
-            email: true,
             status: true
           }
         },
@@ -61,34 +60,12 @@ export async function GET(
     let mappedTransaction = null;
     if (transaction) {
       const channel = transaction.paymentChannel || '';
-      let paymentName = channel;
-      let instructions = '';
-      const totalPaid = transaction.totalPaid;
       const vaNumber = transaction.vaNumber || '';
-      const isQris = channel.toUpperCase().includes('QRIS') || channel.toUpperCase() === 'LQ';
-
-      if (channel.includes('BCA')) {
-        paymentName = 'BCA Virtual Account';
-        instructions = `<ol><li>Buka aplikasi BCA Mobile / KlikBCA / ATM BCA.</li><li>Pilih menu <strong>Transfer</strong> &gt; <strong>BCA Virtual Account</strong>.</li><li>Masukkan nomor Virtual Account: <strong>${vaNumber}</strong>.</li><li>Pastikan jumlah bayar sesuai: <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li><li>Masukkan PIN BCA Anda untuk menyelesaikan transaksi.</li></ol>`;
-      } else if (channel.includes('MANDIRI') || channel === 'M2') {
-        paymentName = 'Mandiri Virtual Account';
-        instructions = `<ol><li>Buka aplikasi Livin' by Mandiri / ATM Mandiri.</li><li>Pilih menu <strong>Bayar</strong> atau <strong>Transfer</strong> &gt; <strong>Virtual Account</strong>.</li><li>Masukkan nomor Virtual Account: <strong>${vaNumber}</strong>.</li><li>Pastikan nominal bayar sesuai: <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li><li>Konfirmasi pembayaran dan masukkan PIN Mandiri Anda.</li></ol>`;
-      } else if (channel.includes('BNI') || channel === 'I1') {
-        paymentName = 'BNI Virtual Account';
-        instructions = `<ol><li>Buka aplikasi BNI Mobile Banking / ATM BNI.</li><li>Pilih menu <strong>Transfer</strong> &gt; <strong>Virtual Account</strong>.</li><li>Masukkan nomor Virtual Account: <strong>${vaNumber}</strong>.</li><li>Pastikan nominal bayar sesuai: <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li><li>Konfirmasi pembayaran dan masukkan PIN BNI Anda.</li></ol>`;
-      } else if (channel.includes('BRI') || channel === 'BR') {
-        paymentName = 'BRI Virtual Account (BRIVA)';
-        instructions = `<ol><li>Buka aplikasi BRImo / ATM BRI.</li><li>Pilih menu <strong>Bayar</strong> / <strong>Pembayaran</strong> &gt; <strong>BRIVA</strong>.</li><li>Masukkan nomor BRIVA: <strong>${vaNumber}</strong>.</li><li>Pastikan nominal bayar sesuai: <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li><li>Konfirmasi pembayaran dan masukkan PIN BRImo Anda.</li></ol>`;
-      } else if (channel.includes('PERMATA')) {
-        paymentName = 'Permata Virtual Account';
-        instructions = `<ol><li>Buka aplikasi PermataMobile X / ATM Permata.</li><li>Pilih menu <strong>Transfer</strong> &gt; <strong>Virtual Account</strong>.</li><li>Masukkan nomor Virtual Account: <strong>${vaNumber}</strong>.</li><li>Pastikan nominal bayar sesuai: <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li><li>Konfirmasi pembayaran dan masukkan PIN Anda.</li></ol>`;
-      } else if (isQris) {
-        paymentName = 'QRIS Instan';
-        instructions = `<ol><li>Pindai (scan) QR Code yang tertera menggunakan aplikasi e-wallet (GoPay, OVO, Dana, LinkAja) atau mobile banking pilihan Anda.</li><li>Pastikan nominal pembayaran sesuai: <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li><li>Konfirmasi pembayaran di aplikasi Anda dan masukkan PIN.</li><li>Pembayaran Anda akan diverifikasi secara otomatis dalam beberapa detik.</li></ol>`;
-      } else if (transaction.gateway === 'simulator') {
-        paymentName = channel === 'simulator_qris' ? 'Simulator QRIS Instan' : 'Simulator BNI Virtual Account';
-        instructions = `<p>Ini adalah pembayaran simulasi.</p><ol><li>Ikuti petunjuk di layar simulator untuk membayar <strong>Rp ${totalPaid.toLocaleString('id-ID')}</strong>.</li></ol>`;
-      }
+      const { paymentName, intro, steps } = buildPaymentInstructions(channel, transaction.gateway, vaNumber, transaction.totalPaid);
+      // QR rendered locally: the payment payload is never sent to a third-party QR service.
+      const qrDataUrl = transaction.qrString
+        ? await QRCode.toDataURL(transaction.qrString, { width: 250, margin: 1, errorCorrectionLevel: 'M' }).catch(() => null)
+        : null;
 
       mappedTransaction = {
         id: transaction.id,
@@ -99,8 +76,8 @@ export async function GET(
         paymentChannel: channel,
         paymentName,
         paymentCode: vaNumber || transaction.externalRef,
-        qrUrl: transaction.qrString ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(transaction.qrString)}` : null,
-        instructions,
+        qrUrl: qrDataUrl,
+        instructions: steps.length ? { intro: intro ?? null, steps } : null,
         status: transaction.status,
         expiredAt: transaction.expiredAt ? transaction.expiredAt.toISOString() : null
       };
@@ -115,7 +92,7 @@ export async function GET(
         taxRate: invoice.taxRate,
         taxAmount: invoice.taxAmount,
         adminFee: invoice.adminFee,
-        totalAmount: invoice.totalAmount,
+        totalAmount: invoice.totalAmount ?? invoice.amount + (invoice.taxAmount ?? 0) + (invoice.adminFee ?? 0),
         status: invoice.status,
         dueDate: invoice.dueDate,
         paidDate: invoice.paidDate
@@ -134,19 +111,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const rateLimitKey = getRateLimitKey(req, 'public_invoice_checkout');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 10, 60000);
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'public_invoice_checkout', 10, 60000);
+  if (limited) return limited;
 
   try {
     const { id } = await params;
@@ -347,7 +313,9 @@ export async function POST(
       data: {
         paymentUrl,
         paymentToken,
-        externalId: uniqueOrderId
+        // Transaction-based gateways settle through their PaymentTransaction
+        // reference; keep the invoice's own id (a hotspot order id, for one).
+        ...(transactionData ? {} : { externalId: uniqueOrderId }),
       }
     });
 

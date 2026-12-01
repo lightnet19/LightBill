@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const [
     totalCustomers,
@@ -29,7 +30,8 @@ export async function GET(req: NextRequest) {
     prisma.invoice.count({ where: { tenantId: user.tenantId, status: 'lunas' } }),
     prisma.invoice.count({ where: { tenantId: user.tenantId, status: { in: ['terbit', 'jatuh_tempo'] } } }),
     prisma.activityLog.findMany({
-      where: { tenantId: user.tenantId },
+      // Security audit entries (security.*) belong to the log page, not the activity feed.
+      where: { tenantId: user.tenantId, NOT: { action: { startsWith: 'security.' } } },
       include: { staff: { select: { name: true, role: true } } },
       orderBy: { createdAt: 'desc' },
       take: 10,

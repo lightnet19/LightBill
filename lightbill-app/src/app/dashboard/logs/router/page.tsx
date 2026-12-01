@@ -34,9 +34,11 @@ export default function RouterSyslogPage() {
         const res = await fetch('/api/routers');
         if (!res.ok) throw new Error('Gagal mengambil data router');
         const data = await res.json();
-        setRouters(data.routers);
-        if (data.routers.length > 0) {
-          setSelectedRouter(data.routers[0].id);
+        // GET /api/routers returns an array.
+        const list = Array.isArray(data) ? data : (data.routers ?? []);
+        setRouters(list);
+        if (list.length > 0) {
+          setSelectedRouter(list[0].id);
         }
       } catch (err: any) {
         setError(err.message);
@@ -56,7 +58,7 @@ export default function RouterSyslogPage() {
         throw new Error(errData.error || 'Gagal mengambil syslog dari router');
       }
       const data = await res.json();
-      setLogs(data.logs);
+      setLogs(Array.isArray(data.logs) ? data.logs : []);
       
       // Auto scroll to bottom
       if (logsEndRef.current) {

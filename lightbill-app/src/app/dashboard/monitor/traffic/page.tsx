@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { apiFetch, getToken } from '@/lib/api';
+import { apiFetch, hasSession } from '@/lib/api';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { useRouter } from 'next/navigation';
 import { Activity, Users, Radio, Settings, RefreshCw, ChevronRight } from 'lucide-react';
@@ -42,10 +42,8 @@ export default function TrafficMonitorPage() {
   const presetInterfaces = ['ether1', 'ether2', 'ether3', 'ether4', 'bridge', 'wlan1', 'sfp-plus1'];
 
   useEffect(() => {
-    const t = getToken();
-    if (t) {
-      setToken(t);
-    }
+    // The session cookie authenticates the request; this only gates rendering.
+    if (hasSession()) setToken('session');
   }, []);
 
   // Load available routers

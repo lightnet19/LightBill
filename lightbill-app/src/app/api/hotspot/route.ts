@@ -1,32 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+
+const MAX_VOUCHER_QTY = 1000;
 import { getRouterClient } from '@/lib/mikrotik';
+import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
+import { serverError } from '@/lib/http';
 
-// Helper to generate random string
-function generateRandomString(length: number, type: string): string {
-  const charsMap: Record<string, string> = {
-    lower: 'abcdefghijklmnopqrstuvwxyz',
-    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    upplow: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    num: '1234567890',
-    mix: '23456789abcdefghijkmnpqrstuvwxyz', // avoided ambiguous chars o, 0, l, 1, I
-    mix1: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ',
-    mix2: '23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ',
-  };
-
-  const chars = charsMap[type] || charsMap['mix'];
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
-}
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    const tenantId = user?.tenantId || (await prisma.tenant.findFirst())?.id || '';
+    const guard = await requireStaff(request, Action.MANAGE_HOTSPOT);
+    if (!guard.ok) return guard.response;
+    const tenantId = guard.user.tenantId;
 
     // Fetch batches, packages of type hotspot, routers, and mitras
     const [batches, hotspotPackages, routers, mitras] = await Promise.all([
@@ -35,7 +22,7 @@ export async function GET(request: Request) {
         include: {
           package: true,
           mitra: true,
-          router: true,
+          router: { select: { id: true, name: true } },
           _count: { select: { vouchers: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -45,6 +32,7 @@ export async function GET(request: Request) {
       }),
       prisma.router.findMany({
         where: { tenantId },
+        select: { id: true, name: true },
       }),
       prisma.mitra.findMany({
         where: { tenantId },
@@ -61,17 +49,15 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching hotspot data:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data hotspot.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/hotspot', 'Gagal memuat data hotspot.');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    const tenantId = user?.tenantId || (await prisma.tenant.findFirst())?.id || '';
+    const guard = await requireStaff(request, Action.MANAGE_HOTSPOT);
+    if (!guard.ok) return guard.response;
+    const tenantId = guard.user.tenantId;
 
     const body = await request.json();
     const {
@@ -80,18 +66,27 @@ export async function POST(request: Request) {
       name,
       profileName,
       price,
-      qty,
+      qty: rawQty,
       userMode = 'vc', // 'vc' (voucher / user=pass) or 'up' (user & pass)
-      userLength = 6,
-      prefix = '',
-      charType = 'mix',
+      userLength: rawUserLength,
+      prefix: rawPrefix,
+      charType: rawCharType,
       timeLimit = '',
       dataLimit = '',
       comment = '',
       mitraId,
     } = body;
 
-    if (!routerId || !name || !profileName || !qty || qty <= 0) {
+    const voucherOpts = validateVoucherOptions(
+      { qty: rawQty, userLength: rawUserLength, prefix: rawPrefix, charType: rawCharType },
+      MAX_VOUCHER_QTY
+    );
+    if (!voucherOpts.ok) {
+      return NextResponse.json({ success: false, error: voucherOpts.error }, { status: 400 });
+    }
+    const { qty, userLength, prefix, charType } = voucherOpts.value;
+
+    if (!routerId || !name || !profileName) {
       return NextResponse.json(
         { success: false, error: 'Data input tidak lengkap.' },
         { status: 400 }
@@ -99,8 +94,8 @@ export async function POST(request: Request) {
     }
 
     const [router, pkg] = await Promise.all([
-      prisma.router.findUnique({ where: { id: routerId } }),
-      packageId ? prisma.package.findUnique({ where: { id: packageId } }) : null,
+      prisma.router.findFirst({ where: { id: routerId, tenantId } }),
+      packageId ? prisma.package.findFirst({ where: { id: packageId, tenantId } }) : null,
     ]);
 
     if (!router) {
@@ -121,7 +116,7 @@ export async function POST(request: Request) {
         name,
         profileName,
         price: parseInt(price) || 0,
-        qty: parseInt(qty),
+        qty,
         comment,
         mitraId: mitraId || null,
       },
@@ -137,7 +132,7 @@ export async function POST(request: Request) {
       
       // Ensure unique username
       do {
-        const randPart = generateRandomString(userLength, charType);
+        const randPart = randomVoucherString(userLength, charType);
         username = `${prefix}${randPart}`;
       } while (generatedUsernames.has(username));
       
@@ -146,7 +141,7 @@ export async function POST(request: Request) {
       if (userMode === 'vc') {
         password = username;
       } else {
-        password = generateRandomString(userLength, charType);
+        password = randomVoucherString(userLength, charType);
       }
 
       vouchersData.push({
@@ -186,7 +181,7 @@ export async function POST(request: Request) {
     // 4. If a Mitra is associated, deduct their balance if applicable, or just log
     if (mitraId) {
       const totalPrice = (parseInt(price) || 0) * qty;
-      const mitra = await prisma.mitra.findUnique({ where: { id: mitraId } });
+      const mitra = await prisma.mitra.findFirst({ where: { id: mitraId, tenantId } });
       
       if (mitra) {
         // Calculate commission / discount
@@ -215,6 +210,7 @@ export async function POST(request: Request) {
     await prisma.activityLog.create({
       data: {
         tenantId,
+        staffId: guard.user.id,
         action: 'generate_vouchers',
         detail: `Generate ${qty} voucher hotspot untuk batch: ${name} (Profile: ${profileName})`,
       },
@@ -227,9 +223,6 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('Error generating vouchers:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses pembuatan voucher.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/hotspot', 'Gagal memproses pembuatan voucher.');
   }
 }

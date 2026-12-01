@@ -26,7 +26,6 @@ export default function LoginPage() {
         setLoading(false); 
         return; 
       }
-      localStorage.setItem('lnb_token', data.token);
       localStorage.setItem('lnb_user', JSON.stringify(data.user));
       
       if (data.user?.role === 'reseller') {

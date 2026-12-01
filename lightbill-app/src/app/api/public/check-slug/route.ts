@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
   try {
-    const rateLimitKey = getRateLimitKey(req, 'public_check_slug');
-    const rateLimitResult = checkRateLimit(rateLimitKey, 30, 60000);
-    if (!rateLimitResult.success) {
-      return NextResponse.json({ available: false, error: 'Terlalu banyak permintaan.' }, { status: 429 });
-    }
+    const limited = await limitByIp(req, 'public_check_slug', 30, 60000);
+    if (limited) return limited;
 
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get('slug');

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { safeEqual } from './verify';
 import prisma from '../prisma';
 
 export interface TripayConfig {
@@ -40,7 +41,7 @@ export function verifyTripayCallbackSignature(
     .createHmac('sha256', privateKey)
     .update(jsonPayload)
     .digest('hex');
-  return calculated === receivedSignature;
+  return safeEqual(calculated, receivedSignature);
 }
 
 export async function createTripayTransaction(params: {

@@ -1,14 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireReseller } from '@/lib/auth';
 import { sendDirectNotification } from '@/lib/notification-service';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user || user.role !== 'reseller') {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireReseller(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const mitra = await prisma.mitra.findUnique({
       where: { staffId: user.id },
@@ -51,19 +51,15 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('[Reseller Deposit GET Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data deposit.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/deposit', 'Gagal memuat data deposit.');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user || user.role !== 'reseller') {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireReseller(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const mitra = await prisma.mitra.findUnique({
       where: { staffId: user.id },
@@ -128,9 +124,6 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('[Reseller Deposit POST Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses konfirmasi deposit.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/deposit', 'Gagal memproses konfirmasi deposit.');
   }
 }

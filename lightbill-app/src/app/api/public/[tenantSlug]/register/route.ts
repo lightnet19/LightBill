@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { sendDirectNotification } from '@/lib/notification-service';
+import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(
   req: NextRequest,
@@ -53,19 +54,8 @@ export async function POST(
 ) {
   const { tenantSlug } = await params;
   
-  const rateLimitKey = getRateLimitKey(req, 'public_register');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 5, 60000); // 5 registrations per minute
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'public_register', 5, 60 * 60 * 1000);
+  if (limited) return limited;
 
   try {
     let tenant = await prisma.tenant.findUnique({
@@ -101,6 +91,8 @@ export async function POST(
     if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId) {
       return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
     }
+    const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
+    if (invalid) return invalid;
 
     // Verify package exists
     const selectedPackage = await prisma.package.findFirst({
@@ -118,7 +110,7 @@ export async function POST(
       return Response.json({ error: 'Belum ada router terkonfigurasi pada ISP ini.' }, { status: 400 });
     }
 
-    // Generate PPPoE Username & Password (identical)
+    // Generate PPPoE username (readable) and random password
     const creds = generatePppoeCredentials(nickname, idNumber);
     const pppoeUser = creds.username;
     const pppoePass = creds.password;

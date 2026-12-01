@@ -1,19 +1,23 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
+import { normalizeIdPhone } from '@/lib/phone';
+import { maskName } from '@/lib/mask';
+import { getClientIp } from '@/lib/client-ip';
 
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     
-    // Ambil IP dari query parameter (untuk bypass/debug) atau request headers
-    let clientIp = searchParams.get('ip');
+    const limited = await limitByIp(req, 'isolir-lookup', 30, 60_000);
+    if (limited) return limited;
+
+    // Parameter ?ip= hanya untuk debug di luar produksi. Di produksi IP diambil
+    // dari header proxy tepercaya (lib/client-ip.ts) agar tidak bisa dipalsukan.
+    let clientIp: string | null = process.env.NODE_ENV !== 'production' ? searchParams.get('ip') : null;
     if (!clientIp) {
-      const forwardedFor = req.headers.get('x-forwarded-for');
-      if (forwardedFor) {
-        clientIp = forwardedFor.split(',')[0].trim();
-      } else {
-        clientIp = req.headers.get('x-real-ip');
-      }
+      const trusted = getClientIp(req);
+      clientIp = trusted === 'unknown' ? null : trusted;
     }
 
     const searchQuery = searchParams.get('query')?.trim();
@@ -33,22 +37,26 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 2. Jika tidak ditemukan dan ada pencarian manual (Customer ID, phone, atau PPPoE user)
+    // 2. Pencarian manual: ID pelanggan / username PPPoE + 4 digit terakhir
+    //    nomor HP terdaftar. Percobaan gagal dibatasi per kata kunci.
     if (!customer && searchQuery) {
-      customer = await prisma.customer.findFirst({
-        where: {
-          status: 'isolir',
-          OR: [
-            { id: searchQuery },
-            { pppoeUser: searchQuery },
-            { phone: searchQuery },
-          ],
-        },
-        include: {
-          package: true,
-          tenant: true,
-        },
-      });
+      const failureKey = `isolir-lookup:q:${searchQuery.toLowerCase()}`;
+      if (await isRateLimited(failureKey, 5)) {
+        return Response.json({ error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' }, { status: 429 });
+      }
+      const phone4 = (searchParams.get('phone4') || '').replace(/\D/g, '');
+      const candidate = phone4.length === 4
+        ? await prisma.customer.findFirst({
+            where: { status: 'isolir', OR: [{ id: searchQuery }, { pppoeUser: searchQuery }] },
+            include: { package: true, tenant: true },
+          })
+        : null;
+      const stored = normalizeIdPhone(candidate?.phone);
+      if (candidate && stored && stored.endsWith(phone4)) {
+        customer = candidate;
+      } else {
+        await recordFailure(failureKey, 15 * 60 * 1000);
+      }
     }
 
     if (!customer) {
@@ -77,10 +85,7 @@ export async function GET(req: NextRequest) {
       ip: clientIp,
       customer: {
         id: customer.id,
-        name: customer.name,
-        pppoeUser: customer.pppoeUser,
-        phone: customer.phone,
-        address: customer.address,
+        name: maskName(customer.name),
         packageName: customer.package.name,
         packageSpeed: customer.package.speed,
       },

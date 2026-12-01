@@ -1,18 +1,24 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ batchId: string }> }
 ) {
+  const guard = await requireStaff(request, Action.MANAGE_HOTSPOT);
+  if (!guard.ok) return guard.response;
+
   try {
     const { batchId } = await params;
 
-    const batch = await prisma.voucherBatch.findUnique({
-      where: { id: batchId },
+    const batch = await prisma.voucherBatch.findFirst({
+      where: { id: batchId, tenantId: guard.user.tenantId },
       include: {
         package: true,
-        router: true,
+        router: { select: { id: true, name: true } },
         mitra: true,
         vouchers: {
           orderBy: { username: 'asc' },
@@ -33,9 +39,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('Error fetching batch detail:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat detail batch.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/hotspot/[batchId]', 'Gagal memuat detail batch.');
   }
 }

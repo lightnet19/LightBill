@@ -1,15 +1,17 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { serverError } from '@/lib/http';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string; ontId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId, ontId } = await params;
 
@@ -48,8 +50,6 @@ export async function POST(
     try {
       await client.disconnect();
     } catch {}
-    return Response.json({
-      error: error.message || 'Gagal mengirim sinyal reboot ke ONT',
-    }, { status: 500 });
+    return serverError(error, 'api/olt/[oltId]/ont/[ontId]/reboot', 'Gagal mengirim sinyal reboot ke ONT');
   }
 }

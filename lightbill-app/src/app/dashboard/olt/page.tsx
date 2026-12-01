@@ -260,7 +260,6 @@ export default function OltPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('lnb_token')}`,
         },
         body: JSON.stringify({ ...form, name: 'TEST_TEMP_CONN', isActive: false }),
       });

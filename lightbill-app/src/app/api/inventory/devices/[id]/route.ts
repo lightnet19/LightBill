@@ -1,16 +1,15 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') {
-    return Response.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_INVENTORY);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { id } = await params;
   const body = await req.json();
@@ -69,11 +68,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') {
-    return Response.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_INVENTORY);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { id } = await params;
   const existingDevice = await prisma.deviceAsset.findFirst({

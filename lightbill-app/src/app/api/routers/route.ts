@@ -1,33 +1,43 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
-import { encrypt, decrypt } from '@/lib/crypto';
+import { forbidden, requireAnyStaff, requireStaff } from '@/lib/auth';
+import { decryptOrNull, encrypt } from '@/lib/crypto';
 import { can, Action } from '@/lib/permissions';
 
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-
-  if (!can(user.role, Action.VIEW_NETWORK)) {
-    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
+  // Customer staff (e.g. kasir) need router names to show and assign
+  // customers, but nothing about the devices themselves.
+  if (!can(user, Action.VIEW_NETWORK)) {
+    if (!can(user, Action.VIEW_CUSTOMERS)) return forbidden();
+    const names = await prisma.router.findMany({
+      where: { tenantId: user.tenantId },
+      select: { id: true, name: true, authMode: true },
+      orderBy: { name: 'asc' },
+    });
+    return Response.json(names);
   }
+
   const routers = await prisma.router.findMany({
     where: { tenantId: user.tenantId },
     include: { _count: { select: { customers: true } } },
     orderBy: { name: 'asc' },
   });
-  const decryptedRouters = routers.map((r: any) => ({
-    ...r,
-    password: decrypt(r.password)
-  }));
+  // Device credentials and integration secrets only for VIEW_DEVICE_CREDENTIALS.
+  const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
+  const decryptedRouters = routers.map((r: any) => showCredentials
+    ? { ...r, password: decryptOrNull(r.password) }
+    : { ...r, password: undefined, syncToken: undefined, radiusSecret: undefined });
   return Response.json(decryptedRouters);
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (!can(user.role, Action.MANAGE_NETWORK)) return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
   const body = await req.json();
 
   const encryptedPassword = encrypt(body.password);
@@ -63,10 +73,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (!can(user.role, Action.MANAGE_NETWORK)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const body = await req.json();
   const encryptedPassword = body.password ? encrypt(body.password) : undefined;
   const router = await prisma.router.update({
@@ -100,10 +110,10 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (!can(user.role, Action.MANAGE_NETWORK)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const { id } = await req.json();
   await prisma.router.delete({ where: { id, tenantId: user.tenantId } });
   return Response.json({ success: true });

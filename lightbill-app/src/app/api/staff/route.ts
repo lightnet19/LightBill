@@ -1,17 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
 import { hashSync } from 'bcryptjs';
-import { can, Action } from '@/lib/permissions';
+import { Action, isRole, ROLE_RANK, type Role } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
+import { auditSecurity } from '@/lib/audit';
+
+const MIN_PASSWORD_LENGTH = 8;
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_STAFF);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
-    if (!can(user.role, Action.VIEW_STAFF)) {
-      return NextResponse.json({ success: false, error: 'Akses ditolak' }, { status: 403 });
-    }
 
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role') || undefined;
@@ -38,27 +40,37 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching staff:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat daftar karyawan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/staff', 'Gagal memuat daftar karyawan.');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.MANAGE_STAFF);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
-    if (!can(user.role, Action.MANAGE_STAFF)) {
-      return NextResponse.json(
-        { success: false, error: 'Hanya Admin/Owner yang berhak mengelola karyawan.' },
-        { status: 403 }
-      );
-    }
 
     const body = await request.json();
     const { action = 'create', id, name, username, password, role, isActive } = body;
+
+    const actorRank = ROLE_RANK[user.role as Role] ?? 0;
+    const activeOwners = await prisma.staff.count({
+      where: { tenantId: user.tenantId, role: 'owner', isActive: true },
+    });
+    // Highest role the actor may grant: owners grant any role; others only
+    // roles below their own. An installation without an active owner lets an
+    // admin bootstrap the first owner/admin.
+    const mayGrant = (r: string) => {
+      if (!isRole(r)) return false;
+      if (user.role === 'owner') return true;
+      if (activeOwners === 0 && actorRank >= ROLE_RANK.admin) return true;
+      return ROLE_RANK[r] < actorRank;
+    };
+    // The actor may manage an existing account only if it ranks below them
+    // (owners manage everyone; everyone may edit their own profile).
+    const mayManage = (target: { id: string; role: string }) =>
+      target.id === user.id || user.role === 'owner' || (ROLE_RANK[target.role as Role] ?? 0) < actorRank;
 
     if (action === 'create') {
       if (!name || !username || !password || !role) {
@@ -66,6 +78,12 @@ export async function POST(request: Request) {
           { success: false, error: 'Nama, username, password, dan role harus diisi.' },
           { status: 400 }
         );
+      }
+      if (!mayGrant(role)) {
+        return NextResponse.json({ success: false, error: 'Anda tidak berwenang memberikan role tersebut.' }, { status: 403 });
+      }
+      if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+        return NextResponse.json({ success: false, error: `Password minimal ${MIN_PASSWORD_LENGTH} karakter.` }, { status: 400 });
       }
 
       // Check if username already exists for this tenant
@@ -105,6 +123,7 @@ export async function POST(request: Request) {
         },
       });
 
+      await auditSecurity(request, 'staff.create', { tenantId: user.tenantId, staffId: user.id }, `${newStaff.username} (${newStaff.role})`);
       return NextResponse.json({
         success: true,
         message: `Sukses menambahkan karyawan "${name}".`,
@@ -118,6 +137,28 @@ export async function POST(request: Request) {
           { success: false, error: 'ID, nama, username, dan role harus diisi.' },
           { status: 400 }
         );
+      }
+
+      const target = await prisma.staff.findFirst({ where: { id, tenantId: user.tenantId } });
+      if (!target) {
+        return NextResponse.json({ success: false, error: 'Karyawan tidak ditemukan.' }, { status: 404 });
+      }
+      if (!mayManage(target)) {
+        return NextResponse.json({ success: false, error: 'Anda tidak berwenang mengubah akun ini.' }, { status: 403 });
+      }
+      const roleChanged = role !== target.role;
+      if (roleChanged && (target.id === user.id || !mayGrant(role))) {
+        return NextResponse.json({ success: false, error: 'Anda tidak berwenang mengubah role akun ini.' }, { status: 403 });
+      }
+      const deactivating = isActive === false && target.isActive;
+      if (target.id === user.id && deactivating) {
+        return NextResponse.json({ success: false, error: 'Anda tidak dapat menonaktifkan akun Anda sendiri.' }, { status: 400 });
+      }
+      if (target.role === 'owner' && target.isActive && (roleChanged || deactivating) && activeOwners <= 1) {
+        return NextResponse.json({ success: false, error: 'Owner aktif terakhir tidak dapat diturunkan atau dinonaktifkan.' }, { status: 400 });
+      }
+      if (password && (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH)) {
+        return NextResponse.json({ success: false, error: `Password minimal ${MIN_PASSWORD_LENGTH} karakter.` }, { status: 400 });
       }
 
       // Check username clash
@@ -146,9 +187,13 @@ export async function POST(request: Request) {
       if (password) {
         updateData.passwordHash = hashSync(password, 10);
       }
+      // Revoke existing sessions when credentials, privileges or status change.
+      if (password || roleChanged || deactivating) {
+        updateData.tokenVersion = { increment: 1 };
+      }
 
       const updated = await prisma.staff.update({
-        where: { id },
+        where: { id: target.id },
         data: updateData,
       });
 
@@ -161,6 +206,8 @@ export async function POST(request: Request) {
         },
       });
 
+      await auditSecurity(request, 'staff.update', { tenantId: user.tenantId, staffId: user.id },
+        `${updated.username}: role ${target.role}->${updated.role}, aktif ${target.isActive}->${updated.isActive}${updateData.passwordHash ? ', password diganti' : ''}`);
       return NextResponse.json({
         success: true,
         message: `Sukses memperbarui data karyawan "${name}".`,
@@ -184,8 +231,19 @@ export async function POST(request: Request) {
         );
       }
 
+      const target = await prisma.staff.findFirst({ where: { id, tenantId: user.tenantId } });
+      if (!target) {
+        return NextResponse.json({ success: false, error: 'Karyawan tidak ditemukan.' }, { status: 404 });
+      }
+      if (!mayManage(target)) {
+        return NextResponse.json({ success: false, error: 'Anda tidak berwenang menghapus akun ini.' }, { status: 403 });
+      }
+      if (target.role === 'owner' && target.isActive && activeOwners <= 1) {
+        return NextResponse.json({ success: false, error: 'Owner aktif terakhir tidak dapat dihapus.' }, { status: 400 });
+      }
+
       const deleted = await prisma.staff.delete({
-        where: { id },
+        where: { id: target.id },
       });
 
       await prisma.activityLog.create({
@@ -197,6 +255,7 @@ export async function POST(request: Request) {
         },
       });
 
+      await auditSecurity(request, 'staff.delete', { tenantId: user.tenantId, staffId: user.id }, `${deleted.username} (${deleted.role})`);
       return NextResponse.json({
         success: true,
         message: `Sukses menghapus karyawan "${deleted.name}".`,
@@ -209,9 +268,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error modifying staff:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses data karyawan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/staff', 'Gagal memproses data karyawan.');
   }
 }

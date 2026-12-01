@@ -1,3 +1,4 @@
+import { assertCliSafe } from './validate';
 import { Client } from 'ssh2';
 
 export class SshSession {
@@ -77,6 +78,7 @@ export class SshSession {
   }
 
   sendCommand(cmd: string, customPrompt?: RegExp, timeoutMs: number = 10000): Promise<string> {
+    assertCliSafe(cmd);
     return new Promise((resolve, reject) => {
       if (!this.stream) {
         return reject(new Error('SSH Session not connected'));

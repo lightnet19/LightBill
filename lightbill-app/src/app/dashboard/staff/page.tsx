@@ -126,17 +126,19 @@ export default function StaffPage() {
       (position) => {
         const { latitude, longitude } = position.coords;
         setGpsLocation({ lat: latitude, lng: longitude });
-        setGpsAddress(`Ditemukan: Koordinat (${latitude.toFixed(5)}, ${longitude.toFixed(5)}) - Krajan, Jember`);
+        setGpsAddress(`Koordinat (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`);
         setGpsLoading(false);
         // Pre-fill job coords too
         setJobForm(prev => ({ ...prev, lat: latitude.toString(), lng: longitude.toString() }));
       },
-      (error) => {
-        console.error(error);
-        setGpsAddress('Izin GPS ditolak browser. Menggunakan baseline NOC Pusat Jember.');
-        setGpsLocation({ lat: -8.1724, lng: 113.6994 });
+      () => {
+        // Never substitute a fixed location: attendance would be recorded at a
+        // place the staff member is not. It is saved without coordinates.
+        setGpsAddress('Lokasi tidak tersedia (izin GPS ditolak atau tidak ada sinyal). Absensi dicatat tanpa koordinat.');
+        setGpsLocation(null);
         setGpsLoading(false);
-      }
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
     );
   };
 
@@ -202,7 +204,7 @@ export default function StaffPage() {
           type,
           lat: gpsLocation?.lat,
           lng: gpsLocation?.lng,
-          address: gpsAddress,
+          address: gpsLocation ? gpsAddress : null,
         }),
       });
       const data = await res.json();

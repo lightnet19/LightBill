@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { safeEqual } from '@/lib/payment/verify';
 
 /**
- * Verifikasi autentikasi request cron job.
+ * Verify a cron request.
  *
- * Strategi fail-secure:
- * - Jika CRON_SECRET TIDAK di-set → tolak dengan 500 (misconfigured, bukan 401)
- * - Jika CRON_SECRET di-set tapi secret salah → tolak dengan 401
- * - Jika secret cocok → return null (lanjutkan eksekusi)
+ * - CRON_SECRET not set  -> 500 (misconfigured; fail closed)
+ * - wrong/missing secret -> 401
+ * - valid                -> null (continue)
  *
- * Menerima secret via:
- * - Header: `Authorization: Bearer <secret>`
- * - Query: `?secret=<secret>` (untuk Vercel Cron yang tidak support custom headers)
+ * The secret is read from `Authorization: Bearer <secret>` (what Vercel Cron
+ * sends). The `?secret=` query parameter is accepted only when
+ * ALLOW_CRON_QUERY_SECRET=true, because URLs end up in access logs.
  */
 export function verifyCronRequest(req: NextRequest): NextResponse | null {
   const cronSecret = process.env.CRON_SECRET;
@@ -27,13 +27,12 @@ export function verifyCronRequest(req: NextRequest): NextResponse | null {
   }
 
   const authHeader = req.headers.get('authorization');
-  const secretParam = req.nextUrl.searchParams.get('secret');
+  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const querySecret = process.env.ALLOW_CRON_QUERY_SECRET === 'true'
+    ? req.nextUrl.searchParams.get('secret')
+    : null;
 
-  const isAuthorized =
-    authHeader === `Bearer ${cronSecret}` ||
-    secretParam === cronSecret;
-
-  if (!isAuthorized) {
+  if (!safeEqual(bearer, cronSecret) && !safeEqual(querySecret, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

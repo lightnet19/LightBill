@@ -1,12 +1,17 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { limitByIp } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
+  const limited = await limitByIp(req, 'hotspot-status', 60, 60000);
+  if (limited) return limited;
   try {
     const { searchParams } = new URL(req.url);
     const token = searchParams.get('token');
 
-    if (!token) {
+    // Tokens are random order ids / gateway tokens; reject anything too short
+    // to be one instead of querying for it.
+    if (!token || token.length < 16) {
       return Response.json({ error: 'Token/externalId tagihan wajib dicantumkan.' }, { status: 400 });
     }
 

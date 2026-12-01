@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.USE_INVENTORY);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const body = await req.json();
   const { deviceId, customerId, consumables, description } = body;
@@ -30,6 +32,11 @@ export async function POST(req: NextRequest) {
 
     if (!device) {
       return Response.json({ error: 'Device not found' }, { status: 404 });
+    }
+
+    // Technicians may only install devices assigned to them.
+    if (device.staffId !== user.id && !can(user, Action.MANAGE_INVENTORY)) {
+      return Response.json({ error: 'Perangkat ini tidak ditugaskan kepada Anda.' }, { status: 403 });
     }
 
     if (device.status !== 'BORROWED' && device.status !== 'AVAILABLE') {

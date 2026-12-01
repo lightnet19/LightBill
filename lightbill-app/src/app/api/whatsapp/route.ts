@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 import {
   waEngine,
   startWhatsAppEngine,
@@ -14,11 +16,13 @@ import {
   BlastQueueItem,
   BlastConfig,
 } from '@/lib/whatsapp-engine';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.SEND_MESSAGES);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const templates = await prisma.template.findMany({
       where: { tenantId: user.tenantId },
@@ -34,10 +38,13 @@ export async function GET(request: Request) {
       take: 20
     });
 
+    // The gateway API key and the device-pairing QR code grant control of the
+    // ISP's WhatsApp account: only messaging managers may see them.
+    const canManage = can(user, Action.MANAGE_MESSAGING);
     const settings = {
       gatewayMode: waEngine.gatewayMode,
       apiUrl: waEngine.apiUrl,
-      apiKey: waEngine.apiKey,
+      apiKey: canManage ? waEngine.apiKey : undefined,
       phoneNumber: waEngine.phoneNumber,
       botEnabled: waEngine.botEnabled,
       localStatus: waEngine.status,
@@ -45,7 +52,7 @@ export async function GET(request: Request) {
         ? Math.floor((Date.now() - waEngine.uptime.getTime()) / 60000) + 'm'
         : '0m',
       localMemoryUsage: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + ' MB',
-      localQrCode: waEngine.qrCode,
+      localQrCode: canManage ? waEngine.qrCode : null,
       dailySentCount: waEngine.dailySentCount,
       dailyLimit: waEngine.defaultBlastConfig.dailyLimit,
       blastConfig: waEngine.defaultBlastConfig,
@@ -81,19 +88,35 @@ export async function GET(request: Request) {
       blastJob,
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/whatsapp');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.SEND_MESSAGES);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { action, settings, templateId, title, content, type,
             cohort, customText, incomingMessage, incomingSender,
             blastConfig } = body;
+
+    // Sending individual messages needs SEND_MESSAGES (checked above). Gateway
+    // control, blasts and templates need MANAGE_MESSAGING; sending PPPoE
+    // credentials also needs VIEW_CUSTOMER_SECRETS.
+    const MANAGE_ACTIONS = ['save_settings', 'start_local', 'stop_local', 'local_clear_logs',
+      'blast_pause', 'blast_resume', 'blast_clear', 'send_blast', 'save_template', 'simulate_message'];
+    if (MANAGE_ACTIONS.includes(action) && !can(user, Action.MANAGE_MESSAGING)) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+    if (action === 'send_credentials' && !can(user, Action.VIEW_CUSTOMER_SECRETS)) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+    if (action === 'simulate_message' && process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ success: false, error: 'Simulasi tidak tersedia di produksi.' }, { status: 404 });
+    }
 
     // ── Save Settings ──────────────────────────────────────────────
     if (action === 'save_settings') {
@@ -469,7 +492,7 @@ export async function POST(request: Request) {
               }
 
               const currentMonth = new Date().toISOString().slice(0, 7);
-              const uniqueOrderId = `HOT-${cleanPhone}-${Date.now()}`;
+              const uniqueOrderId = `HOT-${randomUUID()}`;
 
               const invoice = await prisma.invoice.create({
                 data: {
@@ -563,6 +586,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Action tidak dikenal.' }, { status: 400 });
   } catch (error: any) {
     console.error('[WA API]', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return serverError(error, 'api/whatsapp');
   }
 }

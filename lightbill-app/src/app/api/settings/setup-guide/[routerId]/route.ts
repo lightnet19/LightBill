@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getServerBaseUrl } from '@/lib/server-url';
 import crypto from 'crypto';
+import { RSC_IDENTIFIER } from '@/lib/routeros-script';
 
 export async function GET(
   req: NextRequest,
@@ -10,8 +12,9 @@ export async function GET(
 ) {
   try {
     const { routerId } = await params;
-    const user = await getAuthUser(req);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const router = await prisma.router.findFirst({
       where: { id: routerId, tenantId: user.tenantId },
@@ -31,8 +34,20 @@ export async function GET(
     const isolirList = searchParams.get('isolirList')?.trim() || 'LNB-ISOLIR';
     const proxyPort = searchParams.get('proxyPort')?.trim() || '8080';
 
+    // These values are pasted into RouterOS scripts: accept only safe forms.
+    if (!RSC_IDENTIFIER.test(isolirList)) {
+      return Response.json({ error: 'Nama address list hanya boleh huruf, angka, "-" atau "_".' }, { status: 400 });
+    }
+    const port = Number(proxyPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return Response.json({ error: 'Port proxy tidak valid.' }, { status: 400 });
+    }
+
     // Tentukan URL LNB server
-    const lnbHost = lnbHostOverride || getServerBaseUrl(req, tenant);
+    const lnbHost = (lnbHostOverride || getServerBaseUrl(req, tenant)).replace(/\/+$/, '');
+    if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~\/-]*)?$/.test(lnbHost)) {
+      return Response.json({ error: 'URL server LNB tidak valid.' }, { status: 400 });
+    }
 
     // Jika router belum punya syncToken, buat secara otomatis
     let syncToken = router.syncToken;
@@ -100,6 +115,16 @@ export async function GET(
       /log info "LNB MAC Lock: User '$user' successfully locked to MAC '$macAddress'";
     }
   }
+}`,
+      },
+      {
+        id: 'pppoe_session_webhook',
+        title: '6. PPPoE Session History (On-Up / On-Down)',
+        description: 'Mengirim event login/logout PPPoE ke LNB untuk riwayat sesi pelanggan. Ganti "default" dengan nama PPP profile pelanggan Anda. Token pada URL wajib; tanpa token yang cocok, LNB menolak event.',
+        code: `/ppp profile set [find name="default"] on-up={
+  /tool fetch url="${lnbHost}/api/routers/${routerId}/webhook/session?token=${syncToken}" http-method=post http-data=("action=up&username=" . $user . "&ip=" . $"remote-address" . "&mac=" . $"caller-id") keep-result=no;
+} on-down={
+  /tool fetch url="${lnbHost}/api/routers/${routerId}/webhook/session?token=${syncToken}" http-method=post http-data=("action=down&username=" . $user) keep-result=no;
 }`,
       },
     ];

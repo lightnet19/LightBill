@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const guard = await requireStaff(req, Action.MONITOR_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
+
   try {
     const { id: routerId } = await params;
 
     // Check if router exists
-    const router = await prisma.router.findUnique({
-      where: { id: routerId },
+    const router = await prisma.router.findFirst({
+      where: { id: routerId, tenantId: user.tenantId },
     });
 
     if (!router) {
@@ -97,6 +104,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('[Router Ping Stats API Error]', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/routers/[id]/ping-stats');
   }
 }

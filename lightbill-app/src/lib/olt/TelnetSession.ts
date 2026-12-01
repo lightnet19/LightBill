@@ -1,4 +1,5 @@
 import { Telnet } from 'telnet-client';
+import { assertCliSafe } from './validate';
 
 export class TelnetSession {
   private connection: any;
@@ -35,6 +36,7 @@ export class TelnetSession {
   }
 
   async sendCommand(cmd: string, customPrompt?: string | RegExp): Promise<string> {
+    assertCliSafe(cmd);
     const prompt = customPrompt || this.shellPrompt;
     const response = await this.connection.send(cmd, {
       shellPrompt: prompt,

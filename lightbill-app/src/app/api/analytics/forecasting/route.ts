@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 // Helper to run linear regression
 function linearRegression(data: { x: number; y: number }[]) {
@@ -136,8 +138,9 @@ ${JSON.stringify(forecast, null, 2)}`,
 
 // GET: Retrieve actual historical stats and project the next 12 months
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_ANALYTICS);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const tenant = await prisma.tenant.findUnique({
@@ -316,6 +319,6 @@ export async function GET(req: NextRequest) {
       narrativeReport: narrative,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/analytics/forecasting', 'Internal Server Error');
   }
 }

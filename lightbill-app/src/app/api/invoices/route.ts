@@ -1,13 +1,18 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { settleInvoices } from '@/lib/payment/settle-invoice';
+import { isUniqueViolation } from '@/lib/prisma-errors';
+import { serverError } from '@/lib/http';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const status = req.nextUrl.searchParams.get('status') || '';
   const period = req.nextUrl.searchParams.get('period') || '';
@@ -52,16 +57,14 @@ export async function GET(req: NextRequest) {
 
     return Response.json(invoices);
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Gagal mengambil data invoice.',
-    }, { status: 200 });
+    return serverError(error, 'api/invoices', 'Gagal mengambil data invoice.');
   }
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -124,12 +127,14 @@ export async function POST(req: NextRequest) {
             options
           );
 
+          try {
           await prisma.$transaction(async (tx: any) => {
             const newInvoice = await tx.invoice.create({
               data: {
                 tenantId: user.tenantId,
                 customerId: cust.id,
                 period,
+                periodKey: period,
                 amount: cust.package.price,
                 baseAmount: breakdown.baseAmount,
                 taxRate: breakdown.taxRate,
@@ -162,6 +167,10 @@ export async function POST(req: NextRequest) {
               });
             }
           });
+          } catch (err) {
+            if (isUniqueViolation(err)) continue; // generated concurrently
+            throw err;
+          }
           generatedCount++;
         }
       }
@@ -349,113 +358,83 @@ export async function POST(req: NextRequest) {
 
     return Response.json({ success: true, invoice });
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan sistem.',
-    }, { status: 200 });
+    return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }
 
+// Statuses staff may set directly. "lunas" goes through settleInvoices.
+const EDITABLE_STATUSES = ['draft', 'terbit', 'jatuh_tempo', 'isolir'];
+
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
     const { id, status, method, notes } = body;
 
     if (!id || !status) {
-      return Response.json({ error: 'ID Tagihan dan Status wajib ditentukan.' }, { status: 400 });
+      return Response.json({ success: false, error: 'ID Tagihan dan Status wajib ditentukan.' }, { status: 400 });
     }
 
     const invoice = await prisma.invoice.findFirst({
       where: { id, tenantId: user.tenantId },
-      include: {
-        customer: {
-          include: {
-            router: true,
-            package: true,
-          },
-        },
-      },
+      include: { customer: { select: { name: true } } },
     });
-
     if (!invoice) {
-      return Response.json({ error: 'Tagihan tidak ditemukan.' }, { status: 404 });
+      return Response.json({ success: false, error: 'Tagihan tidak ditemukan.' }, { status: 404 });
     }
 
-    const dataToUpdate: Record<string, any> = { status };
-
-    // If invoice is marked Paid (Lunas)
     if (status === 'lunas') {
-      dataToUpdate.paidDate = new Date();
-      dataToUpdate.paidAmount = invoice.totalAmount ?? invoice.amount;
-      dataToUpdate.method = method || 'tunai';
-      dataToUpdate.notes = notes || 'Pembayaran diterima';
-
-      // AUTO-REACTIVATION: If customer is isolated, restore to active only if no remaining unpaid invoices
-      if (invoice.customer.status === 'isolir' && invoice.customer.suspendType !== 'sementara') {
-        const remainingUnpaid = await prisma.invoice.count({
-          where: {
-            customerId: invoice.customerId,
-            status: { in: ['terbit', 'jatuh_tempo'] }, // exclude 'isolir'
-            id: { not: id } // exclude the current invoice being paid
-          }
-        });
-
-        if (remainingUnpaid === 0) {
-          // 1. Update Customer status in DB
-          await prisma.customer.update({
-            where: { id: invoice.customer.id },
-            data: { status: 'active' },
-          });
-
-          // 2. Update PPPoE Secret Profile back to package's profile on MikroTik
-          try {
-            const client = getRouterClient(invoice.customer.router);
-            if (invoice.customer.pppoeUser) {
-              await client.updatePPPoESecret(invoice.customer.pppoeUser, {
-                profile: invoice.customer.package.profileName || 'default',
-                disabled: false,
-              });
-            }
-          } catch (err: any) {
-            console.warn(`[Auto-Reactivation] Gagal mengaktifkan kembali di MikroTik untuk ${invoice.customer.name}: ${err.message}`);
-          }
-        }
+      // Recording a payment requires VERIFY_PAYMENTS.
+      if (!can(user, Action.VERIFY_PAYMENTS)) {
+        return Response.json({ success: false, error: 'Forbidden' }, { status: 403 });
       }
+      const result = await settleInvoices({
+        tenantId: user.tenantId,
+        invoiceIds: [invoice.id],
+        source: 'manual',
+        method: method || 'tunai',
+        notes: notes || 'Pembayaran diterima',
+        actor: { staffId: user.id, label: user.name },
+      });
+      if (result.settledIds.length === 0) {
+        return Response.json({ success: false, error: 'Tagihan sudah lunas.' }, { status: 409 });
+      }
+    } else {
+      if (!EDITABLE_STATUSES.includes(status)) {
+        return Response.json({ success: false, error: 'Status tagihan tidak valid.' }, { status: 400 });
+      }
+      if (invoice.status === 'lunas') {
+        return Response.json({ success: false, error: 'Tagihan yang sudah lunas tidak dapat diubah statusnya.' }, { status: 409 });
+      }
+      await prisma.invoice.update({ where: { id: invoice.id }, data: { status } });
+      await prisma.activityLog.create({
+        data: {
+          tenantId: user.tenantId,
+          staffId: user.id,
+          action: 'invoice_status_update',
+          detail: `Mengubah status tagihan ${invoice.id} (${invoice.customer.name}) menjadi ${status.toUpperCase()}`,
+        },
+      });
     }
 
-    const updated = await prisma.invoice.update({
-      where: { id },
-      data: dataToUpdate,
-      include: {
-        customer: { select: { name: true } },
-      },
+    const updated = await prisma.invoice.findUnique({
+      where: { id: invoice.id },
+      include: { customer: { select: { name: true } } },
     });
-
-    await prisma.activityLog.create({
-      data: {
-        tenantId: user.tenantId,
-        staffId: user.id,
-        action: 'payment_record',
-        detail: `Mencatat pembayaran tagihan ${updated.id} (${updated.customer.name}) - Status: ${status.toUpperCase()} (${updated.method || 'Tunai'})`,
-      },
-    });
-
     return Response.json({ success: true, invoice: updated });
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan sistem.',
-    }, { status: 200 });
+    console.error('[Invoice PUT Error]', error);
+    return Response.json({ success: false, error: 'Terjadi kesalahan sistem.' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role === 'teknisi') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_BILLING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const { id } = await req.json();
@@ -469,9 +448,6 @@ export async function DELETE(req: NextRequest) {
 
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
   } catch (error: any) {
-    return Response.json({
-      success: false,
-      error: error.message || 'Terjadi kesalahan sistem.',
-    }, { status: 200 });
+    return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }

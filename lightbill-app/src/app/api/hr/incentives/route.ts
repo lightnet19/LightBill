@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { searchParams } = new URL(req.url);
   const period = searchParams.get('period'); // YYYY-MM
@@ -28,7 +31,7 @@ export async function GET(req: NextRequest) {
     },
   };
 
-  if (user.role !== 'admin') {
+  if (!can(user, Action.MANAGE_PAYROLL)) {
     whereClause.staffId = user.id;
   } else {
     // If admin is viewing, they can optionally filter by staffId
@@ -46,6 +49,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(logs);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/incentives', 'Internal Server Error');
   }
 }

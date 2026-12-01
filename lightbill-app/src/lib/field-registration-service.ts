@@ -126,6 +126,7 @@ export async function approveRegistration(
         tenantId,
         customerId: newCustomer.id,
         period: currentPeriod,
+        periodKey: currentPeriod,
         amount: reg.package.price,
         baseAmount: breakdown.baseAmount,
         taxRate: breakdown.taxRate,

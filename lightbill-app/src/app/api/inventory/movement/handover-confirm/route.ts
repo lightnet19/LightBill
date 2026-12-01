@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.USE_INVENTORY);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const body = await req.json();
   const { deviceId } = body;
@@ -25,8 +27,8 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Device is not pending handover confirmation' }, { status: 400 });
   }
 
-  // Allow either the assigned staff member or any admin to confirm
-  if (device.staffId !== user.id && user.role !== 'admin') {
+  // Allow either the assigned staff member or an inventory manager to confirm
+  if (device.staffId !== user.id && !can(user, Action.MANAGE_INVENTORY)) {
     return Response.json({ error: 'Unauthorized to confirm handover for this device' }, { status: 403 });
   }
 

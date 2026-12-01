@@ -5,6 +5,8 @@ import { createMockTransaction } from '@/lib/payment/simulator-engine';
 import { createTripayTransaction } from '@/lib/payment/tripay-engine';
 import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
+import { isUniqueViolation } from '@/lib/prisma-errors';
+import { serverError } from '@/lib/http';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -72,28 +74,37 @@ export async function POST(req: NextRequest) {
 
         // Jika belum ada, buat baru dengan harga yang dikunci (price lock)
         if (!nextInvoice) {
-           nextInvoice = await prisma.invoice.create({
-              data: {
-                 tenantId: client.tenantId,
-                 customerId: client.id,
-                 period: nextPeriod,
-                 amount: invoice.amount,
-                 baseAmount: invoice.baseAmount,
-                 taxRate: invoice.taxRate,
-                 taxAmount: invoice.taxAmount,
-                 taxType: invoice.taxType,
-                 adminFee: invoice.adminFee,
-                 totalAmount: invoice.totalAmount,
-                 prorataFactor: invoice.prorataFactor,
-                 prorataNote: invoice.prorataNote,
-                 status: 'terbit',
-                 dueDate: baseDate
-              }
-           });
+           try {
+             nextInvoice = await prisma.invoice.create({
+                data: {
+                   tenantId: client.tenantId,
+                   customerId: client.id,
+                   period: nextPeriod,
+                   periodKey: nextPeriod,
+                   amount: invoice.amount,
+                   baseAmount: invoice.baseAmount,
+                   taxRate: invoice.taxRate,
+                   taxAmount: invoice.taxAmount,
+                   taxType: invoice.taxType,
+                   adminFee: invoice.adminFee,
+                   totalAmount: invoice.totalAmount,
+                   prorataFactor: invoice.prorataFactor,
+                   prorataNote: invoice.prorataNote,
+                   status: 'terbit',
+                   dueDate: baseDate
+                }
+             });
+           } catch (err) {
+             // Created concurrently by another request: use that invoice.
+             if (!isUniqueViolation(err)) throw err;
+             nextInvoice = await prisma.invoice.findFirst({
+               where: { tenantId: client.tenantId, customerId: client.id, periodKey: nextPeriod }
+             });
+           }
         }
 
         // Hanya tambahkan jika belum lunas
-        if (nextInvoice.status !== 'lunas') {
+        if (nextInvoice && nextInvoice.status !== 'lunas') {
            invoicesToPay.push(nextInvoice);
            totalGrossAmount += nextInvoice.amount;
         }
@@ -317,7 +328,7 @@ export async function POST(req: NextRequest) {
           transaction: tx
         });
       } catch (err: any) {
-        return Response.json({ error: err.message || 'Gagal membuat transaksi Tripay.' }, { status: 500 });
+        return serverError(err, 'api/client/payment/checkout', 'Gagal membuat transaksi Tripay.');
       }
     }
 
@@ -371,7 +382,7 @@ export async function POST(req: NextRequest) {
           transaction: tx
         });
       } catch (err: any) {
-        return Response.json({ error: err.message || 'Gagal membuat transaksi Duitku.' }, { status: 500 });
+        return serverError(err, 'api/client/payment/checkout', 'Gagal membuat transaksi Duitku.');
       }
     }
 

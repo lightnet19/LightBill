@@ -1,31 +1,81 @@
-export function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('lnb_token');
+/**
+ * Staff sessions live in the HttpOnly `lnb_token` cookie, which page scripts
+ * cannot read; same-origin fetch sends it automatically. Only the non-secret
+ * profile (`lnb_user`) is kept in localStorage for rendering the UI.
+ */
+const USER_KEY = 'lnb_user';
+const LAST_REFRESH_KEY = 'lnb_last_refresh';
+const REFRESH_EVERY_MS = 60 * 60 * 1000;
+
+/** True when a staff profile is cached locally (the server still decides). */
+export function hasSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try { return !!localStorage.getItem(USER_KEY); } catch { return false; }
 }
 
 export function getUser() {
   if (typeof window === 'undefined') return null;
-  const s = localStorage.getItem('lnb_user');
-  return s ? JSON.parse(s) : null;
+  try {
+    const s = localStorage.getItem(USER_KEY);
+    return s ? JSON.parse(s) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearLocalSession() {
+  try {
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(LAST_REFRESH_KEY);
+    localStorage.removeItem('lnb_token'); // left over from older versions
+  } catch { /* ignore */ }
+}
+
+/** Slide the 12-hour session forward at most once an hour while the dashboard is used. */
+function maybeRefreshSession() {
+  try {
+    const last = Number(localStorage.getItem(LAST_REFRESH_KEY) || 0);
+    if (Date.now() - last < REFRESH_EVERY_MS) return;
+    localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
+    fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+  } catch { /* ignore */ }
+}
+
+/** Redirect to the login page after the server rejected the session. */
+export function handleUnauthorized(): never {
+  clearLocalSession();
+  window.location.href = '/login';
+  throw new Error('Unauthorized');
 }
 
 export async function apiFetch(url: string, options: RequestInit = {}) {
-  const token = getToken();
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const res = await fetch(url, {
+    credentials: 'same-origin',
     ...options,
     headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...((options.headers as Record<string, string>) || {}),
     },
   });
-  if (res.status === 401) {
-    localStorage.removeItem('lnb_token');
-    localStorage.removeItem('lnb_user');
-    window.location.href = '/';
-    throw new Error('Unauthorized');
-  }
+  if (res.status === 401) handleUnauthorized();
+  maybeRefreshSession();
   return res;
+}
+
+/** End the staff session: clears the HttpOnly cookie server-side and local state. */
+export async function logout(options: { everywhere?: boolean } = {}): Promise<void> {
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(options.everywhere ? { all: true } : {}),
+    });
+  } catch {
+    // Ignore network errors; local state is cleared regardless.
+  }
+  clearLocalSession();
 }
 
 export function formatRupiah(amount: number): string {
@@ -59,7 +109,7 @@ export async function login(username: string, password: string, tenantSlug?: str
   if (!res.ok) {
     throw new Error(data.error || 'Login gagal');
   }
-  localStorage.setItem('lnb_token', data.token);
-  localStorage.setItem('lnb_user', JSON.stringify(data.user));
+  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
   return data;
 }

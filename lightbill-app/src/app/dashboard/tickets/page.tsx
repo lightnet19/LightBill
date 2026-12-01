@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch, getUser } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
 import { 
   Search, 
   Filter, 
@@ -117,6 +118,8 @@ export default function TicketsDashboardPage() {
   }, [categoryFilter, statusFilter, priorityFilter, selectedTicket]);
 
   const loadStaff = useCallback(async () => {
+    // The assignee list needs VIEW_STAFF; other roles simply get no picker options.
+    if (!can(getUser(), Action.VIEW_STAFF)) return;
     try {
       const res = await apiFetch('/api/staff');
       if (res.ok) {
@@ -223,7 +226,7 @@ export default function TicketsDashboardPage() {
       </div>
 
       {/* Main Layout Area */}
-      <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: '20px', flex: 1, minHeight: 0 }}>
+      <div className="tickets-layout" style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: '20px', flex: 1, minHeight: 0 }}>
         
         {/* Left Side: Ticket List & Search */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px', minHeight: 0 }}>

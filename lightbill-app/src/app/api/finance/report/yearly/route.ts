@@ -1,15 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { zonedParts, startOfZonedDay, endOfZonedDay } from '@/lib/time';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_FINANCIALS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { searchParams } = new URL(request.url);
     const yearParam = searchParams.get('year'); // e.g. "2026"
-    let year = new Date().getFullYear();
+    let year = zonedParts(new Date()).year;
 
     if (yearParam && /^\d{4}$/.test(yearParam)) {
       year = parseInt(yearParam);
@@ -29,8 +33,8 @@ export async function GET(request: Request) {
     ];
 
     // Fetch all paid invoices for the entire year
-    const startDate = new Date(year, 0, 1, 0, 0, 0, 0);
-    const endDate = new Date(year, 11, 31, 23, 59, 59, 999);
+    const startDate = startOfZonedDay({ year, month: 1, day: 1 });
+    const endDate = endOfZonedDay({ year, month: 12, day: 31 });
 
     const paidInvoices = await prisma.invoice.findMany({
       where: {
@@ -148,9 +152,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching yearly report:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat laporan keuangan tahunan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/finance/report/yearly', 'Gagal memuat laporan keuangan tahunan.');
   }
 }

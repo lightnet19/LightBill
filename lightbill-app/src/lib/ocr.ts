@@ -1,55 +1,69 @@
-import fs from 'fs';
 import Tesseract from 'tesseract.js';
 
+// OCR is best-effort: uploads must not hang when OCR.space is unreachable or
+// Tesseract cannot load its language data. Results then go to manual review.
+const OCR_API_TIMEOUT_MS = 15_000;
+const OCR_LOCAL_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`OCR timeout after ${ms} ms`)), ms).unref()),
+  ]);
+}
+
 /**
- * Perform OCR on a local file or buffer using OCR.space Free API.
- * Uses 'helloworld' as default key if no API key is specified in process.env.
+ * Read a receipt image.
+ *
+ * Receipts contain customers' bank details, so they are sent to OCR.space only
+ * when the ISP configured its own API key (tenant setting or
+ * OCR_SPACE_API_KEY). Without a key OCR runs locally with Tesseract.js; the
+ * image never leaves the server. (The public demo key "helloworld" is no
+ * longer used.)
  */
 export async function performOcr(imageBuffer: Buffer, ocrApiKey?: string | null): Promise<{ text: string; amount: number | null }> {
-  try {
-    const apiKey = ocrApiKey || process.env.OCR_SPACE_API_KEY || 'helloworld';
-    const base64Image = `data:image/jpeg;base64,${imageBuffer.toString('base64')}`;
-
-    const formData = new URLSearchParams();
-    formData.append('apikey', apiKey);
-    formData.append('language', 'eng');
-    formData.append('isOverlayRequired', 'false');
-    formData.append('base64Image', base64Image);
-
-    const response = await fetch('https://api.ocr.space/parse/image', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: formData,
-    });
-
-    if (!response.ok) {
-      throw new Error(`OCR.space API responded with status ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    if (data.IsErroredOnProcessing) {
-      throw new Error(data.ErrorMessage ? data.ErrorMessage.join(', ') : 'Unknown OCR.space error');
-    }
-
-    const text = data.ParsedResults?.[0]?.ParsedText || '';
-    const amount = extractAmount(text);
-
-    return { text, amount };
-  } catch (error) {
-    console.warn('OCR.space API failed, falling back to local Tesseract.js...', error);
+  const apiKey = (ocrApiKey || process.env.OCR_SPACE_API_KEY || '').trim();
+  if (apiKey) {
     try {
-      const { data: { text } } = await Tesseract.recognize(imageBuffer, 'ind');
-      console.log('Tesseract.js OCR fallback successful.');
-      const amount = extractAmount(text);
-      return { text, amount };
-    } catch (tesseractError) {
-      console.error('Tesseract.js fallback also failed:', tesseractError);
-      // Return empty results on failure (will still be reviewed manually)
-      return { text: '', amount: null };
+      return await ocrSpace(imageBuffer, apiKey);
+    } catch (error) {
+      console.warn('OCR.space API failed, falling back to local Tesseract.js...', error instanceof Error ? error.message : error);
     }
+  }
+  return localOcr(imageBuffer);
+}
+
+async function ocrSpace(imageBuffer: Buffer, apiKey: string) {
+  const formData = new URLSearchParams();
+  formData.append('apikey', apiKey);
+  formData.append('language', 'eng');
+  formData.append('isOverlayRequired', 'false');
+  formData.append('base64Image', `data:image/jpeg;base64,${imageBuffer.toString('base64')}`);
+
+  const response = await fetch('https://api.ocr.space/parse/image', {
+    method: 'POST',
+    signal: AbortSignal.timeout(OCR_API_TIMEOUT_MS),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: formData,
+  });
+  if (!response.ok) throw new Error(`OCR.space API responded with status ${response.status}`);
+
+  const data = await response.json();
+  if (data.IsErroredOnProcessing) {
+    throw new Error(data.ErrorMessage ? data.ErrorMessage.join(', ') : 'Unknown OCR.space error');
+  }
+  const text = data.ParsedResults?.[0]?.ParsedText || '';
+  return { text, amount: extractAmount(text) };
+}
+
+async function localOcr(imageBuffer: Buffer): Promise<{ text: string; amount: number | null }> {
+  try {
+    const { data: { text } } = await withTimeout(Tesseract.recognize(imageBuffer, 'ind'), OCR_LOCAL_TIMEOUT_MS);
+    return { text, amount: extractAmount(text) };
+  } catch (err) {
+    console.error('Local OCR (Tesseract.js) failed:', err instanceof Error ? err.message : err);
+    // Empty result: the receipt still goes to manual review.
+    return { text: '', amount: null };
   }
 }
 

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import path from 'path';
-import fs from 'fs';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { performOcr } from '@/lib/ocr';
+import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from '@/lib/receipt-storage';
 import { sendNotification } from '@/lib/notification-service';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -13,15 +13,18 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const invoiceId = formData.get('invoiceId') as string;
-    const file = formData.get('file') as unknown as File;
+    const file = formData.get('file');
     const advanceMonths = formData.get('advanceMonths') as string;
 
     if (!invoiceId) {
       return NextResponse.json({ error: 'ID tagihan (invoiceId) diperlukan.' }, { status: 400 });
     }
 
-    if (!file) {
+    if (!(file instanceof File)) {
       return NextResponse.json({ error: 'File bukti transfer harus dilampirkan.' }, { status: 400 });
+    }
+    if (file.size > MAX_RECEIPT_BYTES) {
+      return NextResponse.json({ error: 'Ukuran gambar harus di bawah 5 MB.' }, { status: 413 });
     }
 
     const monthsToAdvance = Math.min(Math.max(Number(advanceMonths) || 0, 0), 12);
@@ -73,27 +76,36 @@ export async function POST(req: NextRequest) {
         });
 
         if (!nextInvoice) {
-           nextInvoice = await prisma.invoice.create({
-              data: {
-                 tenantId: client.tenantId,
-                 customerId: client.id,
-                 period: nextPeriod,
-                 amount: invoice.amount,
-                 baseAmount: invoice.baseAmount,
-                 taxRate: invoice.taxRate,
-                 taxAmount: invoice.taxAmount,
-                 taxType: invoice.taxType,
-                 adminFee: invoice.adminFee,
-                 totalAmount: invoice.totalAmount,
-                 prorataFactor: invoice.prorataFactor,
-                 prorataNote: invoice.prorataNote,
-                 status: 'terbit',
-                 dueDate: baseDate
-              }
-           });
+           try {
+             nextInvoice = await prisma.invoice.create({
+                data: {
+                   tenantId: client.tenantId,
+                   customerId: client.id,
+                   period: nextPeriod,
+                   periodKey: nextPeriod,
+                   amount: invoice.amount,
+                   baseAmount: invoice.baseAmount,
+                   taxRate: invoice.taxRate,
+                   taxAmount: invoice.taxAmount,
+                   taxType: invoice.taxType,
+                   adminFee: invoice.adminFee,
+                   totalAmount: invoice.totalAmount,
+                   prorataFactor: invoice.prorataFactor,
+                   prorataNote: invoice.prorataNote,
+                   status: 'terbit',
+                   dueDate: baseDate
+                }
+             });
+           } catch (err) {
+             // Created concurrently by another request: use that invoice.
+             if (!isUniqueViolation(err)) throw err;
+             nextInvoice = await prisma.invoice.findFirst({
+               where: { tenantId: client.tenantId, customerId: client.id, periodKey: nextPeriod }
+             });
+           }
         }
 
-        if (nextInvoice.status !== 'lunas') {
+        if (nextInvoice && nextInvoice.status !== 'lunas') {
            invoicesToPay.push(nextInvoice);
            totalGrossAmount += nextInvoice.amount;
         }
@@ -109,28 +121,19 @@ export async function POST(req: NextRequest) {
     });
     // --- SELESAI LOGIKA ADVANCE ---
 
-    // Convert file to buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // Save image to public/uploads/receipts/[year]/[month]
-    const now = new Date();
-    const year = now.getFullYear().toString();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    
-    const relativeDir = path.join('uploads', 'receipts', year, month);
-    const absoluteDir = path.join(process.cwd(), 'public', relativeDir);
-    
-    if (!fs.existsSync(absoluteDir)) {
-      fs.mkdirSync(absoluteDir, { recursive: true });
+    // Validate, sanitize and store the image outside public/ (lib/receipt-storage.ts)
+    let relativeUrl: string;
+    let buffer: Buffer;
+    try {
+      const saved = await saveReceiptImage(Buffer.from(await file.arrayBuffer()));
+      relativeUrl = saved.url;
+      buffer = saved.jpeg;
+    } catch (err) {
+      if (err instanceof ReceiptError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
     }
-    
-    const fileExt = file.name.split('.').pop() || 'jpg';
-    const fileName = `${Date.now()}_client_${client.phone || 'customer'}.${fileExt}`;
-    const absolutePath = path.join(absoluteDir, fileName);
-    const relativeUrl = `/${relativeDir}/${fileName}`.replace(/\\/g, '/');
-
-    fs.writeFileSync(absolutePath, buffer);
 
     // Perform OCR
     const ocrApiKey = invoice.customer.tenant.ocrSpaceApiKey;

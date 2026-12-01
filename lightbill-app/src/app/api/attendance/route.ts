@@ -1,14 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.RECORD_ATTENDANCE);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { searchParams } = new URL(request.url);
-    const staffId = searchParams.get('staffId') || undefined;
+    // Staff without VIEW_ALL_ATTENDANCE only see their own attendance.
+    const staffId = can(user, Action.VIEW_ALL_ATTENDANCE)
+      ? searchParams.get('staffId') || undefined
+      : user.id;
 
     const attendances = await prisma.attendance.findMany({
       where: {
@@ -29,17 +35,15 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching attendances:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat absensi.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/attendance', 'Gagal memuat absensi.');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.RECORD_ATTENDANCE);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { type, lat, lng, address } = body;
@@ -69,7 +73,7 @@ export async function POST(request: Request) {
         tenantId: user.tenantId,
         staffId: user.id,
         action: `attendance_${type}`,
-        detail: `Absen ${statusText}: ${address || 'Lokasi GPS terpeta'}` + 
+        detail: `Absen ${statusText}: ${address || 'tanpa lokasi'}` + 
                 (lat && lng ? ` (${lat}, ${lng})` : ''),
       },
     });
@@ -81,9 +85,6 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('Error recording attendance:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal menyimpan absensi.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/attendance', 'Gagal menyimpan absensi.');
   }
 }

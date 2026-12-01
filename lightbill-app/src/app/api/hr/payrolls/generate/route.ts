@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireAnyStaff, requireStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireAnyStaff(req);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { searchParams } = new URL(req.url);
   const period = searchParams.get('period'); // YYYY-MM
@@ -19,7 +22,7 @@ export async function GET(req: NextRequest) {
     period,
   };
 
-  if (user.role !== 'admin') {
+  if (!can(user, Action.MANAGE_PAYROLL)) {
     whereClause.staffId = user.id;
   }
 
@@ -43,12 +46,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_PAYROLL);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
 
   try {
     const body = await req.json();
@@ -186,17 +187,15 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, count: results.length, data: results });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_PAYROLL);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
-  if (user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
 
   try {
     const body = await req.json();
@@ -231,6 +230,6 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json(updatedPayroll);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }

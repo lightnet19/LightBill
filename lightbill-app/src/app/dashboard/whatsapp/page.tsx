@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getUser } from '@/lib/api';
 import {
   MessageSquare,
   Send,
@@ -775,7 +775,7 @@ export default function WhatsAppDashboard() {
                         <div className="wa-header bg-[#075e54] p-8 flex items-center gap-8 text-white">
                           <div className="wa-avatar w-24 h-24 rounded-full bg-slate-600 flex items-center justify-center font-bold text-10">L</div>
                           <div className="wa-header-text">
-                            <p className="font-bold text-10 leading-1">Light.Bill ISP</p>
+                            <p className="font-bold text-10 leading-1">{getUser()?.tenantName || 'ISP Anda'}</p>
                             <p className="text-8 text-slate-300 leading-1">Online</p>
                           </div>
                         </div>

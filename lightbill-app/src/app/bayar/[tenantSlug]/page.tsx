@@ -51,6 +51,7 @@ export default function PublicBillingPortal() {
   const tenantSlug = params.tenantSlug as string;
 
   const [customerId, setCustomerId] = useState('');
+  const [phone4, setPhone4] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [customer, setCustomer] = useState<CustomerInfo | null>(null);
@@ -61,10 +62,11 @@ export default function PublicBillingPortal() {
 
   // Load customer ID from query string if available
   useEffect(() => {
+    // Prefill the identifier from links (e.g. after a cancelled payment); the
+    // customer still confirms with the last 4 digits of their phone number.
     const queryId = searchParams.get('customerId') || searchParams.get('id');
     if (queryId) {
       setCustomerId(queryId);
-      fetchBillingData(queryId);
     }
   }, [searchParams]);
 
@@ -82,8 +84,8 @@ export default function PublicBillingPortal() {
     document.body.appendChild(script);
   };
 
-  const fetchBillingData = async (targetId: string) => {
-    if (!targetId.trim()) return;
+  const fetchBillingData = async (targetId: string, lastDigits: string) => {
+    if (!targetId.trim() || lastDigits.length !== 4) return;
     setLoading(true);
     setError('');
     setCustomer(null);
@@ -91,7 +93,7 @@ export default function PublicBillingPortal() {
     setSelectedInvoiceIds([]);
 
     try {
-      const res = await fetch(`/api/public/${tenantSlug}/invoices?customerId=${encodeURIComponent(targetId)}`);
+      const res = await fetch(`/api/public/${tenantSlug}/invoices?customerId=${encodeURIComponent(targetId)}&phone4=${encodeURIComponent(lastDigits)}`);
       const data = await res.json();
 
       if (!res.ok) {
@@ -126,7 +128,11 @@ export default function PublicBillingPortal() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchBillingData(customerId);
+    if (phone4.length !== 4) {
+      setError('Masukkan 4 digit terakhir nomor HP/WhatsApp yang terdaftar.');
+      return;
+    }
+    fetchBillingData(customerId, phone4);
   };
 
   const formatPeriodIndonesian = (period: string): string => {
@@ -223,7 +229,8 @@ export default function PublicBillingPortal() {
           // Fallback to redirect URL
           window.location.href = data.paymentUrl;
         }
-      } else if (data.gateway === 'xendit') {
+      } else if (data.paymentUrl) {
+        // Xendit hosted page, or the invoice page for Tripay/Duitku/simulator.
         window.location.href = data.paymentUrl;
       }
     } catch (err) {
@@ -287,6 +294,18 @@ export default function PublicBillingPortal() {
                 disabled={loading}
               />
             </div>
+            <input
+              className="form-input"
+              style={{ width: '120px', height: '42px', textAlign: 'center', letterSpacing: '2px' }}
+              placeholder="4 digit HP"
+              aria-label="4 digit terakhir nomor HP terdaftar"
+              inputMode="numeric"
+              maxLength={4}
+              value={phone4}
+              onChange={e => setPhone4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              required
+              disabled={loading}
+            />
             <button className="btn btn-primary" type="submit" disabled={loading} style={{ height: '42px', padding: '0 20px' }}>
               {loading ? 'Mencari...' : 'Cari'}
             </button>

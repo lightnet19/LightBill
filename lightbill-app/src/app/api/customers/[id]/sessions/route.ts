@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getAuthUser(request);
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireStaff(request, Action.VIEW_CUSTOMERS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { id: customerId } = await params;
     const { searchParams } = new URL(request.url);
@@ -73,7 +73,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Customer Sessions API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch sessions', details: error.message },
+      { error: 'Failed to fetch sessions' },
       { status: 500 }
     );
   }

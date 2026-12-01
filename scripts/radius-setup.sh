@@ -21,6 +21,13 @@ if [ -z "$API_URL" ]; then
     exit 1
 fi
 
+# Secrets: the REST password must match RADIUS_API_SECRET in Light.Bill's
+# environment; the RADIUS shared secret must match the routers' RADIUS config.
+API_SECRET="$(openssl rand -hex 24)"
+RADIUS_SHARED_SECRET="$(openssl rand -hex 16)"
+read -p "Router subnet allowed to send RADIUS requests (e.g. 10.0.0.0/8) [0.0.0.0/0]: " ROUTER_SUBNET
+ROUTER_SUBNET="${ROUTER_SUBNET:-0.0.0.0/0}"
+
 # 2. Update and Install FreeRADIUS and utils
 echo "-> Updating package lists..."
 apt-get update -y
@@ -45,11 +52,17 @@ rest {
     # Use JSON for encoding attributes
     body = 'json'
 
-    # Authentication request
+    # Authentication request (HTTP Basic auth to Light.Bill)
+    # Option names follow FreeRADIUS 3.0 rlm_rest; check them against the
+    # installed version (/etc/freeradius/3.0/mods-available/rest.orig).
     authenticate {
         uri = "\${..connect_uri}/auth"
         method = 'post'
         body = 'json'
+        auth = 'basic'
+        username = 'radius'
+        password = '${API_SECRET}'
+        require_auth = yes
     }
 
     # Accounting request
@@ -57,6 +70,10 @@ rest {
         uri = "\${..connect_uri}/acct"
         method = 'post'
         body = 'json'
+        auth = 'basic'
+        username = 'radius'
+        password = '${API_SECRET}'
+        require_auth = yes
     }
 }
 EOF
@@ -134,15 +151,17 @@ if [ ! -f clients.conf.orig ]; then
     cp clients.conf clients.conf.orig
 fi
 
-# Accept from any IP (or you can restrict to specific subnet)
-# MikroTik should send NAS-IP-Address which Light.Bill validates anyway
+# Routers (NAS) allowed to talk to this RADIUS server, with a random shared
+# secret. Restrict ROUTER_SUBNET to your routers' addresses where possible.
 cat > clients.conf <<EOF
-client all_routers {
-    ipaddr = 0.0.0.0/0
-    secret = testing123  # You should change this to a secure, global secret or manage it per-client
+client lightbill_routers {
+    ipaddr = ${ROUTER_SUBNET}
+    secret = ${RADIUS_SHARED_SECRET}
     require_message_authenticator = no
 }
 EOF
+chgrp freerad clients.conf mods-available/rest
+chmod 640 clients.conf mods-available/rest
 
 # 6. Restart Service
 echo "-> Restarting FreeRADIUS service..."
@@ -153,5 +172,11 @@ echo "============================================================"
 echo " Installation Complete!"
 echo " FreeRADIUS is now listening on UDP 1812 and 1813."
 echo " Incoming requests will be forwarded to: ${API_URL}"
-echo " Make sure your MikroTik RADIUS secret is set to 'testing123'."
+echo ""
+echo " 1) Set in Light.Bill's environment and restart the app:"
+echo "      RADIUS_API_SECRET=${API_SECRET}"
+echo "      RADIUS_ALLOWED_IPS=<this server's IP as seen by Light.Bill>"
+echo " 2) Set this RADIUS secret on every MikroTik router:"
+echo "      ${RADIUS_SHARED_SECRET}"
+echo " Store both values somewhere safe; they are not shown again."
 echo "============================================================"

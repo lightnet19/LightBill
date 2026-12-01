@@ -5,9 +5,6 @@ import ThemeSwitcher from '@/components/ThemeSwitcher';
 interface CustomerData {
   id: string;
   name: string;
-  pppoeUser: string | null;
-  phone: string | null;
-  address: string | null;
   packageName: string;
   packageSpeed: string;
 }
@@ -34,6 +31,7 @@ export default function IsolirPage() {
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [totalUnpaid, setTotalUnpaid] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [phone4, setPhone4] = useState('');
   const [searchError, setSearchError] = useState('');
   const [searching, setSearching] = useState(false);
 
@@ -52,7 +50,7 @@ export default function IsolirPage() {
 
     try {
       const url = query 
-        ? `/api/isolir/lookup?query=${encodeURIComponent(query)}`
+        ? `/api/isolir/lookup?query=${encodeURIComponent(query)}&phone4=${encodeURIComponent(phone4)}`
         : '/api/isolir/lookup';
 
       const res = await fetch(url);
@@ -65,7 +63,7 @@ export default function IsolirPage() {
         setTotalUnpaid(data.totalUnpaid);
         setClientIp(data.ip || '');
       } else if (query) {
-        setSearchError(data.message || 'Pelanggan tidak ditemukan.');
+        setSearchError(data.error || data.message || 'Pelanggan tidak ditemukan.');
       } else {
         setClientIp(data.ip || '');
       }
@@ -83,6 +81,10 @@ export default function IsolirPage() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
+    if (phone4.length !== 4) {
+      setSearchError('Masukkan 4 digit terakhir nomor HP yang terdaftar.');
+      return;
+    }
     fetchIsolirData(searchQuery.trim());
   };
 
@@ -324,13 +326,26 @@ export default function IsolirPage() {
 
             <form onSubmit={handleSearch} className="login-form">
               <div className="form-group">
-                <label className="form-label">ID Pelanggan / PPPoE Username / No. HP</label>
+                <label className="form-label">ID Pelanggan / PPPoE Username</label>
                 <input 
                   className="form-input" 
                   type="text" 
                   placeholder="Contoh: cust-008 atau pppoe-username"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">4 Digit Terakhir No. HP Terdaftar</label>
+                <input
+                  className="form-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="Contoh: 7001"
+                  value={phone4}
+                  onChange={(e) => setPhone4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   required
                 />
               </div>

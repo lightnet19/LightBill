@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireReseller } from '@/lib/auth';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   request: Request,
@@ -8,10 +9,9 @@ export async function GET(
 ) {
   try {
     const { batchId } = await params;
-    const user = await getAuthUser(request as NextRequest);
-    if (!user || user.role !== 'reseller') {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireReseller(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const mitra = await prisma.mitra.findUnique({
       where: { staffId: user.id }
@@ -46,9 +46,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('[Reseller Batch Details GET Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat detail voucher batch.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/vouchers/[batchId]', 'Gagal memuat detail voucher batch.');
   }
 }

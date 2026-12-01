@@ -45,3 +45,6 @@ next-env.d.ts
 # Development artifacts
 /scratch/
 /src/app/api/test-*/
+/test/.tmp/
+/storage/
+/public/uploads/

@@ -1,12 +1,14 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const router = await prisma.router.findFirst({
     where: { id: id, tenantId: user.tenantId },
@@ -161,6 +163,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         return Response.json({ error: 'Aksi tidak valid.' }, { status: 400 });
     }
   } catch (error: any) {
-    return Response.json({ success: false, error: error.message || 'Terjadi kesalahan sistem.' }, { status: 200 });
+    return Response.json({ success: false, error: error.message || 'Terjadi kesalahan sistem.' }, { status: 502 });
   }
 }

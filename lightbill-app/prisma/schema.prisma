@@ -46,6 +46,7 @@ model Tenant {
   midtransServerKey    String?
   midtransIsProduction Boolean                     @default(false)
   xenditApiKey         String?
+  xenditCallbackToken  String? // Xendit webhook verification token (x-callback-token)
   ocrSpaceApiKey       String?
 
   // === TRIPAY ===
@@ -84,6 +85,7 @@ model Tenant {
   notificationRouting String               @default("wa_primary_telegram_fallback")
   telegramBotToken    String?
   telegramBotName     String?
+  telegramWebhookSecret String? // secret_token Telegram sends with every webhook call
   emailProvider       String               @default("none") // none, smtp, resend
   emailFromAddress    String?
   emailSmtpHost       String?
@@ -131,6 +133,7 @@ model Staff {
   username     String
   passwordHash String
   role         String   @default("admin") // owner, admin, noc, kasir, teknisi, reseller
+  tokenVersion Int      @default(0) // bumped to revoke all sessions
   avatar       String?
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
@@ -287,6 +290,7 @@ model Customer {
   odpPort         Int?
   attenuation     Float? // e.g. cable attenuation in dBm
   portalPassword  String?
+  clientTokenVersion Int @default(0) // bumped to revoke customer-portal sessions
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -335,6 +339,7 @@ model Invoice {
   tenantId          String
   customerId        String
   period            String // "2026-06"
+  periodKey         String? // = period for recurring subscription invoices; NULL for one-off/hotspot invoices
   amount            Int
   baseAmount        Int?
   taxRate           Float?
@@ -363,6 +368,9 @@ model Invoice {
   customer            Customer                    @relation(fields: [customerId], references: [id])
   verifications       ManualPaymentVerification[]
   paymentTransactions PaymentTransaction[]
+
+  // One recurring invoice per customer per period (NULL periodKey is exempt)
+  @@unique([customerId, periodKey])
 }
 
 model Template {
@@ -768,7 +776,7 @@ model CustomerRegistration {
 
   // PPPoE Credentials (generated dari nickname+NIK)
   pppoeUser String // e.g. "siti23456789"
-  pppoePass String // identik dengan pppoeUser
+  pppoePass String // password acak (dulu identik dengan pppoeUser)
 
   // Billing
   billingMode     String @default("FIXED_DATE") // FIXED_DATE | CYCLE
@@ -1056,3 +1064,18 @@ model ReferralReward {
 }
 
 
+
+// Shared rate-limit counters (used when RATE_LIMIT_STORE=db)
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+// Prevents overlapping runs of the same cron job
+model CronLock {
+  name        String   @id
+  lockedUntil DateTime
+}

@@ -1,11 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_NETWORK);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const odcs = await prisma.odc.findMany({
       where: { tenantId: user.tenantId },
@@ -23,17 +26,15 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching ODCs:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat daftar ODC.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/network/odc', 'Gagal memuat daftar ODC.');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.MANAGE_NETWORK);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const body = await request.json();
     const { action = 'create', id, name, location, lat, lng, capacity, notes } = body;
@@ -143,9 +144,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('Error modifying ODC:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memproses data ODC.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/network/odc', 'Gagal memproses data ODC.');
   }
 }

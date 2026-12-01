@@ -5,8 +5,13 @@ import { ZteOltClient } from './drivers/ZteOltClient';
 import { HuaweiOltClient } from './drivers/HuaweiOltClient';
 import { VsolOltClient } from './drivers/VsolOltClient';
 import { decrypt } from '../crypto';
+import { withOltValidation } from './validate';
 
 export function getOltClient(olt: OltDevice): OltClient {
+  return withOltValidation(createDriver(olt));
+}
+
+function createDriver(olt: OltDevice): OltClient {
   const decryptedPassword = decrypt(olt.password);
   const decryptedEnablePass = olt.enablePass ? decrypt(olt.enablePass) : undefined;
   const decryptedUsername = decrypt(olt.username);

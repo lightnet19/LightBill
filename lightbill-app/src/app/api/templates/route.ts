@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.SEND_MESSAGES);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const templates = await prisma.template.findMany({
@@ -18,11 +20,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin' && user.role !== 'kasir') {
-    return Response.json({ error: 'Hanya Admin dan Kasir yang dapat membuat template.' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_MESSAGING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -57,11 +57,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin' && user.role !== 'kasir') {
-    return Response.json({ error: 'Hanya Admin dan Kasir yang dapat memperbarui template.' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_MESSAGING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -101,11 +99,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin' && user.role !== 'kasir') {
-    return Response.json({ error: 'Hanya Admin dan Kasir yang dapat menghapus template.' }, { status: 403 });
-  }
+  const guard = await requireStaff(req, Action.MANAGE_MESSAGING);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();

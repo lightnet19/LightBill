@@ -1,11 +1,14 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MONITOR_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const sessions = await prisma.radiusSession.findMany({
     where: {
@@ -51,8 +54,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   try {
     const body = await req.json();
@@ -211,6 +215,6 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Invalid action' }, { status: 400 });
   } catch (err: any) {
     console.error('RADIUS Sessions API error:', err);
-    return Response.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return serverError(err, 'api/radius/sessions', 'Internal Server Error');
   }
 }

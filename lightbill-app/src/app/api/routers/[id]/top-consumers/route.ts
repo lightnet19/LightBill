@@ -1,11 +1,14 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: routerId } = await params;
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.MONITOR_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const now = new Date();
   const month = now.getMonth() + 1;
@@ -62,6 +65,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     });
   } catch (error: any) {
     console.error('[Top Consumers API Error]', error);
-    return Response.json({ error: error.message || 'Gagal mengambil data top konsumen.' }, { status: 500 });
+    return serverError(error, 'api/routers/[id]/top-consumers', 'Gagal mengambil data top konsumen.');
   }
 }

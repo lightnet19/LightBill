@@ -115,8 +115,15 @@ nano .env
 Masukkan konfigurasi berikut:
 ```env
 PORT=9090
-AGENT_TOKEN=ganti_dengan_token_rahasia_anda_yang_panjang_dan_aman
+# Wajib, minimal 32 karakter acak: openssl rand -hex 32
+AGENT_TOKEN=ganti_dengan_hasil_openssl_rand
+# Wajib: alamat manajemen OLT yang boleh dihubungi agen (pisahkan dengan koma)
+OLT_ALLOWED_HOSTS=192.168.88.10,192.168.88.11
+# Default 127.0.0.1. Isi 0.0.0.0 hanya bila agen diakses lewat VPN/jaringan privat
+HOST=127.0.0.1
 ```
+
+Agen menolak berjalan bila `AGENT_TOKEN` atau `OLT_ALLOWED_HOSTS` kosong, dan hanya mau terhubung ke host yang tercantum, sehingga tidak bisa dipakai sebagai proxy ke perangkat lain. Jangan membuka port agen langsung ke internet; gunakan VPN (WireGuard) atau reverse proxy dengan TLS.
 
 ### 4. Membuat Service Systemd (Auto-Run saat Boot)
 Agar Bridge Agent otomatis berjalan saat sistem dinyalakan, buatlah service systemd:

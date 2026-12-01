@@ -1,16 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { requireReseller } from '@/lib/auth';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user || user.role !== 'reseller') {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak. Peran Anda bukan reseller.' },
-        { status: 403 }
-      );
-    }
+    const guard = await requireReseller(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const mitra = await prisma.mitra.findUnique({
       where: { staffId: user.id },
@@ -114,9 +111,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('[Reseller Dashboard API Error]', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat data dashboard reseller.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/reseller/dashboard', 'Gagal memuat data dashboard reseller.');
   }
 }

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient, RouterWithConnectionOptions } from '@/lib/mikrotik';
-import { getAuthUser } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 
 export const revalidate = 0;
 
@@ -10,10 +11,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getAuthUser(request);
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const guard = await requireStaff(request, Action.VIEW_LOGS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     const { id } = await params;
     const { searchParams } = new URL(request.url);
@@ -37,7 +37,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Syslog API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch syslog', details: error.message },
+      { error: 'Failed to fetch syslog' },
       { status: 500 }
     );
   }

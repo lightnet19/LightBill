@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getUser } from '@/lib/api';
+import { getUser, logout } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 const RESELLER_NAV_ITEMS = [
@@ -31,9 +31,8 @@ export default function ResellerLayout({ children }: { children: ReactNode }) {
     setUser(u);
   }, [router]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('lnb_token');
-    localStorage.removeItem('lnb_user');
+  const handleLogout = async () => {
+    await logout();
     router.push('/login');
   };
 

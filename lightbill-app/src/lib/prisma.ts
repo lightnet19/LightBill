@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { Pool } from 'pg';
+import { encrypt, decryptOrNull, isEncrypted } from '@/lib/crypto';
 
 const globalForPrisma = globalThis as unknown as { prisma: any };
 
@@ -25,7 +26,65 @@ if (globalForPrisma.prisma) {
   }
 }
 
-export const prisma = prismaBase.$extends({
+/**
+ * Columns holding third-party credentials or customer passwords. They are
+ * encrypted with AES-256-GCM (lib/crypto.ts) on every write and decrypted on
+ * every read through this client, including nested includes and
+ * transactions. Legacy plaintext values are read as-is and encrypted the
+ * next time they are written (or by scripts/reencrypt.ts).
+ */
+export const ENCRYPTED_FIELDS = {
+  tenant: [
+    'midtransServerKey', 'xenditApiKey', 'xenditCallbackToken', 'ocrSpaceApiKey',
+    'tripayApiKey', 'tripayPrivateKey', 'duitkuApiKey', 'telegramBotToken',
+    'telegramWebhookSecret', 'emailSmtpPass', 'resendApiKey', 'churnAiApiKey',
+  ],
+  customer: ['pppoePass'],
+  customerRegistration: ['pppoePass'],
+} as const;
+
+type AnyRecord = Record<string, unknown>;
+
+function encryptFields(fields: readonly string[], data: unknown) {
+  if (!data || typeof data !== 'object') return;
+  if (Array.isArray(data)) { data.forEach((d) => encryptFields(fields, d)); return; }
+  const row = data as AnyRecord;
+  for (const f of fields) {
+    const v = row[f];
+    if (typeof v === 'string' && v !== '' && !isEncrypted(v)) row[f] = encrypt(v);
+    else if (v && typeof v === 'object' && typeof (v as AnyRecord).set === 'string') {
+      const inner = (v as AnyRecord).set as string;
+      if (inner !== '' && !isEncrypted(inner)) (v as AnyRecord).set = encrypt(inner);
+    }
+  }
+}
+
+function encryptingQueries(fields: readonly string[]) {
+  return {
+    async create({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
+    async createMany({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
+    async update({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
+    async updateMany({ args, query }: { args: any; query: any }) { encryptFields(fields, args.data); return query(args); },
+    async upsert({ args, query }: { args: any; query: any }) { encryptFields(fields, args.create); encryptFields(fields, args.update); return query(args); },
+  };
+}
+
+function decryptingResults<F extends string>(fields: readonly F[]) {
+  return Object.fromEntries(fields.map((f) => [f, {
+    needs: { [f]: true },
+    compute: (row: AnyRecord) => decryptOrNull(row[f] as string | null),
+  }])) as Record<F, { needs: Record<F, true>; compute: (row: AnyRecord) => string | null }>;
+}
+
+/** For NOT NULL columns: an undecryptable value reads as '' (auth then fails closed). */
+function decryptingRequiredResults<F extends string>(fields: readonly F[]) {
+  return Object.fromEntries(fields.map((f) => [f, {
+    needs: { [f]: true },
+    compute: (row: AnyRecord) => decryptOrNull(row[f] as string) ?? '',
+  }])) as Record<F, { needs: Record<F, true>; compute: (row: AnyRecord) => string }>;
+}
+
+const withReferralCodes = prismaBase.$extends({
   query: {
     customer: {
       async create({ args, query }: { args: any; query: any }) {
@@ -54,5 +113,21 @@ export const prisma = prismaBase.$extends({
     }
   }
 });
+
+export const prisma = withReferralCodes
+  .$extends({
+    query: {
+      tenant: encryptingQueries(ENCRYPTED_FIELDS.tenant),
+      customer: encryptingQueries(ENCRYPTED_FIELDS.customer),
+      customerRegistration: encryptingQueries(ENCRYPTED_FIELDS.customerRegistration),
+    },
+  })
+  .$extends({
+    result: {
+      tenant: decryptingResults(ENCRYPTED_FIELDS.tenant),
+      customer: decryptingResults(ENCRYPTED_FIELDS.customer),
+      customerRegistration: decryptingRequiredResults(ENCRYPTED_FIELDS.customerRegistration),
+    },
+  });
 
 export default prisma;

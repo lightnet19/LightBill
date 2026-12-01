@@ -1,3 +1,4 @@
+import { createHmac } from 'crypto';
 import prisma from '../prisma';
 
 export interface CreateMockTransactionParams {
@@ -68,13 +69,21 @@ export async function triggerMockPaymentNotification(externalRef: string, server
     paidAt: new Date().toISOString()
   };
   
+  const body = JSON.stringify(payload);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const signature = signSimulatorPayload(body);
+  if (signature) headers['x-simulator-signature'] = signature;
   const response = await fetch(`${serverUrl}/api/payment/simulator/webhook`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload)
+    headers,
+    body
   });
   
   return response.ok;
+}
+
+/** HMAC-SHA256 of the raw webhook body with SIMULATOR_SECRET (null when unset). */
+export function signSimulatorPayload(rawBody: string): string | null {
+  const secret = process.env.SIMULATOR_SECRET;
+  return secret ? createHmac('sha256', secret).update(rawBody).digest('hex') : null;
 }

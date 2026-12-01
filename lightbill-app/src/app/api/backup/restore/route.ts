@@ -1,52 +1,117 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { canOwnerAction, forbidden, requireAnyStaff } from '@/lib/auth';
+import { Action, ROLE_RANK, type Role } from '@/lib/permissions';
 import { parse } from 'csv-parse/sync';
 import AdmZip from 'adm-zip';
+import { createHash, randomBytes } from 'crypto';
+import { hashSync } from 'bcryptjs';
+import { encrypt } from '@/lib/crypto';
+import { isRole } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
+import { auditSecurity } from '@/lib/audit';
+
+// Files a backup may contain, in dependency (restore) order.
+const KNOWN_FILES = ['routers.csv', 'packages.csv', 'staff.csv', 'customers.csv', 'invoices.csv', 'expenses.csv'];
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 20;
+const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
+const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+const ENCRYPTED_SECRET = /^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]*$/;
+
+const baseName = (name: string) => name.split(/[\\/]/).pop()!.toLowerCase();
 
 export async function POST(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireAnyStaff(request);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
+
+    // Restore can overwrite or wipe business data: RESTORE_BACKUP (owner only,
+    // or admin while no owner account exists).
+    if (!(await canOwnerAction(user, Action.RESTORE_BACKUP))) return forbidden();
 
     const formData = await request.formData();
-    const file = formData.get('file') as File;
+    const file = formData.get('file');
     const mode = formData.get('mode') as string; // 'add' | 'overwrite' | 'reset'
     const autoInvoice = formData.get('autoInvoice') === 'true';
+    // Imported password hashes are only kept when explicitly requested;
+    // otherwise imported accounts are created inactive with a random password.
+    const keepStaffPasswords = formData.get('restoreStaffPasswords') === 'true';
 
-    if (!file) {
+    if (!(file instanceof File)) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: 'File backup terlalu besar (maks. 20 MB).' }, { status: 413 });
     }
 
     if (!['add', 'overwrite', 'reset'].includes(mode)) {
       return NextResponse.json({ error: 'Invalid restore mode' }, { status: 400 });
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    // Reset deletes existing data: require typing the ISP slug to confirm.
+    if (mode === 'reset' && formData.get('confirm') !== user.tenantSlug) {
+      return NextResponse.json(
+        { error: 'Mode reset menghapus data. Konfirmasi dengan mengisi slug ISP Anda pada field "confirm".' },
+        { status: 400 }
+      );
+    }
 
-    let filesToProcess: { name: string; content: string }[] = [];
+    const buffer = Buffer.from(await file.arrayBuffer());
 
-    if (file.name.endsWith('.zip')) {
+    const filesToProcess: { name: string; content: string }[] = [];
+
+    if (file.name.toLowerCase().endsWith('.zip')) {
       try {
         const zip = new AdmZip(buffer);
-        const zipEntries = zip.getEntries();
-        for (const entry of zipEntries) {
-          if (!entry.isDirectory && entry.entryName.endsWith('.csv')) {
-            filesToProcess.push({
-              name: entry.entryName,
-              content: entry.getData().toString('utf8'),
-            });
+        const zipEntries = zip.getEntries().filter(e => !e.isDirectory);
+        if (zipEntries.length > MAX_ZIP_ENTRIES) {
+          return NextResponse.json({ error: 'Arsip berisi terlalu banyak file.' }, { status: 400 });
+        }
+        let total = 0;
+        let manifestFiles: { file: string; sha256: string }[] | null = null;
+        const manifestEntry = zipEntries.find(e => baseName(e.entryName) === 'manifest.json');
+        if (manifestEntry && manifestEntry.header.size < 100_000) {
+          try {
+            const parsed = JSON.parse(manifestEntry.getData().toString('utf8'));
+            if (Array.isArray(parsed?.files)) manifestFiles = parsed.files;
+          } catch {
+            return NextResponse.json({ error: 'manifest.json pada backup rusak.' }, { status: 400 });
           }
         }
-      } catch (err: any) {
-        return NextResponse.json({ error: 'Failed to parse ZIP file: ' + err.message }, { status: 400 });
+        for (const entry of zipEntries) {
+          const name = baseName(entry.entryName);
+          if (!KNOWN_FILES.includes(name)) continue; // ignore unknown files
+          if (filesToProcess.some(f => f.name === name)) {
+            return NextResponse.json({ error: `File ${name} muncul lebih dari sekali di arsip.` }, { status: 400 });
+          }
+          // Declared size is checked before inflating (adm-zip caps output at
+          // the declared size) and the real size after.
+          if (entry.header.size > MAX_ENTRY_BYTES) {
+            return NextResponse.json({ error: `File ${name} terlalu besar.` }, { status: 400 });
+          }
+          const data = entry.getData();
+          total += data.length;
+          if (data.length > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES) {
+            return NextResponse.json({ error: 'Isi arsip terlalu besar.' }, { status: 400 });
+          }
+          const expected = manifestFiles?.find(f => f.file === name)?.sha256;
+          if (expected && createHash('sha256').update(data).digest('hex') !== expected) {
+            return NextResponse.json({ error: `File ${name} tidak cocok dengan manifest (backup rusak atau diubah).` }, { status: 400 });
+          }
+          filesToProcess.push({ name, content: data.toString('utf8') });
+        }
+      } catch {
+        return NextResponse.json({ error: 'File ZIP tidak valid atau rusak.' }, { status: 400 });
       }
-    } else if (file.name.endsWith('.csv')) {
-      filesToProcess.push({
-        name: file.name,
-        content: buffer.toString('utf8'),
-      });
+    } else if (file.name.toLowerCase().endsWith('.csv')) {
+      const name = baseName(file.name);
+      if (!KNOWN_FILES.includes(name)) {
+        return NextResponse.json({ error: `Nama file harus salah satu dari: ${KNOWN_FILES.join(', ')}` }, { status: 400 });
+      }
+      filesToProcess.push({ name, content: buffer.toString('utf8') });
     } else {
       return NextResponse.json({ error: 'Unsupported file format. Please upload .zip or .csv file' }, { status: 400 });
     }
@@ -56,15 +121,34 @@ export async function POST(request: Request) {
     }
 
     // Sort files in dependency order
-    const orderOfExecution = ['routers.csv', 'packages.csv', 'staff.csv', 'customers.csv', 'invoices.csv', 'expenses.csv'];
-    filesToProcess.sort((a, b) => {
-      const idxA = orderOfExecution.indexOf(a.name.toLowerCase());
-      const idxB = orderOfExecution.indexOf(b.name.toLowerCase());
-      // Unknown files go to the end
-      const valA = idxA === -1 ? 99 : idxA;
-      const valB = idxB === -1 ? 99 : idxB;
-      return valA - valB;
-    });
+    const orderOfExecution = KNOWN_FILES;
+    filesToProcess.sort((a, b) => orderOfExecution.indexOf(a.name) - orderOfExecution.indexOf(b.name));
+
+    // Staff rows: validate roles before touching the database. Nobody can
+    // import an owner account, and non-owners cannot import roles at or
+    // above their own rank.
+    const importerRank = ROLE_RANK[user.role as Role] ?? 0;
+    const staffFile = filesToProcess.find(f => f.name === 'staff.csv');
+    if (staffFile) {
+      const rows = parse(staffFile.content, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+      for (const row of rows) {
+        const role = (row.role || '').toLowerCase();
+        const allowed = isRole(role) && role !== 'owner' &&
+          (user.role === 'owner' ? true : ROLE_RANK[role] < importerRank);
+        if (!allowed) {
+          return NextResponse.json(
+            { error: `staff.csv: role "${row.role}" untuk "${row.username}" tidak diizinkan untuk diimpor.` },
+            { status: 400 }
+          );
+        }
+        if (keepStaffPasswords && !BCRYPT_HASH.test(row.passwordHash || '')) {
+          return NextResponse.json(
+            { error: `staff.csv: passwordHash untuk "${row.username}" tidak valid.` },
+            { status: 400 }
+          );
+        }
+      }
+    }
 
     const results: any = {
       success: true,
@@ -107,6 +191,7 @@ export async function POST(request: Request) {
                 where: {
                   tenantId: user.tenantId,
                   id: { not: user.id },
+                  role: { not: 'owner' },
                 },
               });
               results.deleted += deletedStaff.count;
@@ -131,7 +216,8 @@ export async function POST(request: Request) {
         host: row.host,
         port: parseInt(row.port) || 443,
         username: row.username,
-        password: row.password,
+        // Exports contain encrypted passwords; encrypt anything that is not.
+        password: ENCRYPTED_SECRET.test(row.password || '') ? row.password : encrypt(row.password || ''),
         version: row.version || 'v7',
         bridgeUrl: row.bridgeUrl || null,
         publicHost: row.publicHost || null,
@@ -170,10 +256,12 @@ export async function POST(request: Request) {
         tenantId: user.tenantId,
         name: row.name,
         username: row.username,
-        passwordHash: row.passwordHash,
-        role: row.role || 'admin',
+        // Without restoreStaffPasswords the account gets an unknown random
+        // password and starts inactive; an administrator sets a new password.
+        passwordHash: keepStaffPasswords ? row.passwordHash : hashSync(randomBytes(24).toString('hex'), 10),
+        role: (row.role || '').toLowerCase(),
         avatar: row.avatar || null,
-        isActive: row.isActive !== 'false',
+        isActive: keepStaffPasswords ? row.isActive !== 'false' : false,
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
@@ -213,6 +301,8 @@ export async function POST(request: Request) {
         tenantId: user.tenantId,
         customerId: row.customerId,
         period: row.period,
+        // Only carried over when present in the backup (NULL = no uniqueness).
+        periodKey: row.periodKey || null,
         amount: parseInt(row.amount) || 0,
         baseAmount: row.baseAmount ? parseInt(row.baseAmount) : null,
         taxRate: row.taxRate ? parseFloat(row.taxRate) : null,
@@ -253,32 +343,15 @@ export async function POST(request: Request) {
           skip_empty_lines: true,
         });
 
-        const nameLower = fileItem.name.toLowerCase();
-        let modelName = '';
-        let mapFn: (row: any) => any;
-
-        if (nameLower.includes('router')) {
-          modelName = 'router';
-          mapFn = mapRouter;
-        } else if (nameLower.includes('package')) {
-          modelName = 'package';
-          mapFn = mapPackage;
-        } else if (nameLower.includes('staff')) {
-          modelName = 'staff';
-          mapFn = mapStaff;
-        } else if (nameLower.includes('customer')) {
-          modelName = 'customer';
-          mapFn = mapCustomer;
-        } else if (nameLower.includes('invoice')) {
-          modelName = 'invoice';
-          mapFn = mapInvoice;
-        } else if (nameLower.includes('expense')) {
-          modelName = 'expense';
-          mapFn = mapExpense;
-        } else {
-          results.errors.push(`File diabaikan: ${fileItem.name} (tidak dikenal)`);
-          continue;
-        }
+        const handlers: Record<string, [string, (row: any) => any]> = {
+          'routers.csv': ['router', mapRouter],
+          'packages.csv': ['package', mapPackage],
+          'staff.csv': ['staff', mapStaff],
+          'customers.csv': ['customer', mapCustomer],
+          'invoices.csv': ['invoice', mapInvoice],
+          'expenses.csv': ['expense', mapExpense],
+        };
+        const [modelName, mapFn] = handlers[fileItem.name];
 
         results.processedFiles.push(fileItem.name);
 
@@ -289,10 +362,15 @@ export async function POST(request: Request) {
             continue;
           }
 
-          // In Staff module, do not touch currently logged-in user
-          if (modelName === 'staff' && mapped.id === user.id) {
-            results.skipped++;
-            continue;
+          // In Staff module, never touch the importer or any owner account.
+          if (modelName === 'staff') {
+            const existingStaff = await tx.staff.findUnique({ where: { id: mapped.id } });
+            if (mapped.id === user.id || existingStaff?.role === 'owner') {
+              results.skipped++;
+              continue;
+            }
+            // Overwriting an account revokes its sessions.
+            if (existingStaff) mapped.tokenVersion = existingStaff.tokenVersion + 1;
           }
 
           try {
@@ -375,9 +453,11 @@ export async function POST(request: Request) {
       },
     });
 
+    await auditSecurity(request, 'backup.restore', { tenantId: user.tenantId, staffId: user.id },
+      `berkas: ${results.processedFiles.join(', ')}`);
     return NextResponse.json(results);
   } catch (error: any) {
     console.error('Restore error:', error);
-    return NextResponse.json({ error: error.message || 'Restore process failed' }, { status: 500 });
+    return serverError(error, 'api/backup/restore', 'Restore process failed');
   }
 }

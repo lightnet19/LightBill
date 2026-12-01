@@ -196,6 +196,9 @@ input, select, textarea { font-family: inherit; }
 .main-content {
   margin-left: var(--sidebar-width);
   flex: 1; display: flex; flex-direction: column; min-height: 100vh;
+  /* Flex items default to min-width:auto, so a wide table would stretch the
+     whole page sideways on phones. Let wide content scroll inside its box. */
+  min-width: 0;
 }
 .main-header {
   height: var(--header-height);
@@ -209,7 +212,7 @@ input, select, textarea { font-family: inherit; }
 }
 .main-header h2 { font-size: 18px; font-weight: 700; }
 .main-header-actions { display: flex; align-items: center; gap: 8px; }
-.page-content { padding: 24px; flex: 1; }
+.page-content { padding: 24px; flex: 1; min-width: 0; }
 
 /* --- Mobile Sidebar --- */
 .sidebar-overlay {
@@ -270,6 +273,7 @@ input, select, textarea { font-family: inherit; }
 .kpi-change.down { color: var(--danger); }
 
 /* --- Tables --- */
+.table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .table-container { overflow-x: auto; border-radius: var(--radius-lg); border: 1px solid var(--border-color); }
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table th {
@@ -1914,3 +1918,42 @@ input, select, textarea { font-family: inherit; }
 
 
 
+
+/* --- Responsive safety net ------------------------------------------------
+   Flex and grid items default to min-width:auto, so one long line (a script,
+   a wide table, a row of tabs) stretches its whole column and the page
+   scrolls sideways on phones. Let content shrink and scroll inside its own
+   box instead. :where() keeps specificity at zero so explicit styles win. */
+.page-content :where(div, section, form, article, aside, fieldset) { min-width: 0; }
+.page-content :where(pre) { max-width: 100%; overflow-x: auto; }
+.page-content :where(img, video, canvas, svg) { max-width: 100%; }
+.page-content :where(.tabs, .tab-buttons) { overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
+.page-content :where(.tabs, .tab-buttons) > * { flex-shrink: 0; }
+@media (max-width: 768px) {
+  /* Tables that are not inside a scroll wrapper scroll on their own. */
+  .page-content :where(table) { display: block; max-width: 100%; overflow-x: auto; }
+  .page-content :where(.btn) { white-space: normal; }
+}
+@media (max-width: 900px) {
+  /* Ticket list and detail stack instead of a fixed 380px sidebar. */
+  .page-content .tickets-layout { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 768px) {
+  .page-content .tab-header { flex-wrap: wrap; gap: 12px; }
+  .main-header { padding: 0 12px; gap: 8px; }
+  .main-header h2 { font-size: 16px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .main-header-actions { gap: 8px !important; flex-shrink: 0; }
+}
+@media (max-width: 640px) {
+  /* Multi-column layouts written as inline grid styles stack on phones.
+     Add .keep-grid to opt out. */
+  .page-content [style*="grid-template-columns"]:not(.keep-grid) { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 768px) {
+  .page-content .map-info-banner { flex-wrap: wrap; gap: 8px; }
+  .page-content .map-legend { flex-wrap: wrap; }
+}
+@media (max-width: 768px) {
+  /* Long page titles truncate instead of pushing the header actions off-screen. */
+  .main-header > :first-child { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+}

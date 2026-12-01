@@ -1,11 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
+import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
   try {
-    const user = await getAuthUser(request as NextRequest);
-    if (!user) return unauthorized();
+    const guard = await requireStaff(request, Action.VIEW_FINANCIALS);
+    if (!guard.ok) return guard.response;
+    const user = guard.user;
 
     // 1. Fetch all successful invoices (Lunas)
     const paidInvoices = await prisma.invoice.findMany({
@@ -143,9 +146,6 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching financial reports:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memuat laporan keuangan.' },
-      { status: 500 }
-    );
+    return serverError(error, 'api/finance', 'Gagal memuat laporan keuangan.');
   }
 }

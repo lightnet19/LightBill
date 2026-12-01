@@ -1,7 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { isIPv4 } from 'net';
+import { safeEqual } from '@/lib/payment/verify';
 
 export const revalidate = 0;
+
+/** Session rows contain BigInt byte counters, which JSON cannot encode. */
+function summarize(session: { id: string; ipAddress: string | null; macAddress: string | null; connectedAt: Date; disconnectedAt: Date | null }) {
+  return {
+    id: session.id,
+    ipAddress: session.ipAddress,
+    macAddress: session.macAddress,
+    connectedAt: session.connectedAt,
+    disconnectedAt: session.disconnectedAt,
+  };
+}
 
 export async function POST(
   request: NextRequest,
@@ -10,43 +23,53 @@ export async function POST(
   try {
     const { id: routerId } = await params;
     
-    // 1. Verifikasi Router
+    // 1. Verifikasi Router + token (router.syncToken, dibuat lewat Setup Guide)
+    const { searchParams } = new URL(request.url);
+    const auth = request.headers.get('authorization');
+    const token = auth?.startsWith('Bearer ') ? auth.slice(7) : searchParams.get('token');
     const router = await prisma.router.findUnique({
       where: { id: routerId }
     });
-    
-    if (!router) {
-      return NextResponse.json({ error: 'Router not found' }, { status: 404 });
+
+    if (!router || !router.syncToken || !safeEqual(token, router.syncToken)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // 2. Parse Payload (Mendukung JSON dan Form URL-Encoded)
-    let body: any = {};
+    let body: Record<string, string> = {};
     const contentType = request.headers.get('content-type') || '';
-    
+
     if (contentType.includes('application/json')) {
-      body = await request.json();
+      body = (await request.json().catch(() => ({}))) as Record<string, string>;
     } else {
       // Fallback ke Form Data atau URLSearchParams
       const text = await request.text();
-      const params = new URLSearchParams(text);
-      body = Object.fromEntries(params.entries());
+      body = Object.fromEntries(new URLSearchParams(text).entries());
     }
 
     // Ambil parameter dari body atau query string (fallback)
-    const { searchParams } = new URL(request.url);
-    const action = (body.action || searchParams.get('action') || '').toLowerCase(); // 'up' | 'down'
-    const username = body.username || body.user || searchParams.get('username') || searchParams.get('user') || '';
-    const ip = body.ip || body.address || searchParams.get('ip') || searchParams.get('address') || '';
-    const mac = body.mac || body.callerId || searchParams.get('mac') || searchParams.get('callerId') || '';
-    const sessionId = body.sessionId || body.session || searchParams.get('sessionId') || searchParams.get('session') || null;
-    const terminateCause = body.terminateCause || body.cause || searchParams.get('terminateCause') || searchParams.get('cause') || 'user request';
+    const pick = (...keys: string[]) => {
+      for (const k of keys) {
+        const v = body[k] ?? searchParams.get(k);
+        if (typeof v === 'string' && v !== '') return v.trim();
+      }
+      return '';
+    };
+    const action = pick('action').toLowerCase(); // 'up' | 'down'
+    const username = pick('username', 'user');
+    const ipRaw = pick('ip', 'address');
+    const macRaw = pick('mac', 'callerId');
+    const sessionId = pick('sessionId', 'session').slice(0, 64) || null;
+    const terminateCause = pick('terminateCause', 'cause').slice(0, 64) || 'user request';
 
-    if (!action || !username) {
+    if (!['up', 'down'].includes(action) || !username || username.length > 64) {
       return NextResponse.json(
-        { error: 'Missing required parameters: action and username/user' },
+        { error: 'Missing or invalid parameters: action (up|down) and username/user' },
         { status: 400 }
       );
     }
+    const ip = isIPv4(ipRaw) ? ipRaw : '';
+    const mac = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(macRaw) ? macRaw : '';
 
     // 3. Temukan Pelanggan PPPoE
     const customer = await prisma.customer.findFirst({
@@ -88,7 +111,7 @@ export async function POST(
         }
       });
 
-      return NextResponse.json({ success: true, message: 'Session connected', data: session });
+      return NextResponse.json({ success: true, message: 'Session connected', data: summarize(session) });
     } 
     
     if (action === 'down') {
@@ -111,7 +134,7 @@ export async function POST(
             terminateCause
           }
         });
-        return NextResponse.json({ success: true, message: 'Session disconnected', data: session });
+        return NextResponse.json({ success: true, message: 'Session disconnected', data: summarize(session) });
       } else {
         // Jika tidak ada sesi aktif, buat sesi baru yang langsung closed (fallback)
         const session = await prisma.customerSessionHistory.create({
@@ -127,7 +150,7 @@ export async function POST(
             terminateCause: terminateCause || 'disconnected_without_onup'
           }
         });
-        return NextResponse.json({ success: true, message: 'Session disconnected (no active session found, created backup log)', data: session });
+        return NextResponse.json({ success: true, message: 'Session disconnected (no active session found, created backup log)', data: summarize(session) });
       }
     }
 
@@ -135,7 +158,7 @@ export async function POST(
   } catch (error: any) {
     console.error('Webhook Session Error:', error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

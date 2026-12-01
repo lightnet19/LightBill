@@ -20,6 +20,7 @@ export default function ExportTab() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [loading, setLoading] = useState(false);
+  const [includeStaffPasswords, setIncludeStaffPasswords] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -55,6 +56,7 @@ export default function ExportTab() {
         method: 'POST',
         body: JSON.stringify({
           modules: selectedModules,
+          includeStaffPasswords,
           startDate: startDate ? new Date(startDate).toISOString() : undefined,
           endDate: endDate ? new Date(endDate).toISOString() : undefined,
         }),
@@ -189,6 +191,20 @@ export default function ExportTab() {
               Arsip cadangan (backup) ini berisi data sensitif seperti detail tagihan, nama pelanggan, hingga kata sandi PPPoE. Mohon simpan berkas ZIP di tempat yang aman dan jangan disebarluaskan.
             </p>
           </div>
+
+          {selectedModules.includes('staff') && (
+            <label className="flex items-start gap-8 text-xs" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={includeStaffPasswords}
+                onChange={e => setIncludeStaffPasswords(e.target.checked)}
+                style={{ marginTop: 2, accentColor: 'var(--primary)' }}
+              />
+              <span className="text-muted leading-relaxed">
+                Sertakan password karyawan (hash) agar akun bisa dipulihkan apa adanya. Hanya owner yang dapat memakai opsi ini; tanpa opsi ini akun hasil restore harus diberi password baru.
+              </span>
+            </label>
+          )}
 
           {/* Export Action */}
           <div className="flex justify-end pt-12">

@@ -1,3 +1,4 @@
+import { assertCliSafe } from './validate';
 export class BridgeSession {
   private agentUrl: string;
   private agentToken: string;
@@ -53,6 +54,7 @@ export class BridgeSession {
   }
 
   async sendCommand(cmd: string, customPrompt?: string | RegExp): Promise<string> {
+    assertCliSafe(cmd);
     const response = await fetch(`${this.agentUrl}/api/olt-proxy/command`, {
       method: 'POST',
       headers: {

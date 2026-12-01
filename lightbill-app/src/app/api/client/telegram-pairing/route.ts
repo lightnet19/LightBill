@@ -1,6 +1,8 @@
+import { randomInt } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import prisma from '@/lib/prisma';
+import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -30,14 +32,17 @@ export async function GET(req: NextRequest) {
 
     // If no active token, generate a new one
     if (!linkToken) {
-      const randomPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+      // 10 characters from a 32-symbol alphabet (~50 bits), crypto RNG.
+      const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let randomPart = '';
+      for (let i = 0; i < 10; i++) randomPart += alphabet[randomInt(alphabet.length)];
       const tokenVal = `LNB-${randomPart}`;
 
       linkToken = await prisma.telegramLinkToken.create({
         data: {
           customerId: client.id,
           token: tokenVal,
-          expiresAt: new Date(Date.now() + 15 * 60 * 1000) // 15 mins
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000) // 10 mins
         }
       });
     }
@@ -49,7 +54,7 @@ export async function GET(req: NextRequest) {
       expiresAt: linkToken.expiresAt
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/client/telegram-pairing');
   }
 }
 
@@ -71,6 +76,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error, 'api/client/telegram-pairing');
   }
 }

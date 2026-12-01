@@ -1,14 +1,18 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthUser, unauthorized } from '@/lib/auth';
+import { requireStaff } from '@/lib/auth';
+import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { OltInputError, validateOntRegisterParams } from '@/lib/olt/validate';
+import { serverError } from '@/lib/http';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  const guard = await requireStaff(req, Action.VIEW_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const onts = await prisma.ontDevice.findMany({
@@ -31,9 +35,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ oltId: string }> }
 ) {
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const guard = await requireStaff(req, Action.MANAGE_NETWORK);
+  if (!guard.ok) return guard.response;
+  const user = guard.user;
 
   const { oltId } = await params;
   const body = await req.json();
@@ -42,6 +46,12 @@ export async function POST(
 
   if (!sn || !ponPort || onuId === undefined || !onuType || !vlan) {
     return Response.json({ error: 'Missing required registration parameters' }, { status: 400 });
+  }
+  try {
+    validateOntRegisterParams({ sn, ponPort, onuId, onuType, vlan, lineProfile, srvProfile });
+  } catch (err) {
+    if (err instanceof OltInputError) return Response.json({ error: err.message }, { status: 400 });
+    throw err;
   }
 
   // 1. Get OLT configuration
@@ -111,8 +121,6 @@ export async function POST(
     try {
       await client.disconnect();
     } catch {}
-    return Response.json({
-      error: error.message || 'Gagal meregistrasikan ONT pada OLT perangkat fisik',
-    }, { status: 500 });
+    return serverError(error, 'api/olt/[oltId]/ont', 'Gagal meregistrasikan ONT pada OLT perangkat fisik');
   }
 }

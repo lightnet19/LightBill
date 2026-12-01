@@ -1,21 +1,11 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { limitByIp } from '@/lib/rate-limit';
+import { randomUUID } from 'crypto';
 
 export async function POST(req: NextRequest) {
-  const rateLimitKey = getRateLimitKey(req, 'hotspot-checkout');
-  const rateLimitResult = checkRateLimit(rateLimitKey, 10, 60000);
-  if (!rateLimitResult.success) {
-    return Response.json(
-      { error: 'Batas request terlampaui. Silakan coba beberapa saat lagi.' },
-      { 
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((rateLimitResult.reset - Date.now()) / 1000).toString()
-        }
-      }
-    );
-  }
+  const limited = await limitByIp(req, 'hotspot-checkout', 10, 60000);
+  if (limited) return limited;
   try {
     const body = await req.json();
     let { tenantId, phone, packageId, routerId } = body;
@@ -31,8 +21,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Standardize phone number (must be digits only)
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (!cleanPhone || cleanPhone.length < 9) {
+    const cleanPhone = String(phone).replace(/\D/g, '');
+    if (!cleanPhone || cleanPhone.length < 9 || cleanPhone.length > 15) {
       return Response.json({ error: 'Nomor telepon tidak valid.' }, { status: 400 });
     }
 
@@ -48,6 +38,11 @@ export async function POST(req: NextRequest) {
     if (tenant.paymentGateway === 'none') {
       return Response.json({ error: 'Fitur pembayaran online tidak aktif.' }, { status: 400 });
     }
+    // Check support before creating any customer or invoice records.
+    const SUPPORTED = ['midtrans', 'xendit', 'tripay', 'duitku', 'simulator'];
+    if (!SUPPORTED.includes(tenant.paymentGateway)) {
+      return Response.json({ error: 'Metode pembayaran tidak valid.' }, { status: 400 });
+    }
 
     // Fetch Package
     const pkg = await prisma.package.findUnique({
@@ -57,13 +52,12 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Paket hotspot tidak ditemukan.' }, { status: 404 });
     }
 
-    // If routerId is not provided, fetch the first active router
-    if (!routerId) {
-      const firstRouter = await prisma.router.findFirst({
-        where: { tenantId }
-      });
-      routerId = firstRouter?.id;
-    }
+    // A requested router must belong to this ISP (otherwise the request is
+    // rejected below); without one, the ISP's first router is used.
+    const router = routerId
+      ? await prisma.router.findFirst({ where: { id: String(routerId), tenantId } })
+      : await prisma.router.findFirst({ where: { tenantId } });
+    routerId = router?.id;
 
     if (!routerId) {
       return Response.json({ error: 'Tidak ada router aktif terdaftar untuk hotspot.' }, { status: 400 });
@@ -89,7 +83,9 @@ export async function POST(req: NextRequest) {
     }
 
     const currentMonth = new Date().toISOString().slice(0, 7);
-    const uniqueOrderId = `HOT-${cleanPhone}-${Date.now()}`;
+    // Random, unguessable order id: it is also the key the buyer uses to
+    // poll /api/payment/hotspot/status for the voucher.
+    const uniqueOrderId = `HOT-${randomUUID()}`;
 
     // Create Invoice for Hotspot Voucher
     const invoice = await prisma.invoice.create({
@@ -215,10 +211,20 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return Response.json({ error: 'Metode pembayaran tidak valid.' }, { status: 400 });
+    // Tripay, Duitku and the simulator: the buyer picks a channel on the public
+    // invoice page, which creates the gateway transaction. Payment settles the
+    // invoice and fulfillment issues the voucher from the HOTSPOT_VOUCHER note.
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { externalId: uniqueOrderId } });
+    return Response.json({
+      success: true,
+      gateway: tenant.paymentGateway,
+      token: uniqueOrderId,
+      paymentUrl: `/invoice/${invoice.id}`,
+      invoiceId: invoice.id,
+    });
 
   } catch (err: any) {
     console.error('[Hotspot Checkout Error]', err);
-    return Response.json({ error: err.message || 'Kesalahan server internal.' }, { status: 500 });
+    return Response.json({ error: 'Kesalahan server internal.' }, { status: 500 });
   }
 }
