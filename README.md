@@ -72,7 +72,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 - Integrasi **Midtrans**, **Xendit**, **Tripay**, **Duitku**
 - Webhook terverifikasi (signature + konfirmasi ke gateway) dan pelunasan idempoten
 - **Portal voucher hotspot** publik: bayar online, voucher langsung terbit
-- **OCR bukti transfer**: lokal (Tesseract.js) secara default, atau OCR.space bila ISP mengisi API key
+- **OCR bukti transfer**: lokal (Tesseract.js, data bahasa Indonesia disertakan sehingga tanpa akses internet) secara default, atau OCR.space bila ISP mengisi API key
 - Konfirmasi pembayaran instan via WhatsApp
 
 ### 📊 Laporan & Monitoring

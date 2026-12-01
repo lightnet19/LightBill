@@ -64,7 +64,6 @@ Server menolak start (exit 1) bila `NEXTAUTH_SECRET`/`JWT_SECRET`, `ENCRYPTION_K
 | Risiko | Alasan | Mitigasi berikutnya |
 |---|---|---|
 | `style-src` mengizinkan `'unsafe-inline'` | Atribut `style` dipakai luas di UI; injeksi gaya tidak dapat menjalankan skrip | Pindahkan gaya ke kelas CSS secara bertahap |
-| Tesseract.js mengunduh data bahasa dari CDN saat pertama dipakai | Hanya data model, bukan gambar pelanggan | Sediakan `langPath` lokal |
 | Tile peta dari `*.basemaps.cartocdn.com` | Data gambar saja, bukan skrip | Server tile sendiri bila dibutuhkan |
 | Bukti transfer dikirim ke OCR.space bila ISP mengisi API key | Pilihan sadar ISP demi akurasi OCR | Tanpa key, OCR berjalan lokal (sejak 5.0.0) |
 | `npm audit`: `prisma` CLI → `effect` (ReDoS), `archiver` → `minimatch` | Hanya tooling / jalur glob yang tidak dipakai | Pantau rilis upstream |
