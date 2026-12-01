@@ -30,11 +30,12 @@ Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal An
    *Catatan:* Konfigurasi default sudah menggunakan SQLite (`dev.db`) dan simulasi MikroTik (`MIKROTIK_SIMULATION="true"`), sehingga Anda tidak memerlukan perangkat keras MikroTik atau database luar untuk mulai berkontribusi.
 
 4. **Inisialisasi Database**
-   Jalankan migrasi Prisma untuk membuat schema SQLite lokal dan jalankan seeder untuk mengisi data pengujian:
+   Terapkan migrasi Prisma untuk membuat schema SQLite lokal, lalu isi data demo:
    ```bash
-   npx prisma db push
+   npx prisma migrate deploy
    npx prisma db seed
    ```
+   Prasyarat: Node.js 22 LTS (minimal 20.19; Prisma 7 menolak versi lebih lama).
 
 5. **Jalankan Aplikasi**
    Jalankan server pengembangan:
@@ -52,22 +53,34 @@ Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal An
    - Perbaikan bug: `fix/nama-bug`
    - Dokumentasi: `docs/nama-perubahan`
 2. Lakukan perubahan kode. Pastikan Anda menulis kode dengan bersih dan mengikuti arsitektur yang sudah ada.
-3. Jalankan pengecekan TypeScript dan build lokal sebelum melakukan commit:
+3. Jalankan pengecekan yang sama dengan CI sebelum commit:
    ```bash
    npx tsc --noEmit
+   npm test
    npm run build
    ```
-   **Pastikan build berhasil tanpa error/warning!**
-4. Lakukan commit dengan pesan yang jelas (disarankan mengikuti standar *Conventional Commits*, misal: `feat: add bandwidth auto monitoring`).
-5. Push branch Anda ke repositori fork dan buat **Pull Request (PR)** ke branch `main` repositori utama.
+   **Pastikan type check, test, dan build berhasil tanpa error/warning.** Test memakai database SQLite sementara, jadi tidak menyentuh `dev.db` Anda.
+4. Bila mengubah `prisma/schema.prisma`, buat migrasi dan commit folder migrasinya:
+   ```bash
+   npx prisma migrate dev --name deskripsi-perubahan
+   ```
+   CI menolak PR bila skema dan migrasi tidak sinkron.
+5. Lakukan commit dengan pesan yang jelas (disarankan mengikuti standar *Conventional Commits*, misal: `feat: add bandwidth auto monitoring`).
+6. Push branch Anda ke repositori fork dan buat **Pull Request (PR)** ke branch `main` repositori utama.
 
 ---
 
 ## 📜 Panduan Gaya Penulisan Kode (Style Guide)
 
-- **UI & Styling:** Project ini menggunakan kombinasi TailwindCSS dan Vanilla CSS custom. Harap perhatikan konsistensi desain, skema warna HSL yang premium, dark mode, dan responsivitas halaman.
+- **UI & Styling:** Project ini **tidak** memakai Tailwind. Gunakan kelas yang ada di `src/app/globals.css` (token warna HSL, `card`, `btn`, `table-container`, utilitas spasi) atau CSS module per halaman. Periksa tampilan di lebar 390px (HP) dan pada tema gelap maupun terang.
 - **Type Safety:** Selalu tulis kode dalam TypeScript dengan mengetik type secara eksplisit. Hindari penggunaan tipe data `any` jika memungkinkan.
 - **Keamanan:** Jangan pernah menyimpan kredensial, token, atau secret key secara hardcoded di dalam file kode. Gunakan environment variables.
-- **Failsafe:** Gunakan helper `verifyCronRequest` yang aman untuk setiap rute API cron baru yang Anda buat.
+- **Otorisasi:** Setiap route API baru wajib memakai guard dari `src/lib/auth.ts` (`requireStaff(req, Action.X)`, `requireAnyStaff`, `requireReseller`) dan didaftarkan di `src/lib/route-policy.ts`. Test `test/authz/coverage.test.ts` gagal bila ada route yang tidak terdaftar.
+- **Cron:** Gunakan `verifyCronRequest` (`src/lib/cron-auth.ts`) dan `withCronLock` (`src/lib/cron-lock.ts`) untuk setiap job cron baru.
+- **Error:** Kembalikan error 500 lewat `serverError()` (`src/lib/http.ts`), jangan kirim `error.message` ke klien.
+- **Rahasia di database:** Kolom kredensial baru didaftarkan di `ENCRYPTED_FIELDS` (`src/lib/prisma.ts`) agar terenkripsi otomatis.
+- **Peristiwa keamanan:** Catat perubahan sensitif dengan `auditSecurity()` (`src/lib/audit.ts`).
+
+Laporkan celah keamanan secara privat ke pemelihara, bukan lewat Issues publik. Model ancaman ada di `docs/THREAT_MODEL.md`.
 
 Jika Anda memiliki pertanyaan lebih lanjut, jangan ragu untuk membuka diskusi di tab *Issues* di GitHub. Selamat berkode! 🚀

@@ -24,6 +24,7 @@ interface ChangelogVersion {
   deprecated: string[];
   removed: string[];
   security: string[];
+  breaking?: string[];
 }
 
 export default function ChangelogPage() {
@@ -65,6 +66,8 @@ export default function ChangelogPage() {
         return <Trash2 size={16} style={{ color: '#ef4444' }} />;
       case 'security':
         return <ShieldAlert size={16} style={{ color: '#ec4899' }} />;
+      case 'breaking':
+        return <AlertTriangle size={16} style={{ color: '#f97316' }} />;
       default:
         return <Info size={16} style={{ color: 'var(--text-muted)' }} />;
     }
@@ -84,6 +87,8 @@ export default function ChangelogPage() {
         return { background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)' };
       case 'security':
         return { background: 'rgba(236, 72, 153, 0.1)', color: '#ec4899', border: '1px solid rgba(236, 72, 153, 0.2)' };
+      case 'breaking':
+        return { background: 'rgba(249, 115, 22, 0.12)', color: '#f97316', border: '1px solid rgba(249, 115, 22, 0.3)' };
       default:
         return { background: 'rgba(255, 255, 255, 0.05)', color: 'var(--text-muted)', border: '1px solid rgba(255, 255, 255, 0.1)' };
     }
@@ -133,7 +138,8 @@ export default function ChangelogPage() {
               ver.fixed.length > 0 || 
               ver.deprecated.length > 0 || 
               ver.removed.length > 0 || 
-              ver.security.length > 0;
+              ver.security.length > 0 ||
+              (ver.breaking?.length ?? 0) > 0;
 
             return (
               <div 
@@ -188,7 +194,7 @@ export default function ChangelogPage() {
                 {/* Version Content */}
                 {hasChanges ? (
                   <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    {(['added', 'changed', 'fixed', 'deprecated', 'removed', 'security'] as const).map((section) => {
+                    {(['breaking', 'security', 'added', 'changed', 'fixed', 'deprecated', 'removed'] as const).map((section) => {
                       const items = ver[section];
                       if (!items || items.length === 0) return null;
 
@@ -209,7 +215,7 @@ export default function ChangelogPage() {
                               }}
                             >
                               {getSectionIcon(section)}
-                              {section}
+                              {section === 'breaking' ? 'perlu tindakan saat upgrade' : section}
                             </span>
                           </div>
                           

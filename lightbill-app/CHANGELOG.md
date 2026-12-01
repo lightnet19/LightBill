@@ -9,8 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0] - 2026-12-01
 
+Rilis keamanan dan stabilitas. Panduan instalasi dan upgrade langkah demi langkah ada di `docs/DEPLOYMENT.md`; baca bagian **Breaking Changes** sebelum upgrade.
+
+### Added
+- `docs/DEPLOYMENT.md`: panduan deploy VPS, upgrade dari 4.x, Vercel, backup, rotasi kunci, dan pemecahan masalah.
+- `docs/THREAT_MODEL.md` (model ancaman) dan `docs/ARCHITECTURE.md` yang ditulis ulang sesuai kode (autentikasi, matriks hak akses, pembayaran).
+- `.env.example` berisi semua variabel yang dibaca aplikasi.
+- `scripts/create-tenant.ts`: membuat ISP dan akun owner di produksi tanpa data demo.
+- `scripts/reencrypt.ts`: mengenkripsi kredensial lama dan rotasi kunci (`ENCRYPTION_KEY_PREVIOUS`).
+- `scripts/backfill-invoice-period-key.ts` dan `scripts/migrate-receipts.ts` untuk upgrade data lama.
+- Audit trail peristiwa keamanan (`security.*`) di Log Aktivitas.
+- Endpoint publik `/api/payment/hotspot/packages` untuk halaman beli voucher.
+- Test otomatis (`npm test`, 1.200+ test) dan workflow CI.
+
 ### Security
-- Otorisasi berbasis izin (permission) untuk seluruh 123 route API, terdokumentasi di `src/lib/route-policy.ts` dan diverifikasi test otomatis.
+- Otorisasi berbasis izin (permission) untuk seluruh route API (125), terdokumentasi di `src/lib/route-policy.ts` dan diverifikasi test otomatis.
 - Data rahasia pelanggan (password PPPoE, nomor identitas), kredensial perangkat, dan data pairing WhatsApp hanya untuk role yang berwenang.
 - Sesi dapat dicabut: logout dari semua perangkat, serta otomatis saat password/role/status staf atau nomor HP pelanggan berubah. Logout kini menghapus cookie sesi.
 - Pembatasan percobaan login berdasarkan IP tepercaya dan per akun; konfigurasi `TRUSTED_PROXY_HOPS` / `TRUSTED_IP_HEADER`.
@@ -48,20 +61,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **AI Agent API key kini read-only secara default.** Atur `AI_API_PERMISSIONS` (mis. `*`) agar integrasi MCP/n8n dapat mengubah data.
 - Beberapa role kehilangan akses yang sebelumnya terbuka (mis. reseller/teknisi ke modul admin). Tinjau role staf setelah upgrade.
 - Halaman `/bayar` meminta 4 digit terakhir nomor HP pelanggan.
-- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, `Tenant.telegramWebhookSecret`, `Invoice.periodKey` (unik per pelanggan), serta tabel `RateLimitBucket` dan `CronLock` — jalankan `npx prisma db push` (atau migrasi) saat upgrade.
+- Skema database menambah kolom `Staff.tokenVersion`, `Customer.clientTokenVersion`, `Tenant.xenditCallbackToken`, `Tenant.telegramWebhookSecret`, `Invoice.periodKey` (unik per pelanggan), serta tabel `RateLimitBucket` dan `CronLock` — lihat butir "Migrasi database" di bawah dan `docs/DEPLOYMENT.md` bagian 6.
 - **Xendit:** isi *Callback Verification Token* di Pengaturan ISP; tanpa itu webhook Xendit ditolak.
-- **Bukti transfer lama** di `public/uploads/receipts` perlu dipindahkan: `npx tsx scripts/migrate-receipts.ts --apply`, lalu hapus folder tersebut. Folder penyimpanan baru (`RECEIPT_STORAGE_DIR`, default `storage/receipts`) harus persisten dan ikut di-backup.
+- **Bukti transfer lama** di `public/uploads/receipts` perlu dipindahkan: `npx tsx --env-file=.env scripts/migrate-receipts.ts --apply`, lalu hapus folder tersebut. Folder penyimpanan baru (`RECEIPT_STORAGE_DIR`, default `storage/receipts`) harus persisten dan ikut di-backup.
 - Simulator pembayaran di produksi memerlukan `SIMULATOR_SECRET`.
 - **RADIUS:** set `RADIUS_API_SECRET` (dan disarankan `RADIUS_ALLOWED_IPS`) sebelum upgrade, lalu jalankan ulang `scripts/radius-setup.sh` atau tambahkan Basic auth di konfigurasi `rlm_rest`. Tanpa secret, endpoint RADIUS menolak permintaan di produksi; untuk transisi singkat dapat diset `RADIUS_AUTH_ENFORCE=false`. Script setup kini membuat secret RADIUS acak (bukan `testing123`), jadi perbarui secret di semua router.
 - **Webhook sesi PPPoE:** salin ulang script "PPPoE Session History" dari Setup Guide ke setiap router (kini menyertakan token).
 - **Telegram:** simpan Pengaturan ISP sekali agar webhook didaftarkan ulang dengan secret; sebelum itu pesan bot ditolak.
 - **Agen bridge OLT:** wajib `AGENT_TOKEN` (≥ 32 karakter) dan `OLT_ALLOWED_HOSTS`; agen kini default mendengarkan di `127.0.0.1` (atur `HOST`).
 - Halaman isolir meminta 4 digit terakhir nomor HP untuk pencarian manual.
-- **Migrasi database:** repo kini memiliki migrasi Prisma. Instalasi baru: `npx prisma migrate deploy`. Instalasi lama: `npx prisma db push`, lalu `npx prisma migrate resolve --applied 0001_init`, lalu `npx tsx scripts/backfill-invoice-period-key.ts` (laporan, `--apply` untuk menulis).
+- **Migrasi database:** repo kini memiliki migrasi Prisma. Instalasi baru: `npx prisma migrate deploy`. Instalasi lama: `npx prisma db push`, lalu `npx prisma migrate resolve --applied 0001_init`, lalu `npx tsx --env-file=.env scripts/backfill-invoice-period-key.ts` (laporan, `--apply` untuk menulis).
 - **Cron:** crontab sebaiknya mengirim header `Authorization: Bearer <CRON_SECRET>`; parameter `?secret=` ditolak kecuali `ALLOW_CRON_QUERY_SECRET=true`.
 - `prisma db seed` di `NODE_ENV=production` membuat password akun demo acak (set `SEED_DEMO_PASSWORDS=true` untuk demo publik).
+- **Node.js 20.19+** (disarankan 22 LTS).
 - **Env produksi wajib:** `NEXTAUTH_SECRET` (≥ 32), `ENCRYPTION_KEY` (≥ 32), `CRON_SECRET` (≥ 24), `DATABASE_URL`. Tanpa itu server berhenti saat start.
-- **Enkripsi rahasia lama:** jalankan `npx tsx scripts/reencrypt.ts` (laporan) lalu `--apply`.
+- **Enkripsi rahasia lama:** jalankan `npx tsx --env-file=.env scripts/reencrypt.ts` (laporan) lalu `--apply`.
 - **OCR bukti transfer:** tanpa OCR.space API key, pembacaan nominal memakai Tesseract.js lokal (lebih lambat/kurang akurat). Isi key di Pengaturan ISP bila ingin tetap memakai OCR.space.
 - **API login:** respons tidak lagi berisi `token`. Klien skrip yang butuh Bearer token mengirim `"issueToken": true`. Permintaan POST/PUT/DELETE berbasis cookie dari origin lain ditolak.
 
@@ -75,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard tidak lagi memanggil endpoint yang tidak ada atau tidak diizinkan untuk perannya.
 - Kwitansi cetak, pesan tautan pembayaran, dan pratinjau template memakai nama ISP dari pengaturan, bukan "Light.Bill ISP, Jember".
 - Absensi tidak lagi memakai koordinat NOC palsu saat izin GPS ditolak.
+- Log koneksi WhatsApp lokal tidak lagi gagal diam-diam (sebelumnya ditulis ke tenant `default` yang tidak ada).
 - Ekspor backup gagal di build produksi.
 - Form restore backup tidak mengirim token sehingga selalu ditolak.
 - Role `owner` tertolak di sejumlah endpoint yang hanya memeriksa role `admin`.
@@ -91,9 +106,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panduan Vercel memakai `prisma migrate deploy` ke PostgreSQL padahal skema dan migrasi untuk SQLite.
 
 ### Changed
+- Kebutuhan Node.js naik menjadi 20.19+ (disarankan 22 LTS) karena Prisma 7.
+- Halaman Changelog di aplikasi menampilkan bagian "Breaking Changes".
 - `middleware.ts` diganti `proxy.ts` (konvensi Next.js 16).
 - Menu dashboard mengikuti izin API.
-- Ditambahkan test otomatis (`npm test`) dan workflow CI.
+
+### Removed
+- Dependensi `next-auth` dan `jimp` (tidak dipakai).
+- Kunci demo publik OCR.space (`helloworld`); tanpa key milik ISP, OCR berjalan lokal.
+- Pemanggilan endpoint pengumuman platform yang tidak ada.
 
 ## [4.0.1] - 2026-11-30
 

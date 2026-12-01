@@ -490,6 +490,28 @@ npm install csv-stringify archiver
 
 ---
 
+## ✅ Fase AL — Audit Keamanan & Rilis 5.0 (SELESAI)
+
+**Dasar:** Audit menyeluruh kode menemukan celah otorisasi, verifikasi pembayaran, integrasi jaringan, dan integritas data. Perbaikan dikerjakan dalam enam tahap dan dirilis sebagai versi 5.0.0. Rincian ada di `lightbill-app/CHANGELOG.md`.
+
+### Target Deliverables:
+- [x] **Perbaikan darurat (4.0.1)** — endpoint terbuka ditutup, sesi portal pelanggan ditandatangani, simulator pembayaran nonaktif di produksi.
+- [x] **Fondasi otorisasi** — izin per peran untuk 125 route API (`route-policy.ts`), sesi yang dapat dicabut, rate limit berbasis IP tepercaya, restore backup yang aman, test otomatis + CI.
+- [x] **Integritas pembayaran** — satu layanan pelunasan idempoten, webhook terverifikasi untuk Midtrans/Xendit/Tripay/Duitku, saldo reseller atomik, penyimpanan bukti transfer yang aman.
+- [x] **Tepi jaringan** — skrip RouterOS anti-injeksi, autentikasi RADIUS & webhook router/Telegram, validasi perintah OLT, agen bridge diperketat.
+- [x] **Integritas data** — zona waktu billing, satu tagihan per periode, lock cron, migrasi Prisma, backup bermanifest.
+- [x] **Pengerasan** — validasi env saat start, enkripsi kredensial & password PPPoE di database, sesi staf hanya di cookie HttpOnly + CSRF, header keamanan, dependensi diperbarui, audit trail.
+- [x] **Audit UI** — 46 halaman diuji di desktop & HP untuk setiap peran; perbaikan tata letak mobile, halaman voucher hotspot, dan alur pembayaran.
+- [x] **Dokumentasi** — `DEPLOYMENT.md`, `ARCHITECTURE.md`, `THREAT_MODEL.md`, `.env.example` (sebelumnya tercantum di Fase AK tetapi tidak pernah ter-commit), `scripts/create-tenant.ts`.
+
+### Rencana berikutnya
+- [ ] CSP dengan nonce per request agar kebijakan penuh dapat ditegakkan.
+- [ ] Leaflet dibundel lokal (tanpa unpkg.com).
+- [ ] OTP WhatsApp untuk login portal pelanggan.
+- [ ] Migrasi Prisma untuk PostgreSQL.
+
+---
+
 
 ## 📊 Status Infrastruktur Hardware
 
@@ -605,4 +627,5 @@ graph TD
 | AI | Sistem Afiliasi / Referral Otomatis | — | ✅ Selesai |
 | AJ | Revert to Single-Tenant Self-Hosted Setup | — | ✅ Selesai |
 | AK | Production Hardening & Open-Source Readiness | — | ✅ Selesai |
+| AL | Audit Keamanan & Rilis 5.0 | — | ✅ Selesai |
 | **Total** | | — | |

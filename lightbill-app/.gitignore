@@ -48,3 +48,6 @@ next-env.d.ts
 /test/.tmp/
 /storage/
 /public/uploads/
+
+# Template konfigurasi (tanpa secret) boleh di-commit
+!.env.example
