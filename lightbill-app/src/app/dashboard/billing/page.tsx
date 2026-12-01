@@ -48,6 +48,7 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(true);
 
   // Payment Gateway states
+  const [isp, setIsp] = useState<{ name: string; address: string | null; phone: string | null }>({ name: '', address: null, phone: null });
   const [paymentGateway, setPaymentGateway] = useState<'none' | 'midtrans' | 'xendit' | 'tripay' | 'duitku' | 'simulator'>('none');
   const [generatingPayLink, setGeneratingPayLink] = useState(false);
   const [sendingPayLink, setSendingPayLink] = useState(false);
@@ -165,10 +166,11 @@ export default function BillingPage() {
   useEffect(() => {
     async function checkTenantGateway() {
       try {
-        const res = await apiFetch('/api/tenant');
+        const res = await apiFetch('/api/tenant/subscription');
         if (res.ok) {
           const data = await res.json();
           setPaymentGateway(data.paymentGateway || 'none');
+          if (data.tenant) setIsp(data.tenant);
         }
       } catch (err) {
         console.error('Gagal memuat info gateway:', err);
@@ -213,7 +215,7 @@ export default function BillingPage() {
         return;
       }
       
-      const message = `📢 *LINK PEMBAYARAN ONLINE LIGHT.BILL*\n\nHalo Kak *${selectedInvoice.customer.name}*,\n\nBerikut adalah rincian tagihan internet Anda untuk periode *${selectedInvoice.period}* sebesar *${formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}*.\n\nAnda dapat membayar secara instan menggunakan Virtual Account, QRIS, ShopeePay, OVO, atau DANA melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* ${selectedInvoice.paymentUrl}\n\nSetelah pembayaran berhasil, layanan internet Anda akan aktif kembali secara otomatis dalam 2 menit!\n\nTerima kasih,\n*Light.Bill ISP*`;
+      const message = `📢 *LINK PEMBAYARAN ONLINE${isp.name ? ` ${isp.name.toUpperCase()}` : ''}*\n\nHalo Kak *${selectedInvoice.customer.name}*,\n\nBerikut adalah rincian tagihan internet Anda untuk periode *${selectedInvoice.period}* sebesar *${formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}*.\n\nAnda dapat membayar secara instan menggunakan Virtual Account, QRIS, ShopeePay, OVO, atau DANA melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* ${selectedInvoice.paymentUrl}\n\nSetelah pembayaran berhasil, layanan internet Anda akan aktif kembali secara otomatis dalam 2 menit!\n\nTerima kasih,\n*${isp.name || 'Tim Billing'}*`;
       
       const res = await apiFetch('/api/whatsapp', {
         method: 'POST',
@@ -903,9 +905,9 @@ export default function BillingPage() {
               {/* Receipt Template Structure */}
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #cbd5e1', paddingBottom: '20px' }}>
                 <div>
-                  <h1 style={{ fontSize: '24px', margin: 0, fontWeight: 900, color: '#4f46e5' }}>⚡ LIGHT.BILL ISP</h1>
+                  <h1 style={{ fontSize: '24px', margin: 0, fontWeight: 900, color: '#4f46e5' }}>{(isp.name || 'Kwitansi').toUpperCase()}</h1>
                   <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: '#64748b' }}>
-                    Koneksi Cepat & Stabil • Jember, Jawa Timur
+                    {[isp.address, isp.phone].filter(Boolean).join(' • ')}
                   </p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
@@ -983,7 +985,7 @@ export default function BillingPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '20px', fontSize: '11px', color: '#64748b' }}>
                 <div>
                   <p style={{ margin: 0 }}>* Pembayaran dapat divalidasi langsung oleh sistem.</p>
-                  <p style={{ margin: '2px 0 0 0' }}>* Terima kasih telah berlangganan di Light.Bill ISP!</p>
+                  <p style={{ margin: '2px 0 0 0' }}>* Terima kasih telah berlangganan{isp.name ? ` di ${isp.name}` : ''}!</p>
                 </div>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ width: '60px', height: '60px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '4px', margin: '0 auto 6px auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>🛡️</div>

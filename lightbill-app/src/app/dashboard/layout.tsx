@@ -93,29 +93,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return () => { isMounted = false; };
   }, [user, router]);
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchAnnouncements = async () => {
-      try {
-        if (!hasSession()) return;
-        
-        const res = await fetch('/api/platform/announcements', {
-          credentials: 'same-origin'
-        });
-        
-        if (res.ok && isMounted) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.announcements)) {
-            setAnnouncements(data.announcements);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load announcements:', err);
-      }
-    };
-    fetchAnnouncements();
-    return () => { isMounted = false; };
-  }, []);
+  // Platform announcements (setAnnouncements) need a platform-level API that
+  // does not exist in this edition; the banner stays empty instead of calling
+  // a missing endpoint on every page load.
 
   // Polling to get manual payment verification and trigger toasts
   useEffect(() => {
@@ -123,6 +103,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     
     let isMounted = true;
     const fetchPendingCount = async () => {
+      if (!can(user, Action.VERIFY_PAYMENTS)) return;
       try {
         if (!hasSession()) return;
         
@@ -188,6 +169,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     };
 
     const fetchUnreadChatCount = async () => {
+      if (!can(user, Action.USE_LIVECHAT)) return;
       try {
         if (!hasSession()) return;
         

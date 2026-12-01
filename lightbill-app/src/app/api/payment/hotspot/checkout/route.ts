@@ -38,6 +38,11 @@ export async function POST(req: NextRequest) {
     if (tenant.paymentGateway === 'none') {
       return Response.json({ error: 'Fitur pembayaran online tidak aktif.' }, { status: 400 });
     }
+    // Check support before creating any customer or invoice records.
+    const SUPPORTED = ['midtrans', 'xendit', 'tripay', 'duitku', 'simulator'];
+    if (!SUPPORTED.includes(tenant.paymentGateway)) {
+      return Response.json({ error: 'Metode pembayaran tidak valid.' }, { status: 400 });
+    }
 
     // Fetch Package
     const pkg = await prisma.package.findUnique({
@@ -206,7 +211,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return Response.json({ error: 'Metode pembayaran tidak valid.' }, { status: 400 });
+    // Tripay, Duitku and the simulator: the buyer picks a channel on the public
+    // invoice page, which creates the gateway transaction. Payment settles the
+    // invoice and fulfillment issues the voucher from the HOTSPOT_VOUCHER note.
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { externalId: uniqueOrderId } });
+    return Response.json({
+      success: true,
+      gateway: tenant.paymentGateway,
+      token: uniqueOrderId,
+      paymentUrl: `/invoice/${invoice.id}`,
+      invoiceId: invoice.id,
+    });
 
   } catch (err: any) {
     console.error('[Hotspot Checkout Error]', err);

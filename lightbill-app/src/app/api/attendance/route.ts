@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         tenantId: user.tenantId,
         staffId: user.id,
         action: `attendance_${type}`,
-        detail: `Absen ${statusText}: ${address || 'Lokasi GPS terpeta'}` + 
+        detail: `Absen ${statusText}: ${address || 'tanpa lokasi'}` + 
                 (lat && lng ? ` (${lat}, ${lng})` : ''),
       },
     });

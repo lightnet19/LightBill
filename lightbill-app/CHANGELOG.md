@@ -66,6 +66,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **API login:** respons tidak lagi berisi `token`. Klien skrip yang butuh Bearer token mengirim `"issueToken": true`. Permintaan POST/PUT/DELETE berbasis cookie dari origin lain ditolak.
 
 ### Fixed
+- Pembayaran lewat halaman invoice publik dengan Tripay, Duitku, atau simulator kini melunasi tagihan (webhook sebelumnya mencari tagihan dengan referensi yang tidak pernah disimpan).
+- Halaman beli voucher hotspot: tampilan dibangun ulang (sebelumnya tanpa gaya karena memakai kelas Tailwind), paket dimuat dari endpoint publik baru, dan checkout berfungsi untuk semua gateway.
+- `/bayar` mendukung Tripay, Duitku, dan simulator (diarahkan ke halaman invoice).
+- Tampilan mobile: halaman tidak lagi bergeser ke samping karena tabel, tab, atau grid lebar; tiket, peta jaringan, dan keuangan menyesuaikan layar kecil.
+- Halaman invoice publik tidak lagi crash untuk tagihan tanpa `totalAmount`; halaman log router tidak lagi crash.
+- Kasir kini melihat daftar pelanggan (sebelumnya kosong karena tidak berhak membaca router) dan opsi pembayaran online di Billing.
+- Dashboard tidak lagi memanggil endpoint yang tidak ada atau tidak diizinkan untuk perannya.
+- Kwitansi cetak, pesan tautan pembayaran, dan pratinjau template memakai nama ISP dari pengaturan, bukan "Light.Bill ISP, Jember".
+- Absensi tidak lagi memakai koordinat NOC palsu saat izin GPS ditolak.
 - Ekspor backup gagal di build produksi.
 - Form restore backup tidak mengirim token sehingga selalu ditolak.
 - Role `owner` tertolak di sejumlah endpoint yang hanya memeriksa role `admin`.

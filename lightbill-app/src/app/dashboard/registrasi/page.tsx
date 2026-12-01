@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
 
 interface Registration {
   id: string;
@@ -96,7 +97,8 @@ export default function RegistrasiPage() {
         const [rRes, pRes, tRes] = await Promise.all([
           apiFetch('/api/routers'),
           apiFetch('/api/packages'),
-          apiFetch('/api/tenant')
+          // Only settings managers may read tenant settings; others keep the default.
+          can(getUser(), Action.MANAGE_SETTINGS) ? apiFetch('/api/tenant') : Promise.resolve(null),
         ]);
         if (rRes.ok && pRes.ok) {
           const routersData = await rRes.json();
@@ -108,7 +110,7 @@ export default function RegistrasiPage() {
           if (routersData.length > 0) setForm(prev => ({ ...prev, routerId: routersData[0].id }));
           if (packagesData.length > 0) setForm(prev => ({ ...prev, packageId: packagesData[0].id }));
         }
-        if (tRes.ok) {
+        if (tRes?.ok) {
           const tenantData = await tRes.json();
           setRequireApproval(tenantData.requireAdminApproval ?? true);
         }

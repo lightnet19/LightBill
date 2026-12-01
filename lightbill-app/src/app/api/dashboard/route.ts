@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
     prisma.invoice.count({ where: { tenantId: user.tenantId, status: 'lunas' } }),
     prisma.invoice.count({ where: { tenantId: user.tenantId, status: { in: ['terbit', 'jatuh_tempo'] } } }),
     prisma.activityLog.findMany({
-      where: { tenantId: user.tenantId },
+      // Security audit entries (security.*) belong to the log page, not the activity feed.
+      where: { tenantId: user.tenantId, NOT: { action: { startsWith: 'security.' } } },
       include: { staff: { select: { name: true, role: true } } },
       orderBy: { createdAt: 'desc' },
       take: 10,

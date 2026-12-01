@@ -378,7 +378,7 @@ export default function TemplatesPage() {
                 LN
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-bold text-xs leading-none">Light.Bill ISP</h4>
+                <h4 className="font-bold text-xs leading-none">{getUser()?.tenantName || 'ISP Anda'}</h4>
                 <span className="text-[9px] text-emerald-200/80 mt-2 block">Online (Simulasi Penerima)</span>
               </div>
               <span className="text-[10px] bg-emerald-700/40 px-8 py-2 rounded-full border border-emerald-400/20 text-emerald-300 font-bold">

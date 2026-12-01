@@ -172,6 +172,18 @@ export async function POST(
 
       paymentUrl = data.invoice_url;
       paymentToken = data.id;
+    } else if (['tripay', 'duitku', 'simulator'].includes(tenant.paymentGateway)) {
+      // These gateways take one invoice per transaction and let the customer
+      // pick a channel on the invoice page.
+      if (selectedInvoices.length !== 1) {
+        return Response.json({ error: 'Pilih satu tagihan untuk dibayar, lalu lanjutkan tagihan berikutnya.' }, { status: 400 });
+      }
+      return Response.json({
+        success: true,
+        gateway: tenant.paymentGateway,
+        paymentUrl: `/invoice/${selectedInvoices[0].id}`,
+        totalAmount,
+      });
     } else {
       return Response.json({ error: 'Konfigurasi gerbang pembayaran tidak dikenal.' }, { status: 400 });
     }

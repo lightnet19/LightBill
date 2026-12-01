@@ -92,7 +92,7 @@ export async function GET(
         taxRate: invoice.taxRate,
         taxAmount: invoice.taxAmount,
         adminFee: invoice.adminFee,
-        totalAmount: invoice.totalAmount,
+        totalAmount: invoice.totalAmount ?? invoice.amount + (invoice.taxAmount ?? 0) + (invoice.adminFee ?? 0),
         status: invoice.status,
         dueDate: invoice.dueDate,
         paidDate: invoice.paidDate
@@ -313,7 +313,9 @@ export async function POST(
       data: {
         paymentUrl,
         paymentToken,
-        externalId: uniqueOrderId
+        // Transaction-based gateways settle through their PaymentTransaction
+        // reference; keep the invoice's own id (a hotspot order id, for one).
+        ...(transactionData ? {} : { externalId: uniqueOrderId }),
       }
     });
 

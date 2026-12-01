@@ -343,7 +343,7 @@ export default function InvoicePaymentPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Total Bayar:</span>
-                <span className="font-bold text-success">Rp {invoice?.totalAmount.toLocaleString('id-ID')}</span>
+                <span className="font-bold text-success">Rp {(invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
               </div>
             </div>
 
@@ -497,7 +497,7 @@ export default function InvoicePaymentPage() {
               <div className="space-y-6 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted">Harga Paket:</span>
-                  <span className="font-semibold">Rp {invoice?.amount.toLocaleString('id-ID')}</span>
+                  <span className="font-semibold">Rp {(invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
                 </div>
                 {invoice?.taxAmount ? (
                   <div className="flex justify-between">
@@ -513,7 +513,7 @@ export default function InvoicePaymentPage() {
                 ) : null}
                 <div className="flex justify-between border-t pt-8 font-bold text-sm text-secondary">
                   <span>Total Tagihan:</span>
-                  <span className="text-primary-clr">Rp {invoice?.totalAmount.toLocaleString('id-ID')}</span>
+                  <span className="text-primary-clr">Rp {(invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
                 </div>
               </div>
             </div>

@@ -373,11 +373,11 @@ export default function PelangganPage() {
         apiFetch('/api/packages'),
       ]);
       
-      if (cRes.ok && rRes.ok && pRes.ok) {
-        setCustomers(await cRes.json());
-        setRouters(await rRes.json());
-        setPackages(await pRes.json());
-      }
+      // Each list is independent: a role without access to one of them must
+      // still see the others.
+      if (cRes.ok) setCustomers(await cRes.json());
+      if (rRes.ok) setRouters(await rRes.json());
+      if (pRes.ok) setPackages(await pRes.json());
     } catch (err) {
       console.error('Gagal mengambil data:', err);
     } finally {

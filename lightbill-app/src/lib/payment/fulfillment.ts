@@ -40,10 +40,21 @@ export interface FulfillPaymentResult {
 export async function fulfillPayment(params: FulfillPaymentParams): Promise<FulfillPaymentResult> {
   const { externalId, gateway, paymentType, receivedAmount } = params;
 
-  const invoices = await prisma.invoice.findMany({
+  let invoices = await prisma.invoice.findMany({
     where: { externalId },
     include: { customer: true, tenant: true },
   });
+  // Tripay, Duitku and the simulator identify a payment by the reference of
+  // its PaymentTransaction, which points at the invoice it pays.
+  if (invoices.length === 0) {
+    const tx = await prisma.paymentTransaction.findUnique({ where: { externalRef: externalId }, select: { invoiceId: true } });
+    if (tx) {
+      invoices = await prisma.invoice.findMany({
+        where: { id: tx.invoiceId },
+        include: { customer: true, tenant: true },
+      });
+    }
+  }
   if (invoices.length === 0) {
     console.warn(`[Payment Fulfillment Warn] Tagihan dengan external ID "${externalId}" tidak ditemukan.`);
     return { success: false, error: 'Tagihan tidak ditemukan.' };

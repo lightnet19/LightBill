@@ -229,7 +229,8 @@ export default function PublicBillingPortal() {
           // Fallback to redirect URL
           window.location.href = data.paymentUrl;
         }
-      } else if (data.gateway === 'xendit') {
+      } else if (data.paymentUrl) {
+        // Xendit hosted page, or the invoice page for Tripay/Duitku/simulator.
         window.location.href = data.paymentUrl;
       }
     } catch (err) {

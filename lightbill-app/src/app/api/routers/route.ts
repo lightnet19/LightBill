@@ -1,14 +1,25 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireStaff } from '@/lib/auth';
+import { forbidden, requireAnyStaff, requireStaff } from '@/lib/auth';
 import { decryptOrNull, encrypt } from '@/lib/crypto';
 import { can, Action } from '@/lib/permissions';
 
 
 export async function GET(req: NextRequest) {
-  const guard = await requireStaff(req, Action.VIEW_NETWORK);
+  const guard = await requireAnyStaff(req);
   if (!guard.ok) return guard.response;
   const user = guard.user;
+  // Customer staff (e.g. kasir) need router names to show and assign
+  // customers, but nothing about the devices themselves.
+  if (!can(user, Action.VIEW_NETWORK)) {
+    if (!can(user, Action.VIEW_CUSTOMERS)) return forbidden();
+    const names = await prisma.router.findMany({
+      where: { tenantId: user.tenantId },
+      select: { id: true, name: true, authMode: true },
+      orderBy: { name: 'asc' },
+    });
+    return Response.json(names);
+  }
 
   const routers = await prisma.router.findMany({
     where: { tenantId: user.tenantId },

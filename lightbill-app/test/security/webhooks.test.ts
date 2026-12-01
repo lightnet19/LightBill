@@ -179,3 +179,26 @@ describe('P2-5 simulator signature', () => {
     }
   });
 });
+
+describe('transaction-based gateways settle by PaymentTransaction reference', () => {
+  it('settles an invoice whose own externalId differs from the transaction ref (real invoice-page flow)', async () => {
+    process.env.SIMULATOR_SECRET = 'sim-secret';
+    await prisma.tenant.update({ where: { id: FX.tenantId }, data: { paymentGateway: 'simulator' } });
+    try {
+      const inv = await invoiceWith('HOT-order-id-from-checkout');
+      await prisma.paymentTransaction.create({
+        data: { tenantId: FX.tenantId, invoiceId: inv.id, gateway: 'simulator', externalRef: 'SIM-real-flow', amount: 100000, fee: 0, totalPaid: 100000, status: 'pending' },
+      });
+      const raw = JSON.stringify({ externalRef: 'SIM-real-flow', status: 'paid' });
+      const res = await simulatorWebhook.POST(new NextRequest('http://test.local/api/payment/simulator/webhook', {
+        method: 'POST', body: raw, headers: { 'content-type': 'application/json', 'x-simulator-signature': createHmac('sha256', 'sim-secret').update(raw).digest('hex') },
+      }));
+      expect(res.status).toBe(200);
+      expect(await statusOf(inv.id)).toBe('lunas');
+      // The invoice keeps its own id, so a hotspot buyer can still poll by it.
+      expect((await prisma.invoice.findUnique({ where: { id: inv.id } }))?.externalId).toBe('HOT-order-id-from-checkout');
+    } finally {
+      await prisma.tenant.update({ where: { id: FX.tenantId }, data: { paymentGateway: 'none' } });
+    }
+  });
+});
