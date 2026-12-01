@@ -159,7 +159,7 @@ Buka **[http://localhost:3000](http://localhost:3000)** di browser Anda.
 
 ## ⚙️ Konfigurasi Environment Variables
 
-Salin `.env.example` ke `.env` dan sesuaikan nilai-nilainya:
+Salin `.env.example` ke `.env` dan sesuaikan nilai-nilainya. Panduan deploy produksi langkah demi langkah ada di [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ```bash
 # === DATABASE ===
