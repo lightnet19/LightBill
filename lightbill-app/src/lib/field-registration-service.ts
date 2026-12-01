@@ -3,6 +3,7 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { sendNotification } from '@/lib/notification-service';
 import { processReferral } from '@/lib/referral-service';
+import { errorMessage } from '@/lib/errors';
 
 export interface ApproveResult {
   customer: any;
@@ -211,8 +212,8 @@ export async function approveRegistration(
       disabled: false,
       comment: `TechReg: ${reg.nameKtp}`
     });
-  } catch (err: any) {
-    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${errorMessage(err)}`);
     // We do not roll back DB transaction because user is already created
   }
 

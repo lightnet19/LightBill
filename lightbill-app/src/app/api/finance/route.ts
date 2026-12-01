@@ -144,7 +144,7 @@ export async function GET(request: Request) {
         date: exp.date,
       })).sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime()),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching financial reports:', error);
     return serverError(error, 'api/finance', 'Gagal memuat laporan keuangan.');
   }

@@ -1,6 +1,7 @@
 import { Router } from '@prisma/client';
 import prisma from './prisma';
 import { decrypt } from './crypto';
+import { errorMessage } from '@/lib/errors';
 
 export interface IpPool {
   name: string;
@@ -1470,8 +1471,8 @@ export class MultiChannelRouterClient implements RouterClient {
     for (const channel of this.channels) {
       try {
         return await (channel[method] as Function)(...args);
-      } catch (err: any) {
-        console.warn(`⚠️ [MikroTik] Channel gagal untuk "${this.routerName}": ${err.message || err}`);
+      } catch (err) {
+        console.warn(`⚠️ [MikroTik] Channel gagal untuk "${this.routerName}": ${errorMessage(err) || err}`);
       }
     }
     console.warn(`🔄 [MikroTik] Semua channel gagal untuk "${this.routerName}". Fallback ke simulasi.`);

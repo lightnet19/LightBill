@@ -51,7 +51,7 @@ export async function PUT(req: NextRequest) {
     });
 
     return NextResponse.json(updated);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/settings', 'Internal Server Error');
   }
 }

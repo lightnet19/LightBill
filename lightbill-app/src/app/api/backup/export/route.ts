@@ -160,7 +160,7 @@ export async function POST(request: Request) {
       },
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('Backup export error:', error);
     return serverError(error, 'api/backup/export', 'Backup failed');
   }

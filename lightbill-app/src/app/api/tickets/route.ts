@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
       success: true,
       tickets: ticketsWithSla
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Get Tickets Error]', err);
     return NextResponse.json({ error: 'Gagal memuat data tiket.' }, { status: 500 });
   }
@@ -174,7 +174,7 @@ export async function POST(req: NextRequest) {
       success: true,
       ticket
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Create Ticket Error]', err);
     return NextResponse.json({ error: 'Gagal membuat tiket.' }, { status: 500 });
   }

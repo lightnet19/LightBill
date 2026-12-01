@@ -182,7 +182,7 @@ export async function POST(req: NextRequest) {
 
     return Response.json({ error: 'Konfigurasi gerbang pembayaran tidak dikenal.' }, { status: 400 });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Checkout API Global Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

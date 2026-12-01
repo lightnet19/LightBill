@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json(result);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Tripay Webhook Global Exception]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

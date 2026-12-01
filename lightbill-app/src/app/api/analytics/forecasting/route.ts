@@ -239,8 +239,8 @@ export async function GET(req: NextRequest) {
     const forecastData = [];
     const lastHistoryIndex = historyData.length - 1;
     const lastPeriodParts = historyData[lastHistoryIndex].monthStr.split('-');
-    let lastYear = parseInt(lastPeriodParts[0], 10);
-    let lastMonth = parseInt(lastPeriodParts[1], 10);
+    const lastYear = parseInt(lastPeriodParts[0], 10);
+    const lastMonth = parseInt(lastPeriodParts[1], 10);
 
     const lastActualRev = historyData[lastHistoryIndex].revenue;
     const lastActualCust = historyData[lastHistoryIndex].customers;
@@ -318,7 +318,7 @@ export async function GET(req: NextRequest) {
       forecast: forecastData,
       narrativeReport: narrative,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/analytics/forecasting', 'Internal Server Error');
   }
 }

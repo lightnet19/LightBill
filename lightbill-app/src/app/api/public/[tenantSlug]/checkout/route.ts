@@ -209,7 +209,7 @@ export async function POST(
       totalAmount
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Public Checkout API Global Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json(result);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Duitku Webhook Global Exception]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

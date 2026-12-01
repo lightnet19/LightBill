@@ -54,7 +54,7 @@ export class ZteOltClient implements OltClient {
       });
 
       // Escalate to enable mode if needed
-      let promptCheck = await this.bridgeSession.sendCommand('show prompt');
+      const promptCheck = await this.bridgeSession.sendCommand('show prompt');
       if (promptCheck.includes('ZXAN>')) {
         await this.bridgeSession.sendCommand('enable', /Password:/i);
         await this.bridgeSession.sendCommand(this.enablePass || '', /ZXAN#/);
@@ -68,7 +68,7 @@ export class ZteOltClient implements OltClient {
       });
       
       // Check if we need to escalate to enable mode
-      let promptCheck = await this.telnetSession.sendCommand('show prompt');
+      const promptCheck = await this.telnetSession.sendCommand('show prompt');
       if (promptCheck.includes('ZXAN>')) {
         await this.telnetSession.sendCommand('enable', /Password:/i);
         await this.telnetSession.sendCommand(this.enablePass || '', /ZXAN#/);
@@ -84,7 +84,7 @@ export class ZteOltClient implements OltClient {
       });
 
       // Escalate to enable mode if needed
-      let promptCheck = await this.sshSession.sendCommand('show prompt');
+      const promptCheck = await this.sshSession.sendCommand('show prompt');
       if (promptCheck.includes('ZXAN>')) {
         await this.sshSession.sendCommand('enable', /Password:/i);
         await this.sshSession.sendCommand(this.enablePass || '', /ZXAN#/);

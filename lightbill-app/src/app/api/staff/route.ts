@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       // Only whether 2FA is on; secrets are never selected.
       staff: staffList.map(({ totpEnabledAt, ...rest }) => ({ ...rest, totpEnabled: !!totpEnabledAt })),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching staff:', error);
     return serverError(error, 'api/staff', 'Gagal memuat daftar karyawan.');
   }
@@ -286,7 +286,7 @@ export async function POST(request: Request) {
       { success: false, error: 'Action tidak dikenal.' },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error modifying staff:', error);
     return serverError(error, 'api/staff', 'Gagal memproses data karyawan.');
   }

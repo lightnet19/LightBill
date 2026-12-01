@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 const trafficCache = new Map<string, { rx: number; tx: number; timestamp: number }>();
 
@@ -63,12 +64,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         'Cache-Control': 'public, max-age=8, s-maxage=8, stale-while-revalidate=4',
       }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[Router Traffic API Error] Failed to get interface traffic for router ID: ${id}, interface: ${interfaceName}`);
-    console.error(`  Error Message: ${error.message}`);
+    console.error(`  Error Message: ${errorMessage(error)}`);
     return Response.json({
       success: false,
-      error: error.message || 'Gagal mengambil data monitoring trafik.',
+      error: errorMessage(error) || 'Gagal mengambil data monitoring trafik.',
     }, { status: 502 });
   }
 }

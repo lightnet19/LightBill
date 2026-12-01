@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
       let applied = false;
       try {
         applied = await routerClient.changeSimpleQueueSpeed(username, fupRateLimit);
-      } catch (e: any) {
+      } catch (e) {
         console.error(`MikroTik change queue speed failed:`, e);
       }
 
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest) {
       let restored = false;
       try {
         restored = await routerClient.changeSimpleQueueSpeed(username, normalSpeed);
-      } catch (e: any) {
+      } catch (e) {
         console.error(`MikroTik restore queue speed failed:`, e);
       }
 
@@ -213,7 +213,7 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json({ error: 'Invalid action' }, { status: 400 });
-  } catch (err: any) {
+  } catch (err) {
     console.error('RADIUS Sessions API error:', err);
     return serverError(err, 'api/radius/sessions', 'Internal Server Error');
   }

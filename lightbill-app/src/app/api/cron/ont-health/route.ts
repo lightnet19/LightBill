@@ -67,7 +67,7 @@ async function runJob(request: NextRequest) {
               let statusInfo;
               try {
                 statusInfo = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
-              } catch (e: any) {
+              } catch (e) {
                 // If it fails to fetch status for a single ONT, mark as offline/loss
                 statusInfo = {
                   status: 'offline',
@@ -147,7 +147,7 @@ async function runJob(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, timestamp: now });
-  } catch (error: any) {
+  } catch (error) {
     console.error('ONT Health Cron Error:', error);
     return serverError(error, 'api/cron/ont-health');
   }

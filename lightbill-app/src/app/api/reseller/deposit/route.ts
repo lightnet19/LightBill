@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       paymentMethods,
       balance: mitra.balance
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Reseller Deposit GET Error]', error);
     return serverError(error, 'api/reseller/deposit', 'Gagal memuat data deposit.');
   }
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       message: 'Konfirmasi transfer berhasil dikirim. Menunggu verifikasi admin.',
       transaction: pendingTx
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Reseller Deposit POST Error]', error);
     return serverError(error, 'api/reseller/deposit', 'Gagal memproses konfirmasi deposit.');
   }

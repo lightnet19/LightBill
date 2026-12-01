@@ -34,7 +34,7 @@ export async function GET(
     const logs = await client.getSyslog(limit);
 
     return NextResponse.json({ logs });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Syslog API Error:', error);
     return NextResponse.json(
       { error: 'Failed to fetch syslog' },

@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json(result);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Simulator Webhook Error]', err);
     return Response.json({ error: 'Kesalahan internal server.' }, { status: 500 });
   }

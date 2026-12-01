@@ -10,6 +10,7 @@ import { encrypt } from '@/lib/crypto';
 import { isRole } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
+import { errorMessage } from '@/lib/errors';
 
 // Files a backup may contain, in dependency (restore) order.
 const KNOWN_FILES = ['routers.csv', 'packages.csv', 'staff.csv', 'customers.csv', 'invoices.csv', 'expenses.csv'];
@@ -436,8 +437,8 @@ export async function POST(request: Request) {
                 }
               }
             }
-          } catch (err: any) {
-            throw new Error(`Gagal memproses baris ID ${mapped.id} di ${fileItem.name}: ${err.message}`);
+          } catch (err) {
+            throw new Error(`Gagal memproses baris ID ${mapped.id} di ${fileItem.name}: ${errorMessage(err)}`);
           }
         }
       }
@@ -456,7 +457,7 @@ export async function POST(request: Request) {
     await auditSecurity(request, 'backup.restore', { tenantId: user.tenantId, staffId: user.id },
       `berkas: ${results.processedFiles.join(', ')}`);
     return NextResponse.json(results);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Restore error:', error);
     return serverError(error, 'api/backup/restore', 'Restore process failed');
   }

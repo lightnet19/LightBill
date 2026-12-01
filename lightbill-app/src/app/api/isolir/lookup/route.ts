@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
       })),
       totalUnpaid,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Isolir Lookup API Error]:', error);
     return Response.json({ error: 'Terjadi kesalahan pada server.' }, { status: 500 });
   }

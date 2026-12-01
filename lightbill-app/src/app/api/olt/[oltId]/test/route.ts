@@ -33,7 +33,7 @@ export async function POST(
       success: pingSuccess,
       systemInfo,
     });
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}

@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       month,
       year,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Usage API Error]', err);
     return NextResponse.json({ error: 'Gagal mengambil data penggunaan bulanan.' }, { status: 500 });
   }

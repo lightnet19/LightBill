@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
     return Response.json(templates);
-  } catch (err: any) {
+  } catch (err) {
     return Response.json({ error: 'Gagal memuat template pesan.' }, { status: 500 });
   }
 }
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     });
 
     return Response.json(template, { status: 201 });
-  } catch (err: any) {
+  } catch (err) {
     return Response.json({ error: 'Gagal membuat template.' }, { status: 500 });
   }
 }
@@ -93,7 +93,7 @@ export async function PUT(req: NextRequest) {
     });
 
     return Response.json(template);
-  } catch (err: any) {
+  } catch (err) {
     return Response.json({ error: 'Gagal memperbarui template.' }, { status: 500 });
   }
 }
@@ -133,7 +133,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return Response.json({ success: true, message: 'Template berhasil dihapus.' });
-  } catch (err: any) {
+  } catch (err) {
     return Response.json({ error: 'Gagal menghapus template.' }, { status: 500 });
   }
 }

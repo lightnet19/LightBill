@@ -116,7 +116,7 @@ export async function POST(
     }
 
     return NextResponse.json({ ok: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Telegram Webhook Error]', error);
     return serverError(error, 'api/telegram/webhook/[tenantId]');
   }

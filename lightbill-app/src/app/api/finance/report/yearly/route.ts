@@ -150,7 +150,7 @@ export async function GET(request: Request) {
       summary,
       data: monthsData,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching yearly report:', error);
     return serverError(error, 'api/finance/report/yearly', 'Gagal memuat laporan keuangan tahunan.');
   }

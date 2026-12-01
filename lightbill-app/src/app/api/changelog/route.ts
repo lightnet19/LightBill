@@ -17,7 +17,7 @@ export async function GET() {
     let currentVersion: any = null;
     let currentSection: string | null = null;
 
-    for (let line of lines) {
+    for (const line of lines) {
       const trimmedLine = line.trim();
       if (!trimmedLine) continue;
 
@@ -66,7 +66,7 @@ export async function GET() {
     }
 
     return NextResponse.json({ versions });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Failed to parse CHANGELOG.md:', error);
     return serverError(error, 'api/changelog');
   }

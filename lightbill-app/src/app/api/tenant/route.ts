@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
       referralRefereeRewardValue: tenant.referralRefereeRewardValue
     });
 
-  } catch (err: any) {
+  } catch (err) {
     return Response.json({ error: 'Gagal mengambil data pengaturan.' }, { status: 500 });
   }
 }
@@ -353,7 +353,7 @@ export async function PUT(req: NextRequest) {
       }
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Tenant Update Error]', err);
     return Response.json({ error: 'Gagal memperbarui data pengaturan.' }, { status: 500 });
   }

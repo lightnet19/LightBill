@@ -8,6 +8,7 @@ import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -206,8 +207,8 @@ async function runJob(req: NextRequest) {
             for (const phone of phones) {
               try {
                 await sendWhatsAppMessage(phone, alertText);
-              } catch (waErr: any) {
-                console.error(`[ZTP Cron] WA alert failed for ${phone}:`, waErr.message);
+              } catch (waErr) {
+                console.error(`[ZTP Cron] WA alert failed for ${phone}:`, errorMessage(waErr));
               }
             }
 
@@ -216,8 +217,8 @@ async function runJob(req: NextRequest) {
             if (telegramChatId && olt.tenant.telegramBotToken) {
               try {
                 await sendTelegramMessage(olt.tenant.id, telegramChatId, alertText);
-              } catch (tgErr: any) {
-                console.error(`[ZTP Cron] Telegram alert failed:`, tgErr.message);
+              } catch (tgErr) {
+                console.error(`[ZTP Cron] Telegram alert failed:`, errorMessage(tgErr));
               }
             }
 
@@ -230,7 +231,7 @@ async function runJob(req: NextRequest) {
               },
             });
 
-          } catch (provError: any) {
+          } catch (provError) {
             console.error(`[ZTP Cron] Provisioning failed for ONT ${ont.sn}:`, provError);
             
             // Rollback/cleanup:
@@ -238,39 +239,39 @@ async function runJob(req: NextRequest) {
               try {
                 const routerClient = getRouterClient(profile.router);
                 await routerClient.deletePPPoESecret(pppoeUser);
-              } catch (cleanErr: any) {
-                console.error(`[ZTP Cleanup] Failed to delete PPPoE secret:`, cleanErr.message);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to delete PPPoE secret:`, errorMessage(cleanErr));
               }
             }
             if (createdOntDevice) {
               try {
                 await prisma.ontDevice.delete({ where: { id: createdOntDevice.id } });
-              } catch (cleanErr: any) {
-                console.error(`[ZTP Cleanup] Failed to delete OntDevice:`, cleanErr.message);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to delete OntDevice:`, errorMessage(cleanErr));
               }
             }
             if (createdCustomer) {
               try {
                 await prisma.customer.delete({ where: { id: createdCustomer.id } });
-              } catch (cleanErr: any) {
-                console.error(`[ZTP Cleanup] Failed to delete Customer:`, cleanErr.message);
+              } catch (cleanErr) {
+                console.error(`[ZTP Cleanup] Failed to delete Customer:`, errorMessage(cleanErr));
               }
             }
 
             summary.push({
               sn: ont.sn,
               status: 'FAILED',
-              reason: provError.message || provError,
+              reason: errorMessage(provError) || provError,
             });
           }
         }
 
-      } catch (oltError: any) {
-        console.error(`[ZTP Cron] Failed processing OLT ${olt.name}:`, oltError.message);
+      } catch (oltError) {
+        console.error(`[ZTP Cron] Failed processing OLT ${olt.name}:`, errorMessage(oltError));
         summary.push({
           olt: olt.name,
           status: 'ERROR',
-          reason: oltError.message,
+          reason: errorMessage(oltError),
         });
       } finally {
         if (connected) {
@@ -302,7 +303,7 @@ async function runJob(req: NextRequest) {
       summary,
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[OLT ZTP Cron Error]', err);
     
     // Log failed Cron Job run
@@ -311,7 +312,7 @@ async function runJob(req: NextRequest) {
         data: {
           jobName: 'olt-ztp',
           status: 'FAILED',
-          message: err.message || 'Unknown main loop error',
+          message: errorMessage(err) || 'Unknown main loop error',
           durationMs: Date.now() - startTime,
         },
       });

@@ -147,7 +147,7 @@ async function runJob(req: NextRequest) {
             }
           }
         }
-      } catch (err: any) {
+      } catch (err) {
         console.error(`Error processing router ${router.name}:`, err);
       }
 
@@ -166,7 +166,7 @@ async function runJob(req: NextRequest) {
       durationMs: duration,
       summary,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Cron Bandwidth Error]', err);
     return serverError(err, 'api/cron/bandwidth');
   }

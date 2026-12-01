@@ -6,6 +6,7 @@ import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { getRouterClient } from '@/lib/mikrotik';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_CUSTOMERS);
@@ -190,8 +191,8 @@ export async function POST(req: NextRequest) {
           disabled: false,
         });
         await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
-      } catch (err: any) {
-        console.warn(`[Suspend Temporary] Gagal mengupdate MikroTik untuk ${customer.name}: ${err.message}`);
+      } catch (err) {
+        console.warn(`[Suspend Temporary] Gagal mengupdate MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
       }
     }
 
@@ -234,8 +235,8 @@ export async function POST(req: NextRequest) {
           profile: customer.package?.profileName || 'default',
           disabled: false,
         });
-      } catch (err: any) {
-        console.warn(`[Reactivate Customer] Gagal mengupdate MikroTik untuk ${customer.name}: ${err.message}`);
+      } catch (err) {
+        console.warn(`[Reactivate Customer] Gagal mengupdate MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
       }
     }
 

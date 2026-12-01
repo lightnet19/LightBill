@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma';
 import { waEngine } from '@/lib/whatsapp-engine';
 import { delay } from '@whiskeysockets/baileys';
 import { getRouterClient } from './mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 export async function forwardToWhatsApp(phone: string, text: string): Promise<boolean> {
   if (waEngine.status !== 'connected' || !waEngine.sock) {
@@ -265,7 +266,7 @@ export async function handleWebBotReply(
           await client.removePPPoEActiveConnection(custWithRouter.pppoeUser);
           restartSuccess = true;
         }
-      } catch (err: any) {
+      } catch (err) {
         console.error('[WEB BOT RESTART ERROR]', err);
       }
     }
@@ -288,8 +289,8 @@ export async function handleWebBotReply(
       } else {
         reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan hubungi WhatsApp Admin / gunakan menu pembelian hotspot di halaman login untuk membeli voucher hotspot otomatis secara instan.`;
       }
-    } catch (err: any) {
-      reply = `Gagal memuat paket hotspot: ${err.message}`;
+    } catch (err) {
+      reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
     }
 
   } else {

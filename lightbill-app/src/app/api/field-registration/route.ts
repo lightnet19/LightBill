@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     });
 
     return Response.json(registrations);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/field-registration', 'Gagal mengambil data registrasi.');
   }
 }
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
       registration,
     }, { status: 201 });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Field Reg POST Error]', error);
     return serverError(error, 'api/field-registration', 'Terjadi kesalahan internal sistem.');
   }

@@ -51,7 +51,7 @@ export async function POST(
       message: msg
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Add Ticket Message Error]', err);
     return NextResponse.json({ error: 'Gagal mengirim pesan.' }, { status: 500 });
   }

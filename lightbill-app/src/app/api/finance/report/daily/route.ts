@@ -166,7 +166,7 @@ export async function GET(request: Request) {
       },
       transactions,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching daily report:', error);
     return serverError(error, 'api/finance/report/daily', 'Gagal memuat laporan harian.');
   }

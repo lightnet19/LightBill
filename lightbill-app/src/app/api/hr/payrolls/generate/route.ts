@@ -186,7 +186,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, count: results.length, data: results });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }
@@ -229,7 +229,7 @@ export async function PUT(req: NextRequest) {
     });
 
     return NextResponse.json(updatedPayroll);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
 }

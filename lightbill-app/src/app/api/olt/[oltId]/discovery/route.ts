@@ -28,7 +28,7 @@ export async function GET(
     const onts = await client.getUnconfiguredOnts();
     await client.disconnect();
     return Response.json(onts);
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}

@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       success: true,
       odcs,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching ODCs:', error);
     return serverError(error, 'api/network/odc', 'Gagal memuat daftar ODC.');
   }
@@ -142,7 +142,7 @@ export async function POST(request: Request) {
       { success: false, error: 'Action tidak dikenal.' },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error modifying ODC:', error);
     return serverError(error, 'api/network/odc', 'Gagal memproses data ODC.');
   }

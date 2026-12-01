@@ -354,7 +354,7 @@ export async function POST(req: NextRequest) {
       count: results.length,
       results,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/analytics/churn', 'Internal Server Error');
   }
 }

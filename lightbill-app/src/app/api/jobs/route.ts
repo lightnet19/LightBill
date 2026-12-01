@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       success: true,
       jobs,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching jobs:', error);
     return serverError(error, 'api/jobs', 'Gagal memuat daftar tugas.');
   }
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
       { success: false, error: 'Action tidak dikenal.' },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error modifying jobs:', error);
     return serverError(error, 'api/jobs', 'Gagal memproses data tugas.');
   }

@@ -9,6 +9,7 @@ import { isUniqueViolation } from '@/lib/prisma-errors';
 import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -206,8 +207,8 @@ async function runJob(req: NextRequest) {
               disabled: false,
             });
             await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
-          } catch (err: any) {
-            console.warn(`[Cron-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${err.message}`);
+          } catch (err) {
+            console.warn(`[Cron-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
           }
         }
 
@@ -236,7 +237,7 @@ async function runJob(req: NextRequest) {
     const duration = Date.now() - startTime;
     return NextResponse.json({ success: true, duration: `${duration}ms`, summary });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Cron Invoices Error]', error);
     return serverError(error, 'api/cron/invoices');
   }

@@ -8,7 +8,7 @@ let unconfiguredOnts: UnconfiguredOnt[] = [
   { sn: 'VSOL99887766', ponPort: '1/1/3' },
 ];
 
-let registeredOnts: Record<string, OntStatusInfo & { onuType: string; sn: string; vlan: number }> = {
+const registeredOnts: Record<string, OntStatusInfo & { onuType: string; sn: string; vlan: number }> = {
   '1/1/1:1': {
     status: 'online',
     rxPower: -19.4,

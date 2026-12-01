@@ -166,7 +166,7 @@ export async function GET(request: Request) {
       summary,
       data: daysData,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching monthly report:', error);
     return serverError(error, 'api/finance/report/monthly', 'Gagal memuat laporan matrix bulanan.');
   }

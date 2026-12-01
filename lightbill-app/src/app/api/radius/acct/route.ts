@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRouterClient } from "@/lib/mikrotik";
 import { radiusAttr, verifyRadiusRequest } from "@/lib/radius-guard";
+import { errorMessage, errorProp } from '@/lib/errors';
 
 /** Accounting octet counters must be non-negative integers. */
 function counter(value: string | undefined): bigint | null {
@@ -132,8 +133,8 @@ export async function POST(req: NextRequest) {
               await routerClient.removePPPoEActiveConnection(username);
               await routerClient.removeHotspotActiveConnection(username);
             }
-          } catch (err: any) {
-            console.error(`⚠️ [RADIUS FUP] Failed to enforce FUP on MikroTik:`, err.message || err);
+          } catch (err) {
+            console.error(`⚠️ [RADIUS FUP] Failed to enforce FUP on MikroTik:`, errorMessage(err) || err);
           }
         }
       }
@@ -153,10 +154,10 @@ export async function POST(req: NextRequest) {
 
     // Always respond 200 OK for accounting
     return NextResponse.json({ message: "Accounting recorded" }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("RADIUS Acct Error:", error);
     // Ignore P2025 (Record to update not found) on Interim-Update or Stop if Start was missed
-    if (error.code === 'P2025') {
+    if (errorProp(error, 'code') === 'P2025') {
        return NextResponse.json({ message: "Session not found, ignored" }, { status: 200 });
     }
     return NextResponse.json(

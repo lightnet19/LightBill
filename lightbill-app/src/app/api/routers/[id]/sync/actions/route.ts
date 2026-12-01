@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       default:
         return Response.json({ error: 'Aksi tidak valid.' }, { status: 400 });
     }
-  } catch (error: any) {
-    return Response.json({ success: false, error: error.message || 'Terjadi kesalahan sistem.' }, { status: 502 });
+  } catch (error) {
+    return Response.json({ success: false, error: errorMessage(error) || 'Terjadi kesalahan sistem.' }, { status: 502 });
   }
 }

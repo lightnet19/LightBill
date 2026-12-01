@@ -42,7 +42,7 @@ export async function GET(
       tenantName: tenant.name,
       packages
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Public Register Lookup Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem.' }, { status: 500 });
   }
@@ -205,7 +205,7 @@ export async function POST(
       registrationId: registration.id
     }, { status: 201 });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Public Reg POST Error]', error);
     return Response.json({ error: 'Terjadi kesalahan internal.' }, { status: 500 });
   }

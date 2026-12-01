@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       botName: customer.tenant?.telegramBotName || 'LightBillBot',
       expiresAt: linkToken.expiresAt
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/client/telegram-pairing');
   }
 }
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/client/telegram-pairing');
   }
 }

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       success: true,
       odps,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching ODPs:', error);
     return serverError(error, 'api/network/odp', 'Gagal memuat daftar ODP.');
   }
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
       { success: false, error: 'Action tidak dikenal.' },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error modifying ODP:', error);
     return serverError(error, 'api/network/odp', 'Gagal memproses data ODP.');
   }

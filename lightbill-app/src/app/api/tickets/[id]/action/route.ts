@@ -181,7 +181,7 @@ export async function POST(
       success: true,
       ticket: updatedTicket
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Ticket Action Error]', err);
     return NextResponse.json({ error: 'Gagal memproses aksi tiket.' }, { status: 500 });
   }

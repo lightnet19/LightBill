@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const warn = tenant.oltAlertThresholdWarn;
   const crit = tenant.oltAlertThresholdCrit;
 
-  let total = onts.length;
+  const total = onts.length;
   let online = 0;
   let warning = 0;
   let critical = 0;
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
           let statusInfo;
           try {
             statusInfo = await client.getOntStatus(ont.ponPort, ont.onuId || 0);
-          } catch (e: any) {
+          } catch (e) {
             statusInfo = {
               status: 'offline',
               rxPower: null,

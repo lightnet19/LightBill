@@ -102,7 +102,7 @@ export async function GET(
       avgPacketLoss24h: avgPacketLoss,
       logs: logs24h,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Router Ping Stats API Error]', error);
     return serverError(error, 'api/routers/[id]/ping-stats');
   }

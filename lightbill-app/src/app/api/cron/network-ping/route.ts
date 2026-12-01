@@ -7,6 +7,7 @@ import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,8 +36,8 @@ async function runJob(req: NextRequest) {
         // Execute ping check
         routerOnline = await routerClient.ping();
         latency = routerOnline ? (Date.now() - pingStart) : 0;
-      } catch (err: any) {
-        console.error(`[Network Ping Cron] Failed to ping router ${router.name}:`, err.message);
+      } catch (err) {
+        console.error(`[Network Ping Cron] Failed to ping router ${router.name}:`, errorMessage(err));
         routerOnline = false;
       }
 
@@ -113,8 +114,8 @@ async function runJob(req: NextRequest) {
         for (const phone of phones) {
           try {
             await sendWhatsAppMessage(phone, alertText);
-          } catch (waErr: any) {
-            console.error(`[Network Ping Cron] WA Alert failed for ${phone}:`, waErr.message);
+          } catch (waErr) {
+            console.error(`[Network Ping Cron] WA Alert failed for ${phone}:`, errorMessage(waErr));
           }
         }
 
@@ -122,8 +123,8 @@ async function runJob(req: NextRequest) {
         if (telegramChatId && tenant.telegramBotToken) {
           try {
             await sendTelegramMessage(tenant.id, telegramChatId, alertText);
-          } catch (tgErr: any) {
-            console.error(`[Network Ping Cron] Telegram Alert failed:`, tgErr.message);
+          } catch (tgErr) {
+            console.error(`[Network Ping Cron] Telegram Alert failed:`, errorMessage(tgErr));
           }
         }
 
@@ -143,8 +144,8 @@ async function runJob(req: NextRequest) {
         for (const phone of phones) {
           try {
             await sendWhatsAppMessage(phone, recoveryText);
-          } catch (waErr: any) {
-            console.error(`[Network Ping Cron] WA Recovery failed for ${phone}:`, waErr.message);
+          } catch (waErr) {
+            console.error(`[Network Ping Cron] WA Recovery failed for ${phone}:`, errorMessage(waErr));
           }
         }
 
@@ -152,8 +153,8 @@ async function runJob(req: NextRequest) {
         if (telegramChatId && tenant.telegramBotToken) {
           try {
             await sendTelegramMessage(tenant.id, telegramChatId, recoveryText);
-          } catch (tgErr: any) {
-            console.error(`[Network Ping Cron] Telegram Recovery failed:`, tgErr.message);
+          } catch (tgErr) {
+            console.error(`[Network Ping Cron] Telegram Recovery failed:`, errorMessage(tgErr));
           }
         }
 
@@ -193,7 +194,7 @@ async function runJob(req: NextRequest) {
       durationMs: duration,
       summary,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Network Ping Cron Error]', err);
     return serverError(err, 'api/cron/network-ping');
   }

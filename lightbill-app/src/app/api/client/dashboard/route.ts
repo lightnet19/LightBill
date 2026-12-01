@@ -109,7 +109,7 @@ export async function GET(req: NextRequest) {
       sessions: serializedSessions
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Dashboard API Error]', err);
     return NextResponse.json({ error: 'Gagal memuat data dashboard pelanggan.' }, { status: 500 });
   }

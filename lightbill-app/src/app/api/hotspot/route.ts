@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       routers,
       mitras,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching hotspot data:', error);
     return serverError(error, 'api/hotspot', 'Gagal memuat data hotspot.');
   }
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
           limitUptime: timeLimit || undefined,
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('⚠️ [MikroTik] Gagal push hotspot users ke router:', err);
     }
 
@@ -221,7 +221,7 @@ export async function POST(request: Request) {
       message: `Sukses membuat ${qty} voucher untuk batch "${name}".`,
       batchId: batch.id,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error generating vouchers:', error);
     return serverError(error, 'api/hotspot', 'Gagal memproses pembuatan voucher.');
   }

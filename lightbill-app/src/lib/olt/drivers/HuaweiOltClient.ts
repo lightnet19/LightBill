@@ -54,7 +54,7 @@ export class HuaweiOltClient implements OltClient {
       });
 
       // Escalate to enable mode if user mode
-      let promptCheck = await this.bridgeSession.sendCommand('\n');
+      const promptCheck = await this.bridgeSession.sendCommand('\n');
       if (promptCheck.includes('>')) {
         await this.bridgeSession.sendCommand('enable', /Password:/i);
         await this.bridgeSession.sendCommand(this.enablePass || '', promptRegex);
@@ -78,7 +78,7 @@ export class HuaweiOltClient implements OltClient {
       });
 
       // Escalate to enable mode if user mode
-      let promptCheck = await this.telnetSession.sendCommand('\n');
+      const promptCheck = await this.telnetSession.sendCommand('\n');
       if (promptCheck.includes('>')) {
         await this.telnetSession.sendCommand('enable', /Password:/i);
         await this.telnetSession.sendCommand(this.enablePass || '', promptRegex);
@@ -102,7 +102,7 @@ export class HuaweiOltClient implements OltClient {
       });
 
       // Escalate to enable mode if user mode
-      let promptCheck = await this.sshSession.sendCommand('\n');
+      const promptCheck = await this.sshSession.sendCommand('\n');
       if (promptCheck.includes('>')) {
         await this.sshSession.sendCommand('enable', /Password:/i);
         await this.sshSession.sendCommand(this.enablePass || '', promptRegex);

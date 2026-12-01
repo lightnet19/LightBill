@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
       message: 'Menunggu pembayaran dari pelanggan.'
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Hotspot Status Polling Error]', err);
     return Response.json({ error: 'Kesalahan internal server.' }, { status: 500 });
   }

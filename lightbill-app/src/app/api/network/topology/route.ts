@@ -97,7 +97,7 @@ export async function GET(request: Request) {
       independentCustomers,
       topologyTree,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error generating topology:', error);
     return serverError(error, 'api/network/topology', 'Gagal memuat topologi jaringan.');
   }

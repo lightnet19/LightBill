@@ -117,7 +117,7 @@ export async function POST(
     });
 
     return Response.json(ontDevice, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}

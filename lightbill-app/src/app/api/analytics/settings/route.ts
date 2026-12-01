@@ -75,7 +75,7 @@ export async function PUT(req: NextRequest) {
       churnAiApiKey: maskedKey,
       hasApiKey: !!updated.churnAiApiKey,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/analytics/settings', 'Internal Server Error');
   }
 }

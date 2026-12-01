@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -32,10 +33,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       routerName: router.name,
       activeConnections,
     });
-  } catch (error: any) {
+  } catch (error) {
     return Response.json({
       success: false,
-      error: error.message || 'Gagal mengambil data koneksi aktif.',
+      error: errorMessage(error) || 'Gagal mengambil data koneksi aktif.',
     }, { status: 502 });
   }
 }
@@ -80,10 +81,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       success: true,
       message: `Koneksi aktif untuk ${name} berhasil diputus.`,
     });
-  } catch (error: any) {
+  } catch (error) {
     return Response.json({
       success: false,
-      error: error.message || 'Gagal memutus koneksi aktif.',
+      error: errorMessage(error) || 'Gagal memutus koneksi aktif.',
     }, { status: 502 });
   }
 }

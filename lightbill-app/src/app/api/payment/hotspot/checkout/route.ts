@@ -223,7 +223,7 @@ export async function POST(req: NextRequest) {
       invoiceId: invoice.id,
     });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Hotspot Checkout Error]', err);
     return Response.json({ error: 'Kesalahan server internal.' }, { status: 500 });
   }

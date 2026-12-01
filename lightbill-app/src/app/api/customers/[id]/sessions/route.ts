@@ -70,7 +70,7 @@ export async function GET(
         totalPages: Math.ceil(total / limit)
       }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Customer Sessions API Error:', error);
     return NextResponse.json(
       { error: 'Failed to fetch sessions' },

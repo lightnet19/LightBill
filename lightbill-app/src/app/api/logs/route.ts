@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
         totalPages: Math.ceil(total / limit),
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Activity Logs API Error:', error);
     return NextResponse.json(
       { error: 'Failed to fetch activity logs' },

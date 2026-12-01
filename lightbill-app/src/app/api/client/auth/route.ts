@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
         tenantSlug: customer.tenant.slug
       }
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Auth API Error]', err);
     return NextResponse.json(
       { error: 'Terjadi kesalahan sistem internal.' },

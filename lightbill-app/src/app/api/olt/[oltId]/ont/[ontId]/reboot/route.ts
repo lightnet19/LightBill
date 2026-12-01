@@ -46,7 +46,7 @@ export async function POST(
     });
 
     return Response.json({ success: true, message: 'ONT reboot signal sent successfully' });
-  } catch (error: any) {
+  } catch (error) {
     try {
       await client.disconnect();
     } catch {}

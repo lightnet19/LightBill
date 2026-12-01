@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(logs);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/hr/incentives', 'Internal Server Error');
   }
 }

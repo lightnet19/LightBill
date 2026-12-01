@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       success: true,
       mitras,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching mitras:', error);
     return serverError(error, 'api/mitra', 'Gagal memuat data mitra.');
   }
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       }
 
       // Check if username already exists for this tenant
-      let existingStaff = await prisma.staff.findFirst({
+      const existingStaff = await prisma.staff.findFirst({
         where: { tenantId, username }
       });
       if (existingStaff) {
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
 
       // Auto-generate a unique slug for referral
       let slug = body.slug || name.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
-      let existingMitraSlug = await prisma.mitra.findFirst({
+      const existingMitraSlug = await prisma.mitra.findFirst({
         where: { slug }
       });
       if (existingMitraSlug) {
@@ -232,7 +232,7 @@ export async function POST(request: Request) {
       { success: false, error: 'Action tidak dikenal.' },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error processing mitra:', error);
     return serverError(error, 'api/mitra', 'Gagal memproses transaksi mitra.');
   }

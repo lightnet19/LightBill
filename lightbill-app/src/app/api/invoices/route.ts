@@ -8,6 +8,7 @@ import { serverError } from '@/lib/http';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_BILLING);
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
     });
 
     return Response.json(invoices);
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/invoices', 'Gagal mengambil data invoice.');
   }
 }
@@ -244,8 +245,8 @@ export async function POST(req: NextRequest) {
             });
             await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
           }
-        } catch (err: any) {
-          console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
         }
 
         isolatedCount++;
@@ -357,7 +358,7 @@ export async function POST(req: NextRequest) {
     });
 
     return Response.json({ success: true, invoice });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }
@@ -425,7 +426,7 @@ export async function PUT(req: NextRequest) {
       include: { customer: { select: { name: true } } },
     });
     return Response.json({ success: true, invoice: updated });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Invoice PUT Error]', error);
     return Response.json({ success: false, error: 'Terjadi kesalahan sistem.' }, { status: 500 });
   }
@@ -447,7 +448,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');
   }
 }

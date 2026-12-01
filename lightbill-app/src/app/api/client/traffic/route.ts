@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
       rx: traffic.rx,
       tx: traffic.tx,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Client Traffic API Error]', err);
     return NextResponse.json({ error: 'Gagal mengambil data monitoring bandwidth.' }, { status: 500 });
   }

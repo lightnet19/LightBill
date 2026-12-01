@@ -45,7 +45,7 @@ export async function GET(
       brandColor: '#3b82f6',
       logo: mitra.tenant.logo || null
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Public Referral API GET Error]', error);
     return serverError(error, 'api/public/referral/[resellerSlug]', 'Gagal memproses link referral.');
   }

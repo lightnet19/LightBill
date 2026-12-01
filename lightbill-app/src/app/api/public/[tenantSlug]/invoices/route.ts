@@ -139,7 +139,7 @@ export async function GET(
         adminFeeValue: tenant.adminFeeValue
       }
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Public Invoices GET Error]', err);
     return Response.json({ error: 'Terjadi kesalahan sistem internal.' }, { status: 500 });
   }

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -132,10 +133,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     });
 
-  } catch (error: any) {
+  } catch (error) {
     return Response.json({
       success: false,
-      error: error.message || 'Gagal menyinkronkan data dari MikroTik.',
+      error: errorMessage(error) || 'Gagal menyinkronkan data dari MikroTik.',
     }, { status: 502 });
   }
 }

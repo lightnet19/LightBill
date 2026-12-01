@@ -63,7 +63,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       success: true,
       topConsumers: formatted.slice(0, 10),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Top Consumers API Error]', error);
     return serverError(error, 'api/routers/[id]/top-consumers', 'Gagal mengambil data top konsumen.');
   }

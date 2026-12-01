@@ -17,6 +17,7 @@ import {
   BlastConfig,
 } from '@/lib/whatsapp-engine';
 import { serverError } from '@/lib/http';
+import { errorMessage } from '@/lib/errors';
 
 export async function GET(request: Request) {
   try {
@@ -87,7 +88,7 @@ export async function GET(request: Request) {
       localLogs: waEngine.logs,
       blastJob,
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/whatsapp');
   }
 }
@@ -448,8 +449,8 @@ export async function POST(request: Request) {
             
             reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
           }
-        } catch (err: any) {
-          reply = `Gagal memuat paket hotspot: ${err.message}`;
+        } catch (err) {
+          reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
         }
       } else if (msgText.startsWith('!beli ') || msgText.startsWith('beli ')) {
         const parts = msgText.split(' ');
@@ -569,8 +570,8 @@ export async function POST(request: Request) {
               }
             }
           }
-        } catch (err: any) {
-          reply = `❌ Terjadi kesalahan: ${err.message}`;
+        } catch (err) {
+          reply = `❌ Terjadi kesalahan: ${errorMessage(err)}`;
         }
       } else {
         reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nKetik perintah berikut:\n• *!tagihan* — Info tagihan\n• *!status* — Status koneksi\n• *!gangguan* — Laporan gangguan\n• *!voucher* — Beli voucher hotspot otomatis via QRIS/VA\n\n_Bot aktif 24 jam._`;
@@ -584,7 +585,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Action tidak dikenal.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[WA API]', error);
     return serverError(error, 'api/whatsapp');
   }

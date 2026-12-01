@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       slug: mitra.slug,
       commissionRate: mitra.commissionRate
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/reseller/referral-link');
   }
 }
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       message: 'Referral slug berhasil diperbarui.',
       slug: cleanedSlug
     });
-  } catch (error: any) {
+  } catch (error) {
     return serverError(error, 'api/reseller/referral-link');
   }
 }
