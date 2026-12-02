@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { sessionDowntime } from '@/lib/churn';
 
 // Helper to calculate heuristic churn score
 type ChurnMetrics = Parameters<typeof calculateHeuristicChurn>[0];
@@ -131,11 +132,13 @@ ${JSON.stringify(metrics, null, 2)}`,
 // Helper to call Gemini API for churn analysis
 async function calculateAiChurnGemini(apiKey: string, customerName: string, metrics: ChurnMetrics) {
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    // Key in a header, not the URL, so it does not end up in proxy or access logs.
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
       body: JSON.stringify({
         contents: [
@@ -274,33 +277,7 @@ export async function POST(req: NextRequest) {
       );
 
       // 3. Disconnect count & downtime in last 7 days
-      let disconnectCount = 0;
-      let totalDowntimeMinutes = 0;
-      let lastDisconnectTime: Date | null = null;
-
-      cust.sessionHistories.forEach((sess) => {
-        if (sess.disconnectedAt) {
-          disconnectCount++;
-          lastDisconnectTime = new Date(sess.disconnectedAt);
-        }
-        // Calculate gap to next connection or now if it was the last session and is currently disconnected
-        if (sess.connectedAt && lastDisconnectTime) {
-          const diffMs = new Date(sess.connectedAt).getTime() - lastDisconnectTime.getTime();
-          if (diffMs > 0) {
-            totalDowntimeMinutes += diffMs / (1000 * 60);
-          }
-          lastDisconnectTime = null;
-        }
-      });
-
-      // If the last session is disconnected and still not reconnected
-      const lastSession = cust.sessionHistories[cust.sessionHistories.length - 1];
-      if (lastSession && lastSession.disconnectedAt && !lastSession.connectedAt) {
-        const diffMs = now.getTime() - new Date(lastSession.disconnectedAt).getTime();
-        if (diffMs > 0) {
-          totalDowntimeMinutes += diffMs / (1000 * 60);
-        }
-      }
+      const { disconnectCount, totalDowntimeMinutes } = sessionDowntime(cust.sessionHistories, now);
 
       // Compile metrics
       const metrics = {
@@ -308,7 +285,7 @@ export async function POST(req: NextRequest) {
         rxPower: cust.ontDevice?.rxPower || null,
         ontStatus: cust.ontDevice?.status || null,
         disconnectCount,
-        totalDowntimeMinutes: Math.round(totalDowntimeMinutes),
+        totalDowntimeMinutes,
         lateInvoicesCount,
         hasUnpaidOverdueInvoice,
         gangguanTicketsCount: cust.tickets.length,
