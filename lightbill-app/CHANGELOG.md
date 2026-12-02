@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.6.2] - 2026-12-02
+
+Perbaikan pembayaran online. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Fixed
+- **Pembayaran online menagih total tagihan**: checkout portal pelanggan dan tautan bayar yang dibuat admin mengirim nominal sebelum pajak dan biaya admin ke gateway. Pada ISP yang memakai pajak atau biaya admin, pelanggan membayar kurang, lalu pelunasan ditolak karena nominal diterima kurang dari tagihan: uang masuk, tetapi tagihan tetap belum lunas dan layanan bisa tetap terisolir. Kini ditagihkan total tagihan, juga untuk pembayaran beberapa bulan sekaligus.
+- **Tagihan batal atau draft tidak bisa dibayar online**: checkout portal pelanggan, tautan bayar admin, dan halaman invoice publik kini hanya menerima tagihan terbit atau jatuh tempo, dan bulan yang batal tidak ikut dalam pembayaran beberapa bulan sekaligus.
+
+### Tests
+- `test/checkout.test.ts`: 18 kasus untuk ketiga jalur checkout; 13 di antaranya gagal pada kode sebelumnya.
+- Tes yang bergantung pada urutan tes lain diperbaiki (7 tes di 5 berkas), dan CI kini menjalankan seluruh tes sekali lagi dengan urutan acak (seed dicetak di log).
+
 ## [5.6.1] - 2026-12-02
 
 Rilis keamanan dan perbaikan live chat. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
