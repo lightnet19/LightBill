@@ -6,6 +6,7 @@ import { sendNotification } from '@/lib/notification-service';
 import { processReferral, redeemReferralRewards } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
 import { periodOf, zonedParts } from '@/lib/time';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 
 export interface ApproveResult {
   customer: Customer;
@@ -49,6 +50,8 @@ export async function approveRegistration(
   }
 
   // 3. Atomically perform all DB operations
+  // The PPPoE check above is a fast path; the unique index (tenantId,
+  // pppoeUser) settles two approvals with the same username racing.
   const result = await prisma.$transaction(async (tx) => {
     // Claim the registration first: of two approvals running at the same
     // time only one moves it out of "pending"; the other stops here.
@@ -208,6 +211,11 @@ export async function approveRegistration(
     }
 
     return { customer: newCustomer, registration: updatedReg, invoice: newInvoice };
+  }).catch((err) => {
+    if (isUniqueViolation(err)) {
+      throw new RegistrationError(`Username PPPoE "${reg.pppoeUser}" sudah digunakan oleh pelanggan lain.`);
+    }
+    throw err;
   });
 
   // 4. Provision MikroTik Router (outside the transaction: the customer stays

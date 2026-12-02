@@ -553,6 +553,10 @@ cd /opt/lightbill/app/lightbill-app && sudo -u lightbill git pull && sudo -u lig
 ```
 
 ```bash
+sudo -u lightbill npx tsx --env-file=.env scripts/check-duplicates.ts
+```
+
+```bash
 sudo -u lightbill npx prisma migrate deploy
 ```
 
@@ -561,6 +565,8 @@ sudo -u lightbill npm run build && sudo -u lightbill pm2 restart lightbill
 ```
 
 Baca `CHANGELOG.md` sebelum update; bagian *Breaking Changes* menyebut langkah tambahan.
+
+`check-duplicates.ts` memeriksa username PPPoE yang dipakai lebih dari satu pelanggan dalam satu ISP. Sejak migrasi `0004_unique_pppoe_and_commission` username PPPoE wajib unik per ISP, dan migrasi itu ditolak selama masih ada duplikat. Bila skrip menampilkan duplikat, ubah username pelanggan tambahan (atau hapus data yang usang), lalu jalankan lagi sampai tidak ada temuan. Bila `migrate deploy` sudah telanjur gagal karena duplikat, database tidak berubah (index unik dibuat paling awal); bersihkan duplikat, tandai migrasi dengan `npx prisma migrate resolve --rolled-back 0004_unique_pppoe_and_commission`, lalu jalankan `migrate deploy` lagi.
 
 ### 8.3 Rotasi kunci enkripsi
 

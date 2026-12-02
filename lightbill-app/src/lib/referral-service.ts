@@ -1,5 +1,6 @@
 import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 
 /**
  * Generates a unique, URL-friendly referral code for a customer.
@@ -194,39 +195,47 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
     });
 
     if (mitra) {
-      // Check if commission was already awarded
+      // One commission per referred customer: refKey is unique per tenant, so
+      // two first invoices paid at the same time cannot both credit the
+      // mitra. (Commissions recorded before refKey existed are found by the
+      // description, which carries the customer id.)
+      const refKey = `commission:${invoice.customerId}`;
       const existingComm = await prisma.mitraTransaction.findFirst({
         where: {
           tenantId: invoice.tenantId,
           mitraId: mitra.id,
           type: 'commission',
-          description: {
-            contains: invoice.customerId
-          }
+          OR: [{ refKey }, { description: { contains: invoice.customerId } }],
         }
       });
 
-      if (!existingComm) {
-        // Calculate commission based on Mitra's commission rate
-        const commAmount = Math.round(invoice.amount * mitra.commissionRate);
-        if (commAmount > 0) {
+      const commAmount = Math.round(invoice.amount * mitra.commissionRate);
+      let credited = false;
+      if (!existingComm && commAmount > 0) {
+        try {
           await prisma.$transaction(async (tx) => {
-            await tx.mitra.update({
-              where: { id: mitra.id },
-              data: { balance: { increment: commAmount } }
-            });
-
             await tx.mitraTransaction.create({
               data: {
                 tenantId: invoice.tenantId,
                 mitraId: mitra.id,
                 type: 'commission',
                 amount: commAmount,
+                refKey,
                 description: `Komisi referral pelanggan baru: ${invoice.customer.name} (Ref: ${invoice.customerId})`
               }
             });
+            await tx.mitra.update({
+              where: { id: mitra.id },
+              data: { balance: { increment: commAmount } }
+            });
           });
+          credited = true;
+        } catch (err) {
+          if (!isUniqueViolation(err)) throw err; // already credited concurrently
+        }
+      }
 
+      if (credited) {
           // Notify Mitra via WA
           if (mitra.phone) {
             const message = `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *Rp ${commAmount.toLocaleString('id-ID')}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *Rp ${(mitra.balance + commAmount).toLocaleString('id-ID')}*.\n\nTerima kasih atas kerja samanya!`;
@@ -238,7 +247,6 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
               console.error(`[Mitra Referral Alert] Gagal kirim WA ke ${mitra.phone}:`, err);
             });
           }
-        }
       }
     }
   }
