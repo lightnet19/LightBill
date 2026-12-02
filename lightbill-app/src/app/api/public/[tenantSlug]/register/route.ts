@@ -27,8 +27,9 @@ export async function GET(
     }
 
     // Fetch packages for this tenant
+    // Only packages a new home customer can actually order.
     const packages = await prisma.package.findMany({
-      where: { tenantId: tenant.id },
+      where: { tenantId: tenant.id, isActive: true, type: { not: 'hotspot' } },
       select: {
         id: true,
         name: true,
@@ -96,7 +97,7 @@ export async function POST(
 
     // Verify package exists
     const selectedPackage = await prisma.package.findFirst({
-      where: { id: packageId, tenantId: tenant.id },
+      where: { id: packageId, tenantId: tenant.id, isActive: true, type: { not: 'hotspot' } },
     });
     if (!selectedPackage) {
       return Response.json({ error: 'Paket layanan tidak ditemukan.' }, { status: 404 });
