@@ -1,13 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
+import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
+
+const MAX_SUBJECT = 200;
+const MAX_MESSAGE = 5000;
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
   if (!client) return unauthorizedClient();
 
   try {
-    const { subject, message, category } = await req.json();
+    // A customer can open a handful of tickets an hour, not flood the helpdesk.
+    const limit = await rateLimit(`client-ticket:${client.id}`, 10, 60 * 60 * 1000);
+    if (!limit.success) return tooManyRequests(limit);
+
+    const { subject, message, category } = await req.json().catch(() => ({}));
+    if (typeof subject !== 'string' || typeof message !== 'string' || (category !== undefined && typeof category !== 'string')) {
+      return NextResponse.json({ error: 'Data laporan tidak valid.' }, { status: 400 });
+    }
+    if (subject.length > MAX_SUBJECT || message.length > MAX_MESSAGE) {
+      return NextResponse.json({ error: `Subjek maksimal ${MAX_SUBJECT} karakter dan pesan maksimal ${MAX_MESSAGE} karakter.` }, { status: 400 });
+    }
 
     if (!subject || !subject.trim()) {
       return NextResponse.json({ error: 'Subjek laporan tiket tidak boleh kosong.' }, { status: 400 });

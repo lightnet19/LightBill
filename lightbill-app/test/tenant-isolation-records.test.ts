@@ -83,6 +83,14 @@ describe('references to another ISP\'s records', () => {
     expect(await prisma.technicianJob.count({ where: { title: 'REC job' } })).toBe(0);
   });
 
+  it('a job only takes known statuses and types', async () => {
+    const tok = await staffToken('admin');
+    expect((await call(jobsApi.POST, '/api/jobs', { token: tok, body: { action: 'create', staffId: FX.staffId('teknisi'), title: 'REC job', type: 'bogus' } })).status).toBe(400);
+    const job = await prisma.technicianJob.create({ data: { tenantId: FX.tenantId, staffId: FX.staffId('teknisi'), title: 'REC job', type: 'install' } });
+    expect((await call(jobsApi.POST, '/api/jobs', { token: tok, body: { action: 'update_status', id: job.id, status: 'paid' } })).status).toBe(400);
+    expect((await call(jobsApi.POST, '/api/jobs', { token: tok, body: { action: 'update_status', id: job.id, status: 'completed' } })).status).toBe(200);
+  });
+
   it('a field registration cannot point at another ISP\'s ODP', async () => {
     const odp = await prisma.odp.create({ data: { tenantId: O, name: 'REC ODP Lain' } });
     const res = await call(fieldRegApi.POST, '/api/field-registration', {
