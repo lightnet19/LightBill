@@ -3,7 +3,7 @@
  * bot answers from the customer's own data, and staff replies reach a
  * WhatsApp customer whichever gateway the ISP uses.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 
 const wa = vi.hoisted(() => ({ sent: [] as { phone: string; text: string }[] }));
 vi.mock('@/lib/whatsapp-engine', async (importOriginal) => ({
@@ -21,14 +21,22 @@ import { staffToken, clientToken } from './helpers/auth';
 import { FX } from './setup/fixtures';
 
 const OTHER = 'tenant-chat-other';
-const C = FX.customerActive;
+// A customer of its own, so invoices other test files add to the shared fixtures never change what the bot sees.
+const C = 'cust-chat';
+const INV = 'inv-chat';
 
 async function reset() {
   const convs = await prisma.chatConversation.findMany({ where: { customerId: C }, select: { id: true } });
   await prisma.chatMessage.deleteMany({ where: { conversationId: { in: convs.map((c) => c.id) } } });
   await prisma.chatConversation.deleteMany({ where: { customerId: C } });
   await prisma.ticket.deleteMany({ where: { customerId: C } });
-  await prisma.invoice.updateMany({ where: { id: FX.invoiceUnpaid }, data: { status: 'terbit', paymentUrl: null, paymentToken: null } });
+  await prisma.activityLog.deleteMany({ where: { detail: { contains: 'via Web Chat' }, tenantId: FX.tenantId } });
+  await prisma.invoice.deleteMany({ where: { customerId: C } });
+  await prisma.customer.upsert({
+    where: { id: C }, update: {},
+    create: { id: C, tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packageId, name: 'Pelanggan Chat', phone: '081277770001', address: 'x', pppoeUser: 'chat-user', status: 'active' },
+  });
+  await prisma.invoice.create({ data: { id: INV, tenantId: FX.tenantId, customerId: C, period: '2026-11', amount: 100000, totalAmount: 100000, status: 'terbit', dueDate: new Date('2026-11-10') } });
   await prisma.package.deleteMany({ where: { tenantId: OTHER } });
   await prisma.staff.deleteMany({ where: { tenantId: OTHER } });
   await prisma.tenant.upsert({ where: { id: OTHER }, update: {}, create: { id: OTHER, name: 'ISP Lain', slug: OTHER } });
@@ -41,6 +49,11 @@ const lastBot = async (conversationId: string) =>
 
 beforeEach(async () => { await reset(); wa.sent = []; });
 afterEach(() => vi.unstubAllEnvs());
+afterAll(async () => {
+  await reset();
+  await prisma.invoice.deleteMany({ where: { customerId: C } });
+  await prisma.customer.deleteMany({ where: { id: C } });
+});
 
 describe('conversations stay inside their ISP', () => {
   it('staff of another ISP cannot read, write to or resolve a conversation', async () => {
@@ -109,17 +122,13 @@ describe('web chat bot', () => {
   };
 
   it('shows the total due, not the amount before tax and fees', async () => {
-    await prisma.invoice.update({ where: { id: FX.invoiceUnpaid }, data: { amount: 100000, totalAmount: 113000 } });
-    try {
-      expect(await ask('2')).toContain('Rp 113.000');
-      expect(await ask('3')).toContain('Rp 113.000');
-    } finally {
-      await prisma.invoice.update({ where: { id: FX.invoiceUnpaid }, data: { totalAmount: 100000 } });
-    }
+    await prisma.invoice.update({ where: { id: INV }, data: { amount: 100000, totalAmount: 113000 } });
+    expect(await ask('2')).toContain('Rp 113.000');
+    expect(await ask('3')).toContain('Rp 113.000');
   });
 
   it('does not tell a customer with an overdue invoice that everything is paid', async () => {
-    await prisma.invoice.update({ where: { id: FX.invoiceUnpaid }, data: { status: 'jatuh_tempo' } });
+    await prisma.invoice.update({ where: { id: INV }, data: { status: 'jatuh_tempo' } });
     const reply = await ask('3');
     expect(reply).not.toMatch(/Lunas/);
     expect(reply).toContain('2026-11');
@@ -127,14 +136,14 @@ describe('web chat bot', () => {
 
   it('links the invoice page when there is no gateway link, never a guessed provider URL', async () => {
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://isp.example');
-    await prisma.invoice.update({ where: { id: FX.invoiceUnpaid }, data: { paymentToken: 'snap-token-midtrans' } });
+    await prisma.invoice.update({ where: { id: INV }, data: { paymentToken: 'snap-token-midtrans' } });
     const reply = await ask('bayar');
     expect(reply).not.toContain('xendit');
-    expect(reply).toContain(`https://isp.example/invoice/${FX.invoiceUnpaid}`);
+    expect(reply).toContain(`https://isp.example/invoice/${INV}`);
   });
 
   it('uses the gateway link when there is one', async () => {
-    await prisma.invoice.update({ where: { id: FX.invoiceUnpaid }, data: { paymentUrl: 'https://pay.example/abc' } });
+    await prisma.invoice.update({ where: { id: INV }, data: { paymentUrl: 'https://pay.example/abc' } });
     expect(await ask('3')).toContain('https://pay.example/abc');
   });
 
@@ -157,7 +166,7 @@ describe('web chat bot', () => {
   });
 
   it('hands over to live chat and back with !menu', async () => {
-    const token = await clientToken();
+    const token = await clientToken(C);
     await call(clientChatApi.POST, '/api/client/chat', { token, body: { content: '5' } });
     const conv = (await prisma.chatConversation.findFirst({ where: { customerId: C, status: 'open' } }))!;
     expect(conv.subject).toBe('livechat');
