@@ -41,7 +41,7 @@ beforeEach(() => {
   stubFonnte();
   Object.assign(waEngine, {
     gatewayMode: 'cloud', apiUrl: 'https://api.fonnte.com', apiKey: 'fonnte-token', status: 'disconnected', sock: null,
-    blastJob: null, dailySentCount: 0,
+    blastJob: null, dailySentCount: 0, settingsLoaded: true,
   });
   waEngine.dailyCountResetDate = '2000-01-01';
 });
@@ -133,10 +133,11 @@ describe('local gateway (Baileys)', () => {
       expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
       fs.writeFileSync(path.join(dir, 'creds.json'), '{}');
       expect(hasSavedWhatsAppSession(dir)).toBe(true);
-      waEngine.gatewayMode = 'cloud';
+      waEngine.gatewayMode = 'cloud'; // the ISP chose the cloud gateway
+      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
+      waEngine.gatewayMode = 'local';
       expect(await autoStartWhatsAppEngine({ dir, start })).toBe(true);
       expect(start).toHaveBeenCalledTimes(1);
-      expect(waEngine.gatewayMode).toBe('local');
       vi.stubEnv('WHATSAPP_AUTOSTART', 'false');
       expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
       expect(start).toHaveBeenCalledTimes(1);

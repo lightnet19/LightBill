@@ -113,6 +113,14 @@ model Tenant {
   churnAiApiKey      String?
   financialForecasts FinancialForecast[]
 
+  // Gateway WhatsApp (dulu hanya di memori dan hilang setelah restart)
+  waGatewayMode  String  @default("local") // local (Baileys) | cloud (Fonnte-compatible)
+  waApiUrl       String?
+  waApiKey       String? // terenkripsi
+  waPhoneNumber  String?
+  waBotEnabled   Boolean @default(true)
+  waBlastConfig  String? // JSON BlastConfig (pengaturan anti-ban)
+
   // Konfigurasi Referral
   referralEnabled              Boolean          @default(false)
   referralRewardType           String           @default("flat") // flat, percentage

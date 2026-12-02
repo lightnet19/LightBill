@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Pengaturan gateway WhatsApp tersimpan di database** (migrasi `0005_whatsapp_settings`, cukup `npx prisma migrate deploy`): mode lokal/cloud, URL dan API key cloud (terenkripsi seperti kredensial lain), nomor, status bot, dan pengaturan anti-ban. Sebelumnya hanya di memori dan hilang setiap restart, sehingga mode cloud berhenti mengirim sampai admin mengisi ulang. Saat start, pengaturan dimuat lebih dulu; sesi Baileys hanya disambung ulang bila mode tersimpan adalah lokal. Pengaturan perlu diisi sekali lagi setelah upgrade ke versi ini.
+
 ### Fixed
 - **Gateway WhatsApp mode cloud tidak pernah mengirim pesan**: blast, pesan langsung, serta peringatan jaringan dan OLT dilaporkan "terkirim" tanpa pernah dikirim. Kini benar-benar dikirim lewat API Fonnte (`POST {apiUrl}/send`, API key di header `Authorization`) dan hanya dianggap terkirim bila penyedia menjawab `status: true`. Tanpa API key, pesan tidak dikirim dan dilaporkan gagal.
 - **Notifikasi pelanggan memakai WhatsApp cloud**: sebelumnya WhatsApp hanya dianggap tersedia bila mesin lokal terhubung, sehingga ISP yang memakai mode cloud tidak pernah mengirim tagihan/kuitansi lewat WhatsApp.
@@ -14,9 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Batas harian blast direset pada tengah malam waktu ISP** (`APP_TIMEZONE`, default WIB), bukan pukul 07.00 WIB.
 - **WhatsApp lokal (Baileys) tersambung ulang otomatis saat aplikasi start** bila sesi login tersimpan (`whatsapp_session/creds.json`). Sebelumnya mesin baru berjalan setelah admin menekan Start, sehingga notifikasi WhatsApp berhenti diam-diam setiap kali server di-restart. Matikan dengan `WHATSAPP_AUTOSTART=false`.
 - **Pengaturan anti-ban divalidasi**: jeda minimum 3 detik, maksimum ≥ minimum, batch 1–50, cooldown 30 detik–60 menit, batas harian 1–1000. Sebelumnya nilai apa pun diterima, termasuk tanpa jeda.
-
-### Known issues
-- Pengaturan gateway cloud WhatsApp (mode, URL, API key, nomor) masih disimpan di memori dan hilang setelah aplikasi di-restart; isi ulang di halaman WhatsApp setelah restart. Mode lokal (Baileys) tidak terdampak: sesinya tersimpan dan tersambung ulang otomatis.
 
 ### Added
 - Tes mesin WhatsApp: pengiriman lokal lewat socket Baileys (simulasi mengetik, socket terputus, blast) dan sambung ulang otomatis, pengiriman cloud, notifikasi, blast sekali per target, batas harian, jeda/lanjut tanpa pengiriman ganda, hapus blast, reset harian WIB, dan validasi pengaturan anti-ban.
