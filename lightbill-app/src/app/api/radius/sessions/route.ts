@@ -87,6 +87,10 @@ export async function POST(req: NextRequest) {
 
     const routerClient = getRouterClient(session.router);
     const username = session.customer.pppoeUser || '';
+    // Without a username the router calls would target an empty name.
+    if (!username) {
+      return Response.json({ error: 'Pelanggan sesi ini tidak memiliki username PPPoE.' }, { status: 400 });
+    }
 
     if (action === 'kick') {
       console.log(`🔌 [RADIUS Admin] Kicking session ${sessionId} for user ${username}`);

@@ -56,6 +56,9 @@ export async function POST(request: Request) {
     }
 
     if (action === 'create') {
+      if (type && !JOB_TYPES.includes(type)) {
+        return NextResponse.json({ success: false, error: 'Tipe tugas tidak dikenal.' }, { status: 400 });
+      }
       if (!staffId || !title || !type) {
         return NextResponse.json(
           { success: false, error: 'Teknisi, judul, dan tipe tugas harus diisi.' },
@@ -107,6 +110,9 @@ export async function POST(request: Request) {
         );
       }
 
+      if (!JOB_STATUSES.includes(status)) {
+        return NextResponse.json({ success: false, error: 'Status tugas tidak dikenal.' }, { status: 400 });
+      }
       const updateData: Prisma.TechnicianJobUpdateInput = { status };
       
       if (status === 'completed') {
@@ -186,3 +192,6 @@ export async function POST(request: Request) {
     return serverError(error, 'api/jobs', 'Gagal memproses data tugas.');
   }
 }
+
+const JOB_STATUSES = ['pending', 'in_progress', 'completed', 'cancelled'];
+const JOB_TYPES = ['install', 'repair', 'maintenance'];

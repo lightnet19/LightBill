@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
+import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const client = await getAuthClient(req);
@@ -10,7 +11,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const ticketId = resolvedParams.id;
 
   try {
-    const { message } = await req.json();
+    const limit = await rateLimit(`client-ticket-msg:${client.id}`, 60, 60 * 60 * 1000);
+    if (!limit.success) return tooManyRequests(limit);
+
+    const { message } = await req.json().catch(() => ({}));
+    if (typeof message !== 'string' || message.length > 5000) {
+      return NextResponse.json({ error: 'Pesan tidak valid (maksimal 5000 karakter).' }, { status: 400 });
+    }
 
     if (!message || !message.trim()) {
       return NextResponse.json({ error: 'Isi pesan tidak boleh kosong.' }, { status: 400 });
