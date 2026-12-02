@@ -298,7 +298,7 @@ export async function POST(req: NextRequest) {
             apiKey: tenant.tripayApiKey,
             privateKey: tenant.tripayPrivateKey,
             merchantCode: tenant.tripayMerchantCode,
-            isProduction: false
+            isProduction: tenant.tripayIsProduction
           },
           invoiceId: invoice.id, // Primary anchor
           tenantId: tenant.id,
@@ -350,7 +350,7 @@ export async function POST(req: NextRequest) {
           config: {
             apiKey: tenant.duitkuApiKey,
             merchantCode: tenant.duitkuMerchantCode,
-            isProduction: false
+            isProduction: tenant.duitkuIsProduction
           },
           invoiceId: invoice.id,
           tenantId: tenant.id,

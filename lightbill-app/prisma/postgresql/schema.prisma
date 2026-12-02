@@ -55,10 +55,12 @@ model Tenant {
   tripayApiKey       String?
   tripayPrivateKey   String?
   tripayMerchantCode String?
+  tripayIsProduction Boolean @default(false)
 
   // === DUITKU ===
   duitkuMerchantCode String?
   duitkuApiKey       String?
+  duitkuIsProduction Boolean @default(false)
 
   // === SETTING BIAYA GATEWAY ===
   chargeFeeToCustomer Boolean @default(false)

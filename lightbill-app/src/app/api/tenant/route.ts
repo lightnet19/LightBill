@@ -50,8 +50,10 @@ export async function GET(req: NextRequest) {
       tripayApiKey: tenant.tripayApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       tripayPrivateKey: tenant.tripayPrivateKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       tripayMerchantCode: tenant.tripayMerchantCode || '',
+      tripayIsProduction: tenant.tripayIsProduction,
       duitkuMerchantCode: tenant.duitkuMerchantCode || '',
       duitkuApiKey: tenant.duitkuApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      duitkuIsProduction: tenant.duitkuIsProduction,
       chargeFeeToCustomer: tenant.chargeFeeToCustomer,
       ocrSpaceApiKey: tenant.ocrSpaceApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       enablePPN: tenant.enablePPN,
@@ -113,8 +115,10 @@ export async function PUT(req: NextRequest) {
       tripayApiKey,
       tripayPrivateKey,
       tripayMerchantCode,
+      tripayIsProduction,
       duitkuMerchantCode,
       duitkuApiKey,
+      duitkuIsProduction,
       chargeFeeToCustomer,
       ocrSpaceApiKey,
       enablePPN,
@@ -159,6 +163,8 @@ export async function PUT(req: NextRequest) {
     if (paymentGateway !== undefined) updateData.paymentGateway = paymentGateway;
     if (midtransClientKey !== undefined) updateData.midtransClientKey = midtransClientKey;
     if (midtransIsProduction !== undefined) updateData.midtransIsProduction = midtransIsProduction;
+    if (tripayIsProduction !== undefined) updateData.tripayIsProduction = tripayIsProduction === true;
+    if (duitkuIsProduction !== undefined) updateData.duitkuIsProduction = duitkuIsProduction === true;
     if (tripayMerchantCode !== undefined) updateData.tripayMerchantCode = tripayMerchantCode;
     if (duitkuMerchantCode !== undefined) updateData.duitkuMerchantCode = duitkuMerchantCode;
     if (chargeFeeToCustomer !== undefined) updateData.chargeFeeToCustomer = chargeFeeToCustomer;
@@ -288,8 +294,8 @@ export async function PUT(req: NextRequest) {
     // Payment-gateway settings decide where customer money goes: owner only
     // (or admin while no owner account exists).
     const PAYMENT_FIELDS = ['paymentGateway', 'midtransClientKey', 'midtransServerKey', 'midtransIsProduction',
-      'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode',
-      'duitkuMerchantCode', 'duitkuApiKey', 'chargeFeeToCustomer'];
+      'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode', 'tripayIsProduction',
+      'duitkuMerchantCode', 'duitkuApiKey', 'duitkuIsProduction', 'chargeFeeToCustomer'];
     const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
     const paymentChanged = PAYMENT_FIELDS.some((f) => updateData[f] !== undefined && (before as Record<string, unknown> | null)?.[f] !== updateData[f]
     );
