@@ -181,6 +181,32 @@ function toJid(phone: string): string {
 // ─────────────────────────────────────────────
 // BAILEYS ENGINE LIFECYCLE
 // ─────────────────────────────────────────────
+/** Folder holding the Baileys login (multi-device auth state). */
+export function whatsappSessionDir(): string {
+  return path.join(process.cwd(), 'whatsapp_session');
+}
+
+/** True when a Baileys login was saved earlier (QR already scanned). */
+export function hasSavedWhatsAppSession(dir = whatsappSessionDir()): boolean {
+  return fs.existsSync(path.join(dir, 'creds.json'));
+}
+
+/**
+ * Called once at server start: reconnect the local WhatsApp engine when a
+ * login was saved, so notifications keep working after a restart without an
+ * admin pressing "Start". Set WHATSAPP_AUTOSTART=false to disable.
+ */
+export async function autoStartWhatsAppEngine(
+  opts: { dir?: string; start?: () => Promise<void> } = {},
+): Promise<boolean> {
+  if (process.env.WHATSAPP_AUTOSTART === 'false') return false;
+  if (!hasSavedWhatsAppSession(opts.dir)) return false;
+  waEngine.gatewayMode = 'local';
+  addEngineLog('[SYSTEM] Sesi WhatsApp tersimpan ditemukan. Menyambungkan ulang otomatis...');
+  await (opts.start ?? startWhatsAppEngine)();
+  return true;
+}
+
 export async function startWhatsAppEngine() {
   if (waEngine.sock || ['connected', 'initializing'].includes(waEngine.status)) {
     addEngineLog('[SYSTEM] Engine sudah berjalan.');
@@ -191,7 +217,7 @@ export async function startWhatsAppEngine() {
   addEngineLog('[ENGINE] Memulai embedded Baileys WhatsApp client (Multi-Device)...');
 
   try {
-    const sessionDir = path.join(process.cwd(), 'whatsapp_session');
+    const sessionDir = whatsappSessionDir();
     if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
     // Baileys helper, not a React hook (the name only starts with "use").

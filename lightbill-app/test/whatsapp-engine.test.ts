@@ -6,8 +6,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   waEngine, createBlastJob, runBlastJob, pauseBlastJob, resumeBlastJob, sendWhatsAppMessage,
-  isWhatsAppReady, blastConfigError, BlastBusyError, type BlastConfig,
+  isWhatsAppReady, blastConfigError, BlastBusyError, autoStartWhatsAppEngine, hasSavedWhatsAppSession, type BlastConfig,
 } from '@/lib/whatsapp-engine';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { sendNotification } from '@/lib/notification-service';
 import { FX } from './setup/fixtures';
 
@@ -73,6 +76,74 @@ describe('cloud gateway', () => {
     const res = await sendNotification(FX.customerActive, { subject: 'Tes', text: 'Pesan tes' });
     expect(res).toMatchObject({ success: true, channelUsed: 'whatsapp' });
     expect(sent.map((s) => s.message)).toEqual(['Pesan tes']);
+  });
+});
+
+describe('local gateway (Baileys)', () => {
+  type Call = [string, ...unknown[]];
+  function fakeSocket(opts: { fail?: boolean } = {}) {
+    const calls: Call[] = [];
+    const sock = {
+      sendPresenceUpdate: async (state: string, jid: string) => { calls.push(['presence', state, jid]); },
+      sendMessage: async (jid: string, content: { text: string }) => {
+        if (opts.fail) throw new Error('Connection Closed');
+        calls.push(['message', jid, content.text]);
+        return {};
+      },
+    };
+    return { sock, calls };
+  }
+
+  beforeEach(() => { waEngine.gatewayMode = 'local'; });
+
+  it('sends through the connected socket, after showing "typing"', async () => {
+    const { sock, calls } = fakeSocket();
+    Object.assign(waEngine, { status: 'connected', sock });
+    waEngine.defaultBlastConfig.typingDurationMs = 1;
+    expect(isWhatsAppReady()).toBe(true);
+    expect(await sendWhatsAppMessage('0812-3456-789', 'Kuitansi')).toBe(true);
+    expect(calls).toEqual([
+      ['presence', 'composing', '628123456789@s.whatsapp.net'],
+      ['presence', 'paused', '628123456789@s.whatsapp.net'],
+      ['message', '628123456789@s.whatsapp.net', 'Kuitansi'],
+    ]);
+    expect(sent).toHaveLength(0); // never the cloud API in local mode
+  });
+
+  it('reports a failure when the socket is not connected or the send fails', async () => {
+    expect(isWhatsAppReady()).toBe(false);
+    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+    const { sock } = fakeSocket({ fail: true });
+    Object.assign(waEngine, { status: 'connected', sock });
+    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+  });
+
+  it('runs blasts through the socket too', async () => {
+    const { sock, calls } = fakeSocket();
+    Object.assign(waEngine, { status: 'connected', sock });
+    createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(3), config: fast });
+    await runBlastJob();
+    expect(calls.filter((c) => c[0] === 'message').map((c) => c[2])).toEqual(['Halo 0', 'Halo 1', 'Halo 2']);
+  });
+
+  it('reconnects a saved session at server start, and only then', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lnb-wa-'));
+    const start = vi.fn(async () => {});
+    try {
+      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
+      fs.writeFileSync(path.join(dir, 'creds.json'), '{}');
+      expect(hasSavedWhatsAppSession(dir)).toBe(true);
+      waEngine.gatewayMode = 'cloud';
+      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(true);
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(waEngine.gatewayMode).toBe('local');
+      vi.stubEnv('WHATSAPP_AUTOSTART', 'false');
+      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
+      expect(start).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
