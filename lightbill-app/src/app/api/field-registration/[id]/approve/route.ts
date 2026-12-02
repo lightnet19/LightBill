@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
-import { approveRegistration } from '@/lib/field-registration-service';
+import { approveRegistration, RegistrationError } from '@/lib/field-registration-service';
 import { serverError } from '@/lib/http';
 
 export async function POST(
@@ -21,12 +21,19 @@ export async function POST(
 
     return Response.json({
       success: true,
-      message: `Pendaftaran untuk pelanggan "${result.customer.name}" telah disetujui dan diaktifkan.`,
+      message: result.routerProvisioned
+        ? `Pendaftaran untuk pelanggan "${result.customer.name}" telah disetujui dan diaktifkan.`
+        : `Pendaftaran "${result.customer.name}" disetujui, tetapi akun PPPoE belum dibuat di router (${result.routerError}). Jalankan Sinkronisasi Router, lalu kirim info akun ke pelanggan.`,
+      routerProvisioned: result.routerProvisioned,
+      routerError: result.routerError,
       customer: result.customer,
       registration: result.registration,
       invoice: result.invoice,
     });
   } catch (error) {
+    if (error instanceof RegistrationError) {
+      return Response.json({ success: false, error: error.message }, { status: 409 });
+    }
     console.error('[Manual Approve Error]', error);
     return serverError(error, 'api/field-registration/[id]/approve', 'Gagal memproses persetujuan registrasi.');
   }

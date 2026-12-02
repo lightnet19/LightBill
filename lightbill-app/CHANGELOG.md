@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Persetujuan registrasi lapangan ganda**: dua persetujuan yang berjalan bersamaan (dua admin, atau klik ganda) membuat dua pelanggan dan dua tagihan dari satu registrasi. Registrasi kini diklaim di awal transaksi; persetujuan kedua ditolak dengan HTTP 409.
+- **Periode tagihan pertama memakai zona waktu ISP** (`APP_TIMEZONE`, default WIB). Sebelumnya memakai UTC, sehingga pelanggan yang diaktifkan pada 1 Januari pukul 00.00–06.59 WIB ditagih untuk Desember lalu ditagih lagi untuk Januari oleh cron bulanan.
+- **Akun PPPoE yang gagal dibuat di router kini dilaporkan** ke admin (respons dan peringatan di halaman Registrasi) dan pelanggan tidak lagi menerima WhatsApp "akun aktif" berisi kredensial yang belum berfungsi. Sebelumnya kegagalan hanya dicatat di log server.
+- **Tautan portal pelanggan** di WhatsApp akun baru (dari server maupun halaman Registrasi) mengarah ke `/client/login`; sebelumnya ke `/login/pelanggan` yang tidak ada (404).
+- Registrasi yang sudah diproses atau username PPPoE yang sudah dipakai kini dijawab HTTP 409 dengan pesannya, bukan 500.
+
+### Added
+- Tes persetujuan registrasi lapangan: pembuatan pelanggan, invoice, dan akun PPPoE; persetujuan bersamaan; username ganda; router gagal; periode WIB; insentif pemasangan.
+
 ## [5.4.1] - 2026-12-01
 
 Rilis perbaikan. Tanpa migrasi database. Upgrade dari 5.4.0: `npm ci`, `npm run build`, lalu restart.

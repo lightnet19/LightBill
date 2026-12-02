@@ -204,6 +204,8 @@ export default function RegistrasiPage() {
           registration: data.registration,
           invoice: data.invoice
         });
+        // Approved, but the router did not take the PPPoE account.
+        if (data.routerProvisioned === false) alert(data.message);
         loadRegistrations();
       } else {
         alert(`Gagal menyetujui: ${data.error || 'Terjadi kesalahan'}`);
@@ -269,7 +271,7 @@ export default function RegistrasiPage() {
   const handleCopyReceipt = () => {
     if (!approvedResult) return;
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
-    const loginLink = `${appUrl}/login/pelanggan`;
+    const loginLink = `${appUrl}/client/login`;
     const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${approvedResult.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${approvedResult.registration.pppoeUser}\`\n• *Password PPPoE:* \`${approvedResult.registration.pppoePass}\`\n• *Paket:* ${approvedResult.registration.pppoeUser} (Speed)\n• *Tagihan Pertama:* Rp ${(approvedResult.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID')})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
 
     navigator.clipboard.writeText(message);

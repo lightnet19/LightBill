@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
-import { approveRegistration } from '@/lib/field-registration-service';
+import { approveRegistration, RegistrationError } from '@/lib/field-registration-service';
 import { sendDirectNotification } from '@/lib/notification-service';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 import { serverError } from '@/lib/http';
@@ -182,7 +182,11 @@ export async function POST(req: NextRequest) {
 
       return Response.json({
         success: true,
-        message: 'Registrasi pelanggan baru berhasil diproses dan diaktifkan secara otomatis (Auto-Approve).',
+        message: approvedResult.routerProvisioned
+          ? 'Registrasi pelanggan baru berhasil diproses dan diaktifkan secara otomatis (Auto-Approve).'
+          : `Registrasi disetujui otomatis, tetapi akun PPPoE belum dibuat di router (${approvedResult.routerError}). Jalankan Sinkronisasi Router.`,
+        routerProvisioned: approvedResult.routerProvisioned,
+        routerError: approvedResult.routerError,
         registration: approvedResult.registration,
         customer: approvedResult.customer,
       }, { status: 201 });
@@ -254,6 +258,9 @@ export async function POST(req: NextRequest) {
     }, { status: 201 });
 
   } catch (error) {
+    if (error instanceof RegistrationError) {
+      return Response.json({ success: false, error: error.message }, { status: 409 });
+    }
     console.error('[Field Reg POST Error]', error);
     return serverError(error, 'api/field-registration', 'Terjadi kesalahan internal sistem.');
   }
