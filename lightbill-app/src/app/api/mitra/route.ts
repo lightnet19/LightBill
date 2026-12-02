@@ -2,6 +2,7 @@ import { hashSync } from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
+import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 
@@ -71,8 +72,18 @@ export async function POST(request: Request) {
       if (!username) {
         username = `reseller_${(phone || name).replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`;
       }
+      // Never a guessable default (it used to be the phone number or
+      // "reseller123"): generate one and show it once to the admin.
+      let generatedPassword: string | null = null;
       if (!password) {
-        password = phone ? phone : 'reseller123';
+        password = generatePppoePassword(12);
+        generatedPassword = password;
+      } else if (typeof password !== 'string' || password.length < 8) {
+        return NextResponse.json({ success: false, error: 'Password login mitra minimal 8 karakter.' }, { status: 400 });
+      }
+      const rate = parseCommissionRate(commissionRate);
+      if (rate === null) {
+        return NextResponse.json({ success: false, error: 'Komisi harus antara 0% dan 100%.' }, { status: 400 });
       }
 
       // Check if username already exists for this tenant
@@ -97,7 +108,7 @@ export async function POST(request: Request) {
       staffId = staff.id;
 
       // Auto-generate a unique slug for referral
-      let slug = body.slug || name.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+      let slug = String(body.slug || name).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'mitra';
       const existingMitraSlug = await prisma.mitra.findFirst({
         where: { slug }
       });
@@ -111,7 +122,7 @@ export async function POST(request: Request) {
           name,
           phone,
           address,
-          commissionRate: parseFloat(commissionRate) || 0.10,
+          commissionRate: rate,
           area,
           balance: 0,
           staffId,
@@ -130,8 +141,12 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Sukses menambahkan mitra baru "${name}".`,
+        message: generatedPassword
+          ? `Sukses menambahkan mitra baru "${name}". Login portal: ${username} / ${generatedPassword} (catat sekarang, tidak ditampilkan lagi).`
+          : `Sukses menambahkan mitra baru "${name}".`,
         mitra,
+        username,
+        ...(generatedPassword ? { generatedPassword } : {}),
       });
     }
 
@@ -152,22 +167,13 @@ export async function POST(request: Request) {
         );
       }
 
-      const mitra = await prisma.mitra.update({
-        where: { id: target.id },
-        data: {
-          balance: { increment: depAmount },
-        },
-      });
-
-      await prisma.mitraTransaction.create({
-        data: {
-          tenantId,
-          mitraId: id,
-          type: 'deposit',
-          amount: depAmount,
-          description: description || 'Top Up / Deposit Saldo',
-        },
-      });
+      // Balance and ledger entry change together or not at all.
+      const [mitra] = await prisma.$transaction([
+        prisma.mitra.update({ where: { id: target.id }, data: { balance: { increment: depAmount } } }),
+        prisma.mitraTransaction.create({
+          data: { tenantId, mitraId: id, type: 'deposit', amount: depAmount, description: description || 'Top Up / Deposit Saldo' },
+        }),
+      ]);
 
       await prisma.activityLog.create({
         data: {
@@ -193,6 +199,10 @@ export async function POST(request: Request) {
         );
       }
 
+      const editRate = parseCommissionRate(commissionRate);
+      if (editRate === null) {
+        return NextResponse.json({ success: false, error: 'Komisi harus antara 0% dan 100%.' }, { status: 400 });
+      }
       const existingMitra = await prisma.mitra.findFirst({ where: { id, tenantId } });
       if (!existingMitra) {
         return NextResponse.json(
@@ -207,7 +217,7 @@ export async function POST(request: Request) {
           name,
           phone,
           address,
-          commissionRate: parseFloat(commissionRate) || 0.10,
+          commissionRate: editRate,
           area,
         },
       });
@@ -236,4 +246,11 @@ export async function POST(request: Request) {
     console.error('Error processing mitra:', error);
     return serverError(error, 'api/mitra', 'Gagal memproses transaksi mitra.');
   }
+}
+
+/** Commission as a fraction 0..1 (default 10%); null when out of range. */
+function parseCommissionRate(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return 0.1;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
 }
