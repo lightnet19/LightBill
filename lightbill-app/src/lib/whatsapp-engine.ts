@@ -19,6 +19,7 @@ import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-sto
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
 import { zonedParts } from '@/lib/time';
+import { generatePppoePassword } from '@/lib/pppoe-generator';
 
 // ─────────────────────────────────────────────
 // ANTI-BAN CONFIGURATION
@@ -940,7 +941,7 @@ async function handleBotReply(
                   packageId: chosenPkg.id,
                   name: `Pelanggan Hotspot (${cleanPhone})`,
                   pppoeUser: `hotspot-${cleanPhone}`,
-                  pppoePass: Math.random().toString(36).slice(-6),
+                  pppoePass: generatePppoePassword(),
                   status: 'active',
                   phone: cleanPhone
                 }

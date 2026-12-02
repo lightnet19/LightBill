@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { zonedParts } from '@/lib/time';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
@@ -10,9 +11,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!guard.ok) return guard.response;
   const user = guard.user;
 
-  const now = new Date();
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
+  // Same month as the bandwidth cron books usage to (APP_TIMEZONE, default WIB).
+  const { month, year } = zonedParts(new Date());
 
   try {
     const usages = await prisma.monthlyUsage.findMany({

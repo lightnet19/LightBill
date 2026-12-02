@@ -9,6 +9,7 @@ import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
+import { generatePppoePassword } from '@/lib/pppoe-generator';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,7 +93,7 @@ async function runJob(req: NextRequest) {
 
           // Generate PPPoE Credentials
           const pppoeUser = `ztp_${ont.sn.toLowerCase()}`;
-          const pppoePass = Math.random().toString(36).slice(-8);
+          const pppoePass = generatePppoePassword();
 
           // We will attempt ZTP registration.
           // Since we want database and physical network components to be in sync,

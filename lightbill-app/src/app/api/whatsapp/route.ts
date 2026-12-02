@@ -22,6 +22,7 @@ import {
 } from '@/lib/whatsapp-engine';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
+import { generatePppoePassword } from '@/lib/pppoe-generator';
 
 export async function GET(request: Request) {
   try {
@@ -506,7 +507,7 @@ export async function POST(request: Request) {
                     packageId: chosenPkg.id,
                     name: `Pelanggan Hotspot (${cleanPhone})`,
                     pppoeUser: `hotspot-${cleanPhone}`,
-                    pppoePass: Math.random().toString(36).slice(-6),
+                    pppoePass: generatePppoePassword(),
                     status: 'active',
                     phone: cleanPhone
                   }
