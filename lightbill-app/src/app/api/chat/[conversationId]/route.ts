@@ -70,6 +70,9 @@ export async function POST(
 
   const { conversationId } = await params;
 
+  const owned = await prisma.chatConversation.findFirst({ where: { id: conversationId, tenantId: user.tenantId }, select: { id: true } });
+  if (!owned) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+
   try {
     const body = await req.json();
     const { content, contentType = 'text', metadata } = body;
@@ -103,6 +106,9 @@ export async function PUT(
   const user = guard.user;
 
   const { conversationId } = await params;
+
+  const owned = await prisma.chatConversation.findFirst({ where: { id: conversationId, tenantId: user.tenantId }, select: { id: true } });
+  if (!owned) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
 
   try {
     const body = await req.json();
