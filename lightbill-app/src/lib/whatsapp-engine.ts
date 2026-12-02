@@ -18,6 +18,7 @@ import { randomUUID } from 'crypto';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
+import { zonedParts } from '@/lib/time';
 
 // ─────────────────────────────────────────────
 // ANTI-BAN CONFIGURATION
@@ -58,6 +59,8 @@ export interface BlastJob {
   queue: BlastQueueItem[];
   processedIndex: number;
   logs: string[];
+  /** Incremented by every run; a loop stops when it is no longer current. */
+  runId: number;
 }
 
 // ─────────────────────────────────────────────
@@ -82,6 +85,12 @@ interface GlobalWhatsAppState {
 }
 
 const globalObject = global as typeof globalThis & { whatsappEngine?: GlobalWhatsAppState };
+
+/** Calendar day in the ISP's time zone (APP_TIMEZONE, default WIB). */
+function todayKey(): string {
+  const p = zonedParts(new Date());
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
 
 const DEFAULT_BLAST_CONFIG: BlastConfig = {
   minDelayMs: 8000,
@@ -110,7 +119,7 @@ if (!globalObject.whatsappEngine) {
     phoneNumber: '',
     blastJob: null,
     dailySentCount: 0,
-    dailyCountResetDate: new Date().toISOString().slice(0, 10),
+    dailyCountResetDate: todayKey(),
     defaultBlastConfig: { ...DEFAULT_BLAST_CONFIG },
   };
 }
@@ -153,7 +162,8 @@ async function humanDelay(min: number, max: number) {
 
 /** Reset daily counter if date has changed */
 function checkDailyReset() {
-  const today = new Date().toISOString().slice(0, 10);
+  // The daily limit resets at local midnight, not at 07:00 WIB (UTC midnight).
+  const today = todayKey();
   if (waEngine.dailyCountResetDate !== today) {
     waEngine.dailySentCount = 0;
     waEngine.dailyCountResetDate = today;
@@ -409,6 +419,34 @@ export async function stopWhatsAppEngine() {
 // ─────────────────────────────────────────────
 
 /** Create and enqueue a new blast job — does NOT start sending immediately */
+export class BlastBusyError extends Error {}
+
+/**
+ * Anti-ban settings an admin may choose. Values outside these bounds (e.g.
+ * no delay, or thousands of messages a day) get WhatsApp numbers banned.
+ * Returns an error message, or null when the (partial) config is acceptable.
+ */
+export function blastConfigError(cfg: unknown): string | null {
+  if (cfg === undefined || cfg === null) return null;
+  if (typeof cfg !== 'object') return 'Konfigurasi blast tidak valid.';
+  const c = { ...waEngine.defaultBlastConfig, ...(cfg as Partial<BlastConfig>) };
+  const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  if (!int(c.minDelayMs, 3_000, 600_000)) return 'Jeda minimum harus 3–600 detik.';
+  if (!int(c.maxDelayMs, c.minDelayMs, 900_000)) return 'Jeda maksimum harus ≥ jeda minimum dan ≤ 900 detik.';
+  if (!int(c.batchSize, 1, 50)) return 'Ukuran batch harus 1–50 pesan.';
+  if (!int(c.batchCooldownMs, 30_000, 3_600_000)) return 'Cooldown batch harus 30 detik–60 menit.';
+  if (!int(c.dailyLimit, 1, 1_000)) return 'Batas harian harus 1–1000 pesan.';
+  if (typeof c.typingSimulation !== 'boolean') return 'Simulasi mengetik harus true/false.';
+  if (!int(c.typingDurationMs, 0, 15_000)) return 'Durasi mengetik harus 0–15 detik.';
+  return null;
+}
+
+/** True while a blast is sending or paused mid-way (it still owns the queue). */
+export function hasActiveBlast(): boolean {
+  const s = waEngine.blastJob?.status;
+  return s === 'running' || s === 'paused' || s === 'queued';
+}
+
 export function createBlastJob(params: {
   tenantId: string;
   staffId?: string;
@@ -416,6 +454,10 @@ export function createBlastJob(params: {
   queue: BlastQueueItem[];
   config?: Partial<BlastConfig>;
 }): BlastJob {
+  // Replacing a running job would leave its loop sending in the background.
+  if (hasActiveBlast()) {
+    throw new BlastBusyError('Masih ada blast yang berjalan atau dijeda. Selesaikan atau hapus dulu.');
+  }
   const job: BlastJob = {
     id: `blast_${Date.now()}`,
     tenantId: params.tenantId,
@@ -431,6 +473,7 @@ export function createBlastJob(params: {
     queue: params.queue,
     processedIndex: 0,
     logs: [],
+    runId: 0,
   };
 
   waEngine.blastJob = job;
@@ -453,6 +496,10 @@ export async function runBlastJob() {
 
   job.status = 'running';
   job.startedAt = job.startedAt || new Date();
+  // A resumed job may still have an older loop asleep in a delay; this run
+  // takes over and the old loop stops when it wakes.
+  const runId = ++job.runId;
+  const current = () => waEngine.blastJob === job && job.runId === runId && job.status === 'running';
   addBlastLog(`[BLAST] ▶ Memulai pengiriman. Target: ${job.totalTargets} kontak.`);
 
   checkDailyReset();
@@ -460,10 +507,10 @@ export async function runBlastJob() {
   let inBatchCount = 0;
 
   while (job.processedIndex < job.queue.length) {
-    // Check pause/stop signal
-    if (job.status !== 'running') {
-      addBlastLog('[BLAST] ⏸ Job dijeda/dihentikan secara manual.');
-      break;
+    // Check pause/stop/clear signal, or a newer run of the same job
+    if (!current()) {
+      if (waEngine.blastJob === job && job.runId === runId) addBlastLog('[BLAST] ⏸ Job dijeda/dihentikan secara manual.');
+      return;
     }
 
     // Check daily limit
@@ -493,6 +540,7 @@ export async function runBlastJob() {
       const cooldownMin = (job.config.batchCooldownMs / 60000).toFixed(1);
       addBlastLog(`[ANTI-BAN] 🛑 Batch selesai. Cooldown ${cooldownMin} menit untuk menghindari deteksi spam...`);
       await delay(job.config.batchCooldownMs);
+      if (!current()) return;
       addBlastLog(`[ANTI-BAN] ✅ Cooldown selesai. Melanjutkan pengiriman...`);
       checkDailyReset();
     } else if (job.processedIndex < job.queue.length) {
@@ -501,7 +549,7 @@ export async function runBlastJob() {
     }
   }
 
-  if (job.status === 'running') {
+  if (current()) {
     job.status = 'done';
     job.finishedAt = new Date();
     addBlastLog(`[BLAST] 🎉 Selesai! Terkirim: ${job.sentCount}, Gagal: ${job.failedCount}, Total: ${job.totalTargets}.`);
@@ -526,9 +574,7 @@ async function sendSingleMessageSafe(
   config: BlastConfig
 ): Promise<boolean> {
   if (waEngine.gatewayMode === 'cloud') {
-    // Cloud mode: simulate or call Fonnte/Wablas REST API
-    addEngineLog(`[CLOUD] Mengirim ke ${item.phone} via Cloud API...`);
-    return true;
+    return sendViaCloud(item);
   }
 
   if (waEngine.status !== 'connected' || !waEngine.sock) {
@@ -552,6 +598,44 @@ async function sendSingleMessageSafe(
     addEngineLog(`[ERROR] Kirim ke ${item.phone}: ${errorMessage(err)}`);
     return false;
   }
+}
+
+/**
+ * Cloud gateway (Fonnte-compatible): POST {apiUrl}/send with the API key in
+ * the Authorization header and `target`/`message` as form fields. Delivered
+ * only when the provider answers `status: true`.
+ */
+async function sendViaCloud(item: BlastQueueItem): Promise<boolean> {
+  if (!waEngine.apiKey) {
+    addEngineLog(`[CLOUD] API key belum diisi. Pesan ke ${item.phone} tidak dikirim.`);
+    return false;
+  }
+  const target = toJid(item.phone).split('@')[0];
+  const base = (waEngine.apiUrl || 'https://api.fonnte.com').replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${base}/send`, {
+      method: 'POST',
+      headers: { Authorization: waEngine.apiKey },
+      body: new URLSearchParams({ target, message: item.message }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await res.json().catch(() => null) as { status?: boolean; reason?: string; detail?: string } | null;
+    if (res.ok && data?.status === true) {
+      addEngineLog(`[CLOUD] Terkirim ke ${target}.`);
+      return true;
+    }
+    addEngineLog(`[CLOUD] Gagal kirim ke ${target}: ${data?.reason || data?.detail || `HTTP ${res.status}`}`);
+    return false;
+  } catch (err) {
+    addEngineLog(`[CLOUD] Gagal kirim ke ${target}: ${errorMessage(err)}`);
+    return false;
+  }
+}
+
+/** WhatsApp can deliver: the local engine is connected, or the cloud gateway has a key. */
+export function isWhatsAppReady(): boolean {
+  if (waEngine.gatewayMode === 'cloud') return !!waEngine.apiKey;
+  return waEngine.status === 'connected' && !!waEngine.sock;
 }
 
 /** Direct send (for single auto-triggered messages like payment receipt) */

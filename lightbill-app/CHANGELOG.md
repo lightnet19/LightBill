@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Gateway WhatsApp mode cloud tidak pernah mengirim pesan**: blast, pesan langsung, serta peringatan jaringan dan OLT dilaporkan "terkirim" tanpa pernah dikirim. Kini benar-benar dikirim lewat API Fonnte (`POST {apiUrl}/send`, API key di header `Authorization`) dan hanya dianggap terkirim bila penyedia menjawab `status: true`. Tanpa API key, pesan tidak dikirim dan dilaporkan gagal.
+- **Notifikasi pelanggan memakai WhatsApp cloud**: sebelumnya WhatsApp hanya dianggap tersedia bila mesin lokal terhubung, sehingga ISP yang memakai mode cloud tidak pernah mengirim tagihan/kuitansi lewat WhatsApp.
+- **Blast tidak lagi berjalan ganda**: menjeda lalu melanjutkan blast saat jeda antarpesan menjalankan dua proses pengiriman sekaligus (melanggar jeda dan batas anti-ban). Menghapus blast kini benar-benar menghentikan pengiriman, dan blast baru ditolak (HTTP 409) selama blast lain masih berjalan atau dijeda.
+- **Batas harian blast direset pada tengah malam waktu ISP** (`APP_TIMEZONE`, default WIB), bukan pukul 07.00 WIB.
+- **Pengaturan anti-ban divalidasi**: jeda minimum 3 detik, maksimum ≥ minimum, batch 1–50, cooldown 30 detik–60 menit, batas harian 1–1000. Sebelumnya nilai apa pun diterima, termasuk tanpa jeda.
+
+### Known issues
+- Pengaturan gateway WhatsApp (mode, URL, API key, nomor) masih disimpan di memori dan hilang setelah aplikasi di-restart; isi ulang di halaman WhatsApp setelah restart.
+
+### Added
+- Tes mesin WhatsApp: pengiriman cloud, notifikasi, blast sekali per target, batas harian, jeda/lanjut tanpa pengiriman ganda, hapus blast, reset harian WIB, dan validasi pengaturan anti-ban.
+
 ## [5.5.0] - 2026-12-02
 
 Berisi **migrasi database**. Sebelum upgrade jalankan `npx tsx --env-file=.env scripts/check-duplicates.ts`, lalu `npm ci`, `npx prisma migrate deploy`, `npm run build`, dan restart.

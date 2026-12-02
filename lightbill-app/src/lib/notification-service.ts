@@ -1,4 +1,4 @@
-import { sendWhatsAppMessage, waEngine } from '@/lib/whatsapp-engine';
+import { sendWhatsAppMessage, isWhatsAppReady } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { sendEmail } from '@/lib/email-engine';
 import prisma from '@/lib/prisma';
@@ -30,7 +30,7 @@ export async function sendNotification(
     const tenant = customer.tenant;
     const routing = tenant.notificationRouting || 'wa_primary_telegram_fallback';
 
-    const hasWA = waEngine.status === 'connected' && customer.phone;
+    const hasWA = isWhatsAppReady() && customer.phone;
     const hasTelegram = customer.telegramChatId && tenant.telegramBotToken;
     const hasEmail = customer.email && tenant.emailProvider !== 'none';
 
@@ -136,7 +136,7 @@ export async function sendDirectNotification(
       return { success: false, channelUsed: 'none' };
     }
 
-    const hasWA = waEngine.status === 'connected' && targets.phone;
+    const hasWA = isWhatsAppReady() && targets.phone;
     const hasTelegram = targets.telegramChatId && tenant.telegramBotToken;
     const hasEmail = targets.email && tenant.emailProvider !== 'none';
 
