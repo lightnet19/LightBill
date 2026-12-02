@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-02
+
+Berisi **migrasi database** (`0006_gateway_production_mode`). Upgrade dari 5.6.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
+
+### Added
+- **Mode produksi untuk Tripay dan Duitku** (migrasi `0006_gateway_production_mode`): kotak "Aktifkan Mode Produksi (Live)" di Pengaturan. Sebelumnya keduanya selalu memakai sandbox, sehingga pembayaran sungguhan tidak bisa diterima. Bawaannya mati: ISP yang sudah ada tetap di sandbox sampai menyalakannya, dan saat menyalakan perlu memakai kunci produksi.
+
+### Fixed
+- **Payroll dihitung dalam zona waktu ISP** (`APP_TIMEZONE`, default WIB): absen masuk sebelum 07.00 WIB tidak lagi menghilangkan hari kerja pada mode masuk-dan-pulang, dan absen serta insentif tanggal 1 pagi tidak lagi masuk ke bulan sebelumnya.
+- **Payroll yang sudah dibayar tidak lagi tertimpa** saat generate ulang; status hanya DRAFT/PAID, potongan antara 0 dan gaji kotor, dan nominal payroll PAID tidak bisa diubah.
+- **Insentif SLA tiket dikreditkan sekali**, juga bila dua orang menyelesaikan tiket bersamaan; tiket yang sudah selesai atau ditutup tidak bisa diselesaikan ulang (dan tidak mengirim notifikasi lagi).
+- **Pemasangan inventaris berlaku seluruhnya atau tidak sama sekali**: bila satu barang kurang, perangkat dan barang lain tidak ikut terpakai; stok tidak bisa minus; perangkat tidak bisa dipasang dua kali; barang yang tidak ada ditolak, bukan dilewati diam-diam.
+- **Alarm "RECOVERY" router hanya setelah gangguan**: sebelumnya terkirim untuk router baru, setelah satu pemeriksaan gagal, atau setelah cron bandwidth menandai offline sekali.
+- **Pemakaian bandwidth per bulan WIB**: pemakaian tanggal 1 sebelum 07.00 WIB tidak lagi masuk ke bulan sebelumnya; portal pelanggan dan daftar pemakai terbesar membaca bulan yang sama.
+
+### Security
+- Password PPPoE yang dibuat otomatis (ZTP, pembeli voucher hotspot) memakai generator acak kriptografis (10 karakter), bukan `Math.random` (6–8 karakter).
+
+### Tests
+- Tes baru: `gateway-mode` (7), `payroll` (7), `tickets-inventory` (8), `network-crons` (5).
+
 ## [5.6.2] - 2026-12-02
 
 Perbaikan pembayaran online. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
