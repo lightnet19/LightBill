@@ -52,6 +52,7 @@ async function setGateway(paymentGateway: string) {
 }
 
 beforeEach(async () => {
+  seq = 0; // invoices are deleted per test; keeps periods valid (month <= 12) whatever the test order
   gateway = [];
   stubGateways();
   await prisma.invoice.deleteMany({ where: { customerId: C } });
