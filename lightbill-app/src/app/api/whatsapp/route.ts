@@ -11,6 +11,8 @@ import {
   sendWhatsAppMessage,
   addEngineLog,
   createBlastJob,
+  BlastBusyError,
+  blastConfigError,
   runBlastJob,
   pauseBlastJob,
   resumeBlastJob,
@@ -128,6 +130,8 @@ export async function POST(request: Request) {
         waEngine.phoneNumber = settings.phoneNumber ?? waEngine.phoneNumber;
         waEngine.botEnabled = settings.botEnabled !== undefined ? settings.botEnabled : waEngine.botEnabled;
       }
+      const configError = blastConfigError(blastConfig);
+      if (configError) return NextResponse.json({ success: false, error: configError }, { status: 400 });
       if (blastConfig) {
         Object.assign(waEngine.defaultBlastConfig, blastConfig);
         addEngineLog(`[CONFIG] Blast config diperbarui: delay ${waEngine.defaultBlastConfig.minDelayMs/1000}s–${waEngine.defaultBlastConfig.maxDelayMs/1000}s, batch ${waEngine.defaultBlastConfig.batchSize}.`);
@@ -287,13 +291,20 @@ export async function POST(request: Request) {
       });
 
       // Create job and fire-and-forget
-      createBlastJob({
-        tenantId: user.tenantId,
-        staffId: user.id,
-        cohort,
-        queue,
-        config: blastConfig ?? {},
-      });
+      const configError = blastConfigError(blastConfig);
+      if (configError) return NextResponse.json({ success: false, error: configError }, { status: 400 });
+      try {
+        createBlastJob({
+          tenantId: user.tenantId,
+          staffId: user.id,
+          cohort,
+          queue,
+          config: blastConfig ?? {},
+        });
+      } catch (err) {
+        if (err instanceof BlastBusyError) return NextResponse.json({ success: false, error: err.message }, { status: 409 });
+        throw err;
+      }
 
       // Run in background (non-blocking)
       runBlastJob();
