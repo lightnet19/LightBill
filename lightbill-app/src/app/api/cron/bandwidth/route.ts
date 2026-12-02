@@ -5,6 +5,7 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
+import { zonedParts } from '@/lib/time';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,9 +61,9 @@ async function runJob(req: NextRequest) {
             }
           }
 
+          // Usage is booked to the month of the ISP's time zone (APP_TIMEZONE, default WIB).
           const now = new Date();
-          const currentMonth = now.getMonth() + 1;
-          const currentYear = now.getFullYear();
+          const { month: currentMonth, year: currentYear } = zonedParts(now);
 
           for (const customer of customers) {
             const username = customer.pppoeUser!.toLowerCase();

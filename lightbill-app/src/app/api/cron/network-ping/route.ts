@@ -77,8 +77,11 @@ async function runJob(req: NextRequest) {
       const isTransitionToOffline = isThreeConsecutiveOffline && 
         (recentLogs.length < 4 || recentLogs[3].status !== 'offline');
 
-      // Recovery is marked when current status is online/degraded but router was previously recorded as offline (isOnline === false)
-      const isRecovery = (status === 'online' || status === 'degraded') && !router.isOnline;
+      // Recovery only ends an outage that was alerted: the three checks before
+      // this one all failed. (router.isOnline is no guide: it is false for a
+      // new router and after a single failed check, also one by the bandwidth cron.)
+      const isRecovery = (status === 'online' || status === 'degraded') &&
+        recentLogs.length >= 4 && recentLogs.slice(1, 4).every((l) => l.status === 'offline');
 
       const timestampStr = new Date().toLocaleString('id-ID', {
         timeZone: 'Asia/Jakarta',

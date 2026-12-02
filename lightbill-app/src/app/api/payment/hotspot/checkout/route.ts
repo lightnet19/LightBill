@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
 import { randomUUID } from 'crypto';
+import { generatePppoePassword } from '@/lib/pppoe-generator';
 
 export async function POST(req: NextRequest) {
   const limited = await limitByIp(req, 'hotspot-checkout', 10, 60000);
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
           packageId,
           name: `Pelanggan Hotspot (${cleanPhone})`,
           pppoeUser: `hotspot-${cleanPhone}`,
-          pppoePass: Math.random().toString(36).slice(-6),
+          pppoePass: generatePppoePassword(),
           status: 'active',
           phone: cleanPhone
         }

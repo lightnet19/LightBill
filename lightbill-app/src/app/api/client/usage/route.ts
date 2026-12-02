@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { zonedParts } from '@/lib/time';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 
 export async function GET(req: NextRequest) {
@@ -7,9 +8,8 @@ export async function GET(req: NextRequest) {
   if (!client) return unauthorizedClient();
 
   try {
-    const now = new Date();
-    const month = now.getMonth() + 1; // 1-12
-    const year = now.getFullYear();
+    // Same month as the bandwidth cron books usage to (APP_TIMEZONE, default WIB).
+    const { month, year } = zonedParts(new Date());
 
     const usage = await prisma.monthlyUsage.findUnique({
       where: {
