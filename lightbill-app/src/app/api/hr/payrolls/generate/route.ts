@@ -4,6 +4,9 @@ import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { zonedParts, zonedTime, daysInMonth } from '@/lib/time';
+
+const PAYROLL_STATUSES = ['DRAFT', 'PAID'];
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -84,14 +87,22 @@ export async function POST(req: NextRequest) {
     const year = parseInt(yearStr);
     const month = parseInt(monthStr) - 1;
 
-    const startDate = new Date(Date.UTC(year, month, 1, 0, 0, 0));
-    const endDate = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+    // The month and each working day are counted in the ISP's time zone (APP_TIMEZONE, default WIB).
+    const startDate = zonedTime(year, month + 1, 1);
+    const endDate = zonedTime(year, month + 1, daysInMonth(year, month + 1), 23, 59, 59, 999);
+
+    // A payroll that was already paid is never recalculated.
+    const paid = new Set((await prisma.payroll.findMany({
+      where: { tenantId: user.tenantId, period, status: { not: 'DRAFT' } },
+      select: { staffId: true },
+    })).map((p) => p.staffId));
 
     const results = [];
 
     for (const staff of staffList) {
       const profile = staff.payrollProfile;
       if (!profile) continue; // Skip staff without payroll configuration
+      if (paid.has(staff.id)) continue;
 
       // 1. Calculate Attendances
       const attendances = await prisma.attendance.findMany({
@@ -108,7 +119,8 @@ export async function POST(req: NextRequest) {
 
       const grouped = new Map<string, { ins: boolean; outs: boolean }>();
       for (const att of attendances) {
-        const dateStr = att.createdAt.toISOString().split('T')[0];
+        const d = zonedParts(att.createdAt);
+        const dateStr = `${d.year}-${d.month}-${d.day}`;
         if (!grouped.has(dateStr)) {
           grouped.set(dateStr, { ins: false, outs: false });
         }
@@ -213,6 +225,19 @@ export async function PUT(req: NextRequest) {
 
     if (!payroll) {
       return NextResponse.json({ error: 'Payroll not found' }, { status: 404 });
+    }
+
+    if (status !== undefined && !PAYROLL_STATUSES.includes(status)) {
+      return NextResponse.json({ error: 'Status payroll harus DRAFT atau PAID.' }, { status: 400 });
+    }
+    if (totalDeduction !== undefined) {
+      const gross = payroll.baseSalary + payroll.totalAllowance + payroll.totalIncentive;
+      if (typeof totalDeduction !== 'number' || !Number.isFinite(totalDeduction) || totalDeduction < 0 || totalDeduction > gross) {
+        return NextResponse.json({ error: 'Potongan harus antara 0 dan total gaji kotor.' }, { status: 400 });
+      }
+      if (payroll.status !== 'DRAFT') {
+        return NextResponse.json({ error: 'Payroll yang sudah dibayar tidak dapat diubah nominalnya.' }, { status: 409 });
+      }
     }
 
     const updateData: Prisma.PayrollUpdateInput = {};

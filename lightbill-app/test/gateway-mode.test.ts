@@ -17,6 +17,7 @@ let seq = 0;
 let urls: string[] = [];
 
 beforeEach(async () => {
+  seq = 0; // invoices are deleted per test; keeps periods valid (month <= 12) whatever the test order
   urls = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => {
     urls.push(String(url));
