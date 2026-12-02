@@ -13,6 +13,9 @@ import { generatePppoePassword } from '@/lib/pppoe-generator';
 
 export const dynamic = 'force-dynamic';
 
+/** ONU IDs per PON port on GPON OLTs (ZTE/Huawei) run from 1 to 128. */
+const MAX_ONU_ID = 128;
+
 async function runJob(req: NextRequest) {
   const authError = verifyCronRequest(req);
   if (authError) return authError;
@@ -90,6 +93,10 @@ async function runJob(req: NextRequest) {
           while (usedOnuIds.has(nextOnuId)) {
             nextOnuId++;
           }
+          if (nextOnuId > MAX_ONU_ID) {
+            summary.push({ sn: ont.sn, status: 'SKIPPED', reason: `PON ${ont.ponPort} is full (${MAX_ONU_ID} ONUs).` });
+            continue;
+          }
 
           // Generate PPPoE Credentials
           const pppoeUser = `ztp_${ont.sn.toLowerCase()}`;
@@ -101,7 +108,7 @@ async function runJob(req: NextRequest) {
           let createdCustomer: { id: string; name: string } | null = null;
           let createdOntDevice: { id: string } | null = null;
           let createdMikrotikSecret = false;
-          let registeredPhysicalOnt = false;
+          let attemptedPhysicalOnt = false;
 
           try {
             // Step A: Create Customer record in 'pending_ztp' status
@@ -153,7 +160,10 @@ async function runJob(req: NextRequest) {
             }
             createdMikrotikSecret = true;
 
-            // Step D: Register and configure physical ONT on the OLT
+            // Step D: Register and configure physical ONT on the OLT. Mark the
+            // attempt first: a registration that fails halfway can leave the
+            // ONU on the OLT, and it would then no longer be listed as new.
+            attemptedPhysicalOnt = true;
             await client.registerOnt({
               sn: ont.sn,
               ponPort: ont.ponPort,
@@ -169,7 +179,6 @@ async function runJob(req: NextRequest) {
               hotspotVlan: profile.hotspotVlanId || undefined,
               hotspotSsid: profile.hotspotSsid || undefined,
             });
-            registeredPhysicalOnt = true;
 
             totalSuccess++;
             summary.push({
@@ -236,7 +245,7 @@ async function runJob(req: NextRequest) {
             console.error(`[ZTP Cron] Provisioning failed for ONT ${ont.sn}:`, provError);
             
             // Rollback/cleanup, newest step first:
-            if (registeredPhysicalOnt) {
+            if (attemptedPhysicalOnt) {
               try {
                 await client.deleteOnt(ont.ponPort, nextOnuId);
               } catch (cleanErr) {

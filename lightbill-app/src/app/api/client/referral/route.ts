@@ -71,15 +71,13 @@ export async function GET(req: NextRequest) {
         referrer: {
           select: {
             id: true,
-            name: true,
-            phone: true
+            name: true, // no phone: the other party's number is not this customer's to see
           }
         },
         referee: {
           select: {
             id: true,
-            name: true,
-            phone: true
+            name: true, // no phone: the other party's number is not this customer's to see
           }
         }
       },
