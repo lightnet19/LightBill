@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
@@ -66,6 +67,11 @@ export async function GET(req: NextRequest) {
     orderBy: { name: 'asc' },
   });
   return Response.json(redactCustomer(customers, user));
+}
+
+/** Customer.pppoeUser is unique per ISP (the only unique field these handlers write). */
+function duplicatePppoe() {
+  return Response.json({ error: 'Username PPPoE sudah dipakai pelanggan lain.' }, { status: 409 });
 }
 
 export async function POST(req: NextRequest) {
@@ -258,23 +264,29 @@ export async function POST(req: NextRequest) {
   const status = body.status || 'active';
   const activatedAt = status === 'active' ? new Date() : null;
 
-  const customer = await prisma.customer.create({
-    data: {
-      tenantId: user.tenantId, routerId: body.routerId, packageId: body.packageId,
-      name: body.name, phone: body.phone || null, address: body.address || null,
-      lat: body.lat || null, lng: body.lng || null,
-      pppoeUser: body.pppoeUser || null, pppoePass: body.pppoePass || null,
-      ipAddress: body.ipAddress || null, macAddress: body.macAddress || null,
-      status: status, paymentType: body.paymentType || 'pascabayar',
-      idType: body.idType || 'KTP', idNumber: body.idNumber || null,
-      billingMode: body.billingMode || 'FIXED_DATE',
-      billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : 1,
-      activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
-      installDate: body.installDate ? new Date(body.installDate) : new Date(),
-      notes: body.notes || null,
-    },
-    include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
-  });
+  let customer;
+  try {
+    customer = await prisma.customer.create({
+      data: {
+        tenantId: user.tenantId, routerId: body.routerId, packageId: body.packageId,
+        name: body.name, phone: body.phone || null, address: body.address || null,
+        lat: body.lat || null, lng: body.lng || null,
+        pppoeUser: body.pppoeUser || null, pppoePass: body.pppoePass || null,
+        ipAddress: body.ipAddress || null, macAddress: body.macAddress || null,
+        status: status, paymentType: body.paymentType || 'pascabayar',
+        idType: body.idType || 'KTP', idNumber: body.idNumber || null,
+        billingMode: body.billingMode || 'FIXED_DATE',
+        billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : 1,
+        activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
+        installDate: body.installDate ? new Date(body.installDate) : new Date(),
+        notes: body.notes || null,
+      },
+      include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) return duplicatePppoe();
+    throw err;
+  }
 
   // Automated credential dispatch trigger for newly added customers
   if (customer.phone) {
@@ -335,22 +347,28 @@ export async function PUT(req: NextRequest) {
     activatedAt = new Date();
   }
 
-  const customer = await prisma.customer.update({
-    where: { id: body.id, tenantId: user.tenantId },
-    data: {
-      routerId: body.routerId, packageId: body.packageId, name: body.name,
-      phone: body.phone, address: body.address, lat: body.lat, lng: body.lng,
-      pppoeUser: body.pppoeUser, pppoePass,
-      ipAddress: body.ipAddress, macAddress: body.macAddress,
-      status: body.status, paymentType: body.paymentType, notes: body.notes,
-      idType: body.idType, idNumber,
-      billingMode: body.billingMode,
-      billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
-      activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
-      ...(revokePortalSessions ? { clientTokenVersion: { increment: 1 } } : {}),
-    },
-    include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
-  });
+  let customer;
+  try {
+    customer = await prisma.customer.update({
+      where: { id: body.id, tenantId: user.tenantId },
+      data: {
+        routerId: body.routerId, packageId: body.packageId, name: body.name,
+        phone: body.phone, address: body.address, lat: body.lat, lng: body.lng,
+        pppoeUser: body.pppoeUser, pppoePass,
+        ipAddress: body.ipAddress, macAddress: body.macAddress,
+        status: body.status, paymentType: body.paymentType, notes: body.notes,
+        idType: body.idType, idNumber,
+        billingMode: body.billingMode,
+        billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
+        activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
+        ...(revokePortalSessions ? { clientTokenVersion: { increment: 1 } } : {}),
+      },
+      include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) return duplicatePppoe();
+    throw err;
+  }
   return Response.json(redactCustomer(customer, user));
 }
 

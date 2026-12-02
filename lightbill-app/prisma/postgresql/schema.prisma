@@ -343,6 +343,9 @@ model Customer {
   referrerRewards    ReferralReward[] @relation("ReferrerLinks")
   refereeRewards     ReferralReward[] @relation("RefereeLinks")
   beneficiaryRewards ReferralReward[] @relation("BeneficiaryRewards")
+
+  // One PPPoE account name per ISP (NULL allowed many times)
+  @@unique([tenantId, pppoeUser])
 }
 
 model Invoice {
@@ -500,10 +503,14 @@ model MitraTransaction {
   type        String // deposit, purchase, commission
   amount      Int
   description String?
+  /// Idempotency key, e.g. "commission:<customerId>": one referral commission per customer.
+  refKey      String?
   createdAt   DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   mitra  Mitra  @relation(fields: [mitraId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, refKey])
 }
 
 model Attendance {

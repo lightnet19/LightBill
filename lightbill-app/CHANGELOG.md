@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking Changes
+- **Migrasi database `0004_unique_pppoe_and_commission`**: username PPPoE kini unik per ISP. Sebelum `npx prisma migrate deploy`, jalankan `npx tsx --env-file=.env scripts/check-duplicates.ts`; migrasi ditolak selama masih ada pelanggan dengan username PPPoE yang sama (langkah di `docs/DEPLOYMENT.md` 8.2).
+
+### Fixed
+- **Username PPPoE ganda** tidak lagi bisa lolos, termasuk saat dua registrasi dengan username sama disetujui bersamaan; API pelanggan menjawab HTTP 409.
+- **Komisi mitra ganda**: dua tagihan pertama pelanggan yang dibayar bersamaan dapat mencatat komisi dua kali. Kini satu komisi per pelanggan dijamin oleh index unik (`MitraTransaction.refKey`); saldo dan transaksi dicatat dalam satu transaksi.
+
+### Added
+- `scripts/check-duplicates.ts` untuk menemukan username PPPoE ganda sebelum migrasi.
+
 ### Fixed
 - **Persetujuan registrasi lapangan ganda**: dua persetujuan yang berjalan bersamaan (dua admin, atau klik ganda) membuat dua pelanggan dan dua tagihan dari satu registrasi. Registrasi kini diklaim di awal transaksi; persetujuan kedua ditolak dengan HTTP 409.
 - **Periode tagihan pertama memakai zona waktu ISP** (`APP_TIMEZONE`, default WIB). Sebelumnya memakai UTC, sehingga pelanggan yang diaktifkan pada 1 Januari pukul 00.00–06.59 WIB ditagih untuk Desember lalu ditagih lagi untuk Januari oleh cron bulanan.
