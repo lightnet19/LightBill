@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.1] - 2026-12-02
+
+Rilis keamanan dan perbaikan data. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Security
+- **Template WhatsApp terisolasi per ISP**: staf sebuah ISP bisa menimpa template pesan milik ISP lain lewat ID template. Kini dijawab 404.
+- **API key Gemini tidak lagi di URL**: analitik churn dan forecasting mengirimnya lewat header, sehingga tidak tercatat di log proxy.
+
+### Fixed
+- **Blast WhatsApp tanpa angka karangan**: pelanggan tanpa tagihan menerima nominal contoh "Rp 150.000" dan jatuh tempo "20 Juni 2026"; kini "-". Nominal memakai total tagihan (pajak dan biaya admin), jatuh tempo dalam WIB, dan tautan portal memakai URL ISP yang dikonfigurasi, bukan header Host permintaan.
+- **Forecasting dari data nyata**: ISP tanpa riwayat tidak lagi melihat (dan menyimpan proyeksi serta narasi AI dari) angka contoh. Pendapatan memakai nominal yang dibayar, dan pelanggan baru dihitung per bulan WIB.
+- **Analitik churn menghitung waktu offline**: sebelumnya selalu 0, sehingga faktor "waktu offline tinggi" tidak pernah muncul.
+- **Waktu di alert OLT dalam WIB**, bukan waktu server.
+
+### Tests
+- Tes baru: `whatsapp-route` (5), `forecasting` (2), `churn` (3), `email-olt-alert` (6).
+
 ## [5.7.0] - 2026-12-02
 
 Berisi **migrasi database** (`0006_gateway_production_mode`). Upgrade dari 5.6.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
