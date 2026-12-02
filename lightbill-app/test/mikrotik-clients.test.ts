@@ -12,7 +12,7 @@ import { execSync, spawn, type ChildProcess } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import net from 'net';
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest';
 import type { Router } from '@prisma/client';
 import {
   RouterOSv7Client, RouterOSApiNativeClient, RouterOSv6BridgeClient, MultiChannelRouterClient,
@@ -207,6 +207,7 @@ describe.skipIf(!hasPhp && !process.env.CI)('PHP bridge (public/bridge.php) for 
     }
   }, 20_000);
   afterAll(async () => { php?.kill(); await ros.close(); });
+  beforeEach(() => ros.menus.clear()); // each test starts with an empty router
 
   const client = (token = TOKEN) =>
     new RouterOSv6BridgeClient(router({ version: 'v6', host: '127.0.0.1', port: ros.port, bridgeUrl: `${base}?token=${token}` }));

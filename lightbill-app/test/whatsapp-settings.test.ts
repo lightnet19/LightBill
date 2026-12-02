@@ -2,7 +2,7 @@
  * WhatsApp gateway settings are stored per ISP (Tenant.wa*, migration 0005)
  * and survive a restart; the cloud API key is encrypted at rest.
  */
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import prisma from '@/lib/prisma';
 import { isEncrypted } from '@/lib/crypto';
 import { waEngine, loadWhatsAppSettings } from '@/lib/whatsapp-engine';
@@ -19,16 +19,19 @@ afterAll(async () => {
   Object.assign(waEngine, { gatewayMode: 'local', apiKey: '', settingsLoaded: false });
 });
 
+// Each test starts from the same saved cloud settings, so the order they run in does not matter.
+const SAVED = {
+  settings: { gatewayMode: 'cloud', apiUrl: 'https://api.fonnte.com', apiKey: 'token-rahasia-123', phoneNumber: '628120000000', botEnabled: false },
+  blastConfig: { minDelayMs: 10000, maxDelayMs: 30000, batchSize: 4, batchCooldownMs: 180000, dailyLimit: 150 },
+};
+
 const save = async (body: Record<string, unknown>) =>
   call(waApi.POST, '/api/whatsapp', { token: await staffToken('admin'), body: { action: 'save_settings', ...body } });
 
 describe('WhatsApp settings', () => {
+  beforeEach(async () => { expect((await save(SAVED)).status).toBe(200); });
+
   it('are saved to the database, with the API key encrypted', async () => {
-    const res = await save({
-      settings: { gatewayMode: 'cloud', apiUrl: 'https://api.fonnte.com', apiKey: 'token-rahasia-123', phoneNumber: '628120000000', botEnabled: false },
-      blastConfig: { minDelayMs: 10000, maxDelayMs: 30000, batchSize: 4, batchCooldownMs: 180000, dailyLimit: 150 },
-    });
-    expect(res.status).toBe(200);
     const t = await prisma.tenant.findUnique({ where: { id: FX.tenantId } });
     expect(t).toMatchObject({ waGatewayMode: 'cloud', waApiKey: 'token-rahasia-123', waPhoneNumber: '628120000000', waBotEnabled: false });
     expect(JSON.parse(t!.waBlastConfig!)).toMatchObject({ dailyLimit: 150, batchSize: 4 });

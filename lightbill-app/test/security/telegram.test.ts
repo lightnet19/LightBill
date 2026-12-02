@@ -21,7 +21,7 @@ describe('SEC-H05 Telegram webhook', () => {
   });
 
   it('rejects updates without the secret header and links with it', async () => {
-    const tenant = await prisma.tenant.findUnique({ where: { id: FX.tenantId } });
+    const tenant = await prisma.tenant.update({ where: { id: FX.tenantId }, data: { telegramWebhookSecret: 'a'.repeat(64) } });
     const t = await call(pairing.POST, '/api/client/telegram-pairing', { method: 'POST', token: await clientToken() });
     const token = (t.json?.token ?? (await call(pairing.GET, '/api/client/telegram-pairing', { token: await clientToken() })).json.token) as string;
     expect(token).toMatch(/^LNB-[2-9A-HJ-NP-Z]{10}$/);

@@ -26,6 +26,7 @@ describe('P5-3 secrets encrypted at rest', () => {
   });
 
   it('reads legacy plaintext PPPoE passwords (fixture rows predate encryption)', async () => {
+    await prisma.$executeRawUnsafe(`UPDATE "Customer" SET "pppoePass" = 'pppoe-secret' WHERE "id" = '${FX.customerActive}'`);
     expect(await rawCustomer(FX.customerActive)).toBe('pppoe-secret');
     expect((await prisma.customer.findUnique({ where: { id: FX.customerActive } }))?.pppoePass).toBe('pppoe-secret');
   });
@@ -68,6 +69,7 @@ describe('P5-3 secrets encrypted at rest', () => {
   });
 
   it('honours select (only requested secrets are decrypted)', async () => {
+    await prisma.tenant.update({ where: { id: FX.tenantId }, data: { midtransServerKey: 'SB-Mid-server-xyz' } });
     const t = await prisma.tenant.findUnique({ where: { id: FX.tenantId }, select: { midtransServerKey: true } });
     expect(Object.keys(t ?? {})).toEqual(['midtransServerKey']);
     expect(t?.midtransServerKey).toBe('SB-Mid-server-xyz');
