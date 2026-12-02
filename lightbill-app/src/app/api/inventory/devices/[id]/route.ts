@@ -15,6 +15,18 @@ export async function PUT(
   const body = await req.json();
   const { category, brand, model, sn, macAddress, status, supplier, purchaseDate, warrantyExpiry, notes } = body;
 
+  if (status !== undefined && !DEVICE_STATUSES.includes(status)) {
+    return Response.json({ error: 'Status perangkat tidak dikenal.' }, { status: 400 });
+  }
+  if (sn !== undefined && typeof sn !== 'string') {
+    return Response.json({ error: 'Serial Number tidak valid.' }, { status: 400 });
+  }
+  for (const d of [purchaseDate, warrantyExpiry]) {
+    if (d && Number.isNaN(new Date(d).getTime())) {
+      return Response.json({ error: 'Tanggal tidak valid.' }, { status: 400 });
+    }
+  }
+
   const existingDevice = await prisma.deviceAsset.findFirst({
     where: { id, tenantId: user.tenantId },
   });
@@ -97,3 +109,5 @@ export async function DELETE(
 
   return Response.json({ success: true });
 }
+
+const DEVICE_STATUSES = ['AVAILABLE', 'PENDING_HANDOVER', 'BORROWED', 'INSTALLED', 'DAMAGED', 'IN_REPAIR', 'RETIRED'];
