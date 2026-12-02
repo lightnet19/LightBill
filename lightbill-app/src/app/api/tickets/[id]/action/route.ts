@@ -72,6 +72,15 @@ export async function POST(
     else if (action === 'RESOLVE') {
       updatedStatus = 'RESOLVED';
       updatedResolvedAt = new Date();
+      // Claim the transition atomically: only one request resolves the ticket
+      // (and credits the SLA incentive), however many arrive at once.
+      const claimed = await prisma.ticket.updateMany({
+        where: { id: ticket.id, tenantId: user.tenantId, status: { notIn: ['RESOLVED', 'CLOSED'] } },
+        data: { status: 'RESOLVED', resolvedAt: updatedResolvedAt },
+      });
+      if (claimed.count === 0) {
+        return NextResponse.json({ error: 'Tiket sudah diselesaikan atau ditutup.' }, { status: 409 });
+      }
       logDetail = `Tiket ditandai selesai (RESOLVED) oleh ${user.name}.`;
       notificationSubject = 'Laporan Anda Telah Selesai';
       notificationText = `✅ *LAPORAN SELESAI DITANGANI*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* telah dinyatakan SELESAI/RESOLVED oleh tim teknisi kami.\n\nSilakan cek kembali koneksi internet Anda. Terima kasih.`;
