@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.6.1] - 2026-12-02
+
+Rilis keamanan dan perbaikan live chat. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Security
+- **Live chat terisolasi per ISP**: staf sebuah ISP bisa mengirim pesan ke dan menutup percakapan pelanggan ISP lain bila mengetahui ID percakapannya (`POST`/`PUT /api/chat/[conversationId]`). Kini dijawab 404, sama seperti `GET`.
+
+### Fixed
+- **Balasan live chat ke pelanggan WhatsApp terkirim di mode cloud**: sebelumnya balasan staf hanya dikirim lewat Baileys, sehingga ISP yang memakai gateway cloud tidak pernah mengirim balasannya. Kini lewat gateway yang dipilih ISP.
+- **Pesan bot ditandai terbaca** saat pelanggan membuka chat, sehingga penghitung belum dibaca di portal pelanggan kembali ke nol.
+- **Satu percakapan terbuka per pelanggan**: dua pesan pertama yang masuk bersamaan tidak lagi membuka dua percakapan.
+- **Bot chat portal pelanggan**:
+  - nominal tagihan memakai total yang harus dibayar (termasuk pajak dan biaya admin), bukan nominal dasar;
+  - tagihan yang sudah jatuh tempo tidak lagi dilaporkan "Lunas" pada menu pembayaran;
+  - tanpa tautan dari gateway, tautan bayar mengarah ke halaman invoice Light.Bill, bukan URL Xendit tebakan yang salah untuk gateway lain;
+  - info voucher hotspot hanya melihat paket milik ISP pelanggan.
+
+### Tests
+- `test/chat-service.test.ts`: 13 kasus untuk live chat dan bot web; 8 di antaranya gagal pada kode sebelumnya.
+
 ## [5.6.0] - 2026-12-02
 
 Berisi **migrasi database** (`0005_whatsapp_settings`). Upgrade dari 5.5.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart; setelah itu isi sekali lagi pengaturan di halaman WhatsApp.
