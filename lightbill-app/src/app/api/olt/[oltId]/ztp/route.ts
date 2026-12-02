@@ -92,6 +92,16 @@ export async function POST(
     throw err;
   }
 
+  // The router and package must be this ISP's own: ZTP creates PPPoE accounts
+  // on that router and customers on that package.
+  const [router, pkg] = await Promise.all([
+    prisma.router.findFirst({ where: { id: routerId, tenantId: user.tenantId }, select: { id: true } }),
+    prisma.package.findFirst({ where: { id: packageId, tenantId: user.tenantId }, select: { id: true } }),
+  ]);
+  if (!router || !pkg) {
+    return NextResponse.json({ error: 'Router atau paket tidak ditemukan.' }, { status: 400 });
+  }
+
   let profile;
   if (id) {
     profile = await prisma.oltZtpProfile.update({
