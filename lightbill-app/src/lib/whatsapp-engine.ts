@@ -82,6 +82,8 @@ interface GlobalWhatsAppState {
   dailySentCount: number;
   dailyCountResetDate: string; // YYYY-MM-DD
   defaultBlastConfig: BlastConfig;
+  /** Gateway settings were read from the database (see loadWhatsAppSettings). */
+  settingsLoaded: boolean;
 }
 
 const globalObject = global as typeof globalThis & { whatsappEngine?: GlobalWhatsAppState };
@@ -121,6 +123,7 @@ if (!globalObject.whatsappEngine) {
     dailySentCount: 0,
     dailyCountResetDate: todayKey(),
     defaultBlastConfig: { ...DEFAULT_BLAST_CONFIG },
+    settingsLoaded: false,
   };
 }
 
@@ -181,6 +184,76 @@ function toJid(phone: string): string {
 // ─────────────────────────────────────────────
 // BAILEYS ENGINE LIFECYCLE
 // ─────────────────────────────────────────────
+// ─────────────────────────────────────────────
+// PERSISTED SETTINGS (Tenant.wa*)
+// ─────────────────────────────────────────────
+export interface WhatsAppSettings {
+  gatewayMode?: 'local' | 'cloud';
+  apiUrl?: string;
+  apiKey?: string;
+  phoneNumber?: string;
+  botEnabled?: boolean;
+}
+
+function applySettings(t: {
+  waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
+  waBotEnabled: boolean; waBlastConfig: string | null;
+}) {
+  waEngine.gatewayMode = t.waGatewayMode === 'cloud' ? 'cloud' : 'local';
+  waEngine.apiUrl = t.waApiUrl || 'https://api.fonnte.com';
+  waEngine.apiKey = t.waApiKey || '';
+  waEngine.phoneNumber = t.waPhoneNumber || '';
+  waEngine.botEnabled = t.waBotEnabled;
+  let blast: Partial<BlastConfig> = {};
+  try { blast = t.waBlastConfig ? JSON.parse(t.waBlastConfig) : {}; } catch { /* keep defaults */ }
+  waEngine.defaultBlastConfig = { ...DEFAULT_BLAST_CONFIG, ...(blastConfigError(blast) ? {} : blast) };
+}
+
+const SETTINGS_SELECT = {
+  waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
+} as const;
+
+/**
+ * Loads the gateway settings saved in the database into the engine. The
+ * engine is one per installation (one WhatsApp number), so it uses the ISP
+ * that configured WhatsApp, or the first ISP.
+ */
+export async function loadWhatsAppSettings(): Promise<void> {
+  const configured = await prisma.tenant.findFirst({
+    where: { OR: [{ waApiKey: { not: null } }, { waGatewayMode: 'cloud' }, { waPhoneNumber: { not: null } }, { waBlastConfig: { not: null } }] },
+    orderBy: { createdAt: 'asc' },
+    select: SETTINGS_SELECT,
+  });
+  const tenant = configured ?? await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: SETTINGS_SELECT });
+  if (tenant) applySettings(tenant);
+  waEngine.settingsLoaded = true;
+}
+
+/** Loads the saved settings once per process (lazy, for routes and senders). */
+export async function ensureWhatsAppSettings(): Promise<void> {
+  if (!waEngine.settingsLoaded) await loadWhatsAppSettings();
+}
+
+/** Saves gateway and/or anti-ban settings for an ISP and applies them. */
+export async function saveWhatsAppSettings(
+  tenantId: string,
+  settings: WhatsAppSettings | undefined,
+  blastConfig: Partial<BlastConfig> | undefined,
+): Promise<void> {
+  const data: Record<string, unknown> = {};
+  if (settings) {
+    if (settings.gatewayMode !== undefined) data.waGatewayMode = settings.gatewayMode === 'cloud' ? 'cloud' : 'local';
+    if (settings.apiUrl !== undefined) data.waApiUrl = settings.apiUrl || null;
+    if (settings.apiKey !== undefined) data.waApiKey = settings.apiKey || null;
+    if (settings.phoneNumber !== undefined) data.waPhoneNumber = settings.phoneNumber || null;
+    if (settings.botEnabled !== undefined) data.waBotEnabled = !!settings.botEnabled;
+  }
+  if (blastConfig) data.waBlastConfig = JSON.stringify({ ...waEngine.defaultBlastConfig, ...blastConfig });
+  const tenant = await prisma.tenant.update({ where: { id: tenantId }, data, select: SETTINGS_SELECT });
+  applySettings(tenant);
+  waEngine.settingsLoaded = true;
+}
+
 /** Folder holding the Baileys login (multi-device auth state). */
 export function whatsappSessionDir(): string {
   return path.join(process.cwd(), 'whatsapp_session');
@@ -201,7 +274,8 @@ export async function autoStartWhatsAppEngine(
 ): Promise<boolean> {
   if (process.env.WHATSAPP_AUTOSTART === 'false') return false;
   if (!hasSavedWhatsAppSession(opts.dir)) return false;
-  waEngine.gatewayMode = 'local';
+  // The ISP chose the cloud gateway: keep the local session asleep.
+  if (waEngine.gatewayMode === 'cloud') return false;
   addEngineLog('[SYSTEM] Sesi WhatsApp tersimpan ditemukan. Menyambungkan ulang otomatis...');
   await (opts.start ?? startWhatsAppEngine)();
   return true;
@@ -510,6 +584,9 @@ export function createBlastJob(params: {
 
 /** Start executing the current blast job with full anti-ban logic */
 export async function runBlastJob() {
+  // Only wait when settings are not loaded yet: a resumed job must flip to
+  // "running" right away, before an older loop wakes up.
+  if (!waEngine.settingsLoaded) await loadWhatsAppSettings();
   const job = waEngine.blastJob;
   if (!job || job.status === 'done') {
     addEngineLog('[BLAST] Tidak ada job aktif untuk dijalankan.');
@@ -666,6 +743,7 @@ export function isWhatsAppReady(): boolean {
 
 /** Direct send (for single auto-triggered messages like payment receipt) */
 export async function sendWhatsAppMessage(phone: string, text: string): Promise<boolean> {
+  await ensureWhatsAppSettings();
   return sendSingleMessageSafe({ phone, message: text }, waEngine.defaultBlastConfig);
 }
 

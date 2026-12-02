@@ -11,6 +11,8 @@ import {
   sendWhatsAppMessage,
   addEngineLog,
   createBlastJob,
+  saveWhatsAppSettings,
+  ensureWhatsAppSettings,
   BlastBusyError,
   blastConfigError,
   runBlastJob,
@@ -26,6 +28,7 @@ export async function GET(request: Request) {
     const guard = await requireStaff(request, Action.SEND_MESSAGES);
     if (!guard.ok) return guard.response;
     const user = guard.user;
+    await ensureWhatsAppSettings();
 
     const templates = await prisma.template.findMany({
       where: { tenantId: user.tenantId },
@@ -100,6 +103,7 @@ export async function POST(request: Request) {
     const guard = await requireStaff(request, Action.SEND_MESSAGES);
     if (!guard.ok) return guard.response;
     const user = guard.user;
+    await ensureWhatsAppSettings();
 
     const body = await request.json();
     const { action, settings, templateId, title, content, type,
@@ -123,17 +127,14 @@ export async function POST(request: Request) {
 
     // ── Save Settings ──────────────────────────────────────────────
     if (action === 'save_settings') {
-      if (settings) {
-        waEngine.gatewayMode = settings.gatewayMode ?? waEngine.gatewayMode;
-        waEngine.apiUrl = settings.apiUrl ?? waEngine.apiUrl;
-        waEngine.apiKey = settings.apiKey ?? waEngine.apiKey;
-        waEngine.phoneNumber = settings.phoneNumber ?? waEngine.phoneNumber;
-        waEngine.botEnabled = settings.botEnabled !== undefined ? settings.botEnabled : waEngine.botEnabled;
-      }
       const configError = blastConfigError(blastConfig);
       if (configError) return NextResponse.json({ success: false, error: configError }, { status: 400 });
+      if (settings && settings.gatewayMode !== undefined && !['local', 'cloud'].includes(settings.gatewayMode)) {
+        return NextResponse.json({ success: false, error: 'Mode gateway tidak valid.' }, { status: 400 });
+      }
+      // Saved to the database (API key encrypted) so they survive a restart.
+      await saveWhatsAppSettings(user.tenantId, settings, blastConfig);
       if (blastConfig) {
-        Object.assign(waEngine.defaultBlastConfig, blastConfig);
         addEngineLog(`[CONFIG] Blast config diperbarui: delay ${waEngine.defaultBlastConfig.minDelayMs/1000}s–${waEngine.defaultBlastConfig.maxDelayMs/1000}s, batch ${waEngine.defaultBlastConfig.batchSize}.`);
       }
       await prisma.activityLog.create({
