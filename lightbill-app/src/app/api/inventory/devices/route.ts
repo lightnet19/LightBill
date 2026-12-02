@@ -54,11 +54,20 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Missing required fields' }, { status: 400 });
   }
 
+  if (items.length > MAX_ITEMS) {
+    return Response.json({ error: `Maksimal ${MAX_ITEMS} perangkat sekali input.` }, { status: 400 });
+  }
+  for (const d of [purchaseDate, warrantyExpiry]) {
+    if (d && Number.isNaN(new Date(d).getTime())) {
+      return Response.json({ error: 'Tanggal tidak valid.' }, { status: 400 });
+    }
+  }
+
   const createdDevices = [];
   const errors = [];
 
   for (const item of items) {
-    if (!item.sn) {
+    if (!item || typeof item.sn !== 'string' || !item.sn.trim()) {
       errors.push(`Serial Number is required for all items.`);
       continue;
     }
@@ -102,3 +111,5 @@ export async function POST(req: NextRequest) {
 
   return Response.json({ success: true, count: createdDevices.length, created: createdDevices, errors });
 }
+
+const MAX_ITEMS = 500;
