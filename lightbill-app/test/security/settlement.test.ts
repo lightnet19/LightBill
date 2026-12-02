@@ -5,6 +5,7 @@ import { fulfillPayment } from '@/lib/payment/fulfillment';
 import { call } from '../helpers/request';
 import { staffToken } from '../helpers/auth';
 import { FX } from '../setup/fixtures';
+import { getRouterClient } from '@/lib/mikrotik';
 import * as invoicesApi from '@/app/api/invoices/route';
 import * as verifikasi from '@/app/api/finance/verifikasi/route';
 
@@ -47,6 +48,9 @@ describe('P2-1 settleInvoices', () => {
     const c = await prisma.customer.create({
       data: { tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packageId, name: 'Iso', phone: '081277770001', status: 'isolir', pppoeUser: 'iso-user' },
     });
+    // The simulated router loads its secrets once per process; add this customer's like provisioning does.
+    const router = (await prisma.router.findUnique({ where: { id: FX.routerId } }))!;
+    await getRouterClient(router).createPPPoESecret({ name: 'iso-user', password: 'x', service: 'pppoe', profile: 'default', disabled: true });
     const a = await makeInvoice({ customerId: c.id });
     const b = await makeInvoice({ customerId: c.id, status: 'jatuh_tempo' });
     const first = await settleInvoices({ tenantId: FX.tenantId, invoiceIds: [a.id], source: 'manual', method: 'tunai' });
