@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.3] - 2026-12-02
+
+Rilis keamanan. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Security
+- **Password login reseller tidak lagi bisa ditebak**: mitra yang dibuat tanpa password sebelumnya mendapat password nomor HP-nya atau `reseller123`. Kini password acak 12 karakter yang ditampilkan sekali kepada admin; password yang diisi admin minimal 8 karakter. **Ganti password mitra yang dibuat sebelum versi ini.**
+
+### Fixed
+- **Komisi mitra divalidasi** (0–100%) saat dibuat maupun diedit; sebelumnya nilai negatif atau di atas 100% diterima.
+- **Slug referral mitra dibersihkan** menjadi aman untuk URL.
+- **Deposit saldo mitra dan catatan transaksinya ditulis bersamaan.**
+- **Pendaftaran mandiri publik** hanya menawarkan dan menerima paket aktif non-hotspot.
+
+### Tests
+- Tes baru: `mitra-register` (7).
+
 ## [5.7.2] - 2026-12-02
 
 Rilis keamanan. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
