@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { periodOf, zonedParts } from '@/lib/time';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
@@ -167,6 +168,8 @@ export async function GET(req: NextRequest) {
       },
       select: {
         amount: true,
+        totalAmount: true,
+        paidAmount: true,
         paidDate: true,
         period: true,
       },
@@ -186,8 +189,8 @@ export async function GET(req: NextRequest) {
 
     // Base customer counting by installation date
     customers.forEach((c) => {
-      const date = c.installDate || c.createdAt;
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      // Month of the ISP's time zone (APP_TIMEZONE, default WIB), like invoice periods.
+      const key = periodOf(zonedParts(c.installDate || c.createdAt));
       if (!monthlyActuals[key]) {
         monthlyActuals[key] = { revenue: 0, customers: 0 };
       }
@@ -200,7 +203,8 @@ export async function GET(req: NextRequest) {
       if (!monthlyActuals[key]) {
         monthlyActuals[key] = { revenue: 0, customers: 0 };
       }
-      monthlyActuals[key].revenue += inv.amount;
+      // What was actually collected (incl. tax and fees), not the base amount.
+      monthlyActuals[key].revenue += inv.paidAmount ?? inv.totalAmount ?? inv.amount;
     });
 
     // Sort actual periods
@@ -217,19 +221,15 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    // If history is too sparse, insert fallback mock stats so the page has charts
+    // No history yet: say so. Never chart sample numbers as if they were the
+    // ISP's own, and never store a forecast or narrative built on them.
     if (historyData.length === 0) {
-      const today = new Date();
-      // Generate some dummy historical months for standard fallback UI
-      for (let i = 5; i >= 0; i--) {
-        const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-        const period = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        historyData.push({
-          monthStr: period,
-          revenue: 10000000 + (5 - i) * 1500000,
-          customers: 50 + (5 - i) * 8,
-        });
-      }
+      return NextResponse.json({
+        history: [],
+        forecast: [],
+        insufficientData: true,
+        narrativeReport: 'Belum ada data pelanggan atau pembayaran untuk dianalisis. Proyeksi akan muncul setelah ada tagihan yang lunas.',
+      });
     }
 
     // 3. Extrapolate Next 12 Months using Linear Regression

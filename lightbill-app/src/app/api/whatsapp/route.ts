@@ -23,6 +23,8 @@ import {
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
+import { getServerBaseUrl } from '@/lib/server-url';
+import { appTimezone } from '@/lib/time';
 
 export async function GET(request: Request) {
   try {
@@ -195,7 +197,7 @@ export async function POST(request: Request) {
 
       // Fetch targets
       // Customers (with package and latest invoice) or mitra contacts.
-      type BlastInvoice = { amount: number; dueDate: Date; period: string };
+      type BlastInvoice = { amount: number; totalAmount: number | null; dueDate: Date; period: string };
       let customers: Array<{
         id: string;
         name: string | null;
@@ -265,16 +267,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Tidak ada target kontak untuk cohort ini.' }, { status: 400 });
       }
 
-      const host = request.headers.get('host') || 'localhost:3000';
-      const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
-      const portalUrl = `${protocol}://${host}/client/login`;
+      // The ISP's configured URL; the Host header is only the last resort.
+      const tenantUrl = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { lnbServerUrl: true } });
+      const portalUrl = `${getServerBaseUrl(request, tenantUrl)}/client/login`;
 
       // Build queue with personalised messages using actual database values
       const queue: BlastQueueItem[] = customers.map((c) => {
         const inv = c.matchedInvoice || (c.invoices && c.invoices[0]);
-        const tagihanAmt = inv ? `Rp ${inv.amount.toLocaleString('id-ID')}` : 'Rp 150.000';
-        const jatuhTempoStr = inv ? new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '20 Juni 2026';
-        const periodeStr = inv ? inv.period : 'Juni 2026';
+        // Real values only: a customer without a bill gets '-', never a sample amount.
+        const tagihanAmt = inv ? `Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}` : '-';
+        const jatuhTempoStr = inv ? new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: appTimezone() }) : '-';
+        const periodeStr = inv ? inv.period : '-';
         const paketStr = c.package?.name ?? '-';
 
         return {
@@ -325,6 +328,8 @@ export async function POST(request: Request) {
       }
       let template;
       if (templateId) {
+        const owned = await prisma.template.findFirst({ where: { id: templateId, tenantId: user.tenantId }, select: { id: true } });
+        if (!owned) return NextResponse.json({ success: false, error: 'Template tidak ditemukan.' }, { status: 404 });
         template = await prisma.template.update({ where: { id: templateId }, data: { title, content, type } });
       } else {
         template = await prisma.template.create({ data: { tenantId: user.tenantId, title, content, type } });
