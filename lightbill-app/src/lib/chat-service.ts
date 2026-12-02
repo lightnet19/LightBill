@@ -1,38 +1,35 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { waEngine } from '@/lib/whatsapp-engine';
-import { delay } from '@whiskeysockets/baileys';
+import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
 
+/** Sends a live-chat reply to a WhatsApp customer through whichever gateway the ISP uses. */
 export async function forwardToWhatsApp(phone: string, text: string): Promise<boolean> {
-  if (waEngine.status !== 'connected' || !waEngine.sock) {
-    console.warn("WhatsApp engine is not connected. Cannot forward message.");
-    return false;
-  }
-
   try {
-    let p = phone.replace(/[^0-9]/g, '');
-    if (p.startsWith('0')) p = '62' + p.slice(1);
-    const jid = `${p}@s.whatsapp.net`;
-
-    // Anti-ban composing simulation: 50ms per character, min 1500ms, max 5000ms
-    const delayTime = Math.min(Math.max(text.length * 50, 1500), 5000);
-    
-    // Simulate composing status
-    await waEngine.sock.sendPresenceUpdate('composing', jid);
-    await delay(delayTime);
-    await waEngine.sock.sendPresenceUpdate('paused', jid);
-
-    await waEngine.sock.sendMessage(jid, { text });
-    return true;
+    return await sendWhatsAppMessage(phone, text);
   } catch (err) {
-    console.error("Error sending WhatsApp message in live chat forward:", err);
+    console.error('Error sending WhatsApp message in live chat forward:', err);
     return false;
   }
 }
 
+// One open conversation per customer: concurrent first messages wait for each other.
+const conversationLocks = new Map<string, Promise<unknown>>();
+
 export async function getOrCreateConversation(tenantId: string, customerId: string, channel: string = 'web') {
+  const key = `${tenantId}:${customerId}`;
+  const prev = conversationLocks.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(() => findOrCreateConversation(tenantId, customerId, channel));
+  conversationLocks.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (conversationLocks.get(key) === run) conversationLocks.delete(key);
+  }
+}
+
+async function findOrCreateConversation(tenantId: string, customerId: string, channel: string) {
   const existing = await prisma.chatConversation.findFirst({
     where: {
       tenantId,
@@ -147,7 +144,7 @@ export async function markAsRead(conversationId: string, readerType: 'staff' | '
   await prisma.chatMessage.updateMany({
     where: {
       conversationId,
-      senderType: readerType === 'staff' ? 'customer' : 'staff',
+      senderType: readerType === 'staff' ? 'customer' : { in: ['staff', 'bot'] },
       isRead: false
     },
     data: { isRead: true }
@@ -207,23 +204,25 @@ export async function handleWebBotReply(
     });
     if (inv) {
       const lunas = inv.status === 'lunas';
-      reply = `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• ID Pelanggan: *${matchedCust.id}*\n• Periode Tagihan: *${inv.period}*\n• Total Tagihan: *Rp ${inv.amount.toLocaleString('id-ID')}*\n• Status Pembayaran: *${lunas ? '✅ LUNAS' : '❌ BELUM BAYAR'}*\n• Tanggal Jatuh Tempo: *${inv.dueDate.toLocaleDateString('id-ID')}*\n\n${lunas ? 'Terima kasih banyak! Pembayaran Anda sudah kami terima dan layanan aktif.' : 'Silakan melakukan pembayaran dengan memilih menu *3* atau ketik *3* untuk link pembayaran instan.'}`;
+      reply = `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• ID Pelanggan: *${matchedCust.id}*\n• Periode Tagihan: *${inv.period}*\n• Total Tagihan: *Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}*\n• Status Pembayaran: *${lunas ? '✅ LUNAS' : '❌ BELUM BAYAR'}*\n• Tanggal Jatuh Tempo: *${inv.dueDate.toLocaleDateString('id-ID')}*\n\n${lunas ? 'Terima kasih banyak! Pembayaran Anda sudah kami terima dan layanan aktif.' : 'Silakan melakukan pembayaran dengan memilih menu *3* atau ketik *3* untuk link pembayaran instan.'}`;
     } else {
       reply = `Halo Kak *${custName}*, saat ini belum ada tagihan terdaftar di sistem untuk akun Anda.`;
     }
 
   } else if (msgText === '3' || msgText.includes('!bayar') || msgText.includes('bayar') || msgText.includes('pembayaran')) {
     const inv = await prisma.invoice.findFirst({
-      where: { customerId: matchedCust.id, status: 'terbit' },
+      where: { customerId: matchedCust.id, status: { in: ['terbit', 'jatuh_tempo'] } },
       orderBy: { period: 'desc' }
     });
 
     if (!inv) {
       reply = `Halo Kak *${custName}*,\n\nSemua tagihan Anda telah *Lunas*! Tidak ada pembayaran tertunda saat ini.\nTerima kasih telah berlangganan.`;
     } else {
-      const payUrl = inv.paymentUrl || (inv.paymentToken ? `https://checkout.xendit.co/web/invoices/${inv.paymentToken}` : null);
+      // The gateway's own link, else the invoice page (which offers every payment method).
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+      const payUrl = inv.paymentUrl || `${appUrl}/invoice/${inv.id}`;
       
-      reply = `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${inv.period}*\n• Total: *Rp ${inv.amount.toLocaleString('id-ID')}*\n\n🔗 *Link Pembayaran Instan:* ${payUrl || 'Hubungi Admin untuk link bayar'}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_Catatan: Anda juga dapat melakukan transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke WhatsApp admin agar diverifikasi._`;
+      reply = `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${inv.period}*\n• Total: *Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}*\n\n🔗 *Link Pembayaran Instan:* ${payUrl}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_Catatan: Anda juga dapat melakukan transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke WhatsApp admin agar diverifikasi._`;
     }
 
   } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
@@ -281,7 +280,7 @@ export async function handleWebBotReply(
   } else if (msgText === '7' || msgText.includes('!voucher') || msgText === 'voucher') {
     try {
       const pkgs = await prisma.package.findMany({
-        where: { type: 'hotspot', isActive: true },
+        where: { tenantId: matchedCust.tenantId, type: 'hotspot', isActive: true },
         orderBy: { price: 'asc' }
       });
       
