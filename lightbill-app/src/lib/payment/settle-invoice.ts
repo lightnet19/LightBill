@@ -63,6 +63,9 @@ export class SettlementError extends Error {
   }
 }
 
+/** Invoice statuses a customer can still pay online. */
+export const PAYABLE_STATUSES: readonly string[] = ['terbit', 'jatuh_tempo'];
+
 export const invoiceTotal = (inv: { totalAmount: number | null; amount: number }) =>
   inv.totalAmount ?? inv.amount;
 

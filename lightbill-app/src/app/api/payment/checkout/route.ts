@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { limitByIp } from '@/lib/rate-limit';
+import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function POST(req: NextRequest) {
   const limited = await limitByIp(req, 'checkout', 10, 60000);
@@ -31,8 +32,8 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Tagihan tidak ditemukan.' }, { status: 404 });
     }
 
-    if (invoice.status === 'lunas') {
-      return Response.json({ error: 'Tagihan ini sudah lunas.' }, { status: 400 });
+    if (!PAYABLE_STATUSES.includes(invoice.status)) {
+      return Response.json({ error: invoice.status === 'lunas' ? 'Tagihan ini sudah lunas.' : 'Tagihan ini tidak dapat dibayar.' }, { status: 400 });
     }
 
     const tenant = invoice.tenant;
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           transaction_details: {
             order_id: uniqueOrderId,
-            gross_amount: invoice.amount
+            gross_amount: invoiceTotal(invoice)
           },
           customer_details: {
             first_name: invoice.customer.name,
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
           item_details: [
             {
               id: invoice.id,
-              price: invoice.amount,
+              price: invoiceTotal(invoice),
               quantity: 1,
               name: `Tagihan Internet Periode ${invoice.period}`
             }
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
         },
         body: JSON.stringify({
           external_id: uniqueOrderId,
-          amount: invoice.amount,
+          amount: invoiceTotal(invoice),
           description: `Tagihan Internet Light.Bill Periode ${invoice.period}`,
           customer: {
             given_names: invoice.customer.name,
