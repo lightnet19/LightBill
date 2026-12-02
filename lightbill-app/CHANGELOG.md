@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.6.0] - 2026-12-02
+
+Berisi **migrasi database** (`0005_whatsapp_settings`). Upgrade dari 5.5.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart; setelah itu isi sekali lagi pengaturan di halaman WhatsApp.
+
 ### Changed
 - **Pengaturan gateway WhatsApp tersimpan di database** (migrasi `0005_whatsapp_settings`, cukup `npx prisma migrate deploy`): mode lokal/cloud, URL dan API key cloud (terenkripsi seperti kredensial lain), nomor, status bot, dan pengaturan anti-ban. Sebelumnya hanya di memori dan hilang setiap restart, sehingga mode cloud berhenti mengirim sampai admin mengisi ulang. Saat start, pengaturan dimuat lebih dulu; sesi Baileys hanya disambung ulang bila mode tersimpan adalah lokal. Pengaturan perlu diisi sekali lagi setelah upgrade ke versi ini.
 

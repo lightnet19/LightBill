@@ -11,7 +11,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16.x-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-7.x-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
-[![Versi](https://img.shields.io/badge/versi-5.5.0-22C55E?style=for-the-badge)](lightbill-app/CHANGELOG.md)
+[![Versi](https://img.shields.io/badge/versi-5.6.0-22C55E?style=for-the-badge)](lightbill-app/CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/lightnet19/LightBill&root-directory=lightbill-app)
