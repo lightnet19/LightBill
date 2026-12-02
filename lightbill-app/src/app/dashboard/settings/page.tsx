@@ -34,7 +34,9 @@ interface TenantSettings {
   tripayApiKey: string;
   tripayPrivateKey: string;
   tripayMerchantCode: string;
+  tripayIsProduction: boolean;
   duitkuMerchantCode: string;
+  duitkuIsProduction: boolean;
   duitkuApiKey: string;
   chargeFeeToCustomer: boolean;
   ocrSpaceApiKey: string;
@@ -85,7 +87,9 @@ export default function SettingsPage() {
     tripayApiKey: '',
     tripayPrivateKey: '',
     tripayMerchantCode: '',
+    tripayIsProduction: false,
     duitkuMerchantCode: '',
+    duitkuIsProduction: false,
     duitkuApiKey: '',
     chargeFeeToCustomer: false,
     ocrSpaceApiKey: '',
@@ -149,7 +153,9 @@ export default function SettingsPage() {
             tripayApiKey: data.tripayApiKey || '',
             tripayPrivateKey: data.tripayPrivateKey || '',
             tripayMerchantCode: data.tripayMerchantCode || '',
+            tripayIsProduction: !!data.tripayIsProduction,
             duitkuMerchantCode: data.duitkuMerchantCode || '',
+            duitkuIsProduction: !!data.duitkuIsProduction,
             duitkuApiKey: data.duitkuApiKey || '',
             chargeFeeToCustomer: !!data.chargeFeeToCustomer,
             ocrSpaceApiKey: data.ocrSpaceApiKey || '',
@@ -655,6 +661,23 @@ export default function SettingsPage() {
                 <p className="text-xs text-muted leading-relaxed">
                   Masukkan Merchant Code, API Key, dan Private Key Anda dari tab Merchant Settings di dashboard Tripay.
                 </p>
+                <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                  <input
+                    type="checkbox"
+                    id="tripayProduction"
+                    checked={settings.tripayIsProduction}
+                    onChange={e => setSettings({ ...settings, tripayIsProduction: e.target.checked })}
+                    style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+                  />
+                  <div>
+                    <label htmlFor="tripayProduction" className="font-semibold cursor-pointer" style={{ fontSize: 13, display: 'block' }}>
+                      Aktifkan Mode Produksi (Live)
+                    </label>
+                    <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
+                      Centang jika sudah siap memproses transaksi uang asli dengan kunci produksi Tripay. Kosongkan untuk mode sandbox/testing.
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -689,6 +712,23 @@ export default function SettingsPage() {
                 <p className="text-xs text-muted leading-relaxed">
                   Masukkan Merchant Code dan API Key dari tab Integrasi / API di dashboard Duitku.
                 </p>
+                <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                  <input
+                    type="checkbox"
+                    id="duitkuProduction"
+                    checked={settings.duitkuIsProduction}
+                    onChange={e => setSettings({ ...settings, duitkuIsProduction: e.target.checked })}
+                    style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+                  />
+                  <div>
+                    <label htmlFor="duitkuProduction" className="font-semibold cursor-pointer" style={{ fontSize: 13, display: 'block' }}>
+                      Aktifkan Mode Produksi (Live)
+                    </label>
+                    <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
+                      Centang jika sudah siap memproses transaksi uang asli dengan kunci produksi Duitku. Kosongkan untuk mode sandbox/testing.
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
 
