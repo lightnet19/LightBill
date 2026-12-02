@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
+import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
 
 /** Sends a live-chat reply to a WhatsApp customer through whichever gateway the ISP uses. */
 export async function forwardToWhatsApp(phone: string, text: string): Promise<boolean> {
@@ -14,57 +15,13 @@ export async function forwardToWhatsApp(phone: string, text: string): Promise<bo
   }
 }
 
-// One open conversation per customer: concurrent first messages wait for each other.
-const conversationLocks = new Map<string, Promise<unknown>>();
-
 export async function getOrCreateConversation(tenantId: string, customerId: string, channel: string = 'web') {
-  const key = `${tenantId}:${customerId}`;
-  const prev = conversationLocks.get(key) ?? Promise.resolve();
-  const run = prev.catch(() => {}).then(() => findOrCreateConversation(tenantId, customerId, channel));
-  conversationLocks.set(key, run);
-  try {
-    return await run;
-  } finally {
-    if (conversationLocks.get(key) === run) conversationLocks.delete(key);
-  }
-}
-
-async function findOrCreateConversation(tenantId: string, customerId: string, channel: string) {
-  const existing = await prisma.chatConversation.findFirst({
-    where: {
-      tenantId,
-      customerId,
-      status: 'open',
-    },
-    include: {
-      customer: true,
-      staff: true,
-    }
-  });
-
-  if (existing) {
-    // If channel changed, update it
-    if (existing.channel !== channel) {
-      return await prisma.chatConversation.update({
-        where: { id: existing.id },
-        data: { channel },
-        include: { customer: true, staff: true }
-      });
-    }
-    return existing;
-  }
-
-  return await prisma.chatConversation.create({
-    data: {
-      tenantId,
-      customerId,
-      channel,
-      status: 'open',
-    },
-    include: {
-      customer: true,
-      staff: true,
-    }
+  const conversation = await findOrOpenConversation(tenantId, customerId, channel);
+  // If channel changed, update it
+  return prisma.chatConversation.update({
+    where: { id: conversation.id },
+    data: conversation.channel !== channel ? { channel } : {},
+    include: { customer: true, staff: true },
   });
 }
 
@@ -168,7 +125,7 @@ export async function closeConversation(conversationId: string, staffId: string)
   return await prisma.chatConversation.update({
     where: { id: conversationId },
     data: {
-      status: 'resolved',
+      ...resolvedConversation,
       assignedTo: staffId,
     }
   });

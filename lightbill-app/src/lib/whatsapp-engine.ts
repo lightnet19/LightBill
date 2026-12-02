@@ -20,6 +20,7 @@ import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
 import { zonedParts } from '@/lib/time';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
+import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
 
 // ─────────────────────────────────────────────
 // ANTI-BAN CONFIGURATION
@@ -390,24 +391,7 @@ export async function startWhatsAppEngine() {
 
         if (matchedCust) {
           // Get or create conversation in DB on whatsapp channel
-          let conversation = await prisma.chatConversation.findFirst({
-            where: {
-              tenantId: matchedCust.tenantId,
-              customerId: matchedCust.id,
-              status: 'open',
-            }
-          });
-
-          if (!conversation) {
-            conversation = await prisma.chatConversation.create({
-              data: {
-                tenantId: matchedCust.tenantId,
-                customerId: matchedCust.id,
-                channel: 'whatsapp',
-                status: 'open',
-              }
-            });
-          }
+          const conversation = await findOrOpenConversation(matchedCust.tenantId, matchedCust.id, 'whatsapp');
 
           if (imageMessage) {
             // Update conversation unread & time
@@ -462,7 +446,7 @@ export async function startWhatsAppEngine() {
                 // Return to bot menu
                 await prisma.chatConversation.update({
                   where: { id: conversation.id },
-                  data: { subject: null, status: 'resolved' }
+                  data: { subject: null, ...resolvedConversation }
                 });
                 await handleBotReply(sock, jid, senderNum, text, matchedCust, conversation.id);
               } else {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
+import { resolvedConversation } from '@/lib/chat-conversation';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
       if (content.trim().toLowerCase() === '!menu') {
         await prisma.chatConversation.update({
           where: { id: conversation.id },
-          data: { subject: null, status: 'resolved' }
+          data: { subject: null, ...resolvedConversation }
         });
         await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
       }
