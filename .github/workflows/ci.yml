@@ -41,6 +41,14 @@ jobs:
       - name: Tests
         run: npm test
 
+      # Same suite in a random order, so a test that only passes after another
+      # one fails here. The seed changes per run; reproduce a failure locally
+      # with: npx vitest run --sequence.shuffle --sequence.seed=<seed>
+      - name: Tests in random order
+        run: |
+          echo "Seed: ${{ github.run_id }}"
+          npx vitest run --sequence.shuffle --sequence.seed=${{ github.run_id }}
+
       - name: Build
         run: npx next build
 
