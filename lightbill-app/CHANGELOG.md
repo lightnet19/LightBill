@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.5] - 2026-12-02
+
+Perbaikan validasi input. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Fixed
+- **Tiket pelanggan**: input divalidasi (subjek maksimal 200 karakter, pesan maksimal 5000 karakter); kategori yang tidak valid tidak lagi membuat server error. Pelanggan dibatasi 10 tiket baru dan 60 balasan per jam.
+- **Tugas teknisi**: status dan tipe tugas hanya menerima nilai yang dikenal aplikasi.
+- **Sesi RADIUS**: aksi putus sesi dan FUP ditolak bila pelanggan tidak punya username PPPoE, alih-alih memanggil router dengan nama kosong.
+- **Inventaris perangkat**: Serial Number yang bukan teks tidak lagi membuat server error; tanggal tidak valid ditolak; satu kali input maksimal 500 perangkat; status saat edit hanya nilai yang dikenal aplikasi.
+
+### Tests
+- Tes baru: `client-tickets` (4), `inventory-devices` (2), dan satu kasus tugas.
+- Pemindaian sisi baca seluruh route API: tidak ditemukan kebocoran data lintas ISP.
+
 ## [5.7.4] - 2026-12-02
 
 Rilis keamanan. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
