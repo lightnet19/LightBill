@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.4] - 2026-12-02
+
+Rilis keamanan. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Security
+- **Data pengeluaran, ODC, dan ODP terisolasi per ISP**: staf sebuah ISP bisa mengubah atau menghapus data milik ISP lain lewat ID-nya. Kini ditolak.
+- **Rujukan ke data ISP lain ditolak**: ODP ke ODC, pendaftaran lapangan ke ODP, tugas teknisi ke staf (yang juga membocorkan alamat pelanggan), dan ONT ke pelanggan kini harus milik ISP yang sama.
+- **Impor akun dari router tidak lagi menyimpan password "12345"**: password diambil dari router, sehingga aksi "perbaiki" tidak lagi bisa mendorong password lemah ke router.
+
+### Fixed
+- **Akun PPPoE milik pelanggan yang ditagih tidak bisa dihapus langsung** dari halaman sinkronisasi router; penghapusan lewat halaman Pelanggan.
+- **Impor dari router memakai paket ISP sendiri**, dan username ganda dijawab dengan pesan yang jelas.
+
+### Tests
+- Tes baru: `tenant-isolation-records` (7) dan `router-sync-actions` (5).
+
 ## [5.7.3] - 2026-12-02
 
 Rilis keamanan. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
