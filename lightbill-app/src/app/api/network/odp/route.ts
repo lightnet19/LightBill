@@ -42,6 +42,11 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action = 'create', id, name, odcId, location, lat, lng, capacity, notes } = body;
 
+    // An ODP can only hang off this ISP's own ODC.
+    if (odcId && !(await prisma.odc.findFirst({ where: { id: odcId, tenantId: user.tenantId }, select: { id: true } }))) {
+      return NextResponse.json({ success: false, error: 'ODC tidak ditemukan.' }, { status: 400 });
+    }
+
     if (action === 'create') {
       if (!name) {
         return NextResponse.json(
@@ -87,8 +92,12 @@ export async function POST(request: Request) {
         );
       }
 
+      // Only this ISP's own records (an id from another ISP used to work).
+      if (!(await prisma.odp.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } }))) {
+        return NextResponse.json({ success: false, error: 'ODP tidak ditemukan.' }, { status: 404 });
+      }
       const updated = await prisma.odp.update({
-        where: { id },
+        where: { id, tenantId: user.tenantId },
         data: {
           odcId: odcId || null,
           name,
@@ -124,8 +133,12 @@ export async function POST(request: Request) {
         );
       }
 
+      // Only this ISP's own records (an id from another ISP used to work).
+      if (!(await prisma.odp.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } }))) {
+        return NextResponse.json({ success: false, error: 'ODP tidak ditemukan.' }, { status: 404 });
+      }
       const deleted = await prisma.odp.delete({
-        where: { id },
+        where: { id, tenantId: user.tenantId },
       });
 
       await prisma.activityLog.create({

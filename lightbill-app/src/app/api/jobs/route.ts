@@ -63,6 +63,12 @@ export async function POST(request: Request) {
         );
       }
 
+      // Only this ISP's own technicians: a job (with the customer's address)
+      // must not be handed to another ISP's staff.
+      if (!(await prisma.staff.findFirst({ where: { id: staffId, tenantId: user.tenantId }, select: { id: true } }))) {
+        return NextResponse.json({ success: false, error: 'Teknisi tidak ditemukan.' }, { status: 404 });
+      }
+
       const job = await prisma.technicianJob.create({
         data: {
           tenantId: user.tenantId,

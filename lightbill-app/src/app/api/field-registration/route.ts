@@ -109,6 +109,9 @@ export async function POST(req: NextRequest) {
     if (!selectedRouter) {
       return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
     }
+    if (odpId && !(await prisma.odp.findFirst({ where: { id: odpId, tenantId: user.tenantId }, select: { id: true } }))) {
+      return Response.json({ error: 'ODP tidak ditemukan.' }, { status: 404 });
+    }
 
     // Generate PPPoE username (readable) and random password
     const creds = generatePppoeCredentials(nickname, idNumber);
