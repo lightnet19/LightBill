@@ -63,6 +63,10 @@ export async function POST(
   if (!olt) {
     return Response.json({ error: 'OLT not found' }, { status: 404 });
   }
+  // Link only to this ISP's own customer, and check before touching the OLT.
+  if (customerId && !(await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId }, select: { id: true } }))) {
+    return Response.json({ error: 'Customer not found' }, { status: 404 });
+  }
 
   // 2. Perform physical registration via OLT Client
   const client = getOltClient(olt);

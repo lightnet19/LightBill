@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
 import { errorMessage } from '@/lib/errors';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -111,19 +112,47 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           return Response.json({ error: 'Username PPPoE sudah terdaftar di database.' }, { status: 400 });
         }
 
-        const customer = await prisma.customer.create({
+        const pkg = await prisma.package.findFirst({ where: { id: packageId, tenantId: user.tenantId }, select: { id: true } });
+        if (!pkg) {
+          return Response.json({ error: 'Paket tidak ditemukan.' }, { status: 400 });
+        }
+
+        // Store the account's real password: take it from the router when the
+        // form did not send one (it used to fall back to "12345", which a later
+        // "fix" would then push to the router).
+        let pppoePass: string | undefined = password || undefined;
+        if (!pppoePass) {
+          const secret = (await client.getPPPoESecrets()).find((s) => s.name === username);
+          if (!secret) {
+            return Response.json({ error: 'Secret PPPoE tidak ditemukan di router.' }, { status: 404 });
+          }
+          pppoePass = secret.password;
+        }
+        if (!pppoePass) {
+          return Response.json({ error: 'Password PPPoE di router kosong; isi password saat impor.' }, { status: 400 });
+        }
+
+        let customer;
+        try {
+          customer = await prisma.customer.create({
           data: {
             tenantId: user.tenantId,
             routerId: router.id,
             packageId,
             name,
             pppoeUser: username,
-            pppoePass: password || '12345',
+            pppoePass,
             status: 'active',
             paymentType: 'pascabayar',
             notes: 'Diimpor langsung dari MikroTik',
           },
-        });
+          });
+        } catch (err) {
+          if (isUniqueViolation(err)) {
+            return Response.json({ error: 'Username PPPoE sudah terdaftar di database.' }, { status: 409 });
+          }
+          throw err;
+        }
 
         await prisma.activityLog.create({
           data: {
@@ -141,6 +170,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const { username } = payload;
         if (!username) {
           return Response.json({ error: 'Username wajib diisi.' }, { status: 400 });
+        }
+        // Removing a billed customer's account here would cut them off without
+        // a trace in billing; that goes through deleting or isolating the customer.
+        const owner = await prisma.customer.findFirst({ where: { tenantId: user.tenantId, pppoeUser: username }, select: { name: true } });
+        if (owner) {
+          return Response.json({ error: `Secret ini milik pelanggan ${owner.name}. Hapus atau isolir pelanggan dari halaman Pelanggan.` }, { status: 409 });
         }
 
         const success = await client.deletePPPoESecret(username);

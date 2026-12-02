@@ -82,8 +82,12 @@ export async function POST(request: Request) {
         );
       }
 
+      // Only this ISP's own records (an id from another ISP used to work).
+      if (!(await prisma.expense.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } }))) {
+        return NextResponse.json({ success: false, error: 'Pengeluaran tidak ditemukan.' }, { status: 404 });
+      }
       const updated = await prisma.expense.update({
-        where: { id },
+        where: { id, tenantId: user.tenantId },
         data: {
           category,
           amount: parseInt(amount),
@@ -116,8 +120,12 @@ export async function POST(request: Request) {
         );
       }
 
+      // Only this ISP's own records (an id from another ISP used to work).
+      if (!(await prisma.expense.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } }))) {
+        return NextResponse.json({ success: false, error: 'Pengeluaran tidak ditemukan.' }, { status: 404 });
+      }
       const deleted = await prisma.expense.delete({
-        where: { id },
+        where: { id, tenantId: user.tenantId },
       });
 
       await prisma.activityLog.create({
