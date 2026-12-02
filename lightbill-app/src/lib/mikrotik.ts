@@ -1281,11 +1281,44 @@ export class RouterSimulationClient implements RouterClient {
     return true;
   }
 
+  /**
+   * The simulated router loads its secrets from the database once per process.
+   * A customer added to this router afterwards by another path (another
+   * process, a direct import) is picked up here, like a real router that
+   * already has the account, instead of the update failing as "rejected".
+   */
+  private async adoptFromDatabase(name: string): Promise<boolean> {
+    try {
+      const customer = await prisma.customer.findFirst({
+        where: { routerId: this.routerId, pppoeUser: name },
+        include: { package: true },
+      });
+      if (!customer?.pppoeUser) return false;
+      const secrets = mockStorage.secrets.get(this.routerId) || [];
+      secrets.push({
+        id: `secret-${customer.id}`,
+        name: customer.pppoeUser,
+        password: customer.pppoePass || '',
+        service: 'pppoe',
+        profile: customer.package?.profileName || 'default',
+        comment: `LNB-${customer.name}`,
+        disabled: customer.status !== 'active',
+        'remote-address': customer.ipAddress || undefined,
+      });
+      mockStorage.secrets.set(this.routerId, secrets);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async updatePPPoESecret(name: string, fields: Partial<PPPoEInput>): Promise<boolean> {
     await this.ensureInitialized();
-    const secrets = mockStorage.secrets.get(this.routerId) || [];
-    const index = secrets.findIndex(s => s.name.toLowerCase() === name.toLowerCase());
+    const findIndex = () => (mockStorage.secrets.get(this.routerId) || []).findIndex(s => s.name.toLowerCase() === name.toLowerCase());
+    let index = findIndex();
+    if (index === -1 && (await this.adoptFromDatabase(name))) index = findIndex();
     if (index === -1) return false;
+    const secrets = mockStorage.secrets.get(this.routerId) || [];
 
     secrets[index] = {
       ...secrets[index],
