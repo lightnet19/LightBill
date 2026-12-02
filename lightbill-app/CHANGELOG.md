@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.7.2] - 2026-12-02
+
+Rilis keamanan. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
+
+### Security
+- **Profil ZTP hanya ke router dan paket ISP sendiri**: sebelumnya profil bisa diarahkan ke router ISP lain, sehingga pendaftaran ONT otomatis membuat akun PPPoE di router ISP lain. Kini ditolak.
+- **Halaman referral pelanggan tidak lagi mengirim nomor HP pihak lawan.**
+
+### Fixed
+- **Pendaftaran ONT otomatis yang gagal di tengah jalan dibersihkan dari OLT**: sebelumnya ONU setengah terdaftar tertinggal di OLT dan tidak pernah dicoba lagi.
+- **Port PON yang penuh (128 ONU) dilewati** alih-alih mencoba ONU ID 129.
+
+### Tests
+- Tes baru: `olt-ztp` (6, dengan OLT dan router tiruan) dan `client-referral` (1).
+
 ## [5.7.1] - 2026-12-02
 
 Rilis keamanan dan perbaikan data. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
