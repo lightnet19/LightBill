@@ -839,6 +839,7 @@ model ChatConversation {
   assignedTo       String? // staffId staf yang menangani (nullable = unassigned)
   channel          String   @default("web") // "web" | "whatsapp"
   status           String   @default("open") // "open" | "resolved" | "closed"
+  openKey          String?  @unique // "tenantId:customerId" while open, null once resolved: one open conversation per customer
   subject          String? // Topik opsional (auto-fill dari konteks)
   lastMessageAt    DateTime @default(now())
   unreadByStaff    Int      @default(0) // Counter pesan belum dibaca oleh staf
