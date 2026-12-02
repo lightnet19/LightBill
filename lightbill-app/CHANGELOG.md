@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.8.0] - 2026-12-02
+
+Berisi **migrasi database** (`0007_one_open_conversation`). Upgrade dari 5.7.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
+
+### Changed
+- **Satu percakapan live chat terbuka per pelanggan dijamin database** (migrasi `0007_one_open_conversation`): percakapan yang terbuka memegang penanda unik per pelanggan, dan penanda dilepas saat percakapan diselesaikan. Sebelumnya hanya kunci dalam satu proses server yang mencegah percakapan ganda, sehingga tidak berlaku bila aplikasi dijalankan di beberapa proses (PM2 cluster atau beberapa container). Berlaku untuk portal pelanggan, live chat staf, dan WhatsApp.
+- Saat upgrade, percakapan terbuka terbaru tiap pelanggan yang diberi penanda; percakapan ganda yang lebih lama tetap terbuka dan bisa diselesaikan oleh staf.
+
+### Tests
+- Tes baru: `chat-open-conversation` (4), termasuk migrasi pada database lama yang berisi percakapan ganda.
+
 ## [5.7.5] - 2026-12-02
 
 Perbaikan validasi input. Tanpa migrasi database: `npm ci`, `npm run build`, lalu restart.
