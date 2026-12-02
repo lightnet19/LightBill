@@ -7,6 +7,7 @@ import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { serverError } from '@/lib/http';
+import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -34,8 +35,8 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Tagihan tidak ditemukan atau bukan milik Anda.' }, { status: 404 });
     }
 
-    if (invoice.status === 'lunas') {
-      return Response.json({ error: 'Tagihan ini sudah lunas.' }, { status: 400 });
+    if (!PAYABLE_STATUSES.includes(invoice.status)) {
+      return Response.json({ error: invoice.status === 'lunas' ? 'Tagihan ini sudah lunas.' : 'Tagihan ini tidak dapat dibayar.' }, { status: 400 });
     }
 
     const tenant = invoice.tenant;
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     // --- LOGIKA ADVANCE PAYMENT (MULTI-BULAN) ---
     const invoicesToPay: { id: string, amount: number }[] = [invoice];
-    let totalGrossAmount = invoice.amount;
+    let totalGrossAmount = invoiceTotal(invoice);
     let baseDate = new Date(invoice.dueDate);
     
     if (monthsToAdvance > 0) {
@@ -103,10 +104,10 @@ export async function POST(req: NextRequest) {
            }
         }
 
-        // Hanya tambahkan jika belum lunas
-        if (nextInvoice && nextInvoice.status !== 'lunas') {
+        // Hanya tambahkan bulan yang masih bisa dibayar (bukan lunas/batal/draft)
+        if (nextInvoice && PAYABLE_STATUSES.includes(nextInvoice.status)) {
            invoicesToPay.push(nextInvoice);
-           totalGrossAmount += nextInvoice.amount;
+           totalGrossAmount += invoiceTotal(nextInvoice);
         }
       }
     }

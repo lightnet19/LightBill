@@ -7,6 +7,7 @@ import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { buildPaymentInstructions } from '@/lib/payment/instructions';
 import QRCode from 'qrcode';
+import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function GET(
   req: NextRequest,
@@ -131,8 +132,8 @@ export async function POST(
       return Response.json({ error: 'Invoice tidak ditemukan.' }, { status: 404 });
     }
 
-    if (invoice.status === 'lunas') {
-      return Response.json({ error: 'Invoice sudah dibayar.' }, { status: 400 });
+    if (!PAYABLE_STATUSES.includes(invoice.status)) {
+      return Response.json({ error: invoice.status === 'lunas' ? 'Invoice sudah dibayar.' : 'Invoice ini tidak dapat dibayar.' }, { status: 400 });
     }
 
     const tenant = invoice.tenant;
