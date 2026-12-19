@@ -126,25 +126,26 @@ model Tenant {
   waBotEnabled   Boolean @default(true)
   waBlastConfig  String? // JSON BlastConfig (pengaturan anti-ban)
   // Agen AI WhatsApp (pengganti bot menu angka); aiApiKey terenkripsi
-  aiAgentEnabled     Boolean @default(false)
-  aiProvider         String  @default("openai") // openai | gemini
-  aiModel            String?
-  aiApiKey           String?
-  aiPersonaName      String?
-  aiInfo             String? // info umum ISP yang boleh dijawab agen
-  aiHourlyLimit      Int     @default(20) // pesan AI per pelanggan per jam
-  aiDailyLimit       Int     @default(1000) // pesan AI per ISP per hari
+  aiAgentEnabled Boolean @default(false)
+  aiProvider     String  @default("openai") // openai | gemini
+  aiModel        String?
+  aiApiKey       String?
+  aiPersonaName  String?
+  aiInfo         String? // info umum ISP yang boleh dijawab agen
+  aiHourlyLimit  Int     @default(20) // pesan AI per pelanggan per jam
+  aiDailyLimit   Int     @default(1000) // pesan AI per ISP per hari
 
   // Konfigurasi Referral
-  referralEnabled              Boolean          @default(false)
-  referralRewardType           String           @default("flat") // flat, percentage
-  referralRewardValue          Float            @default(0)
-  referralRefereeRewardEnabled Boolean          @default(false)
-  referralRefereeRewardType    String           @default("flat") // flat, percentage
-  referralRefereeRewardValue   Float            @default(0)
-  clientLoginOtp               Boolean          @default(false) // portal pelanggan: wajib kode OTP setelah ID + nomor HP cocok
-  requireAdminTotp             Boolean          @default(false) // wajibkan 2FA (TOTP) untuk owner & admin
+  referralEnabled              Boolean           @default(false)
+  referralRewardType           String            @default("flat") // flat, percentage
+  referralRewardValue          Float             @default(0)
+  referralRefereeRewardEnabled Boolean           @default(false)
+  referralRefereeRewardType    String            @default("flat") // flat, percentage
+  referralRefereeRewardValue   Float             @default(0)
+  clientLoginOtp               Boolean           @default(false) // portal pelanggan: wajib kode OTP setelah ID + nomor HP cocok
+  requireAdminTotp             Boolean           @default(false) // wajibkan 2FA (TOTP) untuk owner & admin
   referralRewards              ReferralReward[]
+  networkIncidents             NetworkIncident[]
 }
 
 model Staff {
@@ -227,6 +228,7 @@ model Router {
   radiusSessions   RadiusSession[]
   pingLogs         RouterPingLog[]
   oltZtpProfiles   OltZtpProfile[]
+  incidents        NetworkIncident[]
 }
 
 model RouterPingLog {
@@ -592,8 +594,9 @@ model Odc {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  odps   Odp[]
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  odps      Odp[]
+  incidents NetworkIncident[]
 }
 
 model Odp {
@@ -609,9 +612,10 @@ model Odp {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  odc       Odc?       @relation(fields: [odcId], references: [id], onDelete: SetNull)
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  odc       Odc?              @relation(fields: [odcId], references: [id], onDelete: SetNull)
   customers Customer[]
+  incidents NetworkIncident[]
 }
 
 model ManualPaymentVerification {
@@ -1131,4 +1135,31 @@ model ClientLoginOtp {
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([customerId, createdAt])
+}
+
+// Gangguan jaringan yang dicatat staf untuk satu router, ODC, atau ODP. Pelanggan
+// di bawah target itu diberi tahu oleh agen WhatsApp bahwa ada gangguan.
+model NetworkIncident {
+  id           String    @id @default(cuid())
+  tenantId     String
+  scope        String // router | odc | odp
+  routerId     String?
+  odcId        String?
+  odpId        String?
+  title        String
+  description  String?
+  status       String    @default("active") // active | resolved
+  estimatedEnd DateTime?
+  startedAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  router Router? @relation(fields: [routerId], references: [id], onDelete: Cascade)
+  odc    Odc?    @relation(fields: [odcId], references: [id], onDelete: Cascade)
+  odp    Odp?    @relation(fields: [odpId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
 }
