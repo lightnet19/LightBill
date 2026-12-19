@@ -70,6 +70,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - `/api/routers`, `/api/routers/[id]/*` (sync, traffic, pppoe-traffic, syslog, resource, ping-stats, top-consumers, active, ip-pools)
 - `/api/olt/*` (health, discovery, ont, ztp, reboot, test)
 - `/api/network/odc`, `/api/network/odp`, `/api/network/topology`
+- `/api/network/incidents` (gangguan jaringan; `notice_send` mengirim pesan WhatsApp ke pelanggan terdampak, jadi hanya untuk key dengan izin tulis jaringan)
 - `/api/radius/auth`, `/api/radius/acct`, `/api/radius/sessions`
 - `/api/hotspot`, `/api/hotspot/[batchId]`
 - `/api/isolir/lookup`

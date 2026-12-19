@@ -13,6 +13,10 @@ interface Incident {
   startedAt: string;
   estimatedEnd: string | null;
   resolvedAt: string | null;
+  noticeAt: string | null;
+  noticeCount: number;
+  resolvedNoticeAt: string | null;
+  resolvedNoticeCount: number;
   affected?: number;
   router: { name: string } | null;
   odc: { name: string } | null;
@@ -20,6 +24,12 @@ interface Incident {
 }
 interface Suggestion { scope: Scope; targetId: string; targetName: string; title: string; reason: string; affected: number }
 type Targets = Record<Scope, { id: string; name: string }[]>;
+type NoticeKind = 'start' | 'resolved';
+interface NoticePreview {
+  recipients: number; skippedNoPhone: number; skippedInactive: number;
+  whatsappReady: boolean; max: number; tooMany: boolean; sample: string;
+}
+interface NoticeDraft { incident: Incident; kind: NoticeKind; preview: NoticePreview }
 
 const SCOPE_LABEL: Record<Scope, string> = { router: 'Router', odc: 'ODC', odp: 'ODP' };
 const where = (i: Incident) => `${SCOPE_LABEL[i.scope]} ${i.router?.name ?? i.odc?.name ?? i.odp?.name ?? ''}`.trim();
@@ -39,6 +49,7 @@ export default function GangguanPage() {
   const [canManage, setCanManage] = useState(true);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<NoticeDraft | null>(null);
 
   const [scope, setScope] = useState<Scope>('odp');
   const [targetId, setTargetId] = useState('');
@@ -87,6 +98,32 @@ export default function GangguanPage() {
       'Gangguan dicatat. Pelanggan yang bertanya lewat WhatsApp akan diberi tahu.',
     );
     if (ok) { setTitle(''); setDescription(''); setEstimatedEnd(''); setTargetId(''); }
+  };
+
+  /** Shows who would be told and the exact message; nothing is sent until staff confirm. */
+  const openNotice = async (incident: Incident, kind: NoticeKind) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await apiFetch('/api/network/incidents', { method: 'POST', body: JSON.stringify({ action: 'notice_preview', id: incident.id, kind }) });
+      const data = await res.json();
+      if (res.status === 403) setCanManage(false);
+      if (!data.success) { setMessage({ ok: false, text: data.error || 'Gagal menyiapkan pesan.' }); return; }
+      setNotice({ incident, kind, preview: data });
+    } catch (err) {
+      setMessage({ ok: false, text: errorMessage(err) || 'Kesalahan sistem.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmNotice = async () => {
+    if (!notice) return;
+    const ok = await send(
+      { action: 'notice_send', id: notice.incident.id, kind: notice.kind },
+      'Pesan masuk antrean dan dikirim bertahap supaya nomor WhatsApp aman.',
+    );
+    if (ok) setNotice(null);
   };
 
   const prefill = (s: Suggestion) => {
@@ -149,8 +186,10 @@ export default function GangguanPage() {
               <p className="text-[10px] text-muted">
                 Sejak {fmt(i.startedAt)} · {i.estimatedEnd ? `perkiraan selesai ${fmt(i.estimatedEnd)}` : 'belum ada perkiraan selesai'}
               </p>
+              {i.noticeAt && <p className="text-[10px] text-muted">Sudah dikabari ke {i.noticeCount} pelanggan pada {fmt(i.noticeAt)}.</p>}
               {canManage && (
-                <div className="flex gap-8">
+                <div className="flex gap-8 flex-wrap">
+                  {!i.noticeAt && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => openNotice(i, 'start')}>Kabari pelanggan</button>}
                   <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setEnd(i)}>Ubah perkiraan</button>
                   <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => window.confirm(`Tandai selesai: ${i.title}?`) && send({ action: 'resolve', id: i.id }, 'Gangguan ditandai selesai.')}>Tandai selesai</button>
                 </div>
@@ -159,6 +198,40 @@ export default function GangguanPage() {
           ))}
         </div>
       </div>
+
+      {notice && canManage && (
+        <div className="card space-y-8" role="dialog" aria-label="Konfirmasi pesan gangguan">
+          <span className="font-bold text-sm">
+            {notice.kind === 'start' ? 'Kabari pelanggan tentang gangguan' : 'Kabari pelanggan bahwa layanan sudah pulih'}
+          </span>
+          <p className="text-xs">
+            {notice.incident.title} · {where(notice.incident)}
+          </p>
+          <p className="text-xs">
+            Dikirim ke <b>{notice.preview.recipients}</b> pelanggan aktif yang punya nomor WhatsApp
+            {notice.preview.skippedInactive > 0 && `; ${notice.preview.skippedInactive} dilewati karena layanannya tidak aktif`}
+            {notice.preview.skippedNoPhone > 0 && `; ${notice.preview.skippedNoPhone} dilewati karena tidak punya nomor`}.
+          </p>
+          <div>
+            <p className="text-[10px] text-muted mb-4">Contoh pesan (isi tetap, tidak bisa diubah; nama diganti per pelanggan):</p>
+            <pre className="text-xs border rounded-lg p-8 whitespace-pre-wrap">{notice.preview.sample}</pre>
+          </div>
+          {!notice.preview.whatsappReady && <p className="text-xs text-danger">WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.</p>}
+          {notice.preview.tooMany && <p className="text-xs text-danger">Penerima melebihi batas {notice.preview.max} pesan per hari. Persempit gangguan ke ODP yang terdampak saja.</p>}
+          <p className="text-[10px] text-muted">Pesan dikirim bertahap dengan jeda acak, jadi butuh beberapa menit. Setiap jenis pesan hanya bisa dikirim sekali untuk satu gangguan.</p>
+          <div className="flex gap-8">
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setNotice(null)}>Batal</button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy || !notice.preview.whatsappReady || notice.preview.tooMany || notice.preview.recipients === 0}
+              onClick={confirmNotice}
+            >
+              {busy ? 'Mengirim...' : `Kirim ke ${notice.preview.recipients} pelanggan`}
+            </button>
+          </div>
+        </div>
+      )}
 
       {canManage && (
         <form id="form-gangguan" onSubmit={submit} className="card space-y-12">
@@ -201,7 +274,16 @@ export default function GangguanPage() {
           <span className="font-bold text-sm">Riwayat terakhir</span>
           <div className="space-y-4 mt-8">
             {recent.map((i) => (
-              <p key={i.id} className="text-[10px] text-muted">{i.title} · {where(i)} · {fmt(i.startedAt)} sampai {fmt(i.resolvedAt)}</p>
+              <div key={i.id} className="flex items-center justify-between gap-8">
+                <p className="text-[10px] text-muted">
+                  {i.title} · {where(i)} · {fmt(i.startedAt)} sampai {fmt(i.resolvedAt)}
+                  {i.noticeAt && ` · dikabari ${i.noticeCount} pelanggan`}
+                  {i.resolvedNoticeAt && `, pulih dikabari ${i.resolvedNoticeCount}`}
+                </p>
+                {canManage && i.noticeAt && !i.resolvedNoticeAt && (
+                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => openNotice(i, 'resolved')}>Kabari sudah pulih</button>
+                )}
+              </div>
             ))}
           </div>
         </div>

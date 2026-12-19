@@ -355,6 +355,8 @@ Uji dengan satu tagihan bernominal kecil di mode sandbox gateway sebelum beralih
 - **Telegram:** isi token bot lalu simpan. Webhook didaftarkan otomatis beserta secret; pesan tanpa secret ditolak.
 - **WhatsApp:** menu WhatsApp → pilih mode Cloud (Fonnte) atau Self-Hosted, lalu pindai QR.
 - **Email:** isi SMTP atau Resend di Pengaturan.
+- **Agen AI WhatsApp (opsional):** pastikan WhatsApp sudah terhubung. Di menu WhatsApp, kartu "Agen AI WhatsApp": pilih penyedia (OpenAI atau Google Gemini), isi API key milik ISP (disimpan terenkripsi, tidak pernah ditampilkan lagi), isi nama asisten dan info umum ISP (jam layanan, alamat kantor, cara bayar), lalu aktifkan. Batas bawaan 20 pesan AI per pelanggan per jam dan 1.000 per hari; atur sesuai anggaran. Tanpa mengaktifkannya, bot menu angka tetap menjawab. Uji dulu dengan nomor sendiri yang terdaftar sebagai pelanggan, lalu sebutkan penggunaan penyedia AI di kebijakan privasi.
+- **Pesan proaktif gangguan:** tidak ada pengaturan tambahan. Di menu Jaringan, halaman Gangguan Jaringan: catat gangguan, lalu tekan "Kabari pelanggan" dan periksa pratinjau sebelum mengirim. Butuh WhatsApp terhubung dan tidak ada blast lain yang sedang berjalan. Setelah gangguan selesai, tekan "Kabari sudah pulih" (hanya bila pesan awal pernah dikirim).
 
 ### 5.6 OLT (opsional)
 
@@ -565,6 +567,8 @@ sudo -u lightbill npm run build && sudo -u lightbill pm2 restart lightbill
 ```
 
 Baca `CHANGELOG.md` sebelum update; bagian *Breaking Changes* menyebut langkah tambahan.
+
+Migrasi `0007` sampai `0010` (satu percakapan live chat per pelanggan, pengaturan agen AI, catatan gangguan jaringan, penanda pesan gangguan) hanya menambah kolom atau tabel dan dijalankan berurutan oleh `migrate deploy` tanpa langkah tambahan. Agen AI mati secara bawaan setelah upgrade.
 
 `check-duplicates.ts` memeriksa username PPPoE yang dipakai lebih dari satu pelanggan dalam satu ISP. Sejak migrasi `0004_unique_pppoe_and_commission` username PPPoE wajib unik per ISP, dan migrasi itu ditolak selama masih ada duplikat. Bila skrip menampilkan duplikat, ubah username pelanggan tambahan (atau hapus data yang usang), lalu jalankan lagi sampai tidak ada temuan. Bila `migrate deploy` sudah telanjur gagal karena duplikat, database tidak berubah (index unik dibuat paling awal); bersihkan duplikat, tandai migrasi dengan `npx prisma migrate resolve --rolled-back 0004_unique_pppoe_and_commission`, lalu jalankan `migrate deploy` lagi.
 
