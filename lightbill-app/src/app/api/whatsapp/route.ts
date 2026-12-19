@@ -23,6 +23,7 @@ import {
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
+import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { appTimezone } from '@/lib/time';
 
@@ -88,11 +89,24 @@ export async function GET(request: Request) {
       };
     }
 
+    const aiRow = canManage
+      ? await prisma.tenant.findUnique({
+          where: { id: user.tenantId },
+          select: { aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true, aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true },
+        })
+      : null;
+    // The AI key is never sent back, only whether one is saved.
+    const ai = aiRow && {
+      enabled: aiRow.aiAgentEnabled, provider: aiRow.aiProvider, model: aiRow.aiModel ?? '', hasApiKey: !!aiRow.aiApiKey,
+      personaName: aiRow.aiPersonaName ?? '', info: aiRow.aiInfo ?? '', hourlyLimit: aiRow.aiHourlyLimit, dailyLimit: aiRow.aiDailyLimit,
+    };
+
     return NextResponse.json({
       success: true,
       templates,
       botLogs,
       settings,
+      ai,
       localLogs: waEngine.logs,
       blastJob,
     });
@@ -116,7 +130,7 @@ export async function POST(request: Request) {
     // Sending individual messages needs SEND_MESSAGES (checked above). Gateway
     // control, blasts and templates need MANAGE_MESSAGING; sending PPPoE
     // credentials also needs VIEW_CUSTOMER_SECRETS.
-    const MANAGE_ACTIONS = ['save_settings', 'start_local', 'stop_local', 'local_clear_logs',
+    const MANAGE_ACTIONS = ['save_settings', 'save_ai_settings', 'start_local', 'stop_local', 'local_clear_logs',
       'blast_pause', 'blast_resume', 'blast_clear', 'send_blast', 'save_template', 'simulate_message'];
     if (MANAGE_ACTIONS.includes(action) && !can(user, Action.MANAGE_MESSAGING)) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
@@ -144,6 +158,53 @@ export async function POST(request: Request) {
         data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_save_settings', detail: `Mode: ${waEngine.gatewayMode}. Bot: ${waEngine.botEnabled}` }
       });
       return NextResponse.json({ success: true, message: 'Pengaturan disimpan.' });
+    }
+
+    // ── AI agent settings ──────────────────────────────────────────
+    if (action === 'save_ai_settings') {
+      const a = (body.ai ?? {}) as Record<string, unknown>;
+      const data: Record<string, unknown> = {};
+      const bad = (error: string) => NextResponse.json({ success: false, error }, { status: 400 });
+      if (a.enabled !== undefined) data.aiAgentEnabled = a.enabled === true;
+      if (a.provider !== undefined) {
+        if (typeof a.provider !== 'string' || !(AI_PROVIDERS as readonly string[]).includes(a.provider)) return bad('Penyedia AI tidak dikenal.');
+        data.aiProvider = a.provider;
+      }
+      if (a.model !== undefined) {
+        if (typeof a.model !== 'string' || a.model.length > 100) return bad('Nama model tidak valid.');
+        data.aiModel = a.model.trim() || null;
+      }
+      if (a.apiKey !== undefined) {
+        // '' keeps the saved key; null removes it.
+        if (a.apiKey !== null && (typeof a.apiKey !== 'string' || a.apiKey.length > 300)) return bad('API key tidak valid.');
+        if (a.apiKey === null) data.aiApiKey = null;
+        else if (a.apiKey.trim()) data.aiApiKey = a.apiKey.trim();
+      }
+      if (a.personaName !== undefined) {
+        if (typeof a.personaName !== 'string' || a.personaName.length > 40) return bad('Nama asisten maksimal 40 karakter.');
+        data.aiPersonaName = a.personaName.trim() || null;
+      }
+      if (a.info !== undefined) {
+        if (typeof a.info !== 'string' || a.info.length > 2000) return bad('Info umum maksimal 2000 karakter.');
+        data.aiInfo = a.info.trim() || null;
+      }
+      for (const [field, key, min, max] of [['hourlyLimit', 'aiHourlyLimit', 1, 200], ['dailyLimit', 'aiDailyLimit', 10, 100000]] as const) {
+        if (a[field] === undefined) continue;
+        if (!Number.isInteger(a[field]) || (a[field] as number) < min || (a[field] as number) > max) return bad(`Batas ${field === 'hourlyLimit' ? 'per jam' : 'harian'} harus ${min}–${max}.`);
+        data[key] = a[field];
+      }
+      if (data.aiAgentEnabled === true) {
+        // Switching on needs a complete setup, so the agent never starts half-configured.
+        const current = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { aiModel: true, aiApiKey: true } });
+        const model = 'aiModel' in data ? data.aiModel : current?.aiModel;
+        const key = 'aiApiKey' in data ? data.aiApiKey : current?.aiApiKey;
+        if (!model || !key) return bad('Isi model dan API key AI sebelum mengaktifkan agen.');
+      }
+      await prisma.tenant.update({ where: { id: user.tenantId }, data });
+      await prisma.activityLog.create({
+        data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_save_ai_settings', detail: `Agen AI: ${data.aiAgentEnabled === undefined ? 'tidak berubah' : data.aiAgentEnabled ? 'aktif' : 'nonaktif'}` },
+      });
+      return NextResponse.json({ success: true, message: 'Pengaturan agen AI disimpan.' });
     }
 
     // ── Engine Control ─────────────────────────────────────────────

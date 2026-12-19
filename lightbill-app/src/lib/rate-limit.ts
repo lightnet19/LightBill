@@ -96,6 +96,16 @@ function store(): RateLimitStore {
   return globalStore.__lnbRateLimitStore;
 }
 
+/**
+ * Like rateLimit, but always counted in the database, so the limit holds across
+ * server processes whatever RATE_LIMIT_STORE says. For limits that protect money
+ * (the AI agent's budget), where a per-process count could be exceeded N times over.
+ */
+export async function rateLimitShared(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+  const b = await new DbStore().increment(key, windowMs);
+  return { success: b.count <= limit, limit, remaining: Math.max(0, limit - b.count), reset: b.resetAt };
+}
+
 /** Count one request against `key` and report whether it is within `limit`. */
 export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
   const b = await store().increment(key, windowMs);
