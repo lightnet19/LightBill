@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
 import { sendOltAlert, AlertLevel } from '@/lib/olt/alert';
+import { classifyOnt } from '@/lib/olt/classify';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MONITOR_NETWORK);
@@ -43,29 +44,11 @@ export async function GET(req: NextRequest) {
   const problematicOnts: Record<string, unknown>[] = [];
 
   for (const ont of onts) {
-    const statusLower = ont.status?.toLowerCase();
-    const rx = ont.rxPower;
-
-    let level: 'online' | 'warning' | 'critical' | 'offline' = 'online';
-
-    if (statusLower === 'offline' || statusLower === 'los') {
-      level = 'offline';
-      offline++;
-    } else if (rx !== null) {
-      if (rx <= crit) {
-        level = 'critical';
-        critical++;
-      } else if (rx <= warn) {
-        level = 'warning';
-        warning++;
-      } else {
-        level = 'online';
-        online++;
-      }
-    } else {
-      level = 'offline';
-      offline++;
-    }
+    const level = classifyOnt(ont.status, ont.rxPower, warn, crit);
+    if (level === 'offline') offline++;
+    else if (level === 'critical') critical++;
+    else if (level === 'warning') warning++;
+    else online++;
 
     if (level !== 'online') {
       problematicOnts.push({
