@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-19
+
+Rilis fitur: **agen AI WhatsApp untuk pelanggan**. Berisi **dua migrasi database** (`0008_ai_agent_settings`, `0009_network_incidents`). Upgrade dari 5.8.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Agen **mati secara bawaan**: bot menu angka tetap menjawab sampai ISP mengaktifkannya sendiri.
+
+### Added
+- **Agen AI WhatsApp** (Pengaturan di halaman WhatsApp, kartu "Agen AI WhatsApp"): pelanggan bertanya dengan bahasa sehari-hari dan dijawab dari data miliknya sendiri. Penyedia OpenAI atau Google Gemini dengan API key milik ISP (disimpan terenkripsi, tidak pernah ditampilkan kembali). Agen mengaku sebagai asisten otomatis bila ditanya, dan menyerahkan percakapan ke live chat staf bila pelanggan memintanya, marah, atau agen tidak yakin.
+  - **Tagihan dan bayar:** profil, tagihan belum lunas (total termasuk pajak dan biaya admin), dan tautan bayar ke halaman invoice. Nominal selalu dari kode yang sama dengan checkout, tidak dihitung model.
+  - **Modem dan tiket:** `cek_modem` (kondisi ONT dengan klasifikasi yang sama seperti dasbor OLT, ditambah sesi PPPoE di router, dibatasi 3 kali per 10 menit per pelanggan), `buat_tiket` (tidak membuat tiket ganda selama tiket sejenis masih berjalan; hasil pemeriksaan ikut tercatat), dan `status_tiket`.
+  - **Gangguan area:** `cek_gangguan_area` memberi tahu pelanggan di bawah router, ODC, atau ODP yang terdampak beserta perkiraan selesai. Bila tidak ada gangguan tercatat, agen tidak menyatakan jaringan normal.
+  - **Batas dan keamanan:** identitas pelanggan ditentukan server dari nomor pengirim, tidak ada alat yang menerima ID dari model; password PPPoE dan rahasia tidak dikirim ke model. Batas bawaan 20 pesan AI per pelanggan per jam (lewat batas: diserahkan ke staf) dan 1.000 pesan per hari per ISP (lewat batas: bot menu menjawab). Bila layanan AI gagal, bot menu menjawab. Pemanggilan alat dicatat di log aktivitas.
+- **Gangguan Jaringan** (menu Jaringan): staf mencatat gangguan pada router, ODC, atau ODP dengan perkiraan selesai, mengubah perkiraan, dan menandai selesai. Pemantauan hanya mengusulkan (router tidak merespons; minimal 3 ONT LOS yang merupakan setengah atau lebih dari ONT di satu ODP) dan tidak pernah mencatat sendiri. Melihat butuh `VIEW_NETWORK`, mencatat butuh `MANAGE_NETWORK`.
+
+### Changed
+- Klasifikasi kondisi ONT (online, sinyal lemah, kritis, mati) dipisah ke satu fungsi bersama yang dipakai dasbor OLT dan agen; perilaku dasbor tidak berubah.
+- Router simulasi (mode demo) mengenali pelanggan yang ditambahkan setelah router dimuat.
+
+### Tests
+- Tes baru: `ai-agent` (24), `ai-agent-stage2` (19), dan `network-incidents` (18), termasuk uji isolasi antar-ISP dan uji mutasi pada perilaku kunci.
+
+### Catatan
+- Mutu jawaban dengan model AI sungguhan belum diuji; seluruh tes memakai model skrip. Disarankan uji coba terbatas di satu ISP sebelum dipakai luas.
+- Isi percakapan pelanggan dikirim ke penyedia AI yang dipilih ISP; kebijakan privasi ISP perlu menyebutkannya.
+- Pesan proaktif ke pelanggan terdampak gangguan belum tersedia.
+
 ## [5.8.0] - 2026-12-02
 
 Berisi **migrasi database** (`0007_one_open_conversation`). Upgrade dari 5.7.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
