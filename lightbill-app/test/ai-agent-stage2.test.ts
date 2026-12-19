@@ -240,10 +240,11 @@ describe('tickets', () => {
     expect(JSON.stringify(m.seen)).not.toContain('Tiket orang lain');
   });
 
-  it('the prompt tells the model to check the modem first and not to claim anything about area outages', async () => {
+  it('the prompt sends outage questions to the area check first and forbids claiming the network is fine', async () => {
     const m = scripted([say('halo')]);
     await ask('halo', m.provider);
+    expect(m.seen[0].system).toContain('cek_gangguan_area');
     expect(m.seen[0].system).toContain('cek_modem');
-    expect(m.seen[0].system).toMatch(/belum bisa kamu periksa/);
+    expect(m.seen[0].system).toMatch(/jangan menyatakan jaringan pasti normal/);
   });
 });

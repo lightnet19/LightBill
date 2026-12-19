@@ -94,6 +94,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/jobs': { GET: { kind: 'staff', action: Action.VIEW_JOBS }, POST: { kind: 'staff', action: Action.VIEW_JOBS } },
   '/api/logs': { GET: { kind: 'staff', action: Action.VIEW_LOGS } },
   '/api/mitra': { GET: { kind: 'staff', action: Action.MANAGE_MITRA }, POST: { kind: 'staff', action: Action.MANAGE_MITRA } },
+  '/api/network/incidents': { GET: { kind: 'staff', action: Action.VIEW_NETWORK }, POST: { kind: 'staff', action: Action.MANAGE_NETWORK } },
   '/api/network/odc': { GET: { kind: 'staff', action: Action.VIEW_NETWORK }, POST: { kind: 'staff', action: Action.MANAGE_NETWORK } },
   '/api/network/odp': { GET: { kind: 'staff', action: Action.VIEW_NETWORK }, POST: { kind: 'staff', action: Action.MANAGE_NETWORK } },
   '/api/network/topology': { GET: { kind: 'staff', action: Action.VIEW_NETWORK } },

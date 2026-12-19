@@ -11,6 +11,7 @@ import { appTimezone } from '@/lib/time';
 import { classifyOnt, type OntLevel } from '@/lib/olt/classify';
 import { getRouterClient } from '@/lib/mikrotik';
 import { rateLimitShared } from '@/lib/rate-limit';
+import { activeIncidentsForCustomer } from '@/lib/network-incidents';
 import type { AiToolSpec } from './provider';
 
 export interface ToolContext {
@@ -47,6 +48,11 @@ export const TOOL_SPECS: AiToolSpec[] = [
     name: 'buat_link_bayar',
     description: 'Membuat tautan pembayaran untuk satu tagihan yang belum dibayar. Isi periode (contoh 2026-12) bila pelanggan punya lebih dari satu tagihan.',
     parameters: { type: 'object', properties: { periode: { type: 'string', description: 'Periode tagihan, format YYYY-MM' } } },
+  },
+  {
+    name: 'cek_gangguan_area',
+    description: 'Memeriksa apakah ada gangguan jaringan yang sudah dicatat staf di area pelanggan (router, ODC, atau ODP-nya), beserta perkiraan selesai. Pakai bila pelanggan bertanya soal gangguan atau internetnya mati.',
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'cek_modem',
@@ -133,6 +139,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       return { result: json({ periode: invoice.period, total: rp(invoiceTotal(invoice)), link_bayar: `${ctx.baseUrl}/invoice/${invoice.id}`, catatan: 'Di halaman ini pelanggan memilih metode bayar (VA, QRIS, dll). Setelah bayar, tagihan lunas otomatis.' }) };
     }
 
+    case 'cek_gangguan_area': return cekGangguanArea(ctx);
     case 'cek_modem': return cekModem(ctx);
     case 'buat_tiket': return buatTiket(ctx, args);
     case 'status_tiket': return statusTiket(ctx);
@@ -239,4 +246,28 @@ async function statusTiket(ctx: ToolContext): Promise<ToolOutcome> {
   });
   if (!t) return { result: json({ error: 'Pelanggan belum pernah membuat tiket.' }) };
   return { result: json({ tiket: shortId(t.id), judul: t.subject, status: TICKET_STATUS[t.status] ?? t.status, ditangani_oleh: t.staff?.name ?? 'belum ada', diperbarui: day(t.updatedAt) }) };
+}
+
+const clock = (d: Date) => d.toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: appTimezone() });
+
+async function cekGangguanArea(ctx: ToolContext): Promise<ToolOutcome> {
+  const incidents = await activeIncidentsForCustomer(ctx.tenantId, ctx.customerId);
+  if (incidents.length === 0) {
+    return {
+      result: json({
+        gangguan_tercatat: false,
+        catatan: 'Tidak ada gangguan area yang dicatat staf. Ini BUKAN jaminan jaringan normal: gangguan baru bisa belum tercatat. Jangan menyatakan tidak ada gangguan; lanjutkan dengan cek_modem.',
+      }),
+    };
+  }
+  const now = Date.now();
+  const list = incidents.map((i) => ({
+    judul: i.title,
+    cakupan: i.scope === 'router' ? `jaringan ${i.router?.name ?? ''}`.trim() : i.scope === 'odc' ? `area ODC ${i.odc?.name ?? ''}`.trim() : `area ODP ${i.odp?.name ?? ''}`.trim(),
+    sejak: clock(i.startedAt),
+    keterangan: i.description,
+    perkiraan_selesai: !i.estimatedEnd ? 'belum ada perkiraan' : i.estimatedEnd.getTime() < now ? `sudah lewat dari perkiraan (${clock(i.estimatedEnd)}); sedang ditangani` : clock(i.estimatedEnd),
+  }));
+  ctx.diagnosis = [ctx.diagnosis, `gangguan area tercatat: ${incidents.map((i) => i.title).join('; ')}`].filter(Boolean).join('; ');
+  return { result: json({ gangguan_tercatat: true, gangguan: list, catatan: 'Pelanggan berada di area terdampak. Sampaikan perkiraan selesai apa adanya; tidak perlu membuat tiket baru kecuali pelanggan memintanya.' }) };
 }

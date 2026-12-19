@@ -24,6 +24,7 @@ const NAV_ITEMS = [
     { href: '/dashboard/paket', label: 'Paket Layanan', icon: '📦', actions: [Action.MANAGE_BILLING] },
     { href: '/dashboard/hotspot', label: 'Hotspot & Voucher', icon: '📶', actions: [Action.MANAGE_HOTSPOT] },
     { href: '/dashboard/network', label: 'Network & ODP', icon: '🕸️', actions: [Action.VIEW_NETWORK] },
+    { href: '/dashboard/gangguan', label: 'Gangguan Jaringan', icon: '🚧', actions: [Action.VIEW_NETWORK] },
   ]},
   { section: 'Komunikasi', items: [
     { href: '/dashboard/livechat', label: 'Live Chat', icon: '💬', actions: [Action.USE_LIVECHAT] },
