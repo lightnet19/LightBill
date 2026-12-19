@@ -24,6 +24,7 @@ import {
   Database
 } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
+import AiAgentCard, { type AiSettings } from './AiAgentCard';
 
 interface WaTemplate { id: string; title: string; content: string; type: string }
 interface BotLog { id?: string; action: string; detail: string | null; createdAt: string }
@@ -123,6 +124,7 @@ export default function WhatsAppDashboard() {
   const [phoneInput, setPhoneInput] = useState('');
   const [botEnabledInput, setBotEnabledInput] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [ai, setAi] = useState<AiSettings | null>(null);
 
   // Local Engine Actions State
   const [startingLocal, setStartingLocal] = useState(false);
@@ -167,6 +169,7 @@ export default function WhatsAppDashboard() {
         if (data.settings) {
           setSettings(data.settings);
         }
+        setAi(data.ai || null);
         // Seed the settings form once; the 2.5 s poll must not overwrite
         // what the user is typing.
         if (data.settings && !formSeededRef.current) {
@@ -1224,6 +1227,8 @@ export default function WhatsAppDashboard() {
             )}
 
           </div>
+
+          <AiAgentCard ai={ai} onSaved={fetchData} />
         </div>
 
       </div>

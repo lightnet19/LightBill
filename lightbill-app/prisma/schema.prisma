@@ -122,6 +122,15 @@ model Tenant {
   waPhoneNumber  String?
   waBotEnabled   Boolean @default(true)
   waBlastConfig  String? // JSON BlastConfig (pengaturan anti-ban)
+  // Agen AI WhatsApp (pengganti bot menu angka); aiApiKey terenkripsi
+  aiAgentEnabled     Boolean @default(false)
+  aiProvider         String  @default("openai") // openai | gemini
+  aiModel            String?
+  aiApiKey           String?
+  aiPersonaName      String?
+  aiInfo             String? // info umum ISP yang boleh dijawab agen
+  aiHourlyLimit      Int     @default(20) // pesan AI per pelanggan per jam
+  aiDailyLimit       Int     @default(1000) // pesan AI per ISP per hari
 
   // Konfigurasi Referral
   referralEnabled              Boolean          @default(false)

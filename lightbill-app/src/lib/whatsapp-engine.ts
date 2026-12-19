@@ -21,6 +21,7 @@ import { errorMessage } from '@/lib/errors';
 import { zonedParts } from '@/lib/time';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
+import { agentReply } from '@/lib/ai/whatsapp-agent';
 
 // ─────────────────────────────────────────────
 // ANTI-BAN CONFIGURATION
@@ -455,7 +456,7 @@ export async function startWhatsAppEngine() {
             } else {
               if (waEngine.botEnabled) {
                 addEngineLog(`[BOT] Pesan masuk dari +${senderNum}: "${text.slice(0, 50)}"`);
-                await handleBotReply(sock, jid, senderNum, text, matchedCust, conversation.id);
+                await answerWithBot(sock, jid, senderNum, text, matchedCust, conversation.id);
               }
             }
           }
@@ -752,6 +753,27 @@ export function resumeBlastJob() {
 // ─────────────────────────────────────────────
 // AUTO-REPLY BOT LOGIC
 // ─────────────────────────────────────────────
+/**
+ * Answers a registered customer's message: the AI agent when the ISP switched
+ * it on; if it cannot (off, budget spent, AI service down) the number-menu bot.
+ */
+export async function answerWithBot(
+  sock: WASocket,
+  jid: string,
+  senderNum: string,
+  text: string,
+  customer: Customer & { package: Package | null },
+  conversationId: string,
+): Promise<void> {
+  const ai = await agentReply(customer, conversationId, text, addEngineLog);
+  if (ai.handled) {
+    await sendBotMessageWithPresence(sock, jid, ai.reply);
+    if (ai.handedOff) addEngineLog(`[AI] Percakapan +${senderNum} diteruskan ke staf.`);
+    return;
+  }
+  await handleBotReply(sock, jid, senderNum, text, customer, conversationId);
+}
+
 async function handleBotReply(
   sock: WASocket,
   senderJid: string,

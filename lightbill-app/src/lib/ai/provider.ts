@@ -1,0 +1,143 @@
+/**
+ * One interface over the AI providers an ISP can bring its own key for.
+ * Only the parts the WhatsApp agent needs: a system prompt, a conversation,
+ * and tool calling. Keys are sent in headers, never in the URL.
+ */
+
+export type AiItem =
+  | { kind: 'user'; text: string }
+  | { kind: 'assistant'; text: string }
+  | { kind: 'assistant_calls'; text: string; calls: AiToolCall[] }
+  | { kind: 'tool_result'; callId: string; name: string; result: string };
+
+export interface AiToolSpec {
+  name: string;
+  description: string;
+  /** JSON-schema object (type "object" with properties). */
+  parameters: Record<string, unknown>;
+}
+
+export interface AiToolCall {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
+export interface AiTurn {
+  text: string;
+  toolCalls: AiToolCall[];
+}
+
+export interface AiProvider {
+  complete(system: string, items: AiItem[], tools: AiToolSpec[]): Promise<AiTurn>;
+}
+
+export class AiProviderError extends Error {}
+
+export const AI_PROVIDERS = ['openai', 'gemini'] as const;
+export type AiProviderName = (typeof AI_PROVIDERS)[number];
+
+const TIMEOUT_MS = 20_000;
+
+async function postJson(url: string, headers: Record<string, string>, body: unknown): Promise<Record<string, unknown>> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new AiProviderError(`Layanan AI tidak dapat dihubungi: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!res.ok) throw new AiProviderError(`Layanan AI menjawab status ${res.status}.`);
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    throw new AiProviderError('Jawaban layanan AI tidak dapat dibaca.');
+  }
+}
+
+const parseArgs = (raw: unknown): Record<string, unknown> => {
+  if (raw && typeof raw === 'object') return raw as Record<string, unknown>;
+  try {
+    const v = JSON.parse(String(raw ?? '{}'));
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+
+function openAiProvider(apiKey: string, model: string): AiProvider {
+  return {
+    async complete(system, items, tools) {
+      const messages: unknown[] = [{ role: 'system', content: system }];
+      for (const it of items) {
+        if (it.kind === 'user') messages.push({ role: 'user', content: it.text });
+        else if (it.kind === 'assistant') messages.push({ role: 'assistant', content: it.text });
+        else if (it.kind === 'assistant_calls') {
+          messages.push({
+            role: 'assistant',
+            content: it.text || null,
+            tool_calls: it.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })),
+          });
+        } else messages.push({ role: 'tool', tool_call_id: it.callId, content: it.result });
+      }
+      const data = await postJson('https://api.openai.com/v1/chat/completions', { Authorization: `Bearer ${apiKey}` }, {
+        model,
+        temperature: 0.3,
+        messages,
+        ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) } : {}),
+      });
+      const msg = (data.choices as { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[] | undefined)?.[0]?.message;
+      if (!msg) throw new AiProviderError('Layanan AI tidak memberi jawaban.');
+      return {
+        text: (msg.content ?? '').trim(),
+        toolCalls: (msg.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function.name, args: parseArgs(c.function.arguments) })),
+      };
+    },
+  };
+}
+
+function geminiProvider(apiKey: string, model: string): AiProvider {
+  return {
+    async complete(system, items, tools) {
+      const contents: unknown[] = [];
+      for (const it of items) {
+        if (it.kind === 'user') contents.push({ role: 'user', parts: [{ text: it.text }] });
+        else if (it.kind === 'assistant') contents.push({ role: 'model', parts: [{ text: it.text }] });
+        else if (it.kind === 'assistant_calls') {
+          contents.push({
+            role: 'model',
+            parts: [...(it.text ? [{ text: it.text }] : []), ...it.calls.map((c) => ({ functionCall: { name: c.name, args: c.args } }))],
+          });
+        } else contents.push({ role: 'user', parts: [{ functionResponse: { name: it.name, response: { result: it.result } } }] });
+      }
+      const data = await postJson(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { 'x-goog-api-key': apiKey },
+        {
+          systemInstruction: { parts: [{ text: system }] },
+          contents,
+          generationConfig: { temperature: 0.3 },
+          ...(tools.length ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }] } : {}),
+        },
+      );
+      const parts = (data.candidates as { content?: { parts?: { text?: string; functionCall?: { name: string; args?: Record<string, unknown> } }[] } }[] | undefined)?.[0]?.content?.parts;
+      if (!parts) throw new AiProviderError('Layanan AI tidak memberi jawaban.');
+      let calls = 0;
+      return {
+        text: parts.map((p) => p.text ?? '').join('').trim(),
+        toolCalls: parts.filter((p) => p.functionCall).map((p) => ({ id: `${p.functionCall!.name}-${calls++}`, name: p.functionCall!.name, args: parseArgs(p.functionCall!.args) })),
+      };
+    },
+  };
+}
+
+export function createAiProvider(config: { provider: string; model: string; apiKey: string }): AiProvider {
+  if (!config.model.trim() || !config.apiKey.trim()) throw new AiProviderError('Model atau API key AI belum diisi.');
+  if (config.provider === 'gemini') return geminiProvider(config.apiKey, config.model.trim());
+  if (config.provider === 'openai') return openAiProvider(config.apiKey, config.model.trim());
+  throw new AiProviderError(`Penyedia AI tidak dikenal: ${config.provider}`);
+}
