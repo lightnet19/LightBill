@@ -4,6 +4,8 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { INCIDENT_SCOPES, type IncidentScope, affectedWhere, ownsTarget, suggestIncidents, targetName, targetWhere } from '@/lib/network-incidents';
+import { MAX_NOTICE_RECIPIENTS, noticeMessage, noticeRecipients, type NoticeKind } from '@/lib/incident-notices';
+import { BlastBusyError, addEngineLog, createBlastJob, ensureWhatsAppSettings, isWhatsAppReady, runBlastJob, waEngine } from '@/lib/whatsapp-engine';
 
 const bad = (error: string, status = 400) => NextResponse.json({ success: false, error }, { status });
 
@@ -110,6 +112,71 @@ export async function POST(request: Request) {
       const updated = await prisma.networkIncident.update({ where: { id }, data });
       await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'update_incident', detail: `Memperbarui gangguan: ${updated.title}` } });
       return NextResponse.json({ success: true, message: 'Gangguan diperbarui.', incident: updated });
+    }
+
+    if (action === 'notice_preview' || action === 'notice_send') {
+      const kind: NoticeKind | null = body.kind === 'start' || body.kind === 'resolved' ? body.kind : null;
+      if (!kind) return bad('Jenis pemberitahuan tidak dikenal.');
+      const id = typeof body.id === 'string' ? body.id : '';
+      const incident = id ? await prisma.networkIncident.findFirst({ where: { id, tenantId: user.tenantId } }) : null;
+      if (!incident) return bad('Gangguan tidak ditemukan.', 404);
+
+      // "Pulih" is only worth sending to people who were told about the outage.
+      if (kind === 'start' && incident.status !== 'active') return bad('Gangguan sudah selesai. Kirim kabar pulih, bukan kabar gangguan.', 409);
+      if (kind === 'resolved' && incident.status !== 'resolved') return bad('Kabar pulih baru bisa dikirim setelah gangguan ditandai selesai.', 409);
+      if (kind === 'resolved' && !incident.noticeAt) return bad('Pelanggan belum pernah diberi kabar gangguan ini, jadi tidak perlu kabar pulih.', 409);
+      const sentAt = kind === 'start' ? incident.noticeAt : incident.resolvedNoticeAt;
+
+      await ensureWhatsAppSettings();
+      const { recipients, skippedNoPhone, skippedInactive } = await noticeRecipients(user.tenantId, incident);
+      const cap = Math.min(MAX_NOTICE_RECIPIENTS, waEngine.defaultBlastConfig.dailyLimit);
+      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
+      const make = (customerName: string) => noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', customerName, title: incident.title, estimatedEnd: incident.estimatedEnd });
+
+      if (action === 'notice_preview') {
+        return NextResponse.json({
+          success: true,
+          kind,
+          recipients: recipients.length,
+          skippedNoPhone,
+          skippedInactive,
+          alreadySentAt: sentAt,
+          whatsappReady: isWhatsAppReady(),
+          max: cap,
+          tooMany: recipients.length > cap,
+          sample: make('Budi'),
+        });
+      }
+
+      if (sentAt) return bad('Kabar ini sudah pernah dikirim untuk gangguan ini.', 409);
+      if (!isWhatsAppReady()) return bad('WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.', 409);
+      if (recipients.length === 0) return bad('Tidak ada pelanggan aktif dengan nomor WhatsApp di area ini.');
+      if (recipients.length > cap) return bad(`Penerima (${recipients.length}) melebihi batas ${cap} per pengiriman. Gangguan tetap dicatat dan dijawab oleh agen; persempit ke ODP bila ingin mengirim kabar.`);
+
+      // Claim the send first: of two simultaneous requests only one can win.
+      const markers = kind === 'start' ? { noticeAt: new Date(), noticeCount: recipients.length } : { resolvedNoticeAt: new Date(), resolvedNoticeCount: recipients.length };
+      const cleared = kind === 'start' ? { noticeAt: null, noticeCount: 0 } : { resolvedNoticeAt: null, resolvedNoticeCount: 0 };
+      const claimed = await prisma.networkIncident.updateMany({
+        where: { id, tenantId: user.tenantId, ...(kind === 'start' ? { noticeAt: null } : { resolvedNoticeAt: null }) },
+        data: markers,
+      });
+      if (claimed.count === 0) return bad('Kabar ini sudah pernah dikirim untuk gangguan ini.', 409);
+
+      try {
+        createBlastJob({
+          tenantId: user.tenantId,
+          staffId: user.id,
+          cohort: `gangguan-${kind}:${incident.id.slice(-6)}`,
+          queue: recipients.map((r) => ({ phone: r.phone, message: make(r.name), customerId: r.customerId, customerName: r.name })),
+        });
+      } catch (err) {
+        await prisma.networkIncident.update({ where: { id }, data: cleared });
+        if (err instanceof BlastBusyError) return bad(err.message, 409);
+        throw err;
+      }
+      runBlastJob().catch((err) => addEngineLog(`[BLAST] Pemberitahuan gangguan gagal berjalan: ${err instanceof Error ? err.message : String(err)}`));
+      await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'incident_notice', detail: `Kabar ${kind === 'start' ? 'gangguan' : 'pulih'} diantrekan ke ${recipients.length} pelanggan: ${incident.title}` } });
+      return NextResponse.json({ success: true, message: `Kabar diantrekan untuk ${recipients.length} pelanggan, dikirim bertahap dengan proteksi anti-ban.`, queued: recipients.length });
     }
 
     return bad('Aksi tidak dikenal.');

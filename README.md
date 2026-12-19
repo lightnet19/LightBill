@@ -57,6 +57,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 - Support **ZTE C320/C300, Huawei MA5608, VSOL**
 - **Health Polling**: cek Tx/Rx, voltage, temperature, LOS alert
 - ONT Status History & analitik sinyal per pelanggan
+- **Gangguan Jaringan**: catat gangguan pada router, ODC, atau ODP; pemantauan hanya mengusulkan, staf yang memutuskan
 
 </td>
 <td width="50%" valign="top">
@@ -66,6 +67,8 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 - **Telegram Bot** — notifikasi gratis, tautan akun mandiri
 - Reminder otomatis H-3, H-1 jatuh tempo, notif isolir & lunas
 - Blast pesan ke segmen pelanggan tertentu
+- **Agen AI WhatsApp** (opsional, mati secara bawaan): pelanggan bertanya tagihan, modem, tiket, dan gangguan area dengan bahasa sehari-hari; penyedia OpenAI atau Gemini dengan API key milik ISP
+- **Pesan proaktif gangguan**: staf mengabari pelanggan di area terdampak setelah memeriksa pratinjau, sekali per jenis dan lewat antrean anti-banned
 - Template pesan dinamis yang dapat dikustomisasi
 
 ### 🤖 Pembayaran & OCR Otomatis
@@ -216,9 +219,21 @@ Versi 5.0 mengubah skema database, penyimpanan kredensial, dan beberapa integras
 
 ---
 
+## 💬 Agen AI WhatsApp untuk Pelanggan
+
+Pelanggan cukup menulis ke nomor WhatsApp ISP dan dijawab seperti oleh admin atau teknisi, tanpa memasang aplikasi. Fitur ini **mati secara bawaan**; selama belum diaktifkan, bot menu angka yang lama tetap menjawab.
+
+- **Yang bisa dilakukan pelanggan:** cek tagihan dan tautan bayar, cek kondisi modem, membuat dan memantau tiket, dan menanyakan gangguan di areanya.
+- **Aman secara rancangan:** server menentukan identitas pelanggan dari nomor pengirim; tidak ada alat yang menerima ID dari model; nominal tagihan dihitung kode yang sama dengan checkout, bukan model; password PPPoE dan rahasia tidak dikirim ke model. Agen mengaku sebagai asisten otomatis bila ditanya dan menyerahkan percakapan ke live chat staf bila diminta, pelanggan marah, atau agen tidak yakin.
+- **Biaya terkendali:** batas 20 pesan AI per pelanggan per jam dan 1.000 per ISP per hari (dapat diubah), serta API key milik ISP sendiri.
+- **Mengaktifkan:** menu WhatsApp, kartu "Agen AI WhatsApp"; langkahnya di [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) bagian 5.5. Isi percakapan dikirim ke penyedia AI yang dipilih, jadi sebutkan itu di kebijakan privasi ISP.
+- **Bukan** fitur `X-AI-Key` di bawah ini: itu API untuk agen AI yang mengelola platform, sedangkan ini asisten untuk pelanggan.
+
+---
+
 ## 🤖 AI Agent API & MCP Integration
 
-Light.Bill punya API lengkap (125 route) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
+Light.Bill punya API lengkap (128 route) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
 
 ### AI Agent API Key (`X-AI-Key`)
 
@@ -296,7 +311,7 @@ LightBill/
 │   ├── scripts/                # create-tenant, reencrypt, migrasi data upgrade
 │   ├── src/
 │   │   ├── app/                # App Router: halaman & API routes
-│   │   │   ├── api/            # 125 endpoint API
+│   │   │   ├── api/            # 128 endpoint API
 │   │   │   ├── dashboard/      # Dashboard staf
 │   │   │   ├── reseller/       # Portal reseller
 │   │   │   ├── client/         # Portal mandiri pelanggan
@@ -332,6 +347,7 @@ Semua fase pengembangan utama telah **selesai**. Berikut status modul yang sudah
 | OLT GPON (ZTE, Huawei, VSOL) + ZTP + Health Monitor | ✅ |
 | RADIUS Server Terpusat | ✅ |
 | WhatsApp & Telegram Notification Gateway | ✅ |
+| Agen AI WhatsApp untuk pelanggan, Gangguan Jaringan, Pesan Proaktif | ✅ (uji coba lapangan berjalan) |
 | Multi-Payment Gateway (Midtrans, Xendit, Tripay, Duitku) | ✅ |
 | OCR Auto-Confirmation Bukti Transfer | ✅ |
 | Portal Mandiri Pelanggan | ✅ |

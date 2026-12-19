@@ -75,7 +75,7 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 | :--- | :--- | :--- |
 | Staf & reseller (browser) | Cookie HttpOnly `lnb_token` berisi JWT HS256 (`jose`) | Berlaku 12 jam, diperpanjang otomatis maksimal 7 hari sejak login. Token tidak pernah tersedia bagi JavaScript halaman. Akun dengan 2FA: password menghasilkan *challenge* 5 menit (`/api/auth/login`), lalu kode TOTP atau kode cadangan menukarnya dengan sesi (`/api/auth/login/totp`) |
 | Staf (skrip/API) | `Authorization: Bearer <JWT>` | Diperoleh dengan login `{"issueToken": true}` |
-| Agen AI | Header `X-AI-Key` | Bertindak sebagai admin dengan izin `AI_API_PERMISSIONS` (default hanya-baca) |
+| Agen AI (API) | Header `X-AI-Key` | Bertindak sebagai admin dengan izin `AI_API_PERMISSIONS` (default hanya-baca) |
 | Pelanggan | JWT bertipe `client` | Login dengan ID/username PPPoE + nomor HP, ditambah kode OTP bila `Tenant.clientLoginOtp` aktif (`src/lib/client-otp.ts`) |
 | Cron | `Authorization: Bearer <CRON_SECRET>` | Dibandingkan constant-time |
 | Router MikroTik | Token per router (`syncToken`) di URL skrip | Untuk sinkronisasi isolir dan webhook sesi PPPoE |
@@ -116,6 +116,7 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 | Verifikasi bukti transfer | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Laporan keuangan & pengeluaran | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Router, OLT, jaringan | ✅ | ✅ | ✅ | ❌² | 👁️ | ❌ |
+| Gangguan jaringan (lihat; catat, ubah, kabari pelanggan) | ✅ | ✅ | ✅ | ❌ | 👁️ | ❌ |
 | Kredensial perangkat | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Hotspot & voucher, mitra | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Registrasi lapangan (mengajukan) | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
@@ -124,6 +125,7 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 | Job order teknisi | ✅ | ✅ | ✅ | ❌ | 👁️ | ❌ |
 | Live chat | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | WhatsApp blast & template | ✅ | ✅ | ❌ | ✅³ | ❌ | ❌ |
+| Pengaturan agen AI WhatsApp | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Inventaris | ✅ | ✅ | ✅ | 👁️ | 👁️⁴ | ❌ |
 | Log aktivitas & audit | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Ekspor backup | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -170,3 +172,29 @@ Untuk setiap gateway, nominal yang dibayar wajib mencukupi tagihan. Tripay, Duit
 | Error | `serverError()` mencatat detail di log server dan mengembalikan pesan umum dengan kode referensi |
 | Audit | `auditSecurity()` mencatat `security.*` (login, perubahan staf/pengaturan, backup, verifikasi pembayaran) beserta IP |
 | Validasi startup | `src/lib/env.ts` menolak secret kosong, pendek, atau berisi nilai contoh |
+
+---
+
+## 8. Agen AI WhatsApp dan gangguan jaringan
+
+Dua fitur yang saling terhubung. Keduanya memakai mesin WhatsApp yang sama (`src/lib/whatsapp-engine.ts`), jadi batas anti-banned dan mode gateway (lokal Baileys atau cloud) berlaku untuk keduanya.
+
+### 8.1 Agen AI untuk pelanggan
+
+| Bagian | Lokasi | Catatan |
+| :--- | :--- | :--- |
+| Pengaturan per ISP | kolom `ai*` di `Tenant` (migrasi `0008`) | `aiApiKey` dienkripsi seperti rahasia lain; mati secara bawaan; batas bawaan 20 pesan/jam per pelanggan dan 1.000/hari per ISP |
+| Alur pesan | `src/lib/ai/whatsapp-agent.ts` | Pesan masuk dari pelanggan yang dikenali memanggil agen. Bila agen mati, batas harian ISP terlewati, atau layanan AI gagal, bot menu angka menjawab; bila batas per jam pelanggan terlewati atau agen memutuskan, percakapan diserahkan ke live chat staf |
+| Alat | `src/lib/ai/tools.ts` | `lihat_profil`, `lihat_tagihan`, `buat_link_bayar`, `cek_gangguan_area`, `cek_modem`, `buat_tiket`, `status_tiket`, `serahkan_ke_staf`. Setiap alat menerima identitas pelanggan dari server, bukan dari model |
+| Prompt | `src/lib/ai/agent.ts` | Persona, aturan jujur (mengaku asisten otomatis bila ditanya; tidak menyatakan jaringan normal tanpa data), dan batas wewenang |
+| Klasifikasi ONT | `src/lib/olt/classify.ts` | Satu fungsi untuk dasbor OLT dan agen, jadi pelanggan mendengar kondisi yang sama dengan yang dilihat staf |
+
+Prinsip: **model tidak menghitung uang dan tidak memilih identitas**. Nominal berasal dari `invoiceTotal`/`PAYABLE_STATUSES` yang sama dengan checkout; pemeriksaan modem ke router dibatasi 3 kali per 10 menit per pelanggan; pembuatan tiket tidak menduplikasi tiket sejenis yang masih berjalan; pemanggilan alat tercatat di log aktivitas.
+
+### 8.2 Gangguan jaringan dan pesan proaktif
+
+- **Model data:** `NetworkIncident` (migrasi `0009`) menunjuk tepat satu router, ODC, atau ODP; satu target hanya boleh punya satu gangguan aktif. Kolom `noticeAt`/`noticeCount` dan `resolvedNoticeAt`/`resolvedNoticeCount` (migrasi `0010`) menandai pesan proaktif yang sudah terkirim.
+- **Cakupan:** `src/lib/network-incidents.ts` menerjemahkan target menjadi pelanggan terdampak: router menjangkau semua pelanggannya, ODC menjangkau semua ODP di bawahnya, ODP menjangkau pelanggan ODP itu. Agen dan pesan proaktif memakai fungsi cakupan yang sama.
+- **Usulan:** pemantauan hanya mengusulkan, tidak pernah mencatat sendiri: router yang tidak menjawab pemeriksaan berkala, dan ODP dengan minimal 3 ONT LOS yang setengah atau lebih dari ONT-nya. ONT yang sekadar offline tidak dihitung karena bisa berarti listrik pelanggan mati.
+- **Pesan proaktif** (`src/lib/incident-notices.ts`, aksi `notice_preview` dan `notice_send` di `/api/network/incidents`): pratinjau menampilkan penerima, yang dilewati, dan contoh pesan; pengiriman membutuhkan konfirmasi. Penerima hanya pelanggan aktif di bawah target, satu pesan per nomor, tanpa pelanggan ISP lain. Isi dari templat tetap tanpa teks bebas dari staf. Setiap jenis (gangguan, pulih) hanya sekali; penandanya diklaim secara atomik sebelum antrean dibuat dan dikembalikan bila antrean gagal dibuat. Dikirim lewat antrean blast (jeda acak, batas harian), sehingga hanya satu blast berjalan pada satu waktu.
+- **Izin:** `VIEW_NETWORK` untuk melihat, `MANAGE_NETWORK` untuk mencatat, mengubah, dan mengabari. NOC memegang `MANAGE_NETWORK` tetapi tidak `MANAGE_MESSAGING`; itu disengaja karena pesannya templat tetap, perlu konfirmasi, dan sekali per jenis.

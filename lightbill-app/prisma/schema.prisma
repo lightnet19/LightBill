@@ -1137,21 +1137,26 @@ model ClientLoginOtp {
 // Gangguan jaringan yang dicatat staf untuk satu router, ODC, atau ODP. Pelanggan
 // di bawah target itu diberi tahu oleh agen WhatsApp bahwa ada gangguan.
 model NetworkIncident {
-  id           String    @id @default(cuid())
-  tenantId     String
-  scope        String // router | odc | odp
-  routerId     String?
-  odcId        String?
-  odpId        String?
-  title        String
-  description  String?
-  status       String    @default("active") // active | resolved
-  estimatedEnd DateTime?
-  startedAt    DateTime  @default(now())
-  resolvedAt   DateTime?
-  createdBy    String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                  String    @id @default(cuid())
+  tenantId            String
+  scope               String // router | odc | odp
+  routerId            String?
+  odcId               String?
+  odpId               String?
+  title               String
+  description         String?
+  status              String    @default("active") // active | resolved
+  estimatedEnd        DateTime?
+  startedAt           DateTime  @default(now())
+  resolvedAt          DateTime?
+  createdBy           String?
+  // Pesan proaktif ke pelanggan terdampak: tiap jenis hanya boleh dikirim sekali.
+  noticeAt            DateTime? // pemberitahuan gangguan diantrekan
+  noticeCount         Int       @default(0)
+  resolvedNoticeAt    DateTime? // pemberitahuan gangguan pulih diantrekan
+  resolvedNoticeCount Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   router Router? @relation(fields: [routerId], references: [id], onDelete: Cascade)

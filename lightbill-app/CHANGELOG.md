@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Berisi **satu migrasi database** (`0010_incident_notices`, empat kolom baru di tabel gangguan; tidak mengubah data yang ada). Upgrade: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
+
+### Added
+- **Pesan proaktif gangguan** (halaman Gangguan Jaringan): setelah mencatat gangguan, staf dapat mengabari pelanggan yang terdampak lewat WhatsApp tanpa menunggu mereka bertanya. Alurnya pratinjau lalu konfirmasi: sistem menampilkan jumlah penerima, berapa yang dilewati, dan contoh pesan sebelum apa pun dikirim.
+  - **Siapa yang dikabari:** hanya pelanggan berstatus aktif di bawah router, ODC, atau ODP yang terdampak dan punya nomor yang bisa dipakai; satu nomor menerima satu pesan walau dipakai beberapa akun. Pelanggan ISP lain tidak pernah termasuk.
+  - **Isi pesan:** templat tetap (judul gangguan, perkiraan selesai atau "belum dapat kami pastikan", dan nama ISP); staf tidak bisa menambah teks bebas, dan judul dibersihkan menjadi satu baris. Pesan menyebut bahwa ini pesan otomatis.
+  - **Sekali per jenis:** pesan "ada gangguan" dan pesan "sudah pulih" masing-masing hanya bisa dikirim sekali per gangguan. Pesan pulih hanya bisa dikirim setelah gangguan ditandai selesai dan pesan awal pernah terkirim. Dua permintaan serentak hanya menghasilkan satu pengiriman (klaim atomik).
+  - **Pengaman:** menolak bila WhatsApp belum terhubung, bila ada blast lain yang sedang berjalan (tidak ditandai terkirim, bisa dicoba lagi), atau bila penerima melebihi batas harian blast (tidak mengirim sebagian). Pengiriman memakai antrean blast yang sama dengan blast biasa, jadi jeda acak dan batas anti-banned tetap berlaku. Tercatat di log aktivitas (`incident_notice`).
+  - **Izin:** memakai izin `MANAGE_NETWORK` yang sama dengan mencatat gangguan (owner, admin, NOC); teknisi hanya melihat dan kasir tidak punya akses.
+- Migrasi `0010_incident_notices`: kolom `noticeAt`, `noticeCount`, `resolvedNoticeAt`, `resolvedNoticeCount` pada `NetworkIncident`.
+
+### Tests
+- Tes baru `incident-notices` (19), termasuk uji balapan dua permintaan serentak dan uji mutasi pada klaim atomik, penyaring pelanggan aktif, dan penghapusan duplikat nomor.
+
+### Docs
+- `README.md`, `docs/ARCHITECTURE.md`, `docs/THREAT_MODEL.md`, `docs/DEPLOYMENT.md`, dan `docs/ROADMAP.md` kini menjelaskan agen AI WhatsApp, halaman Gangguan Jaringan, pesan proaktif, serta ancaman dan risiko yang menyertainya.
+
 ## [5.9.0] - 2026-12-19
 
 Rilis fitur: **agen AI WhatsApp untuk pelanggan**. Berisi **dua migrasi database** (`0008_ai_agent_settings`, `0009_network_incidents`). Upgrade dari 5.8.x: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Agen **mati secara bawaan**: bot menu angka tetap menjawab sampai ISP mengaktifkannya sendiri.

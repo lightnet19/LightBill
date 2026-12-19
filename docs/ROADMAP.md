@@ -518,6 +518,24 @@ npm install csv-stringify archiver
 ---
 
 
+## ✅ Fase AM — Agen AI WhatsApp, Gangguan Jaringan & Pesan Proaktif (SELESAI)
+
+**Dasar:** pelanggan enggan memasang aplikasi, tetapi hampir semuanya memakai WhatsApp. Fitur ini membuat pelanggan merasa berbicara dengan admin atau teknisi: menanyakan tagihan, modem, tiket, dan gangguan di areanya, lalu membayar lewat tautan.
+
+### Target Deliverables:
+- [x] **Tahap 1 — tagihan dan bayar:** asisten dengan OpenAI atau Gemini (API key milik ISP), identitas dari nomor pengirim, nominal dari kode checkout, batas pesan per jam dan per hari, serah ke live chat, mati secara bawaan.
+- [x] **Tahap 2 — modem dan tiket:** `cek_modem` (klasifikasi ONT yang sama dengan dasbor OLT, sesi PPPoE, dibatasi 3 kali per 10 menit), `buat_tiket` tanpa duplikat, `status_tiket`.
+- [x] **Tahap 3 — gangguan area:** halaman Gangguan Jaringan, usulan dari pemantauan (staf yang memutuskan), alat `cek_gangguan_area`.
+- [x] **Pesan proaktif gangguan:** pratinjau dan konfirmasi, templat tetap, sekali per jenis, hanya pelanggan aktif di area terdampak, lewat antrean anti-banned.
+- [ ] **Tahap 4 — uji coba lapangan di satu ISP:** dijalankan oleh pengguna dan dilaporkan kembali memakai format di daftar periksa uji coba. Hasilnya menentukan perubahan berikutnya.
+
+### Belum dikerjakan (menunggu temuan uji coba)
+- [ ] Mekanisme berhenti menerima pesan gangguan.
+- [ ] Mutu jawaban dengan model sungguhan: penilaian dari percakapan nyata, bukan tes skrip.
+- [ ] Restart sesi PPPoE oleh agen (ditunda dengan sengaja; tindakan yang mengubah router belum diberikan kepada model).
+
+---
+
 ## 📊 Status Infrastruktur Hardware
 
 | Komponen | Detail | Status |
@@ -633,4 +651,5 @@ graph TD
 | AJ | Revert to Single-Tenant Self-Hosted Setup | — | ✅ Selesai |
 | AK | Production Hardening & Open-Source Readiness | — | ✅ Selesai |
 | AL | Audit Keamanan & Rilis 5.0 | — | ✅ Selesai |
+| AM | Agen AI WhatsApp, Gangguan Jaringan & Pesan Proaktif | — | ✅ Selesai (uji coba lapangan oleh pengguna berjalan) |
 | **Total** | | — | |

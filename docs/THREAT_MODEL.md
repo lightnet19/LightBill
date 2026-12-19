@@ -20,7 +20,8 @@ Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, 
 1. **Internet publik** — halaman `/bayar`, `/invoice`, `/isolir`, `/daftar`, `/hotspot`, webhook. Tidak dipercaya.
 2. **Pelanggan** — token klien (`type: client`, dicabut lewat `clientTokenVersion`).
 3. **Staf** — peran `owner > admin > kasir/teknisi/cs`, `reseller` terpisah. Izin di `src/lib/permissions.ts`.
-4. **Agen AI** — `X-AI-Key`, default hanya-baca (`AI_API_PERMISSIONS`).
+4. **Agen AI (API)** — `X-AI-Key`, default hanya-baca (`AI_API_PERMISSIONS`).
+   **Agen AI WhatsApp untuk pelanggan** — memproses teks bebas dari pengirim yang tidak dipercaya dan mengirim sebagian isinya ke penyedia AI pilihan ISP; identitas pelanggan hanya dari nomor pengirim yang dicocokkan server.
 5. **Gateway pembayaran** — dipercaya hanya setelah verifikasi tanda tangan *dan* konfirmasi ulang ke API gateway.
 6. **Router/FreeRADIUS/agen OLT** — mesin di jaringan ISP; diautentikasi dengan token per router, `RADIUS_API_SECRET`, `AGENT_TOKEN`.
 7. **Cron** — `CRON_SECRET` via `Authorization: Bearer`.
@@ -47,6 +48,9 @@ Dokumen ini menjelaskan aset yang dilindungi, batas kepercayaan, ancaman utama, 
 | | Payload QRIS dikirim ke pihak ketiga | QR dibuat lokal | `api/public/invoice/[id]` |
 | **Denial of service** | Upload bukti raksasa | Batas ukuran, re-encode `sharp` | `lib/receipt-storage.ts` |
 | | Cron dipanggil berulang | Bearer secret + `CronLock` | `lib/cron-auth.ts`, `lib/cron-lock.ts` |
+| **Elevation of privilege** | Pelanggan memanipulasi agen AI WhatsApp (prompt injection) agar menampilkan data pelanggan lain atau melakukan tindakan lain | Identitas ditentukan server dari nomor pengirim; tidak ada alat yang menerima ID dari model; alat hanya membaca data pelanggan itu, membuat tiket, atau membuat tautan bayar; nominal dihitung kode, bukan model; password PPPoE dan rahasia tidak dikirim ke model; pemanggilan alat dicatat | `lib/ai/*` |
+| **Denial of service** | Pelanggan atau penyerang membanjiri agen sehingga biaya API membengkak atau router terbebani | Batas 20 pesan AI/jam per pelanggan dan 1.000/hari per ISP lalu serah ke staf; pemeriksaan modem 3 kali/10 menit; pembuatan tiket dibatasi per pelanggan | `lib/ai/whatsapp-agent.ts`, `lib/ai/tools.ts` |
+| **Tampering** | Akun staf yang disusupi memakai pesan gangguan untuk spam massal atau phishing | Isi dari templat tetap tanpa teks bebas; judul dibersihkan; pratinjau dan konfirmasi; sekali per jenis dengan klaim atomik; hanya pelanggan aktif di bawah target dan satu pesan per nomor; batas harian; antrean anti-banned; tercatat `incident_notice` | `lib/incident-notices.ts`, `api/network/incidents` |
 | **Elevation of privilege** | Admin menaikkan diri jadi owner | Aturan peringkat peran; owner terakhir dilindungi | `api/staff` |
 | | Endpoint tanpa guard | Tes cakupan: setiap route wajib terdaftar di `ROUTE_POLICY` | `test/authz/coverage.test.ts` |
 
@@ -70,6 +74,9 @@ Server menolak start (exit 1) bila `NEXTAUTH_SECRET`/`JWT_SECRET`, `ENCRYPTION_K
 | `npm audit`: `prisma` CLI → `effect` (ReDoS), `archiver` → `minimatch` | Hanya tooling / jalur glob yang tidak dipakai | Pantau rilis upstream |
 | 2FA staf opsional kecuali ISP mewajibkannya untuk owner/admin | Peran lain (kasir, teknisi) jarang memegang aksi berisiko tinggi | Aktifkan kewajiban 2FA; pertimbangkan untuk semua peran |
 | Reset 2FA owner tunggal memerlukan akses database | Tidak ada pemulihan lewat kanal lain | Simpan kode cadangan di tempat aman; prosedur di `DEPLOYMENT.md` 5.10 |
+| Isi percakapan pelanggan dikirim ke penyedia AI (OpenAI atau Google) pilihan ISP | Itu cara kerja agen; password PPPoE dan rahasia sengaja tidak disertakan | ISP menyebutnya di kebijakan privasi; pertimbangkan penyedia dengan kebijakan tanpa pelatihan dari data API |
+| Mutu jawaban agen dengan model sungguhan belum teruji; jawaban bisa keliru walau tidak melanggar batas wewenang | Seluruh tes memakai model skrip | Uji coba terbatas di satu ISP, tinjau percakapan harian; serah ke staf bila ragu |
+| Pesan proaktif gangguan tidak punya mekanisme berhenti berlangganan, dan pengiriman massal tetap berisiko membuat nomor WhatsApp ISP diblokir | Pesan hanya dikirim ke pelanggan yang sedang terdampak, sekali per jenis, lewat antrean anti-banned; pesan menyatakan bahwa itu pesan otomatis | Pantau laporan "spam" dari pelanggan; bila perlu tambahkan penanda berhenti menerima pesan |
 | Kunci enkripsi berada di env proses yang sama dengan DB | Tidak ada KMS | KMS/secret manager bila tersedia |
 
 ## 6. Cara melaporkan kerentanan
