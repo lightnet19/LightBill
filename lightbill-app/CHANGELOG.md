@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Berisi **satu migrasi database** (`0010_incident_notices`, empat kolom baru di tabel gangguan; tidak mengubah data yang ada). Upgrade: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
+## [5.10.0] - 2026-12-19
+
+Rilis fitur: **pesan proaktif gangguan jaringan**. Berisi **satu migrasi database** (`0010_incident_notices`, empat kolom baru di tabel gangguan; tidak mengubah data yang ada). Upgrade: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
 
 ### Added
 - **Pesan proaktif gangguan** (halaman Gangguan Jaringan): setelah mencatat gangguan, staf dapat mengabari pelanggan yang terdampak lewat WhatsApp tanpa menunggu mereka bertanya. Alurnya pratinjau lalu konfirmasi: sistem menampilkan jumlah penerima, berapa yang dilewati, dan contoh pesan sebelum apa pun dikirim.
