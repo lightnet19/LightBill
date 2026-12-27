@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.11.0] - 2026-12-28
+
+Rilis fitur: **scan QR WhatsApp cukup sekali**. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. Untuk memanfaatkannya penuh, atur `WHATSAPP_SESSION_DIR` (lihat di bawah).
+
 ### Added
 - **Scan QR WhatsApp cukup sekali.** Login WhatsApp lokal sudah disimpan dan dipakai lagi otomatis saat aplikasi start; dua hal yang membuatnya hilang kini bisa dihindari:
   - **Putuskan Sementara** (tombol baru di halaman WhatsApp) menutup koneksi tanpa mengeluarkan perangkat dan tanpa menghapus sesi; **Sambungkan** memakai login yang sama tanpa QR. Tombol lama menjadi **Keluar & Hapus Login** dan kini meminta konfirmasi, karena itu satu-satunya tombol yang mengeluarkan perangkat dari WhatsApp dan menghapus sesi. Halaman menampilkan bila login tersimpan.
