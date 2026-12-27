@@ -81,6 +81,37 @@ describe('blast messages', () => {
     expect(msg).toContain('Pelanggan Baru: - jatuh tempo -, periode -.');
   });
 
+  const blastWith = async (customText: string) => {
+    const res = await post({ action: 'send_blast', cohort: 'custom', customCustomerIds: [C1, C2], customText });
+    expect(res.status).toBe(200);
+    return new Map(waEngine.blastJob!.queue.map((q) => [q.customerId, q.message]));
+  };
+
+  it('writes the period as month and year, not the system format', async () => {
+    const msg = (await blastWith('Periode {periode}')).get(C1)!;
+    expect(msg).toBe('Periode Mei 2031');
+    expect(msg).not.toContain('2031-05');
+  });
+
+  it('fills the ISP name and phone', async () => {
+    await prisma.tenant.update({ where: { id: FX.tenantId }, data: { phone: '081399990000' } });
+    const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: FX.tenantId } });
+    const msg = (await blastWith('{isp_name} / {isp_phone} / {admin_phone}')).get(C1)!;
+    expect(msg).toBe(`${tenant.name} / 081399990000 / 081399990000`);
+  });
+
+  it('fills the pay link of the latest bill, and "-" when there is none', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://billing.isp.example');
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { customerId: C1 } });
+    const out = await blastWith('{link_bayar}');
+    expect(out.get(C1)).toBe(`https://billing.isp.example/invoice/${inv.id}`);
+    expect(out.get(C2)).toBe('-');
+  });
+
+  it('leaves an unknown placeholder as typed', async () => {
+    expect((await blastWith('Halo {tidak_ada}')).get(C1)).toBe('Halo {tidak_ada}');
+  });
+
   it('links the configured app URL, not the Host header of the request', async () => {
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://billing.isp.example');
     const msg = (await blast({ host: 'evil.example' })).get(C1)!;

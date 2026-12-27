@@ -3,6 +3,7 @@
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
+import { renderTemplate, SAMPLE_VALUES, TEMPLATE_VARIABLES } from '@/lib/template-variables';
 import { 
   FileText, 
   Plus, 
@@ -22,16 +23,6 @@ interface Template {
   type: string;
   createdAt: string;
 }
-
-const DEMO_DATA: Record<string, string> = {
-  nama: 'Ahmad Fauzi',
-  tagihan: 'Rp 150.000',
-  jatuh_tempo: '05 Juni 2026',
-  periode: 'Juni 2026',
-  paket: 'LightHome 20 Mbps',
-  link_bayar: 'https://billing.light.bill.id/pay/inv-8820',
-  admin_phone: '081234567890'
-};
 
 const TEMPLATE_TYPES = [
   { value: 'reminder', label: 'Reminder Tagihan', color: 'border-amber-500/30 text-amber-400 bg-amber-500/5' },
@@ -178,14 +169,7 @@ export default function TemplatesPage() {
   };
 
   // Replace tags in dynamic preview bubble
-  const getRenderedContent = (content: string) => {
-    let text = content;
-    Object.keys(DEMO_DATA).forEach(key => {
-      const regex = new RegExp(`{${key}}`, 'g');
-      text = text.replace(regex, DEMO_DATA[key]);
-    });
-    return text;
-  };
+  const getRenderedContent = (content: string) => renderTemplate(content, SAMPLE_VALUES);
 
   const filteredTemplates = templates.filter(tmpl => {
     const matchesSearch = tmpl.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -344,15 +328,7 @@ export default function TemplatesPage() {
             </div>
             <p className="text-xs text-muted mb-12 leading-relaxed">Klik variabel untuk menyalin ke clipboard.</p>
             <div className="space-y-6">
-              {[
-                { code: '{nama}', desc: 'Nama pelanggan' },
-                { code: '{tagihan}', desc: 'Total tagihan' },
-                { code: '{jatuh_tempo}', desc: 'Tanggal batas' },
-                { code: '{periode}', desc: 'Bulan tagihan' },
-                { code: '{paket}', desc: 'Paket internet' },
-                { code: '{link_bayar}', desc: 'URL bayar online' },
-                { code: '{admin_phone}', desc: 'No. WA admin' },
-              ].map(item => (
+              {TEMPLATE_VARIABLES.map(item => (
                 <div
                   key={item.code}
                   onClick={() => handleCopyTag(item.code)}
