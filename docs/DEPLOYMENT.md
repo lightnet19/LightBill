@@ -144,6 +144,7 @@ MIKROTIK_SIMULATION="false"
 APP_TIMEZONE="Asia/Jakarta"
 TRUSTED_PROXY_HOPS="1"
 RECEIPT_STORAGE_DIR="/var/lib/lightbill/receipts"
+WHATSAPP_SESSION_DIR="/var/lib/lightbill/whatsapp_session"   # login WhatsApp tersimpan di luar folder aplikasi
 ```
 
 Penjelasan setiap variabel ada di `.env.example`. Server **menolak start** bila salah satu secret kosong, terlalu pendek, atau masih berisi nilai contoh. Ini disengaja.
@@ -200,7 +201,9 @@ sudo -u lightbill pm2 logs lightbill --lines 30
 
 Bila konfigurasi tidak aman, log menampilkan `Konfigurasi environment tidak aman, server tidak dijalankan` beserta daftar variabelnya, dan proses berhenti. Perbaiki `.env`, lalu `sudo -u lightbill pm2 restart lightbill`.
 
-> Folder sesi WhatsApp dibuat di `whatsapp_session/` di dalam folder aplikasi. Ikutkan dalam backup (bagian 8.1).
+> **Scan QR cukup sekali.** Login WhatsApp lokal disimpan di folder sesi dan dipakai lagi otomatis setiap aplikasi start. Secara bawaan folder itu `whatsapp_session/` di dalam folder aplikasi, sehingga hilang bila aplikasi dipasang ke folder baru atau dijalankan dari direktori kerja yang berbeda, dan QR harus di-scan lagi. Agar aman, set `WHATSAPP_SESSION_DIR="/var/lib/lightbill/whatsapp_session"` di `.env` (folder dibuat otomatis; pastikan bisa ditulis oleh user `lightbill`) dan ikutkan dalam backup (bagian 8.1). Bila sebelumnya sudah ada sesi di folder aplikasi, pindahkan dulu isinya: `sudo -u lightbill mv /opt/lightbill/app/lightbill-app/whatsapp_session /var/lib/lightbill/whatsapp_session`.
+>
+> Di halaman WhatsApp, **Putuskan Sementara** menyimpan login (tekan Sambungkan untuk memakainya lagi tanpa scan). **Keluar & Hapus Login** mengeluarkan perangkat dari WhatsApp dan menghapus sesi, sehingga perlu scan ulang. Scan ulang juga diperlukan bila ponsel mengeluarkan perangkat ini dari Perangkat Tertaut, atau bila WhatsApp mencabut tautan (misalnya ponsel tidak membuka WhatsApp lebih dari sekitar dua minggu).
 
 ### 3.7 Nginx dan HTTPS
 
@@ -528,7 +531,7 @@ set -euo pipefail
 STAMP=$(date +%F)
 DEST=/var/backups/lightbill
 sqlite3 /var/lib/lightbill/lightbill.db ".backup '$DEST/db-$STAMP.sqlite'"
-tar -czf "$DEST/files-$STAMP.tar.gz" /var/lib/lightbill/receipts /opt/lightbill/app/lightbill-app/whatsapp_session /opt/lightbill/app/lightbill-app/.env
+tar -czf "$DEST/files-$STAMP.tar.gz" /var/lib/lightbill/receipts /var/lib/lightbill/whatsapp_session /opt/lightbill/app/lightbill-app/.env
 find "$DEST" -type f -mtime +14 -delete
 ```
 

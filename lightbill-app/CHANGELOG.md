@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Scan QR WhatsApp cukup sekali.** Login WhatsApp lokal sudah disimpan dan dipakai lagi otomatis saat aplikasi start; dua hal yang membuatnya hilang kini bisa dihindari:
+  - **Putuskan Sementara** (tombol baru di halaman WhatsApp) menutup koneksi tanpa mengeluarkan perangkat dan tanpa menghapus sesi; **Sambungkan** memakai login yang sama tanpa QR. Tombol lama menjadi **Keluar & Hapus Login** dan kini meminta konfirmasi, karena itu satu-satunya tombol yang mengeluarkan perangkat dari WhatsApp dan menghapus sesi. Halaman menampilkan bila login tersimpan.
+  - **`WHATSAPP_SESSION_DIR`** memindahkan folder sesi ke luar folder aplikasi (disarankan `/var/lib/lightbill/whatsapp_session`), sehingga memasang aplikasi ke folder baru atau menjalankannya dari direktori kerja lain tidak lagi menghilangkan login. Tanpa pengaturan ini, lokasi bawaan tidak berubah (`whatsapp_session/` di folder aplikasi).
+- Log engine kini menjelaskan alasan scan ulang diperlukan: WhatsApp mengakhiri tautan perangkat (dikeluarkan dari ponsel atau dicabut WhatsApp), bukan sekadar "terputus".
+
 ## [5.10.1] - 2026-12-27
 
 Rilis perbaikan: **variabel pesan blast WhatsApp**. Tanpa migrasi database dan tanpa perubahan pengaturan. Upgrade: `npm ci`, `npm run build`, lalu restart.

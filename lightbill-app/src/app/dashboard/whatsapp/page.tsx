@@ -60,6 +60,7 @@ export default function WhatsAppDashboard() {
     localUptime: '0s',
     localMemoryUsage: '0 MB',
     localQrCode: null as string | null,
+    localHasSavedSession: false,
     dailySentCount: 0,
     dailyLimit: 200,
     blastConfig: {
@@ -262,8 +263,30 @@ export default function WhatsAppDashboard() {
     }
   };
 
-  // Stop local server
+  // Disconnect for now: the saved login stays, so reconnecting needs no QR scan
+  const handleDisconnectLocalServer = async () => {
+    setStoppingLocal(true);
+    try {
+      const res = await apiFetch('/api/whatsapp', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'disconnect_local' })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSuccess('Koneksi diputus. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
+        fetchData();
+        setTimeout(() => setSuccess(null), 5000);
+      }
+    } catch {
+      setError('Gagal memutus koneksi.');
+    } finally {
+      setStoppingLocal(false);
+    }
+  };
+
+  // Log out and delete the saved login: the next connection needs a new QR scan
   const handleStopLocalServer = async () => {
+    if (!window.confirm('Keluar dan hapus login WhatsApp? Nomor ini harus di-scan ulang dari ponsel untuk tersambung lagi.')) return;
     setStoppingLocal(true);
     try {
       const res = await apiFetch('/api/whatsapp', {
@@ -1159,8 +1182,11 @@ export default function WhatsAppDashboard() {
                 <div className="space-y-8">
                   {settings.localStatus === 'disconnected' && (
                     <button onClick={handleStartLocalServer} className="btn btn-primary btn-sm w-full flex items-center justify-center gap-6" disabled={startingLocal}>
-                      <Power size={14} /> Inisialisasi Server Lokal
+                      <Power size={14} /> {settings.localHasSavedSession ? 'Sambungkan (tanpa scan ulang)' : 'Inisialisasi Server Lokal'}
                     </button>
+                  )}
+                  {settings.localStatus === 'disconnected' && settings.localHasSavedSession && (
+                    <p className="text-[9px] text-slate-500 leading-tight">Login WhatsApp tersimpan di server. Scan QR hanya diperlukan bila ponsel mengeluarkan perangkat ini.</p>
                   )}
 
                   {settings.localStatus === 'initializing' && (
@@ -1194,9 +1220,14 @@ export default function WhatsAppDashboard() {
                   )}
 
                   {settings.localStatus === 'connected' && (
-                    <button onClick={handleStopLocalServer} className="btn btn-danger btn-sm w-full flex items-center justify-center gap-6" disabled={stoppingLocal}>
-                      <Power size={14} /> Hentikan Server Lokal
-                    </button>
+                    <>
+                      <button onClick={handleDisconnectLocalServer} className="btn btn-ghost btn-sm w-full flex items-center justify-center gap-6" disabled={stoppingLocal}>
+                        <Power size={14} /> Putuskan Sementara (login tetap tersimpan)
+                      </button>
+                      <button onClick={handleStopLocalServer} className="btn btn-danger btn-sm w-full flex items-center justify-center gap-6" disabled={stoppingLocal}>
+                        <Power size={14} /> Keluar &amp; Hapus Login
+                      </button>
+                    </>
                   )}
                 </div>
 

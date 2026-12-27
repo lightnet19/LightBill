@@ -8,6 +8,8 @@ import {
   waEngine,
   startWhatsAppEngine,
   stopWhatsAppEngine,
+  disconnectWhatsAppEngine,
+  hasSavedWhatsAppSession,
   sendWhatsAppMessage,
   addEngineLog,
   createBlastJob,
@@ -63,6 +65,7 @@ export async function GET(request: Request) {
         : '0m',
       localMemoryUsage: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + ' MB',
       localQrCode: canManage ? waEngine.qrCode : null,
+      localHasSavedSession: hasSavedWhatsAppSession(),
       dailySentCount: waEngine.dailySentCount,
       dailyLimit: waEngine.defaultBlastConfig.dailyLimit,
       blastConfig: waEngine.defaultBlastConfig,
@@ -130,7 +133,7 @@ export async function POST(request: Request) {
     // Sending individual messages needs SEND_MESSAGES (checked above). Gateway
     // control, blasts and templates need MANAGE_MESSAGING; sending PPPoE
     // credentials also needs VIEW_CUSTOMER_SECRETS.
-    const MANAGE_ACTIONS = ['save_settings', 'save_ai_settings', 'start_local', 'stop_local', 'local_clear_logs',
+    const MANAGE_ACTIONS = ['save_settings', 'save_ai_settings', 'start_local', 'disconnect_local', 'stop_local', 'local_clear_logs',
       'blast_pause', 'blast_resume', 'blast_clear', 'send_blast', 'save_template', 'simulate_message'];
     if (MANAGE_ACTIONS.includes(action) && !can(user, Action.MANAGE_MESSAGING)) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
@@ -214,6 +217,14 @@ export async function POST(request: Request) {
         data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_local_start', detail: 'Memulai embedded Baileys engine' }
       });
       return NextResponse.json({ success: true, message: 'Engine sedang diinisialisasi...' });
+    }
+
+    if (action === 'disconnect_local') {
+      await disconnectWhatsAppEngine();
+      await prisma.activityLog.create({
+        data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_local_disconnect', detail: 'Koneksi diputus sementara; login WhatsApp tetap tersimpan' }
+      });
+      return NextResponse.json({ success: true, message: 'Koneksi diputus. Login tersimpan; sambungkan lagi tanpa scan.' });
     }
 
     if (action === 'stop_local') {

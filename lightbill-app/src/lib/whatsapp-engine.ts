@@ -88,6 +88,8 @@ interface GlobalWhatsAppState {
   defaultBlastConfig: BlastConfig;
   /** Gateway settings were read from the database (see loadWhatsAppSettings). */
   settingsLoaded: boolean;
+  /** Set while staff disconnect the engine on purpose, so it does not reconnect by itself. */
+  manualStop: boolean;
 }
 
 const globalObject = global as typeof globalThis & { whatsappEngine?: GlobalWhatsAppState };
@@ -128,6 +130,7 @@ if (!globalObject.whatsappEngine) {
     dailyCountResetDate: todayKey(),
     defaultBlastConfig: { ...DEFAULT_BLAST_CONFIG },
     settingsLoaded: false,
+    manualStop: false,
   };
 }
 
@@ -259,8 +262,14 @@ export async function saveWhatsAppSettings(
 }
 
 /** Folder holding the Baileys login (multi-device auth state). */
+/**
+ * Where the saved login lives. WHATSAPP_SESSION_DIR keeps it outside the app
+ * folder, so a new release folder or a different working directory does not
+ * lose it and force another QR scan.
+ */
 export function whatsappSessionDir(): string {
-  return path.join(process.cwd(), 'whatsapp_session');
+  const configured = process.env.WHATSAPP_SESSION_DIR?.trim();
+  return configured ? path.resolve(process.cwd(), configured) : path.join(process.cwd(), 'whatsapp_session');
 }
 
 /** True when a Baileys login was saved earlier (QR already scanned). */
@@ -291,6 +300,7 @@ export async function startWhatsAppEngine() {
     return;
   }
 
+  waEngine.manualStop = false;
   waEngine.status = 'initializing';
   addEngineLog('[ENGINE] Memulai embedded Baileys WhatsApp client (Multi-Device)...');
 
@@ -359,17 +369,19 @@ export async function startWhatsAppEngine() {
         waEngine.qrCode = null;
         waEngine.uptime = null;
         const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
-        const shouldReconnect = code !== DisconnectReason.loggedOut;
+        const loggedOut = code === DisconnectReason.loggedOut;
+        const shouldReconnect = !loggedOut && !waEngine.manualStop;
         addEngineLog(`[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
+        waEngine.status = 'disconnected';
 
         if (shouldReconnect) {
-          waEngine.status = 'disconnected';
           setTimeout(startWhatsAppEngine, 3000);
+        } else if (loggedOut) {
+          // WhatsApp itself ended this login (device removed on the phone, or revoked by WhatsApp).
+          try { fs.rmSync(whatsappSessionDir(), { recursive: true, force: true }); } catch { /* ignore */ }
+          addEngineLog('[ENGINE] WhatsApp mengakhiri tautan perangkat ini (dikeluarkan dari ponsel atau dicabut WhatsApp). Sesi dihapus; pairing ulang diperlukan.');
         } else {
-          waEngine.status = 'disconnected';
-          const dir = path.join(process.cwd(), 'whatsapp_session');
-          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
-          addEngineLog('[ENGINE] Sesi dihapus. Silakan pairing ulang.');
+          addEngineLog('[ENGINE] Diputus sementara. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
         }
       }
     });
@@ -496,9 +508,32 @@ export async function stopWhatsAppEngine() {
   waEngine.qrCode = null;
   waEngine.uptime = null;
 
-  const dir = path.join(process.cwd(), 'whatsapp_session');
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+  try { fs.rmSync(whatsappSessionDir(), { recursive: true, force: true }); } catch { /* ignore */ }
   addEngineLog('[ENGINE] Session cleared. Engine berhenti.');
+}
+
+/**
+ * Closes the connection but keeps the saved login, so the next start
+ * reconnects without a QR scan. Unlike stopWhatsAppEngine it does not log the
+ * device out of WhatsApp and does not delete the session folder.
+ */
+export async function disconnectWhatsAppEngine() {
+  addEngineLog('[ENGINE] Memutus koneksi sementara (login tetap tersimpan)...');
+  waEngine.manualStop = true;
+
+  if (waEngine.blastJob && waEngine.blastJob.status === 'running') {
+    waEngine.blastJob.status = 'paused';
+    addBlastLog('[BLAST] Blast dijeda karena koneksi diputus.');
+  }
+
+  const sock = waEngine.sock;
+  waEngine.sock = null;
+  if (sock) {
+    try { sock.end(undefined); } catch { /* ignore */ }
+  }
+  waEngine.status = 'disconnected';
+  waEngine.qrCode = null;
+  waEngine.uptime = null;
 }
 
 // ─────────────────────────────────────────────
