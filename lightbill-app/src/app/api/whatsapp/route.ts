@@ -25,7 +25,7 @@ import { errorMessage } from '@/lib/errors';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
-import { appTimezone } from '@/lib/time';
+import { renderTemplate, templateValues } from '@/lib/message-template';
 
 export async function GET(request: Request) {
   try {
@@ -258,7 +258,7 @@ export async function POST(request: Request) {
 
       // Fetch targets
       // Customers (with package and latest invoice) or mitra contacts.
-      type BlastInvoice = { amount: number; totalAmount: number | null; dueDate: Date; period: string };
+      type BlastInvoice = { id: string; amount: number; totalAmount: number | null; dueDate: Date; period: string };
       let customers: Array<{
         id: string;
         name: string | null;
@@ -329,28 +329,26 @@ export async function POST(request: Request) {
       }
 
       // The ISP's configured URL; the Host header is only the last resort.
-      const tenantUrl = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { lnbServerUrl: true } });
-      const portalUrl = `${getServerBaseUrl(request, tenantUrl)}/client/login`;
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: user.tenantId },
+        select: { name: true, phone: true, waPhoneNumber: true, lnbServerUrl: true },
+      });
+      const baseUrl = getServerBaseUrl(request, tenant);
 
       // Build queue with personalised messages using actual database values
       const queue: BlastQueueItem[] = customers.map((c) => {
-        const inv = c.matchedInvoice || (c.invoices && c.invoices[0]);
-        // Real values only: a customer without a bill gets '-', never a sample amount.
-        const tagihanAmt = inv ? `Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}` : '-';
-        const jatuhTempoStr = inv ? new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: appTimezone() }) : '-';
-        const periodeStr = inv ? inv.period : '-';
-        const paketStr = c.package?.name ?? '-';
-
+        const values = templateValues({
+          customerName: c.name,
+          customerId: c.id,
+          packageName: c.package?.name,
+          invoice: c.matchedInvoice || (c.invoices && c.invoices[0]) || null,
+          ispName: tenant?.name ?? 'ISP Anda',
+          ispPhone: tenant?.phone || tenant?.waPhoneNumber,
+          baseUrl,
+        });
         return {
           phone: c.phone!,
-          message: (customText as string)
-            .replace(/{nama}/g, c.name ?? 'Pelanggan')
-            .replace(/{id}/g, c.id)
-            .replace(/{tagihan}/g, tagihanAmt)
-            .replace(/{jatuh_tempo}/g, jatuhTempoStr)
-            .replace(/{periode}/g, periodeStr)
-            .replace(/{paket}/g, paketStr)
-            .replace(/{link_portal}/g, portalUrl),
+          message: renderTemplate(customText as string, values),
           customerId: c.id,
           customerName: c.name ?? undefined,
         };

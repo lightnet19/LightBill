@@ -131,7 +131,7 @@ describe('web chat bot', () => {
     await prisma.invoice.update({ where: { id: INV }, data: { status: 'jatuh_tempo' } });
     const reply = await ask('3');
     expect(reply).not.toMatch(/Lunas/);
-    expect(reply).toContain('2026-11');
+    expect(reply).toContain('November 2026');
   });
 
   it('links the invoice page when there is no gateway link, never a guessed provider URL', async () => {

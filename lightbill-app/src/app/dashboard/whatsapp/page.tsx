@@ -24,6 +24,7 @@ import {
   Database
 } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
+import { renderTemplate, SAMPLE_VALUES, TEMPLATE_VARIABLES } from '@/lib/template-variables';
 import AiAgentCard, { type AiSettings } from './AiAgentCard';
 
 interface WaTemplate { id: string; title: string; content: string; type: string }
@@ -702,10 +703,9 @@ export default function WhatsAppDashboard() {
 
                     <div className="flex flex-wrap gap-4 mt-6 text-10 font-mono text-muted">
                       <span>Variabel: </span>
-                      <span className="bg-dark px-4 py-2 rounded text-slate-300 font-bold">{`{nama}`}</span>
-                      <span className="bg-dark px-4 py-2 rounded text-slate-300 font-bold">{`{tagihan}`}</span>
-                      <span className="bg-dark px-4 py-2 rounded text-slate-300 font-bold">{`{jatuh_tempo}`}</span>
-                      <span className="bg-dark px-4 py-2 rounded text-slate-300 font-bold">{`{periode}`}</span>
+                      {TEMPLATE_VARIABLES.map((v) => (
+                        <span key={v.code} title={v.desc} className="bg-dark px-4 py-2 rounded text-slate-300 font-bold">{v.code}</span>
+                      ))}
                     </div>
                   </div>
 
@@ -796,11 +796,7 @@ export default function WhatsAppDashboard() {
                         <div className="wa-body flex-1 p-12 flex flex-col justify-end">
                           <div className="wa-msg-balloon bg-[#dcf8c6] text-[#303030] p-10 rounded-lg text-9 max-w-200 self-start shadow-sm border border-[#e6e6e6]/30 font-mono whitespace-pre-wrap">
                             {customText ? (
-                              customText
-                                .replace(/{nama}/g, 'Ahmad Fauzi')
-                                .replace(/{tagihan}/g, 'Rp 150.000')
-                                .replace(/{jatuh_tempo}/g, '20 Juni 2026')
-                                .replace(/{periode}/g, 'Juni 2026')
+                              renderTemplate(customText, { ...SAMPLE_VALUES, isp_name: getUser()?.tenantName || SAMPLE_VALUES.isp_name })
                             ) : (
                               <span className="text-slate-500 italic">Isi teks pada formulir di sebelah kiri untuk melihat pratinjau live di layar ponsel.</span>
                             )}
@@ -1282,11 +1278,9 @@ export default function WhatsAppDashboard() {
                 />
                 
                 <div className="flex flex-wrap gap-4 mt-6">
-                  <button type="button" className="btn btn-ghost btn-xs bg-slate-800 font-mono text-[9px] px-6 py-2 rounded text-slate-300 hover:bg-slate-700" onClick={() => injectVariable('{nama}')}>+ {`{nama}`}</button>
-                  <button type="button" className="btn btn-ghost btn-xs bg-slate-800 font-mono text-[9px] px-6 py-2 rounded text-slate-300 hover:bg-slate-700" onClick={() => injectVariable('{tagihan}')}>+ {`{tagihan}`}</button>
-                  <button type="button" className="btn btn-ghost btn-xs bg-slate-800 font-mono text-[9px] px-6 py-2 rounded text-slate-300 hover:bg-slate-700" onClick={() => injectVariable('{jatuh_tempo}')}>+ {`{jatuh_tempo}`}</button>
-                  <button type="button" className="btn btn-ghost btn-xs bg-slate-800 font-mono text-[9px] px-6 py-2 rounded text-slate-300 hover:bg-slate-700" onClick={() => injectVariable('{periode}')}>+ {`{periode}`}</button>
-                  <button type="button" className="btn btn-ghost btn-xs bg-slate-800 font-mono text-[9px] px-6 py-2 rounded text-slate-300 hover:bg-slate-700" onClick={() => injectVariable('{paket}')}>+ {`{paket}`}</button>
+                  {TEMPLATE_VARIABLES.map((v) => (
+                    <button key={v.code} type="button" title={v.desc} className="btn btn-ghost btn-xs bg-slate-800 font-mono text-[9px] px-6 py-2 rounded text-slate-300 hover:bg-slate-700" onClick={() => injectVariable(v.code)}>+ {v.code}</button>
+                  ))}
                 </div>
               </div>
 
