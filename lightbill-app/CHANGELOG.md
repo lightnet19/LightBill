@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.10.1] - 2026-12-27
+
+Rilis perbaikan: **variabel pesan blast WhatsApp**. Tanpa migrasi database dan tanpa perubahan pengaturan. Upgrade: `npm ci`, `npm run build`, lalu restart.
+
 ### Fixed
 - **Variabel pesan blast WhatsApp.** `{isp_name}` dan `{isp_phone}` tidak diisi dan terkirim apa adanya ke pelanggan; sekarang diisi dengan nama dan nomor kontak ISP (nomor kontak, atau nomor WhatsApp ISP bila nomor kontak kosong; "-" bila keduanya kosong). `{admin_phone}` dan `{link_bayar}`, yang sudah ditawarkan di halaman Template tetapi juga tidak diisi, sekarang diisi. Placeholder yang tidak dikenal dibiarkan seperti yang diketik.
 - **Format `{periode}`.** Sebelumnya tampil sebagai `2026-12`; sekarang `Desember 2026`. Balasan bot WhatsApp dan live chat serta pesan bukti transfer di portal pelanggan ikut memakai format yang sama.
