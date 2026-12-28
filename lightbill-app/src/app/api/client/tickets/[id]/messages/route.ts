@@ -36,6 +36,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Tiket tidak ditemukan atau akses ditolak.' }, { status: 404 });
     }
 
+    // Staff no longer watch a finished ticket
+    if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') {
+      return NextResponse.json({ error: 'Tiket ini sudah selesai. Buat tiket baru bila masalah masih ada.' }, { status: 409 });
+    }
+
     // Create message
     const ticketMessage = await prisma.ticketMessage.create({
       data: {

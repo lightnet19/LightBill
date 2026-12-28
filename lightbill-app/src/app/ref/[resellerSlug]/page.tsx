@@ -133,7 +133,7 @@ export default function ReferralLandingPage() {
         </div>
 
         {/* Features list */}
-        <div className="grid md:grid-3 gap-6 w-full text-left mt-5">
+        <div className="grid md:grid-cols-3 gap-6 w-full text-left mt-5">
           <div className="card p-6" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
             <div className="p-2.5 rounded-md w-fit mb-4" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: data.brandColor }}>
               <Wifi style={{ width: '24px', height: '24px' }} />

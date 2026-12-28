@@ -320,13 +320,13 @@ input, select, textarea { font-family: inherit; }
   padding: 3px 10px; border-radius: 20px;
   font-size: 11px; font-weight: 600; white-space: nowrap;
 }
-.badge-active, .badge-online, .badge-lunas { background: var(--success-bg); color: var(--success); }
+.badge-active, .badge-online, .badge-lunas, .badge-success { background: var(--success-bg); color: var(--success); }
 .badge-isolir, .badge-jatuh_tempo, .badge-warning { background: var(--warning-bg); color: var(--warning); }
-.badge-nonaktif, .badge-offline, .badge-danger { background: var(--danger-bg); color: var(--danger); }
-.badge-draft, .badge-info { background: var(--info-bg); color: var(--info); }
+.badge-nonaktif, .badge-offline, .badge-danger, .badge-error { background: var(--danger-bg); color: var(--danger); }
+.badge-draft, .badge-info, .badge-ghost, .badge-neutral { background: var(--info-bg); color: var(--info); }
 .badge-terbit, .badge-v7 { background: var(--purple-bg); color: var(--purple); }
 .badge-v6 { background: rgba(245, 158, 11, 0.12); color: var(--warning); }
-.badge-pppoe { background: var(--primary-glow); color: var(--primary); }
+.badge-pppoe, .badge-primary { background: var(--primary-glow); color: var(--primary); }
 .badge-hotspot { background: var(--purple-bg); color: var(--purple); }
 .badge-admin { background: var(--danger-bg); color: var(--danger); }
 .badge-kasir { background: var(--info-bg); color: var(--info); }
@@ -356,6 +356,8 @@ input, select, textarea { font-family: inherit; }
   background: transparent; color: var(--text-secondary);
   border-color: var(--border-color);
 }
+.btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+.btn-outline:hover { background: var(--primary-glow); }
 .btn-ghost:hover { background: rgba(59, 130, 246, 0.08); color: var(--text-primary); border-color: var(--border-active); }
 .btn-sm { padding: 6px 12px; font-size: 12px; }
 .btn-xs { padding: 4px 8px; font-size: 11px; }
@@ -452,7 +454,14 @@ input, select, textarea { font-family: inherit; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 .grid-7-3 { display: grid; grid-template-columns: 7fr 3fr; gap: 16px; }
-@media (max-width: 1024px) { .grid-2, .grid-3, .grid-7-3 { grid-template-columns: 1fr; } }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1024px) {
+  .grid-2, .grid-3, .grid-7-3 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: 1fr 1fr; }
+  /* Spanning two columns of a one-column grid would add a second one. */
+  .grid-2 > [class*="col-span-"], .grid-3 > [class*="col-span-"] { grid-column: auto; }
+}
+@media (max-width: 640px) { .grid-4 { grid-template-columns: 1fr; } }
 
 /* --- Tabs --- */
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
@@ -606,7 +615,7 @@ input, select, textarea { font-family: inherit; }
   font-size: 13px; font-weight: 500;
   display: flex; align-items: center; gap: 8px;
 }
-.alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid hsla(var(--clr-danger) / 0.2); }
+.alert-error, .alert-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid hsla(var(--clr-danger) / 0.2); }
 .alert-success { background: var(--success-bg); color: var(--success); border: 1px solid hsla(var(--clr-success) / 0.2); }
 .alert-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid hsla(var(--clr-warning) / 0.2); }
 .alert-info { background: var(--info-bg); color: var(--info); border: 1px solid hsla(var(--clr-info) / 0.2); }

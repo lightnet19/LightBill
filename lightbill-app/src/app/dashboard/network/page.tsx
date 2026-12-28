@@ -1228,7 +1228,7 @@ export default function NetworkDashboard() {
               </div>
               <div className="flex-wrap flex items-center gap-3">
                 {/* Toggle View Mode */}
-                <div className="btn-group border rounded-lg p-0.5 bg-dark flex gap-1">
+                <div className="border rounded-lg p-0.5 bg-dark flex gap-1">
                   <button
                     className={`btn btn-xs flex items-center gap-1 px-2.5 py-1.5 rounded ${treeViewMode === 'svg' ? 'btn-primary' : 'btn-ghost text-subtle'}`}
                     onClick={() => setTreeViewMode('svg')}

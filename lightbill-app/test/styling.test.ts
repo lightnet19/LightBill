@@ -57,6 +57,19 @@ describe('styling', () => {
     expect([...new Set(used)].filter((name) => !defined.includes(`.${name}`))).toEqual([]);
   });
 
+  it('every grid, badge, button and alert variant that is used has a style', () => {
+    const src = path.join(app, '..');
+    const defined = new Set([...read('globals.css').matchAll(/\.([A-Za-z][\w-]*)/g)].map((m) => m[1]));
+    const used = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.tsx'))
+      .flatMap((f) => [...readFileSync(path.join(src, f), 'utf8').matchAll(/(?<![\w:.-])(?:grid-\d|(?:badge|btn|alert)-[a-z][a-z_0-9-]*[a-z0-9])(?![\w-])/g)].map((m) => m[0]));
+    expect([...new Set(used)].filter((name) => !defined.has(name) && !utilities.has(name))).toEqual([]);
+  });
+
+  it('a wide card does not force a second column once the grid stacks', () => {
+    expect(read('globals.css')).toMatch(/\.grid-3 > \[class\*="col-span-"\] \{ grid-column: auto; \}/);
+  });
+
   it('no animation keeps a transform on the page, which would move dialogs off screen', () => {
     expect(read('globals.css').match(/animation:[^;{}]*\b(forwards|both)\b[^;{}]*/g)).toBeNull();
   });

@@ -249,7 +249,7 @@ export default function ClientDashboardPage() {
 
     const fetchChat = async () => {
       try {
-        const res = await fetch('/api/client/chat', {
+        const res = await fetch(isChatOpen ? '/api/client/chat?read=1' : '/api/client/chat', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -308,7 +308,7 @@ export default function ClientDashboardPage() {
         body: JSON.stringify({ content: textToSend })
       });
       if (res.ok) {
-        const resDetail = await fetch('/api/client/chat', {
+        const resDetail = await fetch('/api/client/chat?read=1', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -733,9 +733,10 @@ export default function ClientDashboardPage() {
           <div className="sidebar-brand-icon" style={{ width: '36px', height: '36px', fontSize: '14px', background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
             LN
           </div>
-          <div>
-            <h2 style={{ fontSize: '15px', fontWeight: 900 }}>{customer?.tenant?.name || 'ISP Client Portal'}</h2>
-            <p className="text-xs text-muted" style={{ marginTop: '-4px' }}>Dashboard Pelanggan Mandiri</p>
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 900, lineHeight: 1.25, whiteSpace: 'normal' }}>{customer?.tenant?.name || 'ISP Client Portal'}</h2>
+            {/* On a phone the ISP's name needs both lines of the header. */}
+            <p className="text-xs text-muted max-sm:hidden">Dashboard Pelanggan Mandiri</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
