@@ -472,7 +472,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.01)' }}>
                     <th style={{ padding: '14px 16px', fontSize: '13px' }}>Pelanggan & PPPoE</th>
@@ -588,7 +588,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
             </div>
           ) : (
             <div style={{ overflowX: 'auto', marginTop: '12px' }}>
-              <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.01)' }}>
                     <th style={{ padding: '12px 14px', fontSize: '13px' }}>Serial Number (SN)</th>
@@ -1077,7 +1077,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
-                  <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.01)' }}>
                         <th style={{ padding: '12px 14px', fontSize: '13px' }}>PON Port</th>

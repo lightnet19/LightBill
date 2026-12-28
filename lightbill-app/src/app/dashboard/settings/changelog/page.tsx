@@ -95,12 +95,12 @@ export default function ChangelogPage() {
   };
 
   return (
-    <div className="space-y-24" style={{ maxWidth: 800, margin: '0 auto' }}>
+    <div className="space-y-6" style={{ maxWidth: 800, margin: '0 auto' }}>
       
       {/* Page Header */}
       <div className="section-header">
         <div>
-          <h3 className="flex items-center gap-8">
+          <h3 className="flex items-center gap-2">
             <GitBranch size={20} style={{ color: 'var(--primary)' }} /> 
             Version History &amp; Changelog
           </h3>
@@ -113,12 +113,12 @@ export default function ChangelogPage() {
       {error && <div className="alert alert-error animate-fade-in">⚠️ {error}</div>}
 
       {loading ? (
-        <div className="space-y-16">
+        <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="card animate-pulse space-y-16" style={{ padding: '24px' }}>
+            <div key={i} className="card animate-pulse space-y-4" style={{ padding: '24px' }}>
               <div style={{ height: '24px', width: '200px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }} />
               <div style={{ height: '16px', width: '120px', background: 'rgba(255,255,255,0.03)', borderRadius: '4px' }} />
-              <div className="space-y-8">
+              <div className="space-y-2">
                 <div style={{ height: '14px', width: '100%', background: 'rgba(255,255,255,0.02)', borderRadius: '4px' }} />
                 <div style={{ height: '14px', width: '90%', background: 'rgba(255,255,255,0.02)', borderRadius: '4px' }} />
               </div>
@@ -175,7 +175,7 @@ export default function ChangelogPage() {
                 )}
 
                 {/* Title info */}
-                <div className="space-y-8">
+                <div className="space-y-2">
                   <h4 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--foreground)' }}>
                     v{ver.version}
                   </h4>
@@ -199,7 +199,7 @@ export default function ChangelogPage() {
                       if (!items || items.length === 0) return null;
 
                       return (
-                        <div key={section} className="space-y-8">
+                        <div key={section} className="space-y-2">
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span 
                               style={{

@@ -350,19 +350,19 @@ export default function InvoicePaymentPage() {
       <div style={{ width: '100%', maxWidth: '560px', zIndex: 1, margin: '0 auto 60px' }}>
         {/* SUCCESS STATE */}
         {isLunas ? (
-          <div className="card text-center animate-in p-32 space-y-20" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+          <div className="card text-center animate-in p-8 space-y-5" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
             <div className="icon-box-success" style={{ width: '80px', height: '80px', margin: '0 auto', fontSize: '32px' }}>
               🎉
             </div>
             
             <div>
-              <h1 className="text-2xl font-bold text-success mb-6">Pembayaran Berhasil!</h1>
+              <h1 className="text-2xl font-bold text-success mb-1.5">Pembayaran Berhasil!</h1>
               <p className="text-sm text-muted">Layanan Internet Anda telah diaktifkan secara otomatis.</p>
             </div>
 
             <div className="divider" style={{ borderStyle: 'dashed' }} />
 
-            <div className="space-y-8 text-left text-xs bg-dark p-16 rounded-lg font-mono">
+            <div className="space-y-2 text-left text-xs bg-dark p-4 rounded-lg font-mono">
               <div className="flex justify-between">
                 <span className="text-muted">No. Invoice:</span>
                 <span className="font-bold">INV-{invoice?.id.slice(0, 8).toUpperCase()}</span>
@@ -381,16 +381,16 @@ export default function InvoicePaymentPage() {
               </div>
             </div>
 
-            <div className="note-panel flex gap-8 items-start text-xs text-left" style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.1)' }}>
-              <ShieldCheck className="text-success flex-shrink-0" style={{ width: '16px', height: '16px' }} />
-              <div className="space-y-4">
+            <div className="note-panel flex gap-2 items-start text-xs text-left" style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.1)' }}>
+              <ShieldCheck className="text-success shrink-0" style={{ width: '16px', height: '16px' }} />
+              <div className="space-y-1">
                 <p className="font-semibold text-secondary">Aktivasi Selesai</p>
                 <p className="text-muted">Router MikroTik telah memperbarui status PPPoE Anda. Anda bisa langsung menggunakan kembali internet Anda.</p>
               </div>
             </div>
 
             <button 
-              className="btn btn-primary w-full py-12"
+              className="btn btn-primary w-full py-3"
               onClick={() => router.replace('/client/dashboard')}
             >
               Kembali Ke Dashboard
@@ -398,18 +398,18 @@ export default function InvoicePaymentPage() {
           </div>
         ) : transaction && transaction.status === 'pending' ? (
           /* PENDING / WAITING FOR PAYMENT STATE */
-          <div className="space-y-16 animate-in">
+          <div className="space-y-4 animate-in">
             {/* Header / Countdown */}
             <div className="card" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-center">
                 <div>
                   <span className="text-xs text-muted block">Total Pembayaran</span>
-                  <h2 className="text-2xl font-black text-primary-clr">
+                  <h2 className="text-2xl font-black text-primary">
                     Rp {transaction.netAmount.toLocaleString('id-ID')}
                   </h2>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs text-danger block font-bold flex items-center gap-4 justify-end">
+                  <span className="text-xs text-danger block font-bold flex items-center gap-1 justify-end">
                     <Clock size={12} /> Sisa Waktu
                   </span>
                   <span className="font-mono text-lg font-black text-danger">{timeLeft || '--:--:--'}</span>
@@ -418,13 +418,13 @@ export default function InvoicePaymentPage() {
             </div>
 
             {/* Payment instructions */}
-            <div className="card space-y-16" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+            <div className="card space-y-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-start">
                 <div>
                   <h3 className="font-bold text-lg">{transaction.paymentName}</h3>
                   <p className="text-xs text-muted">Silakan selesaikan pembayaran sesuai instruksi di bawah ini.</p>
                 </div>
-                <span className="badge badge-warning flex items-center gap-4">
+                <span className="badge badge-warning flex items-center gap-1">
                   <span className="badge-dot" style={{ backgroundColor: 'var(--warning)' }} />
                   Pending
                 </span>
@@ -432,8 +432,8 @@ export default function InvoicePaymentPage() {
 
               {/* Render QRIS Code */}
               {transaction.qrUrl ? (
-                <div className="text-center space-y-12">
-                  <div className="bg-white p-16 rounded-xl inline-block border" style={{ boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
+                <div className="text-center space-y-3">
+                  <div className="bg-white p-4 rounded-xl inline-block border" style={{ boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- data: URL QR generated by the server */}
                     <img 
                       src={transaction.qrUrl}
@@ -445,10 +445,10 @@ export default function InvoicePaymentPage() {
                 </div>
               ) : (
                 /* Render VA (Virtual Account) */
-                <div className="space-y-12 bg-dark p-16 rounded-lg">
+                <div className="space-y-3 bg-dark p-4 rounded-lg">
                   <div>
                     <span className="text-xxs text-muted block uppercase tracking-wider">Nomor Virtual Account</span>
-                    <div className="flex items-center justify-between gap-12 mt-4">
+                    <div className="flex items-center justify-between gap-3 mt-1">
                       <span className="font-mono text-lg font-black text-secondary letter-spacing-1">
                         {transaction.paymentCode || transaction.externalRef}
                       </span>
@@ -466,9 +466,9 @@ export default function InvoicePaymentPage() {
 
               {/* Instructions list */}
               {transaction.instructions && (
-                <div className="space-y-8">
+                <div className="space-y-2">
                   <h4 className="text-xs font-bold text-secondary uppercase tracking-wider">Petunjuk Pembayaran</h4>
-                  <div className="text-xs text-muted space-y-6 list-styled">
+                  <div className="text-xs text-muted space-y-1.5 list-styled">
                     {transaction.instructions.intro && <p>{transaction.instructions.intro}</p>}
                     <ol>
                       {transaction.instructions.steps.map((step, i) => (
@@ -483,14 +483,14 @@ export default function InvoicePaymentPage() {
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
 
-              <div className="flex gap-8">
+              <div className="flex gap-2">
                 <button 
-                  className="btn btn-ghost flex-1 py-12"
+                  className="btn btn-ghost flex-1 py-3"
                   onClick={handleCancelPayment}
                 >
                   Ganti Metode
                 </button>
-                <div className="flex-1 flex items-center justify-center gap-6 text-xs text-muted">
+                <div className="flex-1 flex items-center justify-center gap-1.5 text-xs text-muted">
                   <div className="spinner spinner-xs" />
                   <span>Mengecek status pembayaran...</span>
                 </div>
@@ -499,9 +499,9 @@ export default function InvoicePaymentPage() {
           </div>
         ) : (
           /* CHOOSE PAYMENT GATEWAY METHOD STATE */
-          <div className="space-y-16 animate-in">
+          <div className="space-y-4 animate-in">
             {/* Invoice Info Card */}
-            <div className="card space-y-16" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+            <div className="card space-y-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-start">
                 <div>
                   <span className="text-xs text-muted">Detail Tagihan</span>
@@ -510,7 +510,7 @@ export default function InvoicePaymentPage() {
                 <span className="badge badge-isolir">Belum Bayar</span>
               </div>
 
-              <div className="bg-dark p-12 rounded-lg space-y-8 font-mono text-xs">
+              <div className="bg-dark p-3 rounded-lg space-y-2 font-mono text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted">Pelanggan:</span>
                   <span className="font-bold">{customer?.name} ({customer?.id})</span>
@@ -529,7 +529,7 @@ export default function InvoicePaymentPage() {
 
               <div className="divider" />
 
-              <div className="space-y-6 text-xs">
+              <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted">Harga Paket:</span>
                   <span className="font-semibold">Rp {(invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
@@ -552,15 +552,15 @@ export default function InvoicePaymentPage() {
                     <span className="font-semibold">+Rp {(combined.total - (invoice?.totalAmount ?? 0)).toLocaleString('id-ID')}</span>
                   </div>
                 ) : null}
-                <div className="flex justify-between border-t pt-8 font-bold text-sm text-secondary">
+                <div className="flex justify-between border-t pt-2 font-bold text-sm text-secondary">
                   <span>Total Tagihan:</span>
-                  <span className="text-primary-clr">Rp {(combined?.total ?? invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
+                  <span className="text-primary">Rp {(combined?.total ?? invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
                 </div>
               </div>
             </div>
 
             {/* Payment Channel Options Widget */}
-            <div className="card space-y-16" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+            <div className="card space-y-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div>
                 <h3 className="font-bold text-sm text-secondary uppercase tracking-wider">Pilih Metode Pembayaran</h3>
                 <p className="text-xs text-muted">Pilih Virtual Account Bank atau QRIS untuk verifikasi pembayaran otomatis.</p>
@@ -574,11 +574,11 @@ export default function InvoicePaymentPage() {
 
               {error && <div className="login-error text-xs">{error}</div>}
 
-              <div className="flex flex-col gap-10">
+              <div className="flex flex-col gap-2.5">
                 {tenant && getChannelsForGateway(tenant.paymentGateway).map((ch) => (
                   <label 
                     key={ch.id}
-                    className={`flex items-start gap-12 p-12 rounded-lg border transition-all cursor-pointer ${
+                    className={`flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer ${
                       selectedChannel === ch.id 
                         ? 'border-primary bg-primary-bg bg-opacity-20' 
                         : 'border-glass-border hover:border-active'
@@ -598,14 +598,14 @@ export default function InvoicePaymentPage() {
                     />
                     <div>
                       <span className="font-bold text-xs block text-secondary">{ch.name}</span>
-                      <span className="text-xxs text-muted block mt-2">{ch.desc}</span>
+                      <span className="text-xxs text-muted block mt-0.5">{ch.desc}</span>
                     </div>
                   </label>
                 ))}
               </div>
 
               <button 
-                className="btn btn-primary w-full py-12 flex items-center justify-center gap-6"
+                className="btn btn-primary w-full py-3 flex items-center justify-center gap-1.5"
                 disabled={!selectedChannel || checkoutLoading}
                 onClick={() => handleCheckout(selectedChannel)}
               >

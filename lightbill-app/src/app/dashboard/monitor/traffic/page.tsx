@@ -269,7 +269,7 @@ export default function TrafficMonitorPage() {
             alignItems: 'center' 
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Users size={20} className="text-primary-clr" />
+              <Users size={20} className="text-primary" />
               <span style={{ fontWeight: 800, color: 'var(--foreground)', fontSize: '16px' }}>
                 Konsumen Bandwidth Teratas Bulan Ini
               </span>
@@ -293,11 +293,11 @@ export default function TrafficMonitorPage() {
           ) : topConsumers.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '60px' }}>
               📭 Belum ada rekaman pemakaian data (GiB) untuk pelanggan di router ini pada bulan ini.
-              <p className="text-xs text-muted mt-4">Pastikan cron job bandwidth monitor berjalan untuk mengakumulasi pemakaian.</p>
+              <p className="text-xs text-muted mt-1">Pastikan cron job bandwidth monitor berjalan untuk mengakumulasi pemakaian.</p>
             </div>
           ) : (
             <div className="table-responsive">
-              <table className="table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
                     <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Peringkat</th>

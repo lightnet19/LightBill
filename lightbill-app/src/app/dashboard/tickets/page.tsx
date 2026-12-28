@@ -276,9 +276,9 @@ export default function TicketsDashboardPage() {
           {/* Scrollable list */}
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {loading ? (
-              <div className="text-center text-muted py-24 text-xs">Memuat tiket...</div>
+              <div className="text-center text-muted py-6 text-xs">Memuat tiket...</div>
             ) : filteredTickets.length === 0 ? (
-              <div className="text-center text-muted py-24 text-xs flex flex-col items-center gap-8">
+              <div className="text-center text-muted py-6 text-xs flex flex-col items-center gap-2">
                 <Inbox size={24} style={{ opacity: 0.4 }} />
                 Tidak ada tiket ditemukan.
               </div>
@@ -329,7 +329,7 @@ export default function TicketsDashboardPage() {
                       {t.subject}
                     </div>
 
-                    <div className="text-xs text-muted mt-4 truncate" style={{ maxWidth: '280px' }}>
+                    <div className="text-xs text-muted mt-1 truncate" style={{ maxWidth: '280px' }}>
                       Pelanggan: <strong>{t.customer.name}</strong>
                     </div>
 
@@ -477,7 +477,7 @@ export default function TicketsDashboardPage() {
               {/* Chat Thread Area */}
               <div style={{ flex: 1, padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', background: 'rgba(0, 0, 0, 0.15)' }}>
                 {selectedTicket.messages.length === 0 ? (
-                  <div className="text-center text-muted text-xs py-24">Belum ada percakapan.</div>
+                  <div className="text-center text-muted text-xs py-6">Belum ada percakapan.</div>
                 ) : (
                   selectedTicket.messages.map((m) => {
                     const isSystem = m.sender === 'Sistem';
@@ -513,7 +513,7 @@ export default function TicketsDashboardPage() {
                           alignSelf: isCustomer ? 'flex-start' : 'flex-end'
                         }}
                       >
-                        <div className="text-xs text-muted mb-2" style={{ fontSize: '10px' }}>
+                        <div className="text-xs text-muted mb-0.5" style={{ fontSize: '10px' }}>
                           {isCustomer ? `👤 Pelanggan` : `👷 ${m.sender}`}
                         </div>
                         <div style={{
@@ -528,7 +528,7 @@ export default function TicketsDashboardPage() {
                         }}>
                           {m.message}
                         </div>
-                        <div className="text-xs text-muted mt-2" style={{ fontSize: '9px' }}>
+                        <div className="text-xs text-muted mt-0.5" style={{ fontSize: '9px' }}>
                           {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
                         </div>
                       </div>
@@ -540,7 +540,7 @@ export default function TicketsDashboardPage() {
 
               {/* Chat Input form */}
               {selectedTicket.status !== 'CLOSED' ? (
-                <form className="p-16 flex gap-10 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--border)', background: 'rgba(255, 255, 255, 0.01)' }}>
+                <form className="p-4 flex gap-2.5 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--border)', background: 'rgba(255, 255, 255, 0.01)' }}>
                   <input 
                     className="form-input flex-1 animate-in"
                     placeholder="Balas pesan ke pelanggan..."
@@ -553,7 +553,7 @@ export default function TicketsDashboardPage() {
                   </button>
                 </form>
               ) : (
-                <div className="p-16 text-center text-xs text-muted" style={{ background: 'rgba(0, 0, 0, 0.2)' }}>
+                <div className="p-4 text-center text-xs text-muted" style={{ background: 'rgba(0, 0, 0, 0.2)' }}>
                   🔒 Tiket ini telah ditutup secara permanen. Percakapan dinonaktifkan.
                 </div>
               )}

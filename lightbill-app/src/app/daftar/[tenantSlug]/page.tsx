@@ -159,7 +159,7 @@ export default function PublicSelfRegistration() {
     return (
       <div className="login-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
         <div className="card text-center" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', padding: '40px' }}>
-          <div className="spinner mb-16" style={{ margin: '0 auto 16px' }}></div>
+          <div className="spinner mb-4" style={{ margin: '0 auto 16px' }}></div>
           <p className="text-muted">Memuat data registrasi {tenantName}...</p>
         </div>
       </div>
@@ -175,27 +175,27 @@ export default function PublicSelfRegistration() {
         </div>
 
         <div className="card text-center" style={{ width: '100%', maxWidth: '500px', background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', zIndex: 1 }}>
-          <CheckCircle className="mb-16" style={{ width: '64px', height: '64px', color: 'var(--success)', margin: '0 auto 16px' }} />
-          <h2 className="text-2xl font-bold mb-8">Pendaftaran Berhasil!</h2>
-          <p className="text-sm text-muted mb-24">
+          <CheckCircle className="mb-4" style={{ width: '64px', height: '64px', color: 'var(--success)', margin: '0 auto 16px' }} />
+          <h2 className="text-2xl font-bold mb-2">Pendaftaran Berhasil!</h2>
+          <p className="text-sm text-muted mb-6">
             Pengajuan pendaftaran Anda di <strong>{tenantName}</strong> telah diterima dan sedang menunggu persetujuan admin.
           </p>
 
-          <div className="p-16 rounded-md mb-24 text-left" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)' }}>
-            <p className="text-xs text-muted mb-4">Nama Pelanggan:</p>
-            <p className="font-semibold text-sm mb-12">{form.nameKtp}</p>
+          <div className="p-4 rounded-md mb-6 text-left" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)' }}>
+            <p className="text-xs text-muted mb-1">Nama Pelanggan:</p>
+            <p className="font-semibold text-sm mb-3">{form.nameKtp}</p>
 
-            <p className="text-xs text-muted mb-4">Rencana Username PPPoE:</p>
-            <p className="font-mono text-sm mb-12" style={{ color: 'var(--primary-clr)' }}>{pppoeUserPreview}</p>
+            <p className="text-xs text-muted mb-1">Rencana Username PPPoE:</p>
+            <p className="font-mono text-sm mb-3" style={{ color: 'var(--primary-clr)' }}>{pppoeUserPreview}</p>
 
-            <p className="text-xs text-muted mb-4">No. WhatsApp:</p>
-            <p className="font-semibold text-sm mb-12">{form.phone}</p>
+            <p className="text-xs text-muted mb-1">No. WhatsApp:</p>
+            <p className="font-semibold text-sm mb-3">{form.phone}</p>
 
-            <p className="text-xs text-muted mb-4">Alamat Pemasangan:</p>
+            <p className="text-xs text-muted mb-1">Alamat Pemasangan:</p>
             <p className="font-semibold text-sm text-muted mb-0">{form.address}</p>
           </div>
 
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-2">
             <button
               className="btn btn-primary"
               onClick={() => router.push(`/bayar/${tenantSlug}`)}
@@ -223,7 +223,7 @@ export default function PublicSelfRegistration() {
 
       <div style={{ width: '100%', maxWidth: '600px', zIndex: 1, margin: '0 auto 80px' }}>
         <div className="card" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
-          <div className="flex items-center gap-12 mb-20 pb-16" style={{ borderBottom: '1px solid var(--glass-border)' }}>
+          <div className="flex items-center gap-3 mb-5 pb-4" style={{ borderBottom: '1px solid var(--glass-border)' }}>
             <div className="sidebar-brand-icon" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
               ⚡
             </div>
@@ -234,16 +234,16 @@ export default function PublicSelfRegistration() {
           </div>
 
           {error && (
-            <div className="login-error mb-20 flex items-start gap-8" style={{ margin: '0 0 20px 0' }}>
-              <AlertCircle className="flex-shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
+            <div className="login-error mb-5 flex items-start gap-2" style={{ margin: '0 0 20px 0' }}>
+              <AlertCircle className="shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-16">
-            <div className="grid-2 gap-16">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="grid-2 gap-4">
               <div className="form-group">
-                <label className="form-label font-semibold flex items-center gap-6">
+                <label className="form-label font-semibold flex items-center gap-1.5">
                   <User style={{ width: '14px', height: '14px' }} />
                   <span>Nama Lengkap (Sesuai KTP) <span className="text-danger">*</span></span>
                 </label>
@@ -258,7 +258,7 @@ export default function PublicSelfRegistration() {
               </div>
 
               <div className="form-group">
-                <label className="form-label font-semibold flex items-center gap-6">
+                <label className="form-label font-semibold flex items-center gap-1.5">
                   <User style={{ width: '14px', height: '14px' }} />
                   <span>Nama Panggilan <span className="text-danger">*</span></span>
                 </label>
@@ -270,13 +270,13 @@ export default function PublicSelfRegistration() {
                   onChange={handleNicknameChange}
                   required
                 />
-                <span className="text-xxs text-muted block mt-4">Hanya huruf kecil dan angka.</span>
+                <span className="text-xxs text-muted block mt-1">Hanya huruf kecil dan angka.</span>
               </div>
             </div>
 
-            <div className="grid-2 gap-16">
+            <div className="grid-2 gap-4">
               <div className="form-group">
-                <label className="form-label font-semibold flex items-center gap-6">
+                <label className="form-label font-semibold flex items-center gap-1.5">
                   <Phone style={{ width: '14px', height: '14px' }} />
                   <span>Nomor WhatsApp Aktif <span className="text-danger">*</span></span>
                 </label>
@@ -291,7 +291,7 @@ export default function PublicSelfRegistration() {
               </div>
 
               <div className="form-group">
-                <label className="form-label font-semibold flex items-center gap-6">
+                <label className="form-label font-semibold flex items-center gap-1.5">
                   <Award style={{ width: '14px', height: '14px' }} />
                   <span>Nomor NIK KTP <span className="text-danger">*</span></span>
                 </label>
@@ -303,12 +303,12 @@ export default function PublicSelfRegistration() {
                   onChange={handleIdNumberChange}
                   required
                 />
-                <span className="text-xxs text-muted block mt-4">Harus tepat 16 digit angka.</span>
+                <span className="text-xxs text-muted block mt-1">Harus tepat 16 digit angka.</span>
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label font-semibold flex items-center gap-6">
+              <label className="form-label font-semibold flex items-center gap-1.5">
                 <MapPin style={{ width: '14px', height: '14px' }} />
                 <span>Alamat Lengkap Pemasangan <span className="text-danger">*</span></span>
               </label>
@@ -323,7 +323,7 @@ export default function PublicSelfRegistration() {
               />
             </div>
 
-            <div className="grid-2 gap-16">
+            <div className="grid-2 gap-4">
               <div className="form-group">
                 <label className="form-label font-semibold">Paket Layanan Yang Diinginkan <span className="text-danger">*</span></label>
                 <select
@@ -342,13 +342,13 @@ export default function PublicSelfRegistration() {
               </div>
 
               <div className="form-group">
-                <label className="form-label font-semibold flex items-center gap-6">
+                <label className="form-label font-semibold flex items-center gap-1.5">
                   <Sparkles style={{ width: '14px', height: '14px', color: 'var(--warning)' }} />
                   <span>Kode Referral (Opsional)</span>
                 </label>
                 <input
                   name="referralCode"
-                  className="form-input text-primary-clr font-bold"
+                  className="form-input text-primary font-bold"
                   placeholder="Contoh: REF-XXXX-YYYY"
                   value={form.referralCode}
                   onChange={e => setForm(prev => ({ ...prev, referralCode: e.target.value.trim().toUpperCase() }))}
@@ -358,7 +358,7 @@ export default function PublicSelfRegistration() {
 
             <div className="form-group">
               <label className="form-label font-semibold">Koordinat Lokasi Pemasangan (Opsional)</label>
-              <div className="flex gap-8">
+              <div className="flex gap-2">
                 <div style={{ flex: 1 }}>
                   <input
                     name="lat"
@@ -380,7 +380,7 @@ export default function PublicSelfRegistration() {
                 <button
                   type="button"
                   onClick={grabLocation}
-                  className="btn btn-secondary flex items-center gap-6"
+                  className="btn btn-secondary flex items-center gap-1.5"
                   style={{ whiteSpace: 'nowrap' }}
                 >
                   <Navigation style={{ width: '14px', height: '14px' }} />
@@ -402,15 +402,15 @@ export default function PublicSelfRegistration() {
             </div>
 
             {/* PREVIEW ACCOUNT */}
-            <div className="p-16 rounded-md" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px dashed var(--glass-border)' }}>
-              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-8">Informasi Akun Internet Anda Nanti</h3>
+            <div className="p-4 rounded-md" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px dashed var(--glass-border)' }}>
+              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Informasi Akun Internet Anda Nanti</h3>
               <div className="flex justify-between items-center text-xs">
                 <span>Rencana Username PPPoE:</span>
-                <span className="font-mono font-bold text-primary-clr">{pppoeUserPreview}</span>
+                <span className="font-mono font-bold text-primary">{pppoeUserPreview}</span>
               </div>
             </div>
 
-            <div className="flex gap-12 mt-12">
+            <div className="flex gap-3 mt-3">
               <button
                 type="button"
                 className="btn btn-secondary"

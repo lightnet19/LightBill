@@ -85,7 +85,11 @@ Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal An
 
 ## 📜 Panduan Gaya Penulisan Kode (Style Guide)
 
-- **UI & Styling:** Project ini **tidak** memakai Tailwind. Gunakan kelas yang ada di `src/app/globals.css` (token warna HSL, `card`, `btn`, `table-container`, utilitas spasi) atau CSS module per halaman. Periksa tampilan di lebar 390px (HP) dan pada tema gelap maupun terang.
+- **UI & Styling:**
+  - Tata letak, jarak, dan huruf: utility **Tailwind v4** (skala standar, `gap-2` = 8px).
+  - Komponen bersama: `card`, `btn`, `badge`, `form-input`, `data-table` dari `src/app/globals.css`. Utility selalu menang atas kelas komponen.
+  - Warna: pakai token tema (`text-muted`, `bg-card`, `border-border`, `text-primary`, `text-success`), bukan warna tetap, supaya mode gelap dan terang ikut benar. Konfigurasinya di `src/app/tw.css`.
+  - Preflight Tailwind tidak dipakai; gaya dasar tetap dari `globals.css`.
 - **Type Safety:** Selalu tulis kode dalam TypeScript dengan mengetik type secara eksplisit. Hindari penggunaan tipe data `any` jika memungkinkan.
 - **Keamanan:** Jangan pernah menyimpan kredensial, token, atau secret key secara hardcoded di dalam file kode. Gunakan environment variables.
 - **Otorisasi:** Setiap route API baru wajib memakai guard dari `src/lib/auth.ts` (`requireStaff(req, Action.X)`, `requireAnyStaff`, `requireReseller`) dan didaftarkan di `src/lib/route-policy.ts`. Test `test/authz/coverage.test.ts` gagal bila ada route yang tidak terdaftar.

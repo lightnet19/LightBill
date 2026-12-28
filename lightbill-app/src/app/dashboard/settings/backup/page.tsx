@@ -11,15 +11,15 @@ export default function BackupRestorePage() {
   const [activeTab, setActiveTab] = useState<'export' | 'restore' | 'history'>('export');
 
   return (
-    <div className="space-y-24" style={{ maxWidth: 880, margin: '0 auto' }}>
+    <div className="space-y-6" style={{ maxWidth: 880, margin: '0 auto' }}>
       {/* Back button and Page Header */}
-      <div className="flex items-center gap-12">
-        <Link href="/dashboard/settings" className="btn btn-secondary btn-sm p-8" style={{ borderRadius: '50%' }}>
+      <div className="flex items-center gap-3">
+        <Link href="/dashboard/settings" className="btn btn-secondary btn-sm p-2" style={{ borderRadius: '50%' }}>
           <ArrowLeft size={16} />
         </Link>
         <div className="section-header mb-0">
           <div>
-            <h3 className="flex items-center gap-8">
+            <h3 className="flex items-center gap-2">
               <Database size={20} style={{ color: 'var(--primary)' }} />
               Backup &amp; Restore Data
             </h3>
@@ -57,7 +57,7 @@ export default function BackupRestorePage() {
       </div>
 
       {/* Tab Contents */}
-      <div className="space-y-20">
+      <div className="space-y-5">
         {activeTab === 'export' && <ExportTab />}
         {activeTab === 'restore' && <RestoreTab />}
         {activeTab === 'history' && <BackupHistory />}

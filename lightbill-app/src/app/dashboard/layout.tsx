@@ -372,7 +372,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
       <div className="main-content">
         <header className="main-header">
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-2">
             <button className="mobile-menu-btn" onClick={() => setSidebarOpen(true)}>☰</button>
             <h2>{pageTitle}</h2>
           </div>

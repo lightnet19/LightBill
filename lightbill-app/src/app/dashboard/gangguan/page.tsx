@@ -144,10 +144,10 @@ export default function GangguanPage() {
   };
 
   return (
-    <div className="space-y-16">
+    <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">Gangguan Jaringan</h1>
-        <p className="text-xs text-muted mt-4">
+        <p className="text-xs text-muted mt-1">
           Catat gangguan pada router, ODC, atau ODP. Pelanggan di bawahnya yang bertanya lewat WhatsApp diberi tahu bahwa ada gangguan beserta perkiraan selesai. Hanya gangguan yang Bapak/Ibu catat di sini yang dikabarkan; tidak ada yang dicatat otomatis.
         </p>
       </div>
@@ -157,10 +157,10 @@ export default function GangguanPage() {
       {suggestions.length > 0 && (
         <div className="card">
           <span className="font-bold text-sm">Usulan dari pemantauan</span>
-          <p className="text-[10px] text-muted mt-4">Sistem mendeteksi tanda-tanda gangguan berikut. Periksa dulu, lalu catat bila memang benar.</p>
-          <div className="space-y-8 mt-8">
+          <p className="text-[10px] text-muted mt-1">Sistem mendeteksi tanda-tanda gangguan berikut. Periksa dulu, lalu catat bila memang benar.</p>
+          <div className="space-y-2 mt-2">
             {suggestions.map((s) => (
-              <div key={`${s.scope}-${s.targetId}`} className="flex items-center justify-between gap-8 border rounded-lg p-8">
+              <div key={`${s.scope}-${s.targetId}`} className="flex items-center justify-between gap-2 border rounded-lg p-2">
                 <div>
                   <p className="text-xs font-bold">{s.title}</p>
                   <p className="text-[10px] text-muted">{s.reason} Terdampak sekitar {s.affected} pelanggan.</p>
@@ -174,11 +174,11 @@ export default function GangguanPage() {
 
       <div className="card">
         <span className="font-bold text-sm">Gangguan aktif ({active.length})</span>
-        {active.length === 0 && <p className="text-xs text-muted mt-8">Tidak ada gangguan yang tercatat.</p>}
-        <div className="space-y-8 mt-8">
+        {active.length === 0 && <p className="text-xs text-muted mt-2">Tidak ada gangguan yang tercatat.</p>}
+        <div className="space-y-2 mt-2">
           {active.map((i) => (
-            <div key={i.id} className="border rounded-lg p-8 space-y-4">
-              <div className="flex items-center justify-between gap-8">
+            <div key={i.id} className="border rounded-lg p-2 space-y-1">
+              <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold">{i.title}</p>
                 <span className="text-[10px] text-muted">{where(i)} · {i.affected ?? 0} pelanggan</span>
               </div>
@@ -188,7 +188,7 @@ export default function GangguanPage() {
               </p>
               {i.noticeAt && <p className="text-[10px] text-muted">Sudah dikabari ke {i.noticeCount} pelanggan pada {fmt(i.noticeAt)}.</p>}
               {canManage && (
-                <div className="flex gap-8 flex-wrap">
+                <div className="flex gap-2 flex-wrap">
                   {!i.noticeAt && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'start')}>Kabari pelanggan</button>}
                   <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEnd(i)}>Ubah perkiraan</button>
                   <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => window.confirm(`Tandai selesai: ${i.title}?`) && send({ action: 'resolve', id: i.id }, 'Gangguan ditandai selesai.')}>Tandai selesai</button>
@@ -200,7 +200,7 @@ export default function GangguanPage() {
       </div>
 
       {notice && canManage && (
-        <div className="card space-y-8" role="dialog" aria-label="Konfirmasi pesan gangguan">
+        <div className="card space-y-2" role="dialog" aria-label="Konfirmasi pesan gangguan">
           <span className="font-bold text-sm">
             {notice.kind === 'start' ? 'Kabari pelanggan tentang gangguan' : 'Kabari pelanggan bahwa layanan sudah pulih'}
           </span>
@@ -213,13 +213,13 @@ export default function GangguanPage() {
             {notice.preview.skippedNoPhone > 0 && `; ${notice.preview.skippedNoPhone} dilewati karena tidak punya nomor`}.
           </p>
           <div>
-            <p className="text-[10px] text-muted mb-4">Contoh pesan (isi tetap, tidak bisa diubah; nama diganti per pelanggan):</p>
-            <pre className="text-xs border rounded-lg p-8 whitespace-pre-wrap">{notice.preview.sample}</pre>
+            <p className="text-[10px] text-muted mb-1">Contoh pesan (isi tetap, tidak bisa diubah; nama diganti per pelanggan):</p>
+            <pre className="text-xs border rounded-lg p-2 whitespace-pre-wrap">{notice.preview.sample}</pre>
           </div>
           {!notice.preview.whatsappReady && <p className="text-xs text-danger">WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.</p>}
           {notice.preview.tooMany && <p className="text-xs text-danger">Penerima melebihi batas {notice.preview.max} pesan per hari. Persempit gangguan ke ODP yang terdampak saja.</p>}
           <p className="text-[10px] text-muted">Pesan dikirim bertahap dengan jeda acak, jadi butuh beberapa menit. Setiap jenis pesan hanya bisa dikirim sekali untuk satu gangguan.</p>
-          <div className="flex gap-8">
+          <div className="flex gap-2">
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setNotice(null)}>Batal</button>
             <button
               type="button"
@@ -234,11 +234,11 @@ export default function GangguanPage() {
       )}
 
       {canManage && (
-        <form id="form-gangguan" onSubmit={submit} className="card space-y-12">
+        <form id="form-gangguan" onSubmit={submit} className="card space-y-3">
           <span className="font-bold text-sm">Catat gangguan baru</span>
-          <div className="grid gap-8" style={{ gridTemplateColumns: '1fr 2fr' }}>
+          <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 2fr' }}>
             <div className="form-group">
-              <label className="form-label block mb-4 font-semibold text-xs">Tingkat</label>
+              <label className="form-label block mb-1 font-semibold text-xs">Tingkat</label>
               <select value={scope} onChange={(e) => { setScope(e.target.value as Scope); setTargetId(''); }} className="form-control w-full text-xs">
                 <option value="odp">ODP</option>
                 <option value="odc">ODC</option>
@@ -246,7 +246,7 @@ export default function GangguanPage() {
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label block mb-4 font-semibold text-xs">{SCOPE_LABEL[scope]} yang terdampak</label>
+              <label className="form-label block mb-1 font-semibold text-xs">{SCOPE_LABEL[scope]} yang terdampak</label>
               <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className="form-control w-full text-xs" required>
                 <option value="">Pilih...</option>
                 {targets[scope].map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -254,15 +254,15 @@ export default function GangguanPage() {
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label block mb-4 font-semibold text-xs">Judul</label>
+            <label className="form-label block mb-1 font-semibold text-xs">Judul</label>
             <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="mis. Kabel feeder putus" className="form-control w-full text-xs" required />
           </div>
           <div className="form-group">
-            <label className="form-label block mb-4 font-semibold text-xs">Keterangan (opsional)</label>
+            <label className="form-label block mb-1 font-semibold text-xs">Keterangan (opsional)</label>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} className="form-control w-full text-xs" />
           </div>
           <div className="form-group">
-            <label className="form-label block mb-4 font-semibold text-xs">Perkiraan selesai (opsional)</label>
+            <label className="form-label block mb-1 font-semibold text-xs">Perkiraan selesai (opsional)</label>
             <input type="datetime-local" value={estimatedEnd} onChange={(e) => setEstimatedEnd(e.target.value)} className="form-control w-full text-xs" />
           </div>
           <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy || !targetId}>{busy ? 'Menyimpan...' : 'Catat Gangguan'}</button>
@@ -272,9 +272,9 @@ export default function GangguanPage() {
       {recent.length > 0 && (
         <div className="card">
           <span className="font-bold text-sm">Riwayat terakhir</span>
-          <div className="space-y-4 mt-8">
+          <div className="space-y-1 mt-2">
             {recent.map((i) => (
-              <div key={i.id} className="flex items-center justify-between gap-8">
+              <div key={i.id} className="flex items-center justify-between gap-2">
                 <p className="text-[10px] text-muted">
                   {i.title} · {where(i)} · {fmt(i.startedAt)} sampai {fmt(i.resolvedAt)}
                   {i.noticeAt && ` · dikabari ${i.noticeCount} pelanggan`}

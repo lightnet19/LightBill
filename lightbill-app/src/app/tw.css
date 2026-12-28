@@ -1,8 +1,8 @@
 /*
- * Tailwind for the pages listed below, and only inside `.tw`, so it cannot
- * change the rest of the app. No preflight: globals.css stays the base.
- * To move another page over: convert its px utilities (globals `gap-8` is 8px,
- * Tailwind's is `gap-2`), add it here, import this file and wrap it in `.tw`.
+ * Tailwind utilities for the whole app. Loaded after globals.css (tokens,
+ * base, components), so a utility always wins over a component class.
+ * No preflight: globals.css stays the base. Sizes follow Tailwind's scale
+ * (gap-2 = 8px); text sizes and radii below are this app's own.
  */
 @import 'tailwindcss/theme.css' theme(inline reference);
 
@@ -11,17 +11,21 @@
 
 @theme inline reference {
   --color-background: var(--bg-input);
+  --color-input: var(--bg-input);
   --color-foreground: var(--text-primary);
   --color-card: var(--bg-card);
-  --color-muted: var(--bg-card-hover);
+  --color-surface: var(--bg-card-hover);
+  --color-muted: var(--text-muted);
   --color-muted-foreground: var(--text-secondary);
-  --color-subtle: var(--text-muted);
+  --color-secondary: var(--text-secondary);
   --color-border: var(--border-color);
+  --color-glass-border: var(--glass-border);
   --color-primary: var(--primary);
   --color-primary-bg: var(--primary);
   --color-primary-glow: var(--primary);
   --color-success: var(--success);
   --color-success-bg: var(--success);
+  --color-success-light: var(--success-bg);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning);
   --color-danger: var(--danger);
@@ -29,23 +33,47 @@
   --color-destructive: var(--danger);
   --color-info: var(--info);
   --color-purple: var(--secondary);
+  --color-purple-bg: var(--purple-bg);
   --color-dark: var(--bg-card-hover);
   --color-darker: var(--bg-input);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* In px, not rem: the app's root font size is 14px, so the rem scale
+     would make gap-2 7px instead of 8px. */
+  --spacing: 4px;
+
+  --font-mono: 'Courier New', Courier, monospace;
+
+  --text-xxs: 10px;
+  --text-xxs--line-height: initial;
+  --text-xs: 11px;
+  --text-xs--line-height: initial;
+  --text-sm: 12px;
+  --text-sm--line-height: initial;
+  --text-base: 14px;
+  --text-base--line-height: initial;
+  --text-lg: 16px;
+  --text-lg--line-height: initial;
+  --text-xl: 20px;
+  --text-xl--line-height: initial;
+  --text-2xl: 24px;
+  --text-2xl--line-height: initial;
+
+  --radius: 8px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --leading-relaxed: 1.6;
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.2);
+  --container-xl: 640px;
+  --container-3xl: 900px;
 }
 
-@source './dashboard/monitor/page.tsx';
-@source './dashboard/monitor/radius-sessions/page.tsx';
-@source './dashboard/network/page.tsx';
-@source './dashboard/whatsapp/page.tsx';
-@source './dashboard/whatsapp/AiAgentCard.tsx';
-@source '../components/BandwidthChart.tsx';
-
 /* `border`, `border-b` and friends take the theme's colour unless one is named. */
-:where(.tw *) {
+:where(*, ::before, ::after) {
   border-color: var(--border-color);
 }
 
-.tw {
-  @tailwind utilities source(none);
-}
+@tailwind utilities source(none);
+@source './**/*.tsx';
+@source '../components/**/*.tsx';

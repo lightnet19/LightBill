@@ -256,9 +256,9 @@ export default function AnalyticsPage() {
 
   if (loading && !user) {
     return (
-      <div className="flex items-center justify-center p-32">
+      <div className="flex items-center justify-center p-8">
         <div className="text-center">
-          <div className="text-xl font-semibold mb-2">Memuat modul analitik...</div>
+          <div className="text-xl font-semibold mb-0.5">Memuat modul analitik...</div>
           <div className="text-sm text-muted">Menganalisis data churn & finansial ISP</div>
         </div>
       </div>
@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
     <div className="analytics-page container-fluid" style={{ padding: '24px 0', animation: 'fadeIn 0.3s ease' }}>
       
       {/* Top Title Card */}
-      <div className="card mb-24" style={{
+      <div className="card mb-6" style={{
         background: 'var(--glass-bg)',
         backdropFilter: 'blur(8px)',
         border: '1px solid rgba(255, 255, 255, 0.05)',
@@ -364,7 +364,7 @@ export default function AnalyticsPage() {
             </div>
           ) : (
             <div className="table-responsive">
-              <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                     <th style={{ padding: '12px 8px' }}>Pelanggan</th>
@@ -454,14 +454,14 @@ export default function AnalyticsPage() {
         <div style={{ animation: 'fadeIn 0.3s ease' }}>
           {forecastLoading ? (
             <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '60px', textAlign: 'center' }}>
-              <div className="text-lg font-semibold mb-2">Menghitung Proyeksi Keuangan...</div>
+              <div className="text-lg font-semibold mb-0.5">Menghitung Proyeksi Keuangan...</div>
               <p className="text-muted text-xs">Mengevaluasi tren pertumbuhan dan memproses model regresi matematika.</p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
               
               {/* Graphic Charts Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-24" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}>
+              <div className="grid grid-cols-1 max-md:grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}>
                 
                 {/* Revenue forecast chart */}
                 <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
@@ -529,7 +529,7 @@ export default function AnalyticsPage() {
               <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
                 <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>📋 Tabel Rincian Angka Proyeksi Bulanan</h4>
                 <div className="table-responsive">
-                  <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                         <th style={{ padding: '8px' }}>Bulan Proyeksi</th>
@@ -567,8 +567,8 @@ export default function AnalyticsPage() {
           <h4 style={{ margin: '0 0 16px 0', fontSize: '16px', fontWeight: 'bold' }}>⚙️ Pengaturan Mesin Prediksi Churn & Forecasting</h4>
           <form onSubmit={handleSaveSettings}>
             
-            <div className="form-group mb-20">
-              <label className="label text-sm mb-4 block" style={{ fontWeight: '500' }}>Metode/Algoritma Analitik</label>
+            <div className="form-group mb-5">
+              <label className="label text-sm mb-1 block" style={{ fontWeight: '500' }}>Metode/Algoritma Analitik</label>
               <select 
                 value={settings.churnAlgorithmMode}
                 onChange={(e) => setSettings({ ...settings, churnAlgorithmMode: e.target.value })}
@@ -578,14 +578,14 @@ export default function AnalyticsPage() {
                 <option value="HEURISTIC">Heuristik Otomatis (Gratis & Cepat menggunakan kalkulator internal)</option>
                 <option value="AI">AI Pihak Ketiga (Premium dengan Gemini / OpenAI GPT API)</option>
               </select>
-              <small className="text-muted text-xs block mt-4">
+              <small className="text-muted text-xs block mt-1">
                 Pilihan Heuristik menggunakan aturan tertulis berbasis sinyal OLT, durasi disconnect HTB, riwayat komplain gangguan, dan telat bayar. Opsi AI mengirimkan parameter tersebut ke LLM untuk evaluasi yang lebih dinamis.
               </small>
             </div>
 
             {settings.churnAlgorithmMode === 'AI' && (
-              <div className="form-group mb-24" style={{ animation: 'slideDown 0.2s ease-out' }}>
-                <label className="label text-sm mb-4 block" style={{ fontWeight: '500' }}>API Key (Gemini API Key atau OpenAI API Key)</label>
+              <div className="form-group mb-6" style={{ animation: 'slideDown 0.2s ease-out' }}>
+                <label className="label text-sm mb-1 block" style={{ fontWeight: '500' }}>API Key (Gemini API Key atau OpenAI API Key)</label>
                 <input 
                   type="password"
                   placeholder={settings.hasApiKey ? '••••••••••••••••••••••••' : 'Masukkan API Key OpenAI (dimulai dengan sk-) atau Gemini API Key'}
@@ -594,7 +594,7 @@ export default function AnalyticsPage() {
                   className="form-control"
                   style={{ width: '100%' }}
                 />
-                <small className="text-muted text-xs block mt-4">
+                <small className="text-muted text-xs block mt-1">
                   API Key disimpan secara aman per-Tenant. API Key OpenAI dimulai dengan <code>sk-</code>. Kunci lain akan otomatis diidentifikasi sebagai Gemini API Key.
                 </small>
               </div>

@@ -112,7 +112,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 | **Telegram** | Telegram Bot API | Notifikasi real-time gratis |
 | **Payment** | Midtrans / Xendit / Tripay / Duitku / SumoPod | Multi-gateway dengan webhook |
 | **Grafik** | Recharts | Monitoring bandwidth & keuangan |
-| **Styling** | Vanilla CSS (token HSL) + CSS Modules | Tema gelap/terang, responsif hingga 390px |
+| **Styling** | Tailwind CSS v4 (utility) + `globals.css` (token HSL & komponen) + CSS Modules (halaman beli voucher) | Tema gelap/terang, responsif hingga 390px |
 | **Testing** | Vitest + GitHub Actions | 1.200+ test: otorisasi, pembayaran, keamanan |
 | **Deployment** | Vercel / VPS + PM2 | Fleksibel sesuai infrastruktur |
 
