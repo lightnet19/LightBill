@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Keamanan
+- **Server multi-ISP: gateway WhatsApp hanya bisa dikelola ISP pemiliknya.** Sebelumnya admin ISP mana pun bisa melihat API key, kode QR, dan log gateway bersama, menggantinya dengan akunnya sendiri (sehingga pesan ISP lain, termasuk kode masuk, lewat akun itu), atau mengeluarkan sesinya. Pemiliknya adalah ISP yang sudah mengatur WhatsApp (atau ISP pertama); tetapkan lain lewat `WHATSAPP_GATEWAY_TENANT`. ISP lain tetap bisa mengirim blast, dengan batas anti-banned milik pemilik.
+- Nama atau teks berisi tanda `<` tidak lagi menjadi HTML di email notifikasi.
+
 ## [5.13.2] - 2026-12-28
 
 Rilis perbaikan **keamanan API live chat dan tautan pembayaran**. Ada migrasi database `0015` (hanya membersihkan tautan bayar yang salah). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Pastikan URL server ISP atau `NEXTAUTH_URL` berisi domain asli, bukan `localhost`.

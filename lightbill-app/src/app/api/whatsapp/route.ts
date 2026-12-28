@@ -15,6 +15,7 @@ import {
   createBlastJob,
   saveWhatsAppSettings,
   ensureWhatsAppSettings,
+  gatewayOwnerTenantId,
   BlastBusyError,
   blastConfigError,
   runBlastJob,
@@ -61,19 +62,24 @@ export async function GET(request: Request) {
 
     // The gateway API key and the device-pairing QR code grant control of the
     // ISP's WhatsApp account: only messaging managers may see them.
+    // On a server shared by several ISPs only the one that owns the gateway
+    // sees its key, QR code, number and logs.
+    const ownsGateway = (await gatewayOwnerTenantId()) === user.tenantId;
     const canManage = can(user, Action.MANAGE_MESSAGING);
+    const canControl = canManage && ownsGateway;
     const settings = {
+      gatewayShared: !ownsGateway,
       gatewayMode: waEngine.gatewayMode,
       apiUrl: waEngine.apiUrl,
-      apiKey: canManage ? waEngine.apiKey : undefined,
-      phoneNumber: waEngine.phoneNumber,
+      apiKey: canControl ? waEngine.apiKey : undefined,
+      phoneNumber: ownsGateway ? waEngine.phoneNumber : '',
       botEnabled: waEngine.botEnabled,
       localStatus: waEngine.status,
       localUptime: waEngine.uptime
         ? Math.floor((Date.now() - waEngine.uptime.getTime()) / 60000) + 'm'
         : '0m',
       localMemoryUsage: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + ' MB',
-      localQrCode: canManage ? waEngine.qrCode : null,
+      localQrCode: canControl ? waEngine.qrCode : null,
       localHasSavedSession: hasSavedWhatsAppSession(),
       dailySentCount: waEngine.dailySentCount,
       dailyLimit: waEngine.defaultBlastConfig.dailyLimit,
@@ -82,7 +88,9 @@ export async function GET(request: Request) {
 
     // Serialize blast job (without full queue for perf)
     let blastJob = null;
-    if (waEngine.blastJob) {
+    // Its own blast; the gateway owner may also see (and stop) another ISP's,
+    // without the log lines that name that ISP's customers.
+    if (waEngine.blastJob && (waEngine.blastJob.tenantId === user.tenantId || ownsGateway)) {
       const j = waEngine.blastJob;
       blastJob = {
         id: j.id,
@@ -94,7 +102,7 @@ export async function GET(request: Request) {
         startedAt: j.startedAt,
         finishedAt: j.finishedAt,
         processedIndex: j.processedIndex,
-        logs: j.logs.slice(-30), // last 30 lines only
+        logs: j.tenantId === user.tenantId ? j.logs.slice(-30) : [], // last 30 lines only
         progressPct: j.totalTargets > 0
           ? Math.round((j.processedIndex / j.totalTargets) * 100)
           : 0,
@@ -119,7 +127,7 @@ export async function GET(request: Request) {
       botLogs,
       settings,
       ai,
-      localLogs: waEngine.logs,
+      localLogs: ownsGateway ? waEngine.logs : [],
       blastJob,
     });
   } catch (error) {
@@ -152,6 +160,17 @@ export async function POST(request: Request) {
     }
     if (action === 'simulate_message' && process.env.NODE_ENV === 'production') {
       return NextResponse.json({ success: false, error: 'Simulasi tidak tersedia di produksi.' }, { status: 404 });
+    }
+
+    // One gateway serves the whole server: only its owner may change or control it.
+    const ownsGateway = (await gatewayOwnerTenantId()) === user.tenantId;
+    const job = waEngine.blastJob;
+    const foreignGateway = !ownsGateway && (
+      ['save_settings', 'start_local', 'disconnect_local', 'stop_local', 'local_clear_logs'].includes(action) ||
+      (['blast_pause', 'blast_resume', 'blast_clear'].includes(action) && !!job && job.tenantId !== user.tenantId)
+    );
+    if (foreignGateway) {
+      return NextResponse.json({ success: false, error: 'Gateway WhatsApp di server ini dikelola ISP lain.' }, { status: 403 });
     }
 
     // ── Save Settings ──────────────────────────────────────────────
@@ -386,7 +405,8 @@ export async function POST(request: Request) {
           staffId: user.id,
           cohort,
           queue,
-          config: blastConfig ?? {},
+          // The anti-ban limits protect the owner's number.
+          config: ownsGateway ? blastConfig ?? {} : {},
         });
       } catch (err) {
         if (err instanceof BlastBusyError) return NextResponse.json({ success: false, error: err.message }, { status: 409 });

@@ -9,6 +9,11 @@ interface NotificationPayload {
   html?: string;
 }
 
+/** The text holds names typed by the public: it must not become markup. */
+function textToHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+}
+
 /**
  * Mengirim notifikasi ke pelanggan dengan logika routing & fallback otomatis.
  */
@@ -37,7 +42,7 @@ export async function sendNotification(
     console.log(`[Notification Service] Routing for customer ${customer.name} (${customerId}): ${routing}`);
     console.log(`[Notification Service] Available channels - WA: ${!!hasWA}, Telegram: ${!!hasTelegram}, Email: ${!!hasEmail}`);
 
-    const emailHtml = payload.html || payload.text.replace(/\n/g, '<br/>');
+    const emailHtml = payload.html || textToHtml(payload.text);
 
     if (routing === 'wa_primary_telegram_fallback') {
       // 1. Jalur Utama: WhatsApp
@@ -140,7 +145,7 @@ export async function sendDirectNotification(
     const hasTelegram = targets.telegramChatId && tenant.telegramBotToken;
     const hasEmail = targets.email && tenant.emailProvider !== 'none';
 
-    const emailHtml = payload.html || payload.text.replace(/\n/g, '<br/>');
+    const emailHtml = payload.html || textToHtml(payload.text);
 
     // Coba kirim via WhatsApp
     if (hasWA && targets.phone) {

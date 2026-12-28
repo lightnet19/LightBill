@@ -238,17 +238,30 @@ const SETTINGS_SELECT = {
 } as const;
 
 /**
- * Loads the gateway settings saved in the database into the engine. The
- * engine is one per installation (one WhatsApp number), so it uses the ISP
- * that configured WhatsApp, or the first ISP.
+ * The ISP that controls the gateway. The engine is one per installation (one
+ * WhatsApp number): WHATSAPP_GATEWAY_TENANT (a tenant slug) names the ISP,
+ * otherwise it is the one that configured WhatsApp, or the first ISP.
  */
-export async function loadWhatsAppSettings(): Promise<void> {
+export async function gatewayOwnerTenantId(): Promise<string | null> {
+  const slug = process.env.WHATSAPP_GATEWAY_TENANT?.trim();
+  if (slug) {
+    // A typo must not hand the gateway to someone else.
+    const named = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+    return named?.id ?? null;
+  }
   const configured = await prisma.tenant.findFirst({
     where: { OR: [{ waApiKey: { not: null } }, { waGatewayMode: 'cloud' }, { waPhoneNumber: { not: null } }, { waBlastConfig: { not: null } }] },
     orderBy: { createdAt: 'asc' },
-    select: SETTINGS_SELECT,
+    select: { id: true },
   });
-  const tenant = configured ?? await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: SETTINGS_SELECT });
+  const owner = configured ?? await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } });
+  return owner?.id ?? null;
+}
+
+/** Loads the gateway owner's saved settings into the engine. */
+export async function loadWhatsAppSettings(): Promise<void> {
+  const id = await gatewayOwnerTenantId();
+  const tenant = id ? await prisma.tenant.findUnique({ where: { id }, select: SETTINGS_SELECT }) : null;
   if (tenant) applySettings(tenant);
   waEngine.settingsLoaded = true;
 }
