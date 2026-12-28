@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.15.0] - 2026-12-28
+
 ### Added
 - SumoPod Managed Payment (QRIS only) as a payment gateway: invoice page, customer portal, pay page, hotspot vouchers and staff payment links. Each ISP sets its own API key, webhook signing secret and sandbox/live mode; the webhook URL is `/api/payment/sumopod/webhook?tenant=<slug>`. SumoPod has no status check, so a payment is recorded only when its signed webhook arrives. Who pays the QRIS fee is set in the SumoPod dashboard; Light.Bill's fee option does not apply.
 - The isolation web-proxy script now lets isolated customers reach SumoPod.
