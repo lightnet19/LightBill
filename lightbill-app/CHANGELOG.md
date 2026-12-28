@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Tanpa migrasi database.
+## [5.13.1] - 2026-12-28
+
+Rilis perbaikan **rotasi kunci enkripsi, agen AI, dan batas tebakan**. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. ISP yang sudah merotasi `ENCRYPTION_KEY` dan melepas kunci lama: pasang lagi `ENCRYPTION_KEY_PREVIOUS`, lalu jalankan `npx tsx scripts/reencrypt.ts --apply`.
 
 ### Keamanan
 - **Rotasi kunci enkripsi kini ikut mengenkripsi ulang rahasia 2FA staf.** Sebelumnya `scripts/reencrypt.ts` melewatkannya, sehingga setelah kunci lama dilepas staf ber-2FA tidak bisa masuk dengan kode authenticator.
