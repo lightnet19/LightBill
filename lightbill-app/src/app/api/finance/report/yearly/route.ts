@@ -83,16 +83,7 @@ export async function GET(request: Request) {
       },
     });
 
-    // Helper to extract month index safely in Asia/Jakarta timezone (0-11)
-    const getMonthIndex = (date: Date) => {
-      try {
-        const formatter = new Intl.DateTimeFormat('id-ID', { month: 'numeric', timeZone: 'Asia/Jakarta' });
-        const formatted = formatter.format(date);
-        return parseInt(formatted) - 1;
-      } catch {
-        return date.getMonth();
-      }
-    };
+    const getMonthIndex = (date: Date) => zonedParts(date).month - 1;
 
     // Initialize 12 months array
     for (let i = 0; i < 12; i++) {

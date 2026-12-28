@@ -96,16 +96,7 @@ export async function GET(request: Request) {
       };
     });
 
-    // Helper to extract day index safely in Asia/Jakarta timezone
-    const getDayIndex = (date: Date) => {
-      try {
-        const formatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', timeZone: 'Asia/Jakarta' });
-        const formatted = formatter.format(date);
-        return parseInt(formatted) - 1;
-      } catch {
-        return date.getDate() - 1;
-      }
-    };
+    const getDayIndex = (date: Date) => zonedParts(date).day - 1;
 
     // Populate invoices
     paidInvoices.forEach((inv) => {

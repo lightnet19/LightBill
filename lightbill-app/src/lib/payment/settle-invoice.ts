@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { getRouterClient } from '@/lib/mikrotik';
+import { pushAccount } from '@/lib/router-account';
 import { unlockReferralRewards } from '@/lib/referral-service';
 
 /**
@@ -162,20 +162,10 @@ export async function reactivateIfClear(customerId: string): Promise<Reactivatio
   await prisma.customer.update({ where: { id: customerId }, data: { status: 'active' } });
 
   if (!customer.pppoeUser || !customer.router) return 'reactivated_db_only';
-  try {
-    const client = getRouterClient(customer.router);
-    const ok = await client.updatePPPoESecret(customer.pppoeUser, {
-      profile: customer.package?.profileName || 'default',
-      disabled: false,
-    });
-    if (!ok) return 'failed_router_rejection';
-    // Drop the current session so the customer redials with the full profile.
-    await client.removePPPoEActiveConnection(customer.pppoeUser);
-    return 'success';
-  } catch (err) {
-    console.error(`[Reactivation] ${customer.pppoeUser}:`, err);
-    return `failed_error: ${err instanceof Error ? err.message : String(err)}`;
-  }
+  const push = await pushAccount({ ...customer, status: 'active' });
+  if (push.ok) return 'success';
+  console.error(`[Reactivation] ${customer.pppoeUser}: ${push.error}`);
+  return `failed_error: ${push.error}`;
 }
 
 /** Customer-facing sentence describing a reactivation outcome. */

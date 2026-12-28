@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { accountState } from '@/lib/router-account';
 import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -63,13 +64,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         });
       } else {
         // Compare profile, password and active/disable state
-        // In DB, status can be active, isolir, nonaktif. If isolir/nonaktif, we expect secret to be disabled.
-        const expectedDisabled = customer.status !== 'active';
+        // Isolated accounts stay enabled on the "isolir" profile; inactive ones are disabled.
+        const expected = accountState(customer.status, customer.package?.profileName);
         const actualDisabled = secret.disabled;
 
-        const profileMismatch = (customer.package?.profileName || 'default') !== secret.profile;
+        const profileMismatch = expected.profile !== secret.profile;
         const passwordMismatch = customer.pppoePass !== secret.password;
-        const statusMismatch = expectedDisabled !== actualDisabled;
+        const statusMismatch = expected.disabled !== actualDisabled;
 
         const record = {
           dbId: customer.id,
@@ -77,7 +78,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           username: customer.pppoeUser,
           dbPassword: customer.pppoePass,
           mkPassword: secret.password,
-          dbProfile: customer.package?.profileName || 'default',
+          dbProfile: expected.profile,
           mkProfile: secret.profile,
           dbStatus: customer.status,
           mkDisabled: secret.disabled,

@@ -487,6 +487,8 @@ export default function PelangganPage() {
         body: JSON.stringify(body)
       });
       if (res.ok) {
+        const saved = await res.json();
+        if (saved.routerError) alert(`Data tersimpan, tetapi akun PPPoE di router belum berubah: ${saved.routerError}\nPeriksa di halaman Router > Sinkronisasi.`);
         setShowModal(false);
         loadData();
       } else {
@@ -509,9 +511,23 @@ export default function PelangganPage() {
         loadData();
         setSelectedIds(prev => prev.filter(x => x !== id));
       }
+      const data = await res.json();
+      if (!res.ok) alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
+      else if (data.routerError) alert(`Pelanggan terhapus, tetapi akun PPPoE masih ada di router: ${data.routerError}`);
     } catch (err) {
-      console.error(err);
+      alert(`Gagal menghapus: ${errorMessage(err)}`);
     }
+  };
+
+  /** One line describing what went wrong for a customer in a bulk action, if anything. */
+  const bulkProblem = async (name: string, res: Response): Promise<string | null> => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return `${name}: ${data.error || 'gagal'}`;
+    return data.routerError ? `${name}: tersimpan, tetapi router belum berubah (${data.routerError})` : null;
+  };
+  const reportBulkProblems = (results: (string | null)[]) => {
+    const problems = results.filter((r): r is string => !!r);
+    if (problems.length > 0) alert(`${problems.length} pelanggan bermasalah:\n${problems.slice(0, 15).join('\n')}${problems.length > 15 ? '\n…' : ''}`);
   };
 
   // Bulk Actions
@@ -522,11 +538,11 @@ export default function PelangganPage() {
     setBulkActionLoading(true);
     try {
       // Execute serial/parallel API updates to maintain transactional reliability on sqlite
-      await Promise.all(
+      const results = await Promise.all(
         selectedIds.map(async id => {
           const current = customers.find(c => c.id === id);
-          if (!current) return;
-          return apiFetch('/api/customers', {
+          if (!current) return null;
+          const res = await apiFetch('/api/customers', {
             method: 'PUT',
             body: JSON.stringify({
               id,
@@ -551,8 +567,10 @@ export default function PelangganPage() {
               lng: current.lng
             })
           });
+          return bulkProblem(current.name, res);
         })
       );
+      reportBulkProblems(results);
       setSelectedIds([]);
       loadData();
     } catch (e) {
@@ -568,14 +586,15 @@ export default function PelangganPage() {
     
     setBulkActionLoading(true);
     try {
-      await Promise.all(
-        selectedIds.map(id => 
-          apiFetch('/api/customers', {
+      const results = await Promise.all(
+        selectedIds.map(async id =>
+          bulkProblem(customers.find(c => c.id === id)?.name ?? id, await apiFetch('/api/customers', {
             method: 'DELETE',
             body: JSON.stringify({ id })
-          })
+          }))
         )
       );
+      reportBulkProblems(results);
       setSelectedIds([]);
       loadData();
     } catch (e) {

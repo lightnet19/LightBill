@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
+import { daysInMonth, endOfZonedDay, startOfZonedDay } from '@/lib/time';
 import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
@@ -17,12 +18,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Period is required' }, { status: 400 });
   }
 
-  const [yearStr, monthStr] = period.split('-');
-  const year = parseInt(yearStr);
-  const month = parseInt(monthStr) - 1;
-
-  const startDate = new Date(Date.UTC(year, month, 1, 0, 0, 0));
-  const endDate = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+    return NextResponse.json({ error: 'Periode harus berformat YYYY-MM.' }, { status: 400 });
+  }
+  // Same month boundaries as payroll: the ISP's timezone.
+  const [year, month] = period.split('-').map(Number);
+  const startDate = startOfZonedDay({ year, month, day: 1 });
+  const endDate = endOfZonedDay({ year, month, day: daysInMonth(year, month) });
 
   const whereClause: Prisma.IncentiveLogWhereInput = {
     tenantId: user.tenantId,

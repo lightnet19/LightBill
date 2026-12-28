@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
 import { getRouterClient } from '@/lib/mikrotik';
-import { randomVoucherString, validateVoucherOptions } from '@/lib/voucher-codes';
+import { randomVoucherString, uniqueVoucherCodes, validateVoucherOptions, VoucherSpaceError } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
 
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       },
       include: {
         package: true,
-        router: true,
+        router: { select: { id: true, name: true } },
         _count: { select: { vouchers: true } }
       },
       orderBy: { createdAt: 'desc' }
@@ -47,8 +47,10 @@ export async function GET(request: Request) {
     });
 
     // Fetch routers
+    // Names only: router rows hold device passwords and RADIUS/sync secrets.
     const routers = await prisma.router.findMany({
-      where: { tenantId: mitra.tenantId }
+      where: { tenantId: mitra.tenantId },
+      select: { id: true, name: true }
     });
 
     return NextResponse.json({
@@ -100,7 +102,7 @@ export async function POST(request: Request) {
     if (!voucherOpts.ok) {
       return NextResponse.json({ success: false, error: voucherOpts.error }, { status: 400 });
     }
-    const { qty, userLength, prefix, charType } = voucherOpts.value;
+    const { qty, userLength, charType } = voucherOpts.value;
 
     if (!routerId || !packageId || !name) {
       return NextResponse.json(
@@ -141,6 +143,8 @@ export async function POST(request: Request) {
     const profileName = pkg.profileName || 'default';
     const isMacLocked = pkg.macLock ?? false;
 
+    const codes = await uniqueVoucherCodes(mitra.tenantId, voucherOpts.value);
+
     // 1. Transaction: debit the balance first with a conditional update so
     // concurrent purchases cannot overdraw it, then write the batch.
     let result: { batchId: string; vouchers: { username: string; password: string }[] };
@@ -169,25 +173,8 @@ export async function POST(request: Request) {
 
       // B. Generate unique vouchers list
       const vouchersData = [];
-      const generatedUsernames = new Set<string>();
-
-      for (let i = 0; i < qty; i++) {
-        let username = '';
-        let password = '';
-        
-        do {
-          const randPart = randomVoucherString(userLength, charType);
-          username = `${prefix}${randPart}`;
-        } while (generatedUsernames.has(username));
-        
-        generatedUsernames.add(username);
-
-        if (userMode === 'vc') {
-          password = username;
-        } else {
-          password = randomVoucherString(userLength, charType);
-        }
-
+      for (const username of codes) {
+        const password = userMode === 'vc' ? username : randomVoucherString(userLength, charType);
         vouchersData.push({
           tenantId: mitra.tenantId,
           batchId: batch.id,
@@ -236,6 +223,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Push to MikroTik Hotspot (outside transaction)
+    let onRouter = 0;
     try {
       const client = getRouterClient(router);
       const userComment = isMacLocked
@@ -243,12 +231,13 @@ export async function POST(request: Request) {
         : (comment || `Reseller: ${mitra.name}`);
 
       for (const v of result.vouchers) {
-        await client.createHotspotUser({
+        const created = await client.createHotspotUser({
           name: v.username,
           password: v.password,
           profile: profileName,
           comment: userComment
         });
+        if (created) onRouter++;
       }
 
     } catch (err) {
@@ -257,11 +246,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Sukses membeli ${qty} voucher hotspot. Saldo terpotong: Rp ${netPrice.toLocaleString('id-ID')}`,
+      message: `Sukses membeli ${qty} voucher hotspot. Saldo terpotong: Rp ${netPrice.toLocaleString('id-ID')}${router.authMode !== 'radius' && onRouter < qty ? `. PERHATIAN: ${qty - onRouter} voucher belum masuk ke router dan belum bisa dipakai. Hubungi admin.` : ''}`,
       batchId: result.batchId
     });
 
   } catch (error) {
+    if (error instanceof VoucherSpaceError) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('[Reseller Purchase Voucher Error]', error);
     return serverError(error, 'api/reseller/purchase-voucher', 'Gagal memproses pembelian voucher.');
   }

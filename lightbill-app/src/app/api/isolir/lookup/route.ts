@@ -46,14 +46,15 @@ export async function GET(req: NextRequest) {
         return Response.json({ error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' }, { status: 429 });
       }
       const phone4 = (searchParams.get('phone4') || '').replace(/\D/g, '');
-      const candidate = phone4.length === 4
-        ? await prisma.customer.findFirst({
+      // Usernames are unique per ISP only: check every match on this server.
+      const candidates = phone4.length === 4
+        ? await prisma.customer.findMany({
             where: { status: 'isolir', OR: [{ id: searchQuery }, { pppoeUser: searchQuery }] },
             include: { package: true, tenant: true },
           })
-        : null;
-      const stored = normalizeIdPhone(candidate?.phone);
-      if (candidate && stored && stored.endsWith(phone4)) {
+        : [];
+      const candidate = candidates.find((c) => normalizeIdPhone(c.phone)?.endsWith(phone4));
+      if (candidate) {
         customer = candidate;
       } else {
         await recordFailure(failureKey, 15 * 60 * 1000);

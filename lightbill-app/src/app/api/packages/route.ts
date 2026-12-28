@@ -2,6 +2,18 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { isStillReferenced } from '@/lib/prisma-errors';
+import { toMikrotikRate } from '@/lib/rate-limit-format';
+
+function invalidPackage(body: { price?: unknown; fupRateLimit?: string }) {
+  if (body.price !== undefined && (!Number.isInteger(body.price) || Number(body.price) < 0)) {
+    return Response.json({ error: 'Harga paket harus bilangan bulat 0 atau lebih.' }, { status: 400 });
+  }
+  if (body.fupRateLimit && !toMikrotikRate(body.fupRateLimit)) {
+    return Response.json({ error: 'Kecepatan setelah FUP tidak valid. Contoh: 2M/2M atau 2 Mbps.' }, { status: 400 });
+  }
+  return null;
+}
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -20,6 +32,8 @@ export async function POST(req: NextRequest) {
   if (!guard.ok) return guard.response;
   const user = guard.user;
   const body = await req.json();
+  const invalid = invalidPackage(body);
+  if (invalid) return invalid;
   const pkg = await prisma.package.create({
     data: { 
       tenantId: user.tenantId, 
@@ -32,6 +46,7 @@ export async function POST(req: NextRequest) {
       sharedUsers: body.sharedUsers || 1, 
       macLock: body.macLock ?? false,
       fupLimit: body.fupLimit !== undefined && body.fupLimit !== null && body.fupLimit !== '' ? parseInt(body.fupLimit) : null,
+      fupRateLimit: toMikrotikRate(body.fupRateLimit),
       description: body.description || null 
     },
   });
@@ -43,6 +58,8 @@ export async function PUT(req: NextRequest) {
   if (!guard.ok) return guard.response;
   const user = guard.user;
   const body = await req.json();
+  const invalid = invalidPackage(body);
+  if (invalid) return invalid;
   const pkg = await prisma.package.update({
     where: { id: body.id, tenantId: user.tenantId },
     data: { 
@@ -55,6 +72,7 @@ export async function PUT(req: NextRequest) {
       sharedUsers: body.sharedUsers, 
       macLock: body.macLock,
       fupLimit: body.fupLimit !== undefined && body.fupLimit !== null && body.fupLimit !== '' ? parseInt(body.fupLimit) : null,
+      fupRateLimit: body.fupRateLimit === undefined ? undefined : toMikrotikRate(body.fupRateLimit),
       description: body.description, 
       isActive: body.isActive 
     },
@@ -67,6 +85,11 @@ export async function DELETE(req: NextRequest) {
   if (!guard.ok) return guard.response;
   const user = guard.user;
   const { id } = await req.json();
-  await prisma.package.delete({ where: { id, tenantId: user.tenantId } });
+  try {
+    await prisma.package.delete({ where: { id, tenantId: user.tenantId } });
+  } catch (err) {
+    if (!isStillReferenced(err)) throw err;
+    return Response.json({ error: 'Paket masih dipakai pelanggan, voucher, atau pendaftaran. Pindahkan dulu, atau ubah status paket menjadi Nonaktif.' }, { status: 409 });
+  }
   return Response.json({ success: true });
 }

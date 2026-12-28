@@ -14,6 +14,7 @@ interface Package {
   validDays: number;
   sharedUsers: number;
   fupLimit: number | null;
+  fupRateLimit: string | null;
   description: string | null;
   isActive: boolean;
   macLock: boolean;
@@ -38,6 +39,7 @@ export default function PaketPage() {
     validDays: 30,
     sharedUsers: 1,
     fupLimit: '' as string | number,
+    fupRateLimit: '',
     description: '',
     isActive: true,
     macLock: false,
@@ -68,6 +70,7 @@ export default function PaketPage() {
       validDays: 30,
       sharedUsers: 1,
       fupLimit: '',
+      fupRateLimit: '',
       description: '',
       isActive: true,
       macLock: false,
@@ -86,6 +89,7 @@ export default function PaketPage() {
       validDays: p.validDays,
       sharedUsers: p.sharedUsers,
       fupLimit: p.fupLimit !== null ? p.fupLimit : '',
+      fupRateLimit: p.fupRateLimit ?? '',
       description: p.description || '',
       isActive: p.isActive,
       macLock: p.macLock ?? false,
@@ -379,6 +383,15 @@ export default function PaketPage() {
                     value={form.fupLimit}
                     onChange={e => setForm({ ...form, fupLimit: e.target.value === '' ? '' : parseInt(e.target.value) || 0 })}
                     placeholder="Kosongkan jika Unlimited"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Kecepatan Setelah FUP (router RADIUS)</label>
+                  <input
+                    className="form-input"
+                    value={form.fupRateLimit}
+                    onChange={e => setForm({ ...form, fupRateLimit: e.target.value })}
+                    placeholder="Contoh: 2M/2M"
                   />
                 </div>
               </div>

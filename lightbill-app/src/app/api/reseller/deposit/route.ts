@@ -36,17 +36,11 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' }
     });
 
-    // Dummy payment instructions (bank details) of the tenant
-    const paymentMethods = [
-      { bank: 'Bank BCA', accountNo: '8415-099-291', holder: mitra.tenant.name },
-      { bank: 'Bank Mandiri', accountNo: '137-00-29104-92', holder: mitra.tenant.name },
-      { bank: 'DANA / OVO', accountNo: mitra.tenant.phone || '0812-3456-7890', holder: mitra.tenant.name }
-    ];
-
     return NextResponse.json({
       success: true,
       deposits,
-      paymentMethods,
+      // The ISP's own contact; there is no bank account on record to show.
+      contact: { name: mitra.tenant.name, phone: mitra.tenant.phone },
       balance: mitra.balance
     });
   } catch (error) {
@@ -75,14 +69,13 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { amount, senderBank, senderName, notes } = body;
 
-    if (!amount || amount <= 0 || !senderBank || !senderName) {
+    const depAmount = Number(amount);
+    if (!Number.isInteger(depAmount) || depAmount <= 0 || !senderBank || !senderName) {
       return NextResponse.json(
         { success: false, error: 'Data konfirmasi transfer tidak lengkap.' },
         { status: 400 }
       );
     }
-
-    const depAmount = parseInt(amount);
 
     // Create a 0-amount transaction record representing the pending request so it shows in history
     const pendingTx = await prisma.mitraTransaction.create({
