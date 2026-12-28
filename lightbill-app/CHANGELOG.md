@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.15.1] - 2026-12-28
+
 ### Security
 - Backup CSV files no longer let a customer's name run as a spreadsheet formula; restoring gives back the original text.
 - Portal chat messages and reseller deposit confirmations are now rate limited.
