@@ -36,6 +36,7 @@ interface Staff {
   name: string;
   username: string;
   role: string;
+  isActive: boolean;
 }
 
 interface Ticket {
@@ -122,7 +123,7 @@ export default function TicketsDashboardPage() {
         const data = await res.json();
         if (data.success && data.staff) {
           // Filter technicians and admins
-          const filterStaff = data.staff.filter((s: Staff) => s.role === 'teknisi' || s.role === 'admin');
+          const filterStaff = data.staff.filter((s: Staff) => s.isActive && s.role !== 'reseller' && can(s.role, Action.MANAGE_TICKETS));
           setStaffList(filterStaff);
         }
       }
@@ -130,6 +131,10 @@ export default function TicketsDashboardPage() {
       console.error('Failed to load staff list:', err);
     }
   }, []);
+
+  // Apply a changed filter at once instead of at the next poll.
+  const reloadOnFilter = useEffectEvent(() => { loadTickets(); });
+  useEffect(() => afterEffect(reloadOnFilter), [categoryFilter, statusFilter]);
 
   // Poll for tickets every 15 seconds to keep dashboard fresh
   useEffect(() => {
@@ -415,7 +420,7 @@ export default function TicketsDashboardPage() {
                   )}
 
                   {/* Assign to technicians (Admins only) */}
-                  {currentUser?.role === 'admin' && ['OPEN', 'IN_PROGRESS', 'PENDING'].includes(selectedTicket.status) && (
+                  {can(currentUser, Action.VIEW_STAFF) && ['OPEN', 'IN_PROGRESS', 'PENDING'].includes(selectedTicket.status) && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <select 
                         className="form-select text-xs"

@@ -13,7 +13,7 @@ export function calculateTripayFee(channel: string, amount: number): number {
   // Estimated merchant fees for Tripay
   // VA usually around IDR 4,000 flat
   // QRIS usually 0.7% of amount (min IDR 1,000)
-  if (channel === 'QRIS') {
+  if (channel.toUpperCase().startsWith('QRIS')) { // QRIS, QRIS2, QRISC
     const calculated = Math.round(amount * 0.007);
     return Math.max(1000, calculated);
   }

@@ -7,12 +7,31 @@ import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { buildPaymentInstructions } from '@/lib/payment/instructions';
 import QRCode from 'qrcode';
-import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { PAYABLE_STATUSES, invoiceTotal } from '@/lib/payment/settle-invoice';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
-import { recordGatewayOrder } from '@/lib/payment/orders';
+import { recordGatewayOrder, setOrderInvoices } from '@/lib/payment/orders';
+import { parseAdvanceMonths, quoteAdvance } from '@/lib/payment/advance';
 
 /** Gateways whose payment code or QR is shown on this page (the others redirect). */
 const CHANNEL_GATEWAYS = ['tripay', 'duitku', 'simulator'];
+
+/**
+ * The customer's `count` oldest unpaid bills, paid as one. Null unless `id` is
+ * the oldest: older months must be paid first, as on the pay page.
+ */
+async function oldestBills(invoice: { id: string; tenantId: string; customerId: string }, count: number) {
+  const bills = await prisma.invoice.findMany({
+    where: { tenantId: invoice.tenantId, customerId: invoice.customerId, status: { in: [...PAYABLE_STATUSES] } },
+    orderBy: { period: 'asc' },
+    take: count,
+  });
+  return bills.length === count && bills[0].id === invoice.id ? bills : null;
+}
+
+const parseBills = (v: unknown) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 1 && n <= 60 ? n : 1;
+};
 
 export async function GET(
   req: NextRequest,
@@ -30,7 +49,8 @@ export async function GET(
           select: {
             id: true,
             name: true,
-            status: true
+            status: true,
+            package: { select: { price: true } }
           }
         },
         tenant: {
@@ -41,7 +61,9 @@ export async function GET(
             paymentGateway: true,
             chargeFeeToCustomer: true,
             midtransClientKey: true,
-            midtransIsProduction: true
+            midtransIsProduction: true,
+            enablePPN: true, ppnRate: true, ppnType: true,
+            enableAdminFee: true, adminFeeType: true, adminFeeValue: true
           }
         }
       }
@@ -84,13 +106,28 @@ export async function GET(
         paymentCode: vaNumber || transaction.externalRef,
         qrUrl: qrDataUrl,
         instructions: steps.length ? { intro: intro ?? null, steps } : null,
-        status: transaction.status,
+        // Gateways do not always report expiry; an expired code must not be shown as payable.
+        status: transaction.status === 'pending' && transaction.expiredAt && transaction.expiredAt < new Date() ? 'expired' : transaction.status,
         expiredAt: transaction.expiredAt ? transaction.expiredAt.toISOString() : null
       };
     }
 
+    const months = parseAdvanceMonths(searchParams.get('advance'));
+    const count = parseBills(searchParams.get('bills'));
+    let combined: { count: number; total: number } | null = null;
+    if (PAYABLE_STATUSES.includes(invoice.status)) {
+      if (months > 0) combined = await quoteAdvance(invoice, months, invoice.customer.package.price, invoice.tenant);
+      else if (count > 1) {
+        const bills = await oldestBills(invoice, count);
+        if (bills) combined = { count, total: bills.reduce((sum, inv) => sum + invoiceTotal(inv), 0) };
+      }
+    }
+    const { id: customerId, name, status: customerStatus } = invoice.customer;
+    const t = invoice.tenant;
+
     return Response.json({
       success: true,
+      combined,
       invoice: {
         id: invoice.id,
         period: invoice.period,
@@ -103,8 +140,11 @@ export async function GET(
         dueDate: invoice.dueDate,
         paidDate: invoice.paidDate
       },
-      customer: invoice.customer,
-      tenant: invoice.tenant,
+      customer: { id: customerId, name, status: customerStatus },
+      tenant: {
+        id: t.id, name: t.name, slug: t.slug, paymentGateway: t.paymentGateway, chargeFeeToCustomer: t.chargeFeeToCustomer,
+        midtransClientKey: t.midtransClientKey, midtransIsProduction: t.midtransIsProduction
+      },
       transaction: mappedTransaction
     });
   } catch (err) {
@@ -146,6 +186,14 @@ export async function POST(
       return Response.json({ error: 'Fitur pembayaran online tidak aktif.' }, { status: 400 });
     }
 
+    const channelGateway = CHANNEL_GATEWAYS.includes(tenant.paymentGateway);
+    const count = channelGateway ? parseBills(body.bills) : 1;
+    const bills = count > 1 ? await oldestBills(invoice, count) : [invoice];
+    if (!bills) {
+      return Response.json({ error: 'Tagihan yang dipilih sudah berubah. Kembali ke halaman tagihan dan pilih ulang.' }, { status: 409 });
+    }
+    const amount = bills.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
+
     const uniqueOrderId = `INV-${invoice.id}-${Date.now()}`;
     let paymentUrl = '';
     let paymentToken = '';
@@ -159,7 +207,7 @@ export async function POST(
       const tx = await createMockTransaction({
         tenantId: tenant.id,
         invoiceId: invoice.id,
-        amount: invoice.totalAmount ?? invoice.amount,
+        amount,
         paymentChannel,
         chargeFeeToCustomer: tenant.chargeFeeToCustomer,
         customerPhone: invoice.customer.phone || undefined
@@ -186,7 +234,7 @@ export async function POST(
         },
         invoiceId: invoice.id,
         tenantId: tenant.id,
-        amount: invoice.totalAmount ?? invoice.amount,
+        amount,
         paymentChannel,
         chargeFeeToCustomer: tenant.chargeFeeToCustomer,
         customerName: invoice.customer.name,
@@ -215,7 +263,7 @@ export async function POST(
         },
         invoiceId: invoice.id,
         tenantId: tenant.id,
-        amount: invoice.totalAmount ?? invoice.amount,
+        amount,
         paymentChannel,
         chargeFeeToCustomer: tenant.chargeFeeToCustomer,
         customerName: invoice.customer.name,
@@ -312,6 +360,10 @@ export async function POST(
 
       paymentUrl = data.invoice_url;
       paymentToken = data.id;
+    }
+
+    if (transactionData && bills.length > 1) {
+      await setOrderInvoices(transactionData.externalRef, bills.map((inv) => inv.id));
     }
 
     if (tenant.paymentGateway === 'midtrans' || tenant.paymentGateway === 'xendit') {

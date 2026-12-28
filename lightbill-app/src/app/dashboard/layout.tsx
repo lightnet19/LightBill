@@ -61,9 +61,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
-  const [seenPendingIds, setSeenPendingIds] = useState<string[]>([]);
+  // Refs, not state: a new list on every poll must not restart the poll itself.
+  const seenPendingIds = useRef<string[] | null>(null); // null until the first poll
   const [pendingRegCount, setPendingRegCount] = useState(0);
-  const [seenPendingRegIds, setSeenPendingRegIds] = useState<string[]>([]);
+  const seenPendingRegIds = useRef<string[] | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const unreadChatCountRef = useRef(0);
@@ -124,8 +125,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             setPendingCount(pendingList.length);
 
             // Compare to see if there are new pending verifications
-            if (seenPendingIds.length > 0) {
-              const newItems = pendingList.filter((v) => !seenPendingIds.includes(v.id));
+            const seen = seenPendingIds.current;
+            if (seen) {
+              const newItems = pendingList.filter((v) => !seen.includes(v.id));
               if (newItems.length > 0) {
                 const latest = newItems[0];
                 const custName = latest.customer?.name || 'Pelanggan';
@@ -136,7 +138,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               }
             }
             
-            setSeenPendingIds(pendingIds);
+            seenPendingIds.current = pendingIds;
           }
         }
       } catch (err) {
@@ -145,6 +147,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     };
 
     const fetchPendingRegCount = async () => {
+      if (!can(user, Action.APPROVE_REGISTRATION)) return;
       try {
         if (!hasSession()) return;
         
@@ -159,14 +162,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             const regs = data as PendingRegistration[];
             const pendingIds = regs.map((r) => r.id);
             
-            if (seenPendingRegIds.length > 0 && (user.role === 'admin' || user.role === 'kasir')) {
-              const newItems = regs.filter((r) => !seenPendingRegIds.includes(r.id));
+            const seen = seenPendingRegIds.current;
+            if (seen && can(user, Action.APPROVE_REGISTRATION)) {
+              const newItems = regs.filter((r) => !seen.includes(r.id));
               if (newItems.length > 0) {
                 const latest = newItems[0];
                 setToastMessage(`📝 Registrasi lapangan baru dari ${latest.nickname} membutuhkan persetujuan!`);
               }
             }
-            setSeenPendingRegIds(pendingIds);
+            seenPendingRegIds.current = pendingIds;
           }
         }
       } catch (err) {
@@ -211,7 +215,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [user, seenPendingIds, seenPendingRegIds]);
+  }, [user]);
 
   const handleLogout = async () => {
     await logout();
@@ -336,7 +340,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                         {pendingCount}
                       </span>
                     )}
-                    {item.href === '/dashboard/registrasi' && (user.role === 'admin' || user.role === 'kasir') && pendingRegCount > 0 && (
+                    {item.href === '/dashboard/registrasi' && can(user, Action.APPROVE_REGISTRATION) && pendingRegCount > 0 && (
                       <span className="nav-badge" style={{
                         background: '#3b82f6',
                         color: 'white',

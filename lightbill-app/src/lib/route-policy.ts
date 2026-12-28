@@ -62,6 +62,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/cron/ont-health': { GET: { kind: 'cron' }, POST: { kind: 'cron' } },
   '/api/customers/[id]/sessions': { GET: { kind: 'staff', action: Action.VIEW_CUSTOMERS } },
   '/api/customers/[id]/usage': { GET: { kind: 'staff', action: Action.VIEW_CUSTOMERS } },
+  '/api/customers/[id]/connection': { GET: { kind: 'staff', action: Action.VIEW_CUSTOMERS } },
   '/api/customers': { GET: { kind: 'staff', action: Action.VIEW_CUSTOMERS }, POST: { kind: 'staff', action: Action.MANAGE_CUSTOMERS }, PUT: { kind: 'staff', action: Action.MANAGE_CUSTOMERS }, DELETE: { kind: 'staff', action: Action.MANAGE_CUSTOMERS } },
   '/api/dashboard': { GET: { kind: 'anyStaff' } },
   '/api/expenses': { GET: { kind: 'staff', action: Action.VIEW_FINANCIALS }, POST: { kind: 'staff', action: Action.MANAGE_EXPENSES } },

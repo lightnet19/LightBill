@@ -83,7 +83,6 @@ export default function StaffPage() {
   // Technician complete job modal
   const [completionModalJob, setCompletionModalJob] = useState<Job | null>(null);
   const [closingNotes, setClosingNotes] = useState('');
-  const closingPhoto = '/demo-install-success.png';
 
   const loadData = async () => {
     setLoading(true);
@@ -262,7 +261,6 @@ export default function StaffPage() {
           id: completionModalJob.id,
           status: 'completed',
           notes: closingNotes,
-          photoUrl: closingPhoto,
         }),
       });
       const data = await res.json();
@@ -322,6 +320,8 @@ export default function StaffPage() {
 
   const formatRole = (role: string) => {
     const map: Record<string, string> = {
+      owner: '👑 Pemilik',
+      noc: '🖥️ NOC',
       admin: '🛡️ Administrator',
       kasir: '💵 Kasir Keuangan',
       teknisi: '🔧 Teknisi Lapangan',
@@ -421,7 +421,9 @@ export default function StaffPage() {
               <div className="form-group">
                 <label className="form-label">Peran Hak Akses (Role) *</label>
                 <select className="form-select" value={staffForm.role} onChange={e => setStaffForm({ ...staffForm, role: e.target.value })}>
+                  {staffForm.role === 'owner' && <option value="owner">👑 Pemilik</option>}
                   <option value="admin">🛡️ Administrator (Akses Penuh)</option>
+                  <option value="noc">🖥️ NOC (Jaringan &amp; Tiket)</option>
                   <option value="kasir">💵 Kasir Keuangan</option>
                   <option value="teknisi">🔧 Teknisi Jaringan Lapangan</option>
                 </select>
@@ -663,12 +665,6 @@ export default function StaffPage() {
                       <div className="text-xs" style={{ background: 'rgba(16, 185, 129, 0.08)', borderLeft: '3px solid var(--success)', padding: '10px', borderRadius: '4px' }}>
                         <div style={{ fontWeight: 'bold', color: 'var(--success)' }}>✓ Hasil Pengerjaan Lapangan:</div>
                         <p style={{ margin: '4px 0 0 0' }}>{job.notes || '-'}</p>
-                        {job.photoUrl && (
-                          <div style={{ marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center' }}>
-                            <span style={{ fontSize: '18px' }}>🖼️</span>
-                            <span className="text-muted" style={{ fontStyle: 'italic' }}>Bukti foto terunggah (Simulated)</span>
-                          </div>
-                        )}
                       </div>
                     )}
 
@@ -707,7 +703,7 @@ export default function StaffPage() {
             <form onSubmit={handleJobCompleteSubmit}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <p className="text-sm text-muted">
-                  Tuliskan rincian hasil pengerjaan di lokasi (misal: modem terpasang, redaman red dbm, dll.) serta lampirkan bukti pengerjaan.
+                  Tuliskan rincian hasil pengerjaan di lokasi (misal: modem terpasang, redaman red dbm, dll.).
                 </p>
                 <div className="form-group">
                   <label className="form-label">Tugas Lapangan</label>
@@ -716,15 +712,6 @@ export default function StaffPage() {
                 <div className="form-group">
                   <label className="form-label">Catatan Hasil Kerja Lapangan *</label>
                   <textarea className="form-input" rows={3} placeholder="misal: ONT terpasang lancar, redaman kabel ODP ke rumah 18.5 dBm. Internet lancar 10M." value={closingNotes} onChange={e => setClosingNotes(e.target.value)} required />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Unggah Foto Bukti Pekerjaan</label>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <div style={{ flex: 1, padding: '10px', border: '1px dashed var(--border)', background: 'var(--border)', borderRadius: 'var(--radius-sm)', textAlign: 'center', fontSize: '12px' }}>
-                      📸 [Simulasi Foto Pemasangan Baru.png]
-                    </div>
-                    <span style={{ fontSize: '20px' }}>✓</span>
-                  </div>
                 </div>
               </div>
               <div className="modal-footer">

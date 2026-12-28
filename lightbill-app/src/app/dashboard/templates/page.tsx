@@ -3,6 +3,7 @@
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
 import { renderTemplate, SAMPLE_VALUES, TEMPLATE_VARIABLES } from '@/lib/template-variables';
 import { 
   FileText, 
@@ -58,7 +59,7 @@ export default function TemplatesPage() {
   const [copyToast, setCopyToast] = useState('');
 
   // Role permissions
-  const canEdit = user?.role === 'admin' || user?.role === 'kasir';
+  const canEdit = can(user, Action.MANAGE_MESSAGING);
 
   async function fetchTemplates() {
     try {
@@ -213,7 +214,7 @@ export default function TemplatesPage() {
         <div className="note-panel flex items-start gap-12 text-sm" style={{ color: 'var(--warning)', borderRadius: 'var(--radius-lg)' }}>
           <Info size={18} className="text-yellow-500 mt-2 flex-shrink-0" />
           <div>
-            <span className="font-bold">Akses Terbatas:</span> Anda login sebagai <strong>{user?.role === 'teknisi' ? 'Teknisi' : user?.role || 'Karyawan'}</strong>. Anda hanya diizinkan untuk melihat template yang telah dikonfigurasi oleh Administrator atau Kasir. Perubahan tidak dapat disimpan.
+            <span className="font-bold">Akses Terbatas:</span> Anda login sebagai <strong>{user?.role === 'teknisi' ? 'Teknisi' : user?.role || 'Karyawan'}</strong>. Anda hanya diizinkan untuk melihat template yang telah dikonfigurasi oleh Administrator. Perubahan tidak dapat disimpan.
           </div>
         </div>
       )}

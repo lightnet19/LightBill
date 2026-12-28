@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { CheckCircle, AlertTriangle, Printer, ArrowLeft, Phone, MapPin, ExternalLink } from 'lucide-react';
+import { CheckCircle, Clock, AlertTriangle, Printer, ArrowLeft, Phone, MapPin, ExternalLink } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 interface CustomerInfo {
@@ -50,6 +50,7 @@ export default function PaymentSuccessPortal() {
   const [customer, setCustomer] = useState<CustomerInfo | null>(null);
   const [invoices, setInvoices] = useState<InvoiceInfo[]>([]);
   const [tenant, setTenant] = useState<TenantInfo | null>(null);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     if (!customerId) return;
@@ -75,7 +76,7 @@ export default function PaymentSuccessPortal() {
         if (!stale) setLoading(false);
       });
     return () => { stale = true; };
-  }, [tenantSlug, customerId, invoiceIdsString]);
+  }, [tenantSlug, customerId, invoiceIdsString, refresh]);
 
   const formatPeriodIndonesian = (period: string): string => {
     const parts = period.split('-');
@@ -93,6 +94,15 @@ export default function PaymentSuccessPortal() {
   // Find paid invoices from the list based on query param
   const paidInvoices = invoices.filter(inv => paidInvoiceIds.includes(inv.id));
   
+  // The gateway also sends customers here with the payment still pending. Only
+  // the invoices themselves say whether the money has arrived.
+  const isPaid = paidInvoices.length > 0 && paidInvoices.every(inv => inv.status === 'lunas');
+  useEffect(() => {
+    if (loading || error || isPaid) return;
+    const timer = setTimeout(() => setRefresh(n => n + 1), 5000);
+    return () => clearTimeout(timer);
+  }, [loading, error, isPaid, refresh]);
+
   // Calculate total paid
   const totalPaid = paidInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
 
@@ -174,11 +184,15 @@ export default function PaymentSuccessPortal() {
               boxShadow: '0 0 30px rgba(var(--clr-success), 0.3)'
             }}
           >
-            <CheckCircle style={{ width: '48px', height: '48px', color: 'var(--success)' }} />
+            {isPaid
+              ? <CheckCircle style={{ width: '48px', height: '48px', color: 'var(--success)' }} />
+              : <Clock style={{ width: '48px', height: '48px', color: 'var(--warning)' }} />}
           </div>
-          <h1 className="text-2xl font-bold">Pembayaran Diterima</h1>
+          <h1 className="text-2xl font-bold">{isPaid ? 'Pembayaran Diterima' : 'Menunggu Pembayaran'}</h1>
           <p className="text-xs text-muted mt-4">
-            Terima kasih! Pembayaran Anda telah diproses oleh sistem.
+            {isPaid
+              ? 'Terima kasih! Pembayaran Anda telah diproses oleh sistem.'
+              : 'Pembayaran belum kami terima. Selesaikan pembayaran sesuai instruksi; halaman ini diperbarui otomatis.'}
           </p>
         </div>
 
@@ -210,9 +224,13 @@ export default function PaymentSuccessPortal() {
               )}
             </div>
             <div className="text-right">
-              <span className="badge badge-active mb-6" style={{ backgroundColor: 'rgba(var(--clr-success), 0.1)', color: 'var(--success)' }}>
-                KUITANSI LUNAS
-              </span>
+              {isPaid ? (
+                <span className="badge badge-active mb-6" style={{ backgroundColor: 'rgba(var(--clr-success), 0.1)', color: 'var(--success)' }}>
+                  KUITANSI LUNAS
+                </span>
+              ) : (
+                <span className="badge badge-warning mb-6">BELUM LUNAS</span>
+              )}
               <p className="text-xxs text-muted font-mono leading-none">
                 TGL: {new Date().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })}
               </p>
@@ -222,7 +240,7 @@ export default function PaymentSuccessPortal() {
           {/* Customer Metadata */}
           <div className="grid-2 mb-20 p-12 rounded-md" style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)' }}>
             <div>
-              <span className="text-xxs text-muted block">DIBAYAR OLEH</span>
+              <span className="text-xxs text-muted block">{isPaid ? 'DIBAYAR OLEH' : 'PELANGGAN'}</span>
               <span className="font-bold text-xs block">{customer.name}</span>
               <span className="text-xxs text-muted font-mono">{customer.id}</span>
             </div>
@@ -264,7 +282,7 @@ export default function PaymentSuccessPortal() {
           {/* Financial Summary */}
           <div className="pt-12" style={{ borderTop: '1px solid var(--glass-border)' }}>
             <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">TOTAL BAYAR</span>
+              <span className="text-xs font-bold">{isPaid ? 'TOTAL BAYAR' : 'TOTAL TAGIHAN'}</span>
               <span className="text-base font-bold text-primary-clr">
                 Rp {totalPaid > 0 ? totalPaid.toLocaleString('id-ID') : 'Memproses...'}
               </span>
@@ -300,7 +318,7 @@ export default function PaymentSuccessPortal() {
             <ArrowLeft style={{ width: '16px', height: '16px' }} />
             <span>Pencarian Tagihan</span>
           </button>
-          <button className="btn btn-primary flex-1 gap-8" onClick={handlePrint}>
+          <button className="btn btn-primary flex-1 gap-8" onClick={handlePrint} disabled={!isPaid}>
             <Printer style={{ width: '16px', height: '16px' }} />
             <span>Cetak Kuitansi</span>
           </button>

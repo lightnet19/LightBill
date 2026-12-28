@@ -1404,7 +1404,8 @@ export class RouterSimulationClient implements RouterClient {
     const rx = Math.max(100000, Math.floor((15 + sinVal * 12 + Math.random() * 3) * 1000000)); // ~3-30 Mbps
     const tx = Math.max(50000, Math.floor((4 + cosVal * 3 + Math.random() * 1) * 1000000)); // ~1-8 Mbps
     
-    return { rx, tx };
+    // On a customer's own PPPoE interface the directions are reversed.
+    return interfaceName.startsWith('<pppoe-') ? { rx: tx, tx: rx } : { rx, tx };
   }
 
   async getSyslog(limit: number = 100): Promise<SyslogEntry[]> {

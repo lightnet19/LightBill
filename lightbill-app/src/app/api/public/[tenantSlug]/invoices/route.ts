@@ -80,7 +80,9 @@ export async function GET(
     const invoices = await prisma.invoice.findMany({
       where: {
         customerId: customer.id,
-        tenantId: tenant.id
+        tenantId: tenant.id,
+        // Not bills the customer has to deal with (they showed as "locked").
+        status: { notIn: ['draft', 'batal'] }
       },
       orderBy: {
         period: 'asc'

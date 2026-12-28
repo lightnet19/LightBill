@@ -27,7 +27,7 @@ function vaSteps(app: string, menu: InstructionStep, label: string, va: string, 
 
 export function buildPaymentInstructions(channel: string, gateway: string, vaNumber: string, totalPaid: number): PaymentInstructions {
   const upper = channel.toUpperCase();
-  if (channel.includes('BCA')) {
+  if (channel.includes('BCA') || channel === 'BC') {
     return { paymentName: 'BCA Virtual Account', steps: vaSteps('BCA Mobile / KlikBCA / ATM BCA', [b('Transfer'), t(' > '), b('BCA Virtual Account')], 'nomor Virtual Account', vaNumber, totalPaid, 'Masukkan PIN BCA Anda untuk menyelesaikan transaksi.') };
   }
   if (channel.includes('MANDIRI') || channel === 'M2') {

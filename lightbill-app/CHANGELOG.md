@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Pembayaran
+- **Duitku:** pilihan bank (BCA, Mandiri, BNI, BRI) kini benar-benar menghasilkan Virtual Account bank itu. Sebelumnya semua pilihan menjadi QRIS. Biaya QRIS Tripay dan Duitku tidak lagi dihitung sebagai biaya VA.
+- **Bayar beberapa bulan sekaligus** lewat Tripay, Duitku, dan simulator (halaman bayar publik dan bayar di muka di portal) kini menagih semua bulan yang dipilih. Sebelumnya hanya satu bulan, dan di halaman bayar bulan berikutnya tidak bisa dipilih.
+- Halaman invoice menampilkan nominal yang harus ditransfer, termasuk biaya gateway bila dibebankan ke pelanggan.
+- Kode bayar yang kedaluwarsa tidak lagi membuat halaman invoice terus memuat ulang; pelanggan bisa memilih metode lain.
+- "Kuitansi Lunas" hanya tampil bila tagihannya memang lunas. Pembayaran yang masih tertunda tampil sebagai "Menunggu Pembayaran".
+- Tagihan batal dan draft tidak lagi tampil di halaman bayar, dan tagihan batal di portal ditandai "Dibatalkan".
+
+### Dashboard staf
+- Pemilik (owner) dan NOC mendapat menu yang memang menjadi haknya: penggajian, persetujuan registrasi, penugasan tiket, keringanan bayar, template, dan pengaturan analitik.
+- Dashboard tidak lagi meminta data ke server tanpa henti; antrean diperiksa sesuai jedanya, dan notifikasi muncul juga untuk antrean yang tadinya kosong.
+- "Ping ONT Pelanggan" yang hasilnya acak diganti **Cek Koneksi**, yang membaca sesi PPPoE dari router. Foto bukti pekerjaan palsu dihapus dari tugas lapangan.
+- Filter tiket langsung berlaku, daftar teknisi di peminjaman inventaris terisi, dan draf balasan live chat tidak terbawa ke pelanggan lain.
+- Ekspor CSV keuangan tidak lagi terpotong pada tanda `#`; tanggal bawaan dan tanggal aktivasi mengikuti tanggal setempat.
+- Peringatan SLA tiket dikirim juga saat tidak ada yang membuka papan tiket (lewat cron `network-ping`) dan tidak terkirim ganda.
+- Nominal gaji dan pengaturan penggajian yang tidak wajar ditolak; tugas yang dibuka kembali tidak lagi tercatat selesai.
+
+### Portal pelanggan
+- Grafik bandwidth langsung membaca antarmuka PPPoE yang benar di MikroTik. Sebelumnya selalu 0.
+- Riwayat pemakaian menampilkan 12 bulan terbaru, bukan 12 bulan pertama.
+- Tautan WhatsApp untuk nomor berawalan 08 kini bisa dibuka.
+
 ## [5.12.2] - 2026-12-28
 
 Rilis perbaikan **pembayaran, voucher hotspot, pemulihan backup, OLT, tiket bot, dan login staf**. Satu migrasi database (`0013`). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.

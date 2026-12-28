@@ -9,7 +9,7 @@ export interface DuitkuConfig {
 }
 
 export function calculateDuitkuFee(channel: string, amount: number): number {
-  if (channel === 'QRIS') {
+  if (mapChannelToDuitkuMethod(channel) === 'DQ') {
     const calculated = Math.round(amount * 0.007); // 0.7% standard QRIS
     return Math.max(1000, calculated);
   }
@@ -46,15 +46,21 @@ export function mapChannelToDuitkuMethod(channel: string): string {
   // BNI_VA -> I1
   // PERMATA_VA -> BT
   // QRIS -> DQ (Duitku QRIS) or SP (ShopeePay)
+  // The invoice page sends Duitku's own codes (BC, M2, I1, BR; LQ for QRIS).
   switch (channel) {
+    case 'BC':
     case 'BCA_VA':
       return 'BC';
+    case 'M2':
     case 'MANDIRI_VA':
       return 'M2';
+    case 'BR':
     case 'BRI_VA':
       return 'BR';
+    case 'I1':
     case 'BNI_VA':
       return 'I1';
+    case 'BT':
     case 'PERMATA_VA':
       return 'BT';
     case 'QRIS':

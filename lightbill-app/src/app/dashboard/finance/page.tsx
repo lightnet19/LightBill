@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, dateInputValue } from '@/lib/api';
+import { toCsv } from '@/lib/csv';
 import Link from 'next/link';
 import { errorMessage } from '@/lib/errors';
 
@@ -58,7 +59,7 @@ export default function FinancePage() {
     category: 'Belanja Alat / Kabel',
     amount: '',
     description: '',
-    date: new Date().toISOString().split('T')[0],
+    date: dateInputValue(),
   });
   const [expenseActionLoading, setExpenseActionLoading] = useState(false);
 
@@ -97,7 +98,7 @@ export default function FinancePage() {
           category: 'Belanja Alat / Kabel',
           amount: '',
           description: '',
-          date: new Date().toISOString().split('T')[0],
+          date: dateInputValue(),
         });
         await loadData();
       } else {
@@ -131,27 +132,20 @@ export default function FinancePage() {
 
   // Export functions
   const exportToCSV = (type: 'incomes' | 'expenses') => {
-    let csvContent = "data:text/csv;charset=utf-8,";
-    
-    if (type === 'incomes') {
-      csvContent += "Sumber,Nama Pembayar,Jumlah (IDR),Tanggal\n";
-      incomesList.forEach(item => {
-        csvContent += `"${item.source}","${item.name}",${item.amount},"${new Date(item.date).toLocaleDateString('id-ID')}"\n`;
-      });
-    } else {
-      csvContent += "Kategori,Keterangan,Jumlah (IDR),Tanggal\n";
-      expensesList.forEach(item => {
-        csvContent += `"${item.category}","${item.description || ''}",${item.amount},"${new Date(item.date).toLocaleDateString('id-ID')}"\n`;
-      });
-    }
+    const date = (d: string) => new Date(d).toLocaleDateString('id-ID');
+    const csv = type === 'incomes'
+      ? toCsv(['Sumber', 'Nama Pembayar', 'Jumlah (IDR)', 'Tanggal'], incomesList.map((i) => [i.source, i.name, i.amount, date(i.date)]))
+      : toCsv(['Kategori', 'Keterangan', 'Jumlah (IDR)', 'Tanggal'], expensesList.map((e) => [e.category, e.description, e.amount, date(e.date)]));
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `laporan_${type}_light.bill_${new Date().toISOString().split('T')[0]}.csv`);
+    // A Blob, not a data: URL, which ends at the first "#" in the text.
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `laporan_${type}_light.bill_${dateInputValue()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const formatRupiah = (val: number) => {
