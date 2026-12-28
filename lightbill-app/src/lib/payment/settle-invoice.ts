@@ -115,7 +115,12 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
   const alreadyPaidIds = ids.filter((id) => !settledIds.includes(id));
 
   for (const id of settledIds) {
-    await unlockReferralRewards(id);
+    // The bill is paid: a referral problem must not keep the customer isolated.
+    try {
+      await unlockReferralRewards(id);
+    } catch (err) {
+      console.error(`[Settlement] Bonus referral tagihan ${id} gagal diproses:`, err);
+    }
   }
 
   const reactivation: Record<string, ReactivationStatus> = {};

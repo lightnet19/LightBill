@@ -35,6 +35,12 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
 
+  for (const field of ['name', 'vendor', 'host', 'username', 'password'] as const) {
+    if (typeof body[field] !== 'string' || !body[field].trim()) {
+      return Response.json({ error: 'Nama, vendor, host, username, dan password OLT wajib diisi.' }, { status: 400 });
+    }
+  }
+
   const encryptedUsername = encrypt(body.username);
   const encryptedPassword = encrypt(body.password);
   const encryptedEnablePass = body.enablePass ? encrypt(body.enablePass) : null;

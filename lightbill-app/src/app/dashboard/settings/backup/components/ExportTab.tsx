@@ -58,8 +58,8 @@ export default function ExportTab() {
         body: JSON.stringify({
           modules: selectedModules,
           includeStaffPasswords,
-          startDate: startDate ? new Date(startDate).toISOString() : undefined,
-          endDate: endDate ? new Date(endDate).toISOString() : undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
         }),
       });
 

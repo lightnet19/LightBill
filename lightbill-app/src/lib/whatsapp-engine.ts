@@ -14,15 +14,16 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from './prisma';
 import { performOcr } from './ocr';
-import { randomUUID } from 'crypto';
+import { getServerBaseUrl } from '@/lib/server-url';
+import { createHotspotOrder } from '@/lib/payment/hotspot-order';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
-import { appTimezone, periodOf, zonedParts } from '@/lib/time';
+import { appTimezone, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
-import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
+import { normalizeIdPhone } from '@/lib/phone';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
 
 // ─────────────────────────────────────────────
@@ -200,9 +201,8 @@ function checkDailyReset() {
 
 /** Format phone to WA JID */
 function toJid(phone: string): string {
-  let p = phone.replace(/[^0-9]/g, '');
-  if (p.startsWith('0')) p = '62' + p.slice(1);
-  return `${p}@s.whatsapp.net`;
+  // Numbers from abroad are used as they are.
+  return `${normalizeIdPhone(phone) ?? phone.replace(/[^0-9]/g, '')}@s.whatsapp.net`;
 }
 
 // ─────────────────────────────────────────────
@@ -407,6 +407,8 @@ export async function startWhatsAppEngine() {
     sock.ev.on('messages.upsert', async (m) => {
       if (m.type !== 'notify') return;
       for (const msg of m.messages) {
+        // One message that fails must not take the rest of the batch with it.
+        try {
         if (msg.key.fromMe || !msg.message) continue;
         const jid = msg.key.remoteJid;
         const phoneJid = await senderPhoneJid(sock, msg.key);
@@ -496,6 +498,9 @@ export async function startWhatsAppEngine() {
           } else if (text.trim() && waEngine.botEnabled) {
             await handleBotReply(sock, jid, senderNum, text);
           }
+        }
+        } catch (err) {
+          addEngineLog(`[BOT ERROR] Pesan masuk gagal diproses: ${errorMessage(err)}`);
         }
       }
     });
@@ -657,6 +662,13 @@ export async function runBlastJob() {
     if (waEngine.dailySentCount >= job.config.dailyLimit) {
       job.status = 'paused';
       addBlastLog(`[ANTI-BAN] ⚠ Batas harian ${job.config.dailyLimit} pesan tercapai! Blast dijeda otomatis hingga besok.`);
+      break;
+    }
+
+    // Disconnected: wait for the connection instead of failing everyone left.
+    if (!isWhatsAppReady()) {
+      job.status = 'paused';
+      addBlastLog('[BLAST] ⏸ WhatsApp tidak terhubung. Blast dijeda; sambungkan kembali lalu tekan Lanjutkan.');
       break;
     }
 
@@ -873,8 +885,10 @@ async function handleBotReply(
           tenantId: matchedCust.tenantId,
           customerId: matchedCust.id,
           subject: `Laporan Gangguan via WA Bot: "${incomingText.slice(0, 50)}"`,
-          status: 'open',
-          priority: 'normal',
+          category: 'GANGGUAN',
+          status: 'OPEN',
+          priority: 'NORMAL',
+          messages: { create: { sender: 'customer', message: incomingText } },
           createdAt: new Date(),
           updatedAt: new Date(),
         }
@@ -957,106 +971,19 @@ async function handleBotReply(
         } else {
           const chosenPkg = pkgs[idx];
           const tenant = await prisma.tenant.findUnique({ where: { id: matchedCust.tenantId } });
-          const router = await prisma.router.findFirst({ where: { tenantId: tenant?.id } });
+          const router = await prisma.router.findFirst({ where: { tenantId: matchedCust.tenantId }, orderBy: { createdAt: 'asc' } });
           
           if (!tenant || !router) {
             reply = `❌ Konfigurasi ISP belum lengkap. Hubungi admin.`;
           } else {
-            const cleanPhone = senderNum.replace(/\D/g, '');
-            
-            let customer = await prisma.customer.findFirst({
-              where: { tenantId: tenant.id, pppoeUser: `hotspot-${cleanPhone}` }
-            });
-            if (!customer) {
-              customer = await prisma.customer.create({
-                data: {
-                  tenantId: tenant.id,
-                  routerId: router.id,
-                  packageId: chosenPkg.id,
-                  name: `Pelanggan Hotspot (${cleanPhone})`,
-                  pppoeUser: `hotspot-${cleanPhone}`,
-                  pppoePass: generatePppoePassword(),
-                  status: 'active',
-                  phone: cleanPhone
-                }
-              });
-            }
+            const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: senderNum.replace(/\D/g, '') });
 
-            const currentMonth = periodOf(zonedParts(new Date()));
-            const uniqueOrderId = `HOT-${randomUUID()}`;
-
-            const invoice = await prisma.invoice.create({
-              data: {
-                tenantId: tenant.id,
-                customerId: customer.id,
-                period: currentMonth,
-                amount: chosenPkg.price,
-                status: 'terbit',
-                dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
-                notes: `HOTSPOT_VOUCHER:${chosenPkg.id}:${cleanPhone}:${router.id}`
-              }
-            });
-
-            let payUrl = '';
-            
-            if (tenant.paymentGateway === 'midtrans' && tenant.midtransServerKey) {
-              const authHeader = Buffer.from(tenant.midtransServerKey + ':').toString('base64');
-              const midtransUrl = tenant.midtransIsProduction
-                ? 'https://app.midtrans.com/snap/v1/transactions'
-                : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
-
-              const response = await fetch(midtransUrl, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Accept': 'application/json',
-                  'Authorization': `Basic ${authHeader}`
-                },
-                body: JSON.stringify({
-                  transaction_details: { order_id: uniqueOrderId, gross_amount: invoice.amount },
-                  customer_details: { first_name: customer.name, phone: cleanPhone },
-                  item_details: [{ id: invoice.id, price: invoice.amount, quantity: 1, name: `Voucher Hotspot ${chosenPkg.name}` }]
-                })
-              });
-
-              const data = await response.json();
-              if (response.ok && data.redirect_url) {
-                payUrl = data.redirect_url;
-                await prisma.invoice.update({
-                  where: { id: invoice.id },
-                  data: { paymentUrl: payUrl, paymentToken: data.token, externalId: uniqueOrderId }
-                });
-              }
-            } else if (tenant.paymentGateway === 'xendit' && tenant.xenditApiKey) {
-              const authHeader = Buffer.from(tenant.xenditApiKey + ':').toString('base64');
-              const response = await fetch('https://api.xendit.co/v2/invoices', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Basic ${authHeader}`
-                },
-                body: JSON.stringify({
-                  external_id: uniqueOrderId,
-                  amount: invoice.amount,
-                  description: `Voucher Hotspot: ${chosenPkg.name}`,
-                  customer: { given_names: customer.name, mobile_number: cleanPhone }
-                })
-              });
-
-              const data = await response.json();
-              if (response.ok && data.invoice_url) {
-                payUrl = data.invoice_url;
-                await prisma.invoice.update({
-                  where: { id: invoice.id },
-                  data: { paymentUrl: payUrl, paymentToken: data.id, externalId: uniqueOrderId }
-                });
-              }
-            }
-
-            if (payUrl) {
+            if (order.ok) {
+              const payUrl = order.paymentUrl.startsWith('/') ? `${getServerBaseUrl(null, tenant)}${order.paymentUrl}` : order.paymentUrl;
               reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* Rp ${chosenPkg.price.toLocaleString('id-ID')}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
             } else {
-              reply = `❌ Gagal menghubungi gerbang pembayaran online. Pastikan konfigurasi gerbang pembayaran tenant aktif dan valid.`;
+              reply = '❌ Mohon maaf, pembelian voucher online sedang tidak tersedia. Ketik *5* untuk menghubungi admin.';
+              addEngineLog(`[BOT] Pembelian voucher gagal: ${order.error}`);
             }
           }
         }

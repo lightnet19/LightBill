@@ -11,9 +11,9 @@ export async function PUT(req: NextRequest) {
     const { email } = body;
 
     // Basic validation
-    if (email && typeof email === 'string') {
+    if (email) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
+      if (typeof email !== 'string' || !emailRegex.test(email.trim())) {
         return NextResponse.json({ error: 'Format email tidak valid.' }, { status: 400 });
       }
     }

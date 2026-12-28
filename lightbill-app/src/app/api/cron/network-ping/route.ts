@@ -8,8 +8,11 @@ import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
+import { appTimezone } from '@/lib/time';
 
 export const dynamic = 'force-dynamic';
+
+const PING_LOG_DAYS = 30; // statistics look back 7 days
 
 async function runJob(req: NextRequest) {
   const authError = verifyCronRequest(req);
@@ -84,7 +87,7 @@ async function runJob(req: NextRequest) {
         recentLogs.length >= 4 && recentLogs.slice(1, 4).every((l) => l.status === 'offline');
 
       const timestampStr = new Date().toLocaleString('id-ID', {
-        timeZone: 'Asia/Jakarta',
+        timeZone: appTimezone(),
         dateStyle: 'medium',
         timeStyle: 'medium',
       });
@@ -189,6 +192,13 @@ async function runJob(req: NextRequest) {
         notifiedRecovery: isRecovery,
       });
     }
+
+    // This job runs every few minutes and is the only writer of ping logs, so
+    // it also clears what nothing reads any more.
+    const daysAgo = (days: number) => new Date(startTime - days * 24 * 60 * 60 * 1000);
+    await prisma.routerPingLog.deleteMany({ where: { createdAt: { lt: daysAgo(PING_LOG_DAYS) } } });
+    await prisma.rateLimitBucket.deleteMany({ where: { resetAt: { lt: daysAgo(1) } } });
+    await prisma.clientLoginOtp.deleteMany({ where: { expiresAt: { lt: daysAgo(1) } } });
 
     const duration = Date.now() - startTime;
     return NextResponse.json({

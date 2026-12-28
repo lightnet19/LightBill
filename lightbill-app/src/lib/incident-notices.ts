@@ -4,6 +4,7 @@
  * and delivery goes through the existing blast queue, so the anti-ban limits
  * (random delays, batches and cooldowns, daily cap) apply unchanged.
  */
+import { normalizeIdPhone } from '@/lib/phone';
 import prisma from '@/lib/prisma';
 import { appTimezone } from '@/lib/time';
 import { affectedWhere, type IncidentScope } from '@/lib/network-incidents';
@@ -22,8 +23,7 @@ export interface Recipient { customerId: string; name: string; phone: string }
 /** Digits only, local 0 prefix turned into 62, as the WhatsApp engine addresses numbers. */
 export function normalizePhone(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  let p = raw.replace(/[^0-9]/g, '');
-  if (p.startsWith('0')) p = '62' + p.slice(1);
+  const p = normalizeIdPhone(raw) ?? raw.replace(/[^0-9]/g, '');
   return p.length >= 9 && p.length <= 15 ? p : null;
 }
 

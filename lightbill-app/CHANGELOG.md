@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Pembuatan voucher untuk mitra oleh staf ditolak bila saldo mitra kurang. Sebelumnya saldo bisa menjadi minus. Pemotongan saldo dan pembuatan voucher kini satu transaksi.
+- Mode reset pada pemulihan backup berhenti dengan penjelasan bila data lama masih dirujuk tiket, tagihan, atau voucher. Tidak ada data yang diubah.
+- Tarif PPN, biaya admin, dan bonus referral tidak bisa diisi negatif; stok dan pengeluaran menolak angka yang tidak wajar.
+
+### Keamanan
+- Pemulihan backup tidak bisa lagi mengambil alih atau menautkan data ISP lain di server yang sama.
+- Password OLT, hash password portal, dan data ONT pelanggan tidak lagi dikirim ke peran yang tidak berhak (halaman OLT, ONT, dan topologi).
+- Pelanggan tidak bisa mengirim "gambar" berupa alamat bebas ke live chat staf.
+
+### Diperbaiki
+- **Bukti transfer** tanpa tagihan yang dituju kini melunasi tagihan terbuka tertua. Persetujuan ditolak bila tidak ada yang dilunasi atau tagihannya sudah lunas (kemungkinan bayar ganda), dan bukti kembali ke antrean bila pelunasan gagal.
+- **Voucher hotspot online:** voucher yang gagal terbit diterbitkan saat gateway mengirim ulang notifikasi, kegagalan di router dicatat di log aktivitas, dan pembeli tetap menemukan vouchernya. Bot WhatsApp menjual voucher lewat semua gateway.
+- Kegagalan bonus referral tidak lagi menahan pengaktifan pelanggan yang sudah membayar.
+- **Pemulihan backup** menyimpan semua kolom yang diekspor (RADIUS, siklus tagihan, email, NIK, referral, diskon) dan tidak menghapus password portal. Ekspor dengan rentang tanggal kini mencakup hari terakhir.
+- **Tiket dari bot** WhatsApp dan live chat kini muncul di papan tiket. Migrasi `0013` memperbaiki tiket lama.
+- **OLT:** satu pembacaan yang gagal tidak lagi dianggap ONT mati. ONT yang ditolak database tidak lagi tertinggal di OLT.
+- Blast WhatsApp dijeda saat koneksi putus, bukan menandai semua sisa penerima gagal.
+- Pesan Telegram berisi `_` atau `*` tidak lagi hilang.
+- Staf di dua ISP dengan username yang sama bisa login; huruf besar atau kecil tidak berpengaruh.
+- Persetujuan pendaftaran dan ZTP di router RADIUS tidak lagi mencoba membuat akun di router; tautan login memakai alamat ISP.
+- Skrip isolir MikroTik mengizinkan domain ISP sendiri. ISP tanpa HTTPS perlu memasang ulang skrip nomor 2.
+- Log ping, percobaan login, dan kode OTP lama dibersihkan otomatis.
 
 ## [5.12.1] - 2026-12-28
 

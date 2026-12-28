@@ -4,6 +4,8 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 
+const MAX_AMOUNT = 2_000_000_000; // the column is a 32-bit integer
+
 export async function GET(request: Request) {
   try {
     const guard = await requireStaff(request, Action.VIEW_FINANCIALS);
@@ -38,23 +40,26 @@ export async function POST(request: Request) {
     const user = guard.user;
 
     const body = await request.json();
-    const { action = 'create', id, category, amount, description, date } = body;
+    const { action = 'create', id, category, description, date } = body;
+    const amount = Number(body.amount);
+    const parsedDate = date ? new Date(date) : null;
+    if (action === 'create' || action === 'update') {
+      if (!category || typeof category !== 'string' || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+        return NextResponse.json({ success: false, error: 'Isi kategori dan nominal pengeluaran (bilangan bulat lebih dari 0).' }, { status: 400 });
+      }
+      if (parsedDate && Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ success: false, error: 'Tanggal pengeluaran tidak valid.' }, { status: 400 });
+      }
+    }
 
     if (action === 'create') {
-      if (!category || !amount) {
-        return NextResponse.json(
-          { success: false, error: 'Kategori dan nominal pengeluaran harus diisi.' },
-          { status: 400 }
-        );
-      }
-
       const expense = await prisma.expense.create({
         data: {
           tenantId: user.tenantId,
           category,
-          amount: parseInt(amount),
+          amount,
           description: description || null,
-          date: date ? new Date(date) : new Date(),
+          date: parsedDate ?? new Date(),
         },
       });
 
@@ -63,7 +68,7 @@ export async function POST(request: Request) {
           tenantId: user.tenantId,
           staffId: user.id,
           action: 'create_expense',
-          detail: `Mencatat pengeluaran: Rp ${parseInt(amount).toLocaleString('id-ID')} untuk ${category}`,
+          detail: `Mencatat pengeluaran: Rp ${amount.toLocaleString('id-ID')} untuk ${category}`,
         },
       });
 
@@ -75,9 +80,9 @@ export async function POST(request: Request) {
     }
 
     if (action === 'update') {
-      if (!id || !category || !amount) {
+      if (!id) {
         return NextResponse.json(
-          { success: false, error: 'ID, kategori, dan nominal pengeluaran harus diisi.' },
+          { success: false, error: 'ID pengeluaran harus diisi.' },
           { status: 400 }
         );
       }
@@ -90,9 +95,9 @@ export async function POST(request: Request) {
         where: { id, tenantId: user.tenantId },
         data: {
           category,
-          amount: parseInt(amount),
+          amount,
           description: description || null,
-          date: date ? new Date(date) : new Date(),
+          ...(parsedDate ? { date: parsedDate } : {}),
         },
       });
 
@@ -101,7 +106,7 @@ export async function POST(request: Request) {
           tenantId: user.tenantId,
           staffId: user.id,
           action: 'update_expense',
-          detail: `Memperbarui pengeluaran: Rp ${parseInt(amount).toLocaleString('id-ID')} untuk ${category}`,
+          detail: `Memperbarui pengeluaran: Rp ${amount.toLocaleString('id-ID')} untuk ${category}`,
         },
       });
 

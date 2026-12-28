@@ -5,6 +5,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
 import { OltInputError, validateOntRegisterParams } from '@/lib/olt/validate';
+import { redactCustomer } from '@/lib/redact';
 import { serverError } from '@/lib/http';
 
 export async function GET(
@@ -29,7 +30,7 @@ export async function GET(
     },
   });
 
-  return Response.json(onts);
+  return Response.json(onts.map((o) => ({ ...o, customer: redactCustomer(o.customer, user) })));
 }
 
 export async function POST(
@@ -66,6 +67,15 @@ export async function POST(
   // Link only to this ISP's own customer, and check before touching the OLT.
   if (customerId && !(await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId }, select: { id: true } }))) {
     return Response.json({ error: 'Customer not found' }, { status: 404 });
+  }
+
+  // Checked before the OLT is touched: a refusal by the database afterwards
+  // would leave the ONT registered on the device but unknown here.
+  if (await prisma.ontDevice.findFirst({ where: { oltId, OR: [{ sn }, { ponPort, onuId: parseInt(onuId) }] }, select: { id: true } })) {
+    return Response.json({ error: 'Serial number atau nomor ONU ini sudah terdaftar di OLT tersebut.' }, { status: 409 });
+  }
+  if (customerId && (await prisma.ontDevice.findUnique({ where: { customerId }, select: { id: true } }))) {
+    return Response.json({ error: 'Pelanggan ini sudah memiliki ONT.' }, { status: 409 });
   }
 
   // 2. Perform physical registration via OLT Client
@@ -121,7 +131,7 @@ export async function POST(
       },
     });
 
-    return Response.json(ontDevice, { status: 201 });
+    return Response.json({ ...ontDevice, customer: redactCustomer(ontDevice.customer, user) }, { status: 201 });
   } catch (error) {
     try {
       await client.disconnect();

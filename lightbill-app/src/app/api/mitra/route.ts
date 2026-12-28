@@ -65,13 +65,13 @@ export async function POST(request: Request) {
         );
       }
 
-      let staffId: string | undefined = undefined;
       let { username, password } = body;
 
       // Auto-create or generate username and password if not provided
       if (!username) {
-        username = `reseller_${(phone || name).replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`;
+        username = `reseller_${String(phone || name).replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`;
       }
+      username = String(username).trim().toLowerCase(); // as the login expects
       // Never a guessable default (it used to be the phone number or
       // "reseller123"): generate one and show it once to the admin.
       let generatedPassword: string | null = null;
@@ -96,17 +96,6 @@ export async function POST(request: Request) {
       }
 
       const passwordHash = hashSync(password, 10);
-      const staff = await prisma.staff.create({
-        data: {
-          tenantId,
-          name,
-          username,
-          passwordHash,
-          role: 'reseller'
-        }
-      });
-      staffId = staff.id;
-
       // Auto-generate a unique slug for referral
       let slug = String(body.slug || name).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'mitra';
       const existingMitraSlug = await prisma.mitra.findFirst({
@@ -116,18 +105,12 @@ export async function POST(request: Request) {
         slug = `${slug}-${Math.floor(100 + Math.random() * 900)}`;
       }
 
-      const mitra = await prisma.mitra.create({
-        data: {
-          tenantId,
-          name,
-          phone,
-          address,
-          commissionRate: rate,
-          area,
-          balance: 0,
-          staffId,
-          slug
-        },
+      // Together, so a refused partner leaves no login account behind.
+      const mitra = await prisma.$transaction(async (tx) => {
+        const staff = await tx.staff.create({ data: { tenantId, name, username, passwordHash, role: 'reseller' } });
+        return tx.mitra.create({
+          data: { tenantId, name, phone, address, commissionRate: rate, area, balance: 0, staffId: staff.id, slug },
+        });
       });
 
       await prisma.activityLog.create({

@@ -7,6 +7,7 @@ import { stringify } from 'csv-stringify/sync';
 import { ZipArchive } from 'archiver';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
+import { parseDeadline, startOfZonedDay, zonedParts } from '@/lib/time';
 
 export async function POST(request: Request) {
   try {
@@ -56,12 +57,14 @@ export async function POST(request: Request) {
 
     // Filter range for date-specific tables
     const dateRangeQuery: { gte?: Date; lte?: Date } = {};
-    if (startDate) {
-      dateRangeQuery.gte = new Date(startDate);
+    // Dates cover whole days in the ISP's time zone, the last one included.
+    const from = startDate ? parseDeadline(startDate) : null;
+    const until = endDate ? parseDeadline(endDate) : null;
+    if ((startDate && !from) || (endDate && !until)) {
+      return NextResponse.json({ error: 'Rentang tanggal tidak valid.' }, { status: 400 });
     }
-    if (endDate) {
-      dateRangeQuery.lte = new Date(endDate);
-    }
+    if (from) dateRangeQuery.gte = startOfZonedDay(zonedParts(from));
+    if (until) dateRangeQuery.lte = until;
 
     const hasDateFilter = Object.keys(dateRangeQuery).length > 0;
 

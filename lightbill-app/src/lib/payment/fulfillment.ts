@@ -1,18 +1,12 @@
-import { randomInt } from 'crypto';
 import prisma from '../prisma';
 import { getRouterClient } from '../mikrotik';
 import { sendNotification, sendDirectNotification } from '../notification-service';
 import { settleInvoices, reactivationNote, SettlementError, invoiceTotal } from './settle-invoice';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { parseInvoiceIds } from './orders';
-
-const VOUCHER_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-
-function randomVoucherCode(length: number): string {
-  let out = '';
-  for (let i = 0; i < length; i++) out += VOUCHER_ALPHABET[randomInt(VOUCHER_ALPHABET.length)];
-  return out;
-}
+import { uniqueVoucherCodes } from '@/lib/voucher-codes';
+import { isUniqueViolation } from '@/lib/prisma-errors';
+import { errorMessage } from '@/lib/errors';
 
 export interface FulfillPaymentParams {
   externalId: string;
@@ -74,7 +68,8 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
       gateway,
       method: paymentType,
       receivedAmount,
-      notes: hotspot ? `Bayar hotspot otomatis via ${gateway.toUpperCase()} (${paymentType})` : undefined,
+      // Kept: the note says which voucher is owed, should issuing it fail now.
+      notes: hotspot ? invoice.notes ?? undefined : undefined,
       skipReactivation: !!hotspot,
     });
     settled = result.settledIds;
@@ -93,6 +88,12 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
     data: { status: 'paid', paidAt: new Date() },
   });
 
+  // Also on a repeated callback: the first one may have stopped halfway.
+  if (hotspot) {
+    const voucher = await issueHotspotVoucher(invoice.id, tenant.id, hotspot, gateway);
+    if (voucher) return voucher;
+  }
+
   if (settled.length === 0) {
     // A different order for bills that were already paid: the customer paid
     // twice and the ISP owes money back. (A repeated callback arrives within
@@ -108,10 +109,6 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
       });
     }
     return { success: true, message: 'Tagihan sudah berstatus lunas sebelumnya.' };
-  }
-
-  if (hotspot) {
-    return issueHotspotVoucher(invoice.id, tenant.id, hotspot, gateway);
   }
 
   // Receipt to the customer
@@ -153,7 +150,9 @@ export function parseHotspotPurchase(notes: string | null): HotspotPurchase | nu
   return { packageId, phone, routerId };
 }
 
-async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase: HotspotPurchase, gateway: string): Promise<FulfillPaymentResult> {
+/** Issue the invoice's voucher. Null when it was issued before. */
+async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase: HotspotPurchase, gateway: string): Promise<FulfillPaymentResult | null> {
+  if (await prisma.voucherBatch.findFirst({ where: { tenantId, comment: invoiceId }, select: { id: true } })) return null;
   const { packageId, phone, routerId } = purchase;
   const pkg = await prisma.package.findFirst({ where: { id: packageId, tenantId } });
   if (!pkg) {
@@ -162,38 +161,55 @@ async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase
   }
   const router = await prisma.router.findFirst({ where: { id: routerId, tenantId } });
 
-  const batch = await prisma.voucherBatch.create({
-    data: {
-      tenantId,
-      routerId,
-      packageId,
-      name: `WA-HOT-${phone}`,
-      profileName: pkg.profileName,
-      price: pkg.price,
-      qty: 1,
-      comment: invoiceId,
-    },
-  });
-
-  const username = `LN-${randomVoucherCode(8)}`;
+  const [username] = await uniqueVoucherCodes(tenantId, { qty: 1, userLength: 8, prefix: 'LN-', charType: 'mix1' });
   const password = username; // VC mode (user = pass)
-  await prisma.voucher.create({
-    data: { tenantId, batchId: batch.id, username, password, status: 'active' },
-  });
+  try {
+    await prisma.voucherBatch.create({
+      data: {
+        // One batch per invoice: a concurrent callback fails on this id.
+        id: `inv-${invoiceId}`,
+        tenantId,
+        routerId,
+        packageId,
+        name: `WA-HOT-${phone}`,
+        profileName: pkg.profileName,
+        price: pkg.price,
+        qty: 1,
+        comment: invoiceId,
+        vouchers: { create: { tenantId, username, password, status: 'active' } },
+      },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) return null;
+    throw err;
+  }
 
-  if (router) {
-    try {
-      const client = getRouterClient(router);
-      const isMacLocked = pkg.macLock ?? false;
-      await client.createHotspotUser({
-        name: username,
-        password,
-        profile: pkg.profileName,
-        comment: isMacLocked ? `macLock: true, ${invoiceId}` : invoiceId,
-        limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined,
+  // RADIUS routers check vouchers against the database; the others need the account.
+  if (router && router.authMode !== 'radius') {
+    let problem = 'ditolak router';
+    let created = false;
+    for (let attempt = 0; attempt < 2 && !created; attempt++) {
+      try {
+        created = await getRouterClient(router).createHotspotUser({
+          name: username,
+          password,
+          profile: pkg.profileName,
+          comment: pkg.macLock ? `macLock: true, ${invoiceId}` : invoiceId,
+          limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined,
+        });
+      } catch (err) {
+        problem = errorMessage(err);
+      }
+    }
+    if (!created) {
+      console.error(`[Fulfillment Hotspot MikroTik Error] ${username}: ${problem}`);
+      await prisma.activityLog.create({
+        data: {
+          tenantId,
+          action: 'hotspot_voucher_router_failed',
+          detail: `Voucher ${username} sudah dibayar +${phone} tetapi GAGAL dibuat di router ${router.name} (${problem}). Buat akun hotspot itu secara manual dengan profil ${pkg.profileName}.`,
+        },
       });
-    } catch (err) {
-      console.error('[Fulfillment Hotspot MikroTik Error]', err);
     }
   }
 

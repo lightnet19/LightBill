@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { redactCustomer } from '@/lib/redact';
 import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
@@ -94,7 +95,7 @@ export async function GET(request: Request) {
       success: true,
       odcs,
       odps,
-      independentCustomers,
+      independentCustomers: redactCustomer(independentCustomers, user),
       topologyTree,
     });
   } catch (error) {

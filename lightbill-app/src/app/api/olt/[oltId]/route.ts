@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
-import { decrypt, decryptOrNull, encrypt } from '@/lib/crypto';
+import { decryptOrNull, encrypt } from '@/lib/crypto';
 
 export async function GET(
   req: NextRequest,
@@ -75,6 +75,9 @@ export async function PUT(
     dataToUpdate.agentToken = body.agentToken ? encrypt(body.agentToken) : null;
   }
 
+  if (!(await prisma.oltDevice.findFirst({ where: { id: oltId, tenantId: user.tenantId }, select: { id: true } }))) {
+    return Response.json({ error: 'OLT not found' }, { status: 404 });
+  }
   const olt = await prisma.oltDevice.update({
     where: { id: oltId, tenantId: user.tenantId },
     data: dataToUpdate,
@@ -89,12 +92,13 @@ export async function PUT(
     },
   });
 
+  const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
   const responseOlt = {
     ...olt,
-    username: body.username || decrypt(olt.username),
-    password: body.password || decrypt(olt.password),
-    enablePass: body.enablePass || (olt.enablePass ? decrypt(olt.enablePass) : null),
-    agentToken: body.agentToken || (olt.agentToken ? decrypt(olt.agentToken) : null),
+    username: decryptOrNull(olt.username),
+    password: showCredentials ? decryptOrNull(olt.password) : undefined,
+    enablePass: showCredentials && olt.enablePass ? decryptOrNull(olt.enablePass) : null,
+    agentToken: showCredentials && olt.agentToken ? decryptOrNull(olt.agentToken) : null,
   };
 
   return Response.json(responseOlt);

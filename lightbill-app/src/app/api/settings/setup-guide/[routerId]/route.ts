@@ -72,7 +72,7 @@ export async function GET(
         title: '2. Web Proxy Redirect',
         description: 'Mengaktifkan Web Proxy internal MikroTik dan menambahkan rule akses agar semua domain di-redirect ke halaman tagihan LNB (kecuali IP/Domain server LNB itu sendiri agar halaman login/pembayaran bisa diakses).',
         code: `/ip proxy set enabled=yes port=${proxyPort}
-/ip proxy access add action=allow dst-host="*light.bill*" comment="Allow LNB domain"
+/ip proxy access add action=allow dst-host="${new URL(lnbHost).hostname}" comment="Allow LNB domain"
 /ip proxy access add action=allow dst-host="*xendit*" comment="Allow payment gateway"
 /ip proxy access add action=allow dst-host="*midtrans*" comment="Allow payment gateway"
 /ip proxy access add action=deny redirect-to="${lnbHost}/isolir" dst-port=80 comment="Redirect to LNB Isolir Page"`,

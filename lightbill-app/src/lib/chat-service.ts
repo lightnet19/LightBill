@@ -167,8 +167,10 @@ export async function handleWebBotReply(
         tenantId: matchedCust.tenantId,
         customerId: matchedCust.id,
         subject: `Laporan Gangguan via Web Chat: "${incomingText.slice(0, 50)}"`,
-        status: 'open',
-        priority: 'normal',
+        category: 'GANGGUAN',
+        status: 'OPEN',
+        priority: 'NORMAL',
+        messages: { create: { sender: 'customer', message: incomingText } },
         createdAt: new Date(),
         updatedAt: new Date(),
       }

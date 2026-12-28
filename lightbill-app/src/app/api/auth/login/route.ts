@@ -28,20 +28,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Cari Staff Tenant
-    const staff = await prisma.staff.findFirst({
-      where: {
-        username,
-        isActive: true,
-      },
-      include: {
-        tenant: true
-      }
+    // Usernames are unique per ISP only: on a shared server the password tells
+    // which account is meant. New accounts are stored in lower case.
+    const name = username.trim();
+    const candidates = await prisma.staff.findMany({
+      where: { username: { in: [...new Set([username, name, name.toLowerCase()])] }, isActive: true },
+      include: { tenant: true },
+      orderBy: { createdAt: 'asc' },
     });
+    const staff = candidates.find((s) => compareSync(password, s.passwordHash));
 
-    if (!staff || !compareSync(password, staff.passwordHash)) {
+    if (!staff) {
       await recordFailure(accountKey, FAILURE_WINDOW_MS);
-      if (staff) await auditSecurity(req, 'login.failure', { tenantId: staff.tenantId, staffId: staff.id }, 'password salah');
+      for (const s of candidates) await auditSecurity(req, 'login.failure', { tenantId: s.tenantId, staffId: s.id }, 'password salah');
       return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
     }
     // Accounts with two-factor authentication get a short-lived challenge

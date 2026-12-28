@@ -39,9 +39,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { content, contentType = 'text', metadata } = body;
+    // Text only: an "image" would make the staff's browser load any address the sender chose.
+    const { content } = body;
 
-    if (!content) {
+    if (typeof content !== 'string' || !content.trim() || content.length > 4000) {
       return NextResponse.json({ error: 'Konten pesan wajib diisi.' }, { status: 400 });
     }
 
@@ -51,9 +52,7 @@ export async function POST(req: NextRequest) {
       conversation.id,
       'customer',
       client.id,
-      content,
-      contentType,
-      metadata
+      content
     );
 
     // If conversation is in bot mode (subject !== 'livechat'), run bot reply logic
