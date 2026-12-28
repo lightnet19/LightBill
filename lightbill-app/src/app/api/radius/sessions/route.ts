@@ -6,6 +6,25 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { toMikrotikRate } from '@/lib/rate-limit-format';
 import { serverError } from '@/lib/http';
 
+/** Drops the user's live connections; false where the router refused or could not be reached. */
+async function disconnect(client: ReturnType<typeof getRouterClient>, username: string) {
+  const attempt = async (run: () => Promise<boolean>) => {
+    try {
+      return await run();
+    } catch (e) {
+      console.warn('[RADIUS Admin] Disconnect failed:', e);
+      return false;
+    }
+  };
+  return {
+    pppoe: await attempt(() => client.removePPPoEActiveConnection(username)),
+    hotspot: await attempt(() => client.removeHotspotActiveConnection(username)),
+  };
+}
+
+const routerRefused = (what: string) =>
+  Response.json({ error: `${what}: router menolak atau tidak dapat dihubungi. Coba lagi setelah router online.` }, { status: 502 });
+
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MONITOR_NETWORK);
   if (!guard.ok) return guard.response;
@@ -96,16 +115,11 @@ export async function POST(req: NextRequest) {
     if (action === 'kick') {
       console.log(`🔌 [RADIUS Admin] Kicking session ${sessionId} for user ${username}`);
       
-      // Attempt disconnection
-      try {
-        await routerClient.removePPPoEActiveConnection(username);
-      } catch (e) {
-        console.warn(`PPPoE disconnect failed:`, e);
-      }
-      try {
-        await routerClient.removeHotspotActiveConnection(username);
-      } catch (e) {
-        console.warn(`Hotspot disconnect failed:`, e);
+      // A hotspot login lives in one list of the router, PPPoE in the other;
+      // only the customer's own list decides whether the kick worked.
+      const tried = await disconnect(routerClient, username);
+      if (!(session.customer.package?.type === 'hotspot' ? tried.hotspot : tried.pppoe)) {
+        return routerRefused('Sesi belum diputus');
       }
 
       // Mark session as closed in database
@@ -137,12 +151,6 @@ export async function POST(req: NextRequest) {
 
       console.log(`🚨 [RADIUS Admin] Manually enforcing FUP speed (${fupRateLimit}) for ${username}`);
 
-      // Update in DB
-      await prisma.radiusSession.update({
-        where: { sessionId: sessionId },
-        data: { isFupEnforced: true },
-      });
-
       // Update on MikroTik
       let applied = false;
       try {
@@ -151,15 +159,18 @@ export async function POST(req: NextRequest) {
         console.error(`MikroTik change queue speed failed:`, e);
       }
 
+      // Fallback: disconnect so the next login gets the new speed.
       if (!applied) {
-        // Fallback: Disconnect session to force re-auth
-        try {
-          await routerClient.removePPPoEActiveConnection(username);
-          await routerClient.removeHotspotActiveConnection(username);
-        } catch (e) {
-          console.warn(`Disconnection fallback failed:`, e);
+        const tried = await disconnect(routerClient, username);
+        if (!(session.customer.package?.type === 'hotspot' ? tried.hotspot : tried.pppoe)) {
+          return routerRefused('FUP belum diterapkan');
         }
       }
+
+      await prisma.radiusSession.update({
+        where: { sessionId: sessionId },
+        data: { isFupEnforced: true },
+      });
 
       await prisma.activityLog.create({
         data: {
@@ -181,12 +192,6 @@ export async function POST(req: NextRequest) {
 
       console.log(`✅ [RADIUS Admin] Manually resetting FUP speed to normal (${normalSpeed}) for ${username}`);
 
-      // Update in DB
-      await prisma.radiusSession.update({
-        where: { sessionId: sessionId },
-        data: { isFupEnforced: false },
-      });
-
       // Update on MikroTik
       let restored = false;
       try {
@@ -195,15 +200,18 @@ export async function POST(req: NextRequest) {
         console.error(`MikroTik restore queue speed failed:`, e);
       }
 
+      // Fallback: disconnect so the next login gets the new speed.
       if (!restored) {
-        // Fallback: Disconnect session to force re-auth
-        try {
-          await routerClient.removePPPoEActiveConnection(username);
-          await routerClient.removeHotspotActiveConnection(username);
-        } catch (e) {
-          console.warn(`Disconnection fallback failed:`, e);
+        const tried = await disconnect(routerClient, username);
+        if (!(session.customer.package?.type === 'hotspot' ? tried.hotspot : tried.pppoe)) {
+          return routerRefused('Kecepatan belum dikembalikan');
         }
       }
+
+      await prisma.radiusSession.update({
+        where: { sessionId: sessionId },
+        data: { isFupEnforced: false },
+      });
 
       await prisma.activityLog.create({
         data: {

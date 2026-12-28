@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Backup CSV files no longer let a customer's name run as a spreadsheet formula; restoring gives back the original text.
+- Portal chat messages and reseller deposit confirmations are now rate limited.
+
+### Fixed
+- RADIUS sessions: "kick" and FUP actions reported success and recorded it even when the router refused or was unreachable. They now return an error and leave the session as it was.
+- The new-registration notice to the admin linked to `localhost` when only `NEXTAUTH_URL` or the ISP server URL was set.
+- Confirming a device handover could mark a device as borrowed after it had been returned to the warehouse.
+
 ## [5.15.0] - 2026-12-28
 
 ### Added

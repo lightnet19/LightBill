@@ -28,6 +28,10 @@ const ENCRYPTED_SECRET = /^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]*$/;
 
 const baseName = (name: string) => name.split(/[\\/]/).pop()!.toLowerCase();
 
+/** Undoes the apostrophe the export puts before text a spreadsheet would run. */
+const unescapeFormula = (value: string) => value.replace(/^'(?=[=+\-@\t\r])/, '');
+const CSV_OPTIONS = { columns: true, skip_empty_lines: true, cast: unescapeFormula } as const;
+
 /** A CSV row as parsed by csv-parse with columns: true. */
 type CsvRow = Record<string, string>;
 /** A row mapped to model fields; every mapper returns the CSV id as a string. */
@@ -158,7 +162,7 @@ export async function POST(request: Request) {
     const importerRank = ROLE_RANK[user.role as Role] ?? 0;
     const staffFile = filesToProcess.find(f => f.name === 'staff.csv');
     if (staffFile) {
-      const rows = parse(staffFile.content, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+      const rows = parse(staffFile.content, CSV_OPTIONS) as Record<string, string>[];
       for (const row of rows) {
         const role = (row.role || '').toLowerCase();
         const allowed = isRole(role) && role !== 'owner' &&
@@ -404,10 +408,7 @@ export async function POST(request: Request) {
 
       // 2. Process records file by file
       for (const fileItem of filesToProcess) {
-        const records = parse(fileItem.content, {
-          columns: true,
-          skip_empty_lines: true,
-        });
+        const records = parse(fileItem.content, CSV_OPTIONS);
 
         const handlers: Record<string, [string, (row: CsvRow) => MappedRow]> = {
           'routers.csv': ['router', mapRouter],

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
+import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
 import { resolvedConversation } from '@/lib/chat-conversation';
 
 export async function GET(req: NextRequest) {
@@ -36,6 +37,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
   if (!client) return unauthorizedClient();
+
+  // Each message is stored and may trigger a bot reply.
+  const limit = await rateLimit(`client-chat:${client.id}`, 20, 60_000);
+  if (!limit.success) return tooManyRequests(limit, 'Terlalu banyak pesan. Tunggu sebentar.');
 
   try {
     const body = await req.json();
