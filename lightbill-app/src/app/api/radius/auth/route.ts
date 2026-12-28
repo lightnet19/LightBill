@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { safeEqual } from "@/lib/payment/verify";
+import { toMikrotikRate } from "@/lib/rate-limit-format";
+import { monthlyRadiusUsage } from "@/lib/radius-usage";
 import { radiusAttr, verifyRadiusRequest } from "@/lib/radius-guard";
 
 /** One response for unknown users and wrong passwords (no enumeration). */
@@ -76,7 +78,8 @@ export async function POST(req: NextRequest) {
             "Reply-Message": "Access granted",
             "Session-Timeout": remainingSeconds.toString(),
           };
-          if (pkg.speed) replyData["Mikrotik-Rate-Limit"] = pkg.speed;
+          const rate = toMikrotikRate(pkg.speed);
+          if (rate) replyData["Mikrotik-Rate-Limit"] = rate;
           return NextResponse.json(replyData, { status: 200 });
         }
       }
@@ -97,7 +100,8 @@ export async function POST(req: NextRequest) {
           "Reply-Message": "Access granted",
           "Session-Timeout": (validDays * 24 * 3600).toString(),
         };
-        if (pkg?.speed) replyData["Mikrotik-Rate-Limit"] = pkg.speed;
+        const rate = toMikrotikRate(pkg?.speed);
+        if (rate) replyData["Mikrotik-Rate-Limit"] = rate;
         return NextResponse.json(replyData, { status: 200 });
       }
 
@@ -125,27 +129,17 @@ export async function POST(req: NextRequest) {
     let speedLimit = customer.package?.speed;
 
     if (customer.package?.fupLimit && customer.package?.fupRateLimit) {
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-
-      const sessionsUsage = await prisma.radiusSession.aggregate({
-        where: { customerId: customer.id, startTime: { gte: startOfMonth } },
-        _sum: { bytesIn: true, bytesOut: true },
-      });
-
-      const totalIn = sessionsUsage._sum.bytesIn || BigInt(0);
-      const totalOut = sessionsUsage._sum.bytesOut || BigInt(0);
       const fupLimitBytes = BigInt(customer.package.fupLimit) * BigInt(1024 * 1024 * 1024);
 
-      if (totalIn + totalOut >= fupLimitBytes) {
+      if ((await monthlyRadiusUsage(customer.id)) >= fupLimitBytes) {
         console.log(`[RADIUS Auth] Customer ${customer.id} is over FUP limit. Assigning fupRateLimit.`);
         speedLimit = customer.package.fupRateLimit;
       }
     }
 
     const replyData: Record<string, string> = { "Reply-Message": "Success" };
-    if (speedLimit) replyData["Mikrotik-Rate-Limit"] = speedLimit;
+    const rate = toMikrotikRate(speedLimit);
+    if (rate) replyData["Mikrotik-Rate-Limit"] = rate;
     if (customer.ipAddress) replyData["Framed-IP-Address"] = customer.ipAddress;
 
     return NextResponse.json(replyData, { status: 200 }); // Access-Accept

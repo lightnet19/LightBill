@@ -1,15 +1,14 @@
 import { NextRequest } from 'next/server';
-import { isUniqueViolation } from '@/lib/prisma-errors';
+import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
 import { formatDateIndonesian, parseDeadline, periodOf, zonedParts } from '@/lib/time';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
-import { getRouterClient } from '@/lib/mikrotik';
+import { pushAccount, removeAccount } from '@/lib/router-account';
 import { endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
-import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_CUSTOMERS);
@@ -76,6 +75,24 @@ function duplicatePppoe() {
   return Response.json({ error: 'Username PPPoE sudah dipakai pelanggan lain.' }, { status: 409 });
 }
 
+/** 400 when a router, package or ODP sent by the client is not this ISP's own. */
+async function foreignReference(tenantId: string, body: { routerId?: unknown; packageId?: unknown; odpId?: unknown }) {
+  const own = { tenantId };
+  if (body.routerId !== undefined && !(typeof body.routerId === 'string' && await prisma.router.findFirst({ where: { id: body.routerId, ...own }, select: { id: true } }))) {
+    return Response.json({ error: 'Router tidak ditemukan.' }, { status: 400 });
+  }
+  if (body.packageId !== undefined && !(typeof body.packageId === 'string' && await prisma.package.findFirst({ where: { id: body.packageId, ...own }, select: { id: true } }))) {
+    return Response.json({ error: 'Paket tidak ditemukan.' }, { status: 400 });
+  }
+  if (body.odpId && !(typeof body.odpId === 'string' && await prisma.odp.findFirst({ where: { id: body.odpId, ...own }, select: { id: true } }))) {
+    return Response.json({ error: 'ODP tidak ditemukan.' }, { status: 400 });
+  }
+  return null;
+}
+
+/** Tells the form when the router did not take a change the database has. */
+const routerReport = (push: { ok: boolean; error?: string }) => (push.ok ? {} : { routerError: push.error });
+
 export async function POST(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_CUSTOMERS);
   if (!guard.ok) return guard.response;
@@ -84,6 +101,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
 
   if (body.action === 'assign_port') {
+    const foreign = await foreignReference(user.tenantId, { odpId: body.odpId });
+    if (foreign) return foreign;
     // If assigning to a port, first free up this port from any other customer to avoid duplicate occupancy
     if (body.odpId && body.odpPort) {
       await prisma.customer.updateMany({
@@ -192,18 +211,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (customer.pppoeUser && customer.router) {
-      try {
-        const client = getRouterClient(customer.router);
-        await client.updatePPPoESecret(customer.pppoeUser, {
-          profile: 'isolir',
-          disabled: false,
-        });
-        await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
-      } catch (err) {
-        console.warn(`[Suspend Temporary] Gagal mengupdate MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
-      }
-    }
+    const push = await pushAccount({ ...customer, status: 'isolir' });
+    if (!push.ok) console.warn(`[Suspend Temporary] Gagal mengupdate MikroTik untuk ${customer.name}: ${push.error}`);
 
     await prisma.activityLog.create({
       data: {
@@ -214,7 +223,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user) });
+    return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user), ...routerReport(push) });
   }
 
   if (body.action === 'reactivate_from_suspend') {
@@ -236,19 +245,8 @@ export async function POST(req: NextRequest) {
     });
     if (wasSuspended) await settleBillsAfterReturn(customerId);
 
-    if (customer.pppoeUser && customer.router) {
-      try {
-        const client = getRouterClient(customer.router);
-        await client.updatePPPoESecret(customer.pppoeUser, {
-          profile: customer.package?.profileName || 'default',
-          disabled: false,
-        });
-        // Drop the isolated session so the customer redials with the full profile.
-        await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
-      } catch (err) {
-        console.warn(`[Reactivate Customer] Gagal mengupdate MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
-      }
-    }
+    const push = await pushAccount({ ...customer, status: 'active' });
+    if (!push.ok) console.warn(`[Reactivate Customer] Gagal mengupdate MikroTik untuk ${customer.name}: ${push.error}`);
 
     await prisma.activityLog.create({
       data: {
@@ -259,11 +257,13 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user) });
+    return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user), ...routerReport(push) });
   }
 
   const invalid = customerInputError(validateCustomerInput(body, { required: ['name'] }));
   if (invalid) return invalid;
+  const foreign = await foreignReference(user.tenantId, { routerId: body.routerId ?? null, packageId: body.packageId ?? null });
+  if (foreign) return foreign;
 
   const status = body.status || 'active';
   const activatedAt = status === 'active' ? new Date() : null;
@@ -292,8 +292,12 @@ export async function POST(req: NextRequest) {
     throw err;
   }
 
-  // Automated credential dispatch trigger for newly added customers
-  if (customer.phone) {
+  const account = await prisma.customer.findUniqueOrThrow({ where: { id: customer.id }, include: { router: true, package: true } });
+  const push = await pushAccount(account, { create: true });
+  if (!push.ok) console.warn(`[Customer Create] Akun PPPoE ${customer.name} belum dibuat di router: ${push.error}`);
+
+  // Send the credentials only once the account works on the router.
+  if (customer.phone && push.ok) {
     const msg = `📢 *DETAIL KONEKSI LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nSelamat datang di Light.Bill ISP! Akun internet Anda telah terdaftar.\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih atas kepercayaannya,\n*Light.Bill ISP*`;
     
     // Asynchronous fire-and-forget notification trigger (multi-channel routing / fallback)
@@ -306,7 +310,7 @@ export async function POST(req: NextRequest) {
   }
 
   await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_create', detail: `Menambah pelanggan ${customer.name}` } });
-  return Response.json(redactCustomer(customer, user), { status: 201 });
+  return Response.json({ ...redactCustomer(customer, user), ...routerReport(push) }, { status: 201 });
 }
 
 export async function PUT(req: NextRequest) {
@@ -317,7 +321,8 @@ export async function PUT(req: NextRequest) {
   const body = await req.json();
 
   const existingCustomer = await prisma.customer.findUnique({
-    where: { id: body.id, tenantId: user.tenantId }
+    where: { id: body.id, tenantId: user.tenantId },
+    include: { router: true, package: true }
   });
 
   if (!existingCustomer) {
@@ -332,6 +337,8 @@ export async function PUT(req: NextRequest) {
   }
   const invalidUpdate = customerInputError(validateCustomerInput(changed));
   if (invalidUpdate) return invalidUpdate;
+  const foreign = await foreignReference(user.tenantId, { routerId: changed.routerId, packageId: changed.packageId });
+  if (foreign) return foreign;
 
   // Callers who cannot see secret fields cannot change them either (their edit
   // form never received the current values). An empty password never
@@ -379,7 +386,19 @@ export async function PUT(req: NextRequest) {
     throw err;
   }
   if (endsSuspension && body.status === 'active') await settleBillsAfterReturn(customer.id);
-  return Response.json(redactCustomer(customer, user));
+
+  // Bring the router in line when something it holds has changed.
+  const after = await prisma.customer.findUniqueOrThrow({ where: { id: customer.id }, include: { router: true, package: true } });
+  let push: { ok: boolean; error?: string } = { ok: true };
+  const moved = after.routerId !== existingCustomer.routerId || after.pppoeUser !== existingCustomer.pppoeUser;
+  if (moved) {
+    const removed = await removeAccount(existingCustomer);
+    push = await pushAccount(after, { create: true });
+    if (push.ok) push = removed;
+  } else if (after.status !== existingCustomer.status || after.package.profileName !== existingCustomer.package.profileName || after.pppoePass !== existingCustomer.pppoePass) {
+    push = await pushAccount(after, { create: true });
+  }
+  return Response.json({ ...redactCustomer(customer, user), ...routerReport(push) });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -388,6 +407,15 @@ export async function DELETE(req: NextRequest) {
   const user = guard.user;
 
   const { id } = await req.json();
-  await prisma.customer.delete({ where: { id, tenantId: user.tenantId } });
-  return Response.json({ success: true });
+  const customer = await prisma.customer.findFirst({ where: { id, tenantId: user.tenantId }, include: { router: true, package: true } });
+  if (!customer) return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+  try {
+    await prisma.customer.delete({ where: { id: customer.id } });
+  } catch (err) {
+    if (!isStillReferenced(err)) throw err;
+    return Response.json({ error: `${customer.name} memiliki riwayat (tagihan, tiket, atau lainnya) sehingga tidak dapat dihapus. Ubah statusnya menjadi Nonaktif.` }, { status: 409 });
+  }
+  const push = await removeAccount(customer);
+  await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_delete', detail: `Menghapus pelanggan ${customer.name}` } });
+  return Response.json({ success: true, ...routerReport(push) });
 }

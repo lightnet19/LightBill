@@ -38,7 +38,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Search customer by ID or PPPoE username
-    const customer = await prisma.customer.findFirst({
+    // (the same PPPoE username may exist at another ISP on this server; the
+    // phone number tells which one is logging in)
+    const candidates = await prisma.customer.findMany({
       where: {
         OR: [
           { id: cleanIdentifier },
@@ -49,10 +51,11 @@ export async function POST(req: NextRequest) {
         tenant: true
       }
     });
+    const customer = candidates.find((c) => phonesMatch(phone, c.phone));
 
     // Verify the full phone number after normalization (0812..., +62812..., 62812...).
     // Same response for unknown customer and wrong phone to prevent enumeration.
-    if (!customer || !phonesMatch(phone, customer.phone)) {
+    if (!customer) {
       await recordFailure(accountKey, WINDOW_MS);
       return NextResponse.json({ error: INVALID_CREDENTIALS }, { status: 401 });
     }

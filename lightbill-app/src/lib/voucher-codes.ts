@@ -1,4 +1,5 @@
 import { randomInt } from 'crypto';
+import prisma from '@/lib/prisma';
 
 export const VOUCHER_CHARSETS: Record<string, string> = {
   lower: 'abcdefghijklmnopqrstuvwxyz',
@@ -54,3 +55,29 @@ export function randomVoucherString(length: number, charType: string): string {
   for (let i = 0; i < length; i++) out += chars[randomInt(chars.length)];
   return out;
 }
+
+/**
+ * `qty` codes no other voucher of this ISP uses. Two vouchers with one code
+ * share a login: the second buyer would be told theirs is already used.
+ */
+export async function uniqueVoucherCodes(
+  tenantId: string,
+  { qty, userLength, prefix, charType }: VoucherOptions,
+  generate: (length: number, charType: string) => string = randomVoucherString
+): Promise<string[]> {
+  const codes = new Set<string>();
+  for (let round = 0; round < 50 && codes.size < qty; round++) {
+    const batch = new Set<string>();
+    for (let tries = 0; tries < qty * 20 && batch.size < qty - codes.size; tries++) {
+      const code = `${prefix}${generate(userLength, charType)}`;
+      if (!codes.has(code)) batch.add(code);
+    }
+    const taken = await prisma.voucher.findMany({ where: { tenantId, username: { in: [...batch] } }, select: { username: true } });
+    for (const t of taken) batch.delete(t.username);
+    for (const code of batch) codes.add(code);
+  }
+  if (codes.size < qty) throw new VoucherSpaceError('Hampir semua kombinasi kode sudah terpakai. Perpanjang kode atau ganti prefix.');
+  return [...codes];
+}
+
+export class VoucherSpaceError extends Error {}

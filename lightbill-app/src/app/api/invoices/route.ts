@@ -5,13 +5,12 @@ import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { settleInvoices } from '@/lib/payment/settle-invoice';
 import { serverError } from '@/lib/http';
-import { getRouterClient } from '@/lib/mikrotik';
+import { pushAccount } from '@/lib/router-account';
 import { createMonthlyInvoice } from '@/lib/monthly-invoice';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 import { parseDeadline } from '@/lib/time';
 import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
-import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_BILLING);
@@ -161,6 +160,7 @@ export async function POST(req: NextRequest) {
           customer: {
             include: {
               router: true,
+              package: true,
             },
           },
         },
@@ -168,6 +168,7 @@ export async function POST(req: NextRequest) {
 
       let isolatedCount = 0;
 
+      const isolated = new Set<string>();
       for (const inv of overdueInvoices) {
         const customer = inv.customer;
         
@@ -183,19 +184,11 @@ export async function POST(req: NextRequest) {
           data: { status: 'isolir' },
         });
 
-        // 3. Update MikroTik Router (Set PPPoE Secret Profile to 'isolir')
-        try {
-          const client = getRouterClient(customer.router);
-          if (customer.pppoeUser) {
-            await client.updatePPPoESecret(customer.pppoeUser, {
-              profile: 'isolir',
-              disabled: false, // Keep secret enabled so they connect but redirected
-            });
-            await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
-          }
-        } catch (err) {
-          console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
-        }
+        // 3. Isolate on the router, once per customer however many bills are overdue
+        if (isolated.has(customer.id)) continue;
+        isolated.add(customer.id);
+        const push = await pushAccount({ ...customer, status: 'isolir' });
+        if (!push.ok) console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${push.error}`);
 
         isolatedCount++;
       }
@@ -223,6 +216,23 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Data tagihan tidak lengkap.' }, { status: 400 });
     }
 
+    const parsedAmount = Number(amount);
+    if (!Number.isInteger(parsedAmount) || parsedAmount <= 0) {
+      return Response.json({ error: 'Nominal tagihan harus bilangan bulat lebih dari 0.' }, { status: 400 });
+    }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(period))) {
+      return Response.json({ error: 'Periode harus berformat YYYY-MM.' }, { status: 400 });
+    }
+    // "Lunas" is a payment: it needs VERIFY_PAYMENTS and goes through
+    // settleInvoices below, so it is dated, recorded and reactivates.
+    const markPaid = status === 'lunas';
+    if (markPaid && !can(user, Action.VERIFY_PAYMENTS)) {
+      return Response.json({ error: 'Anda tidak berwenang mencatat pembayaran.' }, { status: 403 });
+    }
+    if (status && !markPaid && !EDITABLE_STATUSES.includes(status)) {
+      return Response.json({ error: 'Status tagihan tidak valid.' }, { status: 400 });
+    }
+
     const parsedDueDate = parseDeadline(dueDate);
     if (!parsedDueDate) {
       return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
@@ -237,7 +247,7 @@ export async function POST(req: NextRequest) {
 
     const isTaxEnabled = enableTax !== undefined ? enableTax : tenant.enablePPN;
     const breakdown = buildInvoiceBreakdown(
-      parseInt(amount) || 0,
+      parsedAmount,
       customer.installDate,
       period,
       {
@@ -259,7 +269,7 @@ export async function POST(req: NextRequest) {
           tenantId: user.tenantId,
           customerId,
           period,
-          amount: parseInt(amount) || 0,
+          amount: parsedAmount,
           baseAmount: breakdown.baseAmount,
           taxRate: breakdown.taxRate,
           taxAmount: breakdown.taxAmount,
@@ -268,7 +278,7 @@ export async function POST(req: NextRequest) {
           totalAmount: breakdown.totalAmount,
           prorataFactor: breakdown.prorataFactor,
           prorataNote: breakdown.prorataNote,
-          status: status || 'draft',
+          status: markPaid ? 'terbit' : status || 'draft',
           dueDate: parsedDueDate,
         },
       });
@@ -307,6 +317,18 @@ export async function POST(req: NextRequest) {
         detail: `Membuat tagihan manual ${invoice?.id} untuk pelanggan ${invoice?.customer?.name}`,
       },
     });
+
+    if (markPaid && invoice) {
+      await settleInvoices({
+        tenantId: user.tenantId,
+        invoiceIds: [invoice.id],
+        source: 'manual',
+        method: 'tunai',
+        notes: 'Dicatat lunas saat tagihan dibuat',
+        actor: { staffId: user.id, label: user.name },
+      });
+      invoice = await prisma.invoice.findUnique({ where: { id: invoice.id }, include: { customer: { select: { name: true } } } });
+    }
 
     return Response.json({ success: true, invoice });
   } catch (error) {

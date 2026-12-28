@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff } from '@/lib/auth';
+import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -66,10 +67,12 @@ export async function GET(req: NextRequest) {
     _sum: { paidAmount: true },
   }) : { _sum: { paidAmount: 0 } };
 
-  const totalUnpaidAmount = await prisma.invoice.aggregate({
-    where: { tenantId: user.tenantId, status: { in: ['terbit', 'jatuh_tempo'] } },
-    _sum: { amount: true },
+  // What customers actually owe: tax and admin fee included, discounts deducted.
+  const unpaid = await prisma.invoice.findMany({
+    where: { tenantId: user.tenantId, status: { in: [...PAYABLE_STATUSES] } },
+    select: { amount: true, totalAmount: true },
   });
+  const tunggakan = unpaid.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
 
   // Group revenue by month
   const revenueByMonth: Record<string, number> = {};
@@ -99,7 +102,7 @@ export async function GET(req: NextRequest) {
       paidInvoices,
       unpaidInvoices,
       revenue: totalPaidAmount._sum.paidAmount || 0,
-      tunggakan: totalUnpaidAmount._sum.amount || 0,
+      tunggakan,
     },
     revenueByMonth,
     customersByPackage: customersByPackage.map((c: { packageId: string; _count: number }) => ({

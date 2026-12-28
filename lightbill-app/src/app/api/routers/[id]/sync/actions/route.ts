@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { accountState } from '@/lib/router-account';
 import { errorMessage } from '@/lib/errors';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 
@@ -40,9 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           name: customer.pppoeUser,
           password: customer.pppoePass,
           service: 'pppoe',
-          profile: customer.package?.profileName || 'default',
+          ...accountState(customer.status, customer.package?.profileName),
           comment: `LNB-${customer.name}`,
-          disabled: customer.status !== 'active',
         });
 
         if (!success) {
@@ -75,9 +75,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const success = await client.updatePPPoESecret(customer.pppoeUser, {
           password: customer.pppoePass,
           service: 'pppoe',
-          profile: customer.package?.profileName || 'default',
+          ...accountState(customer.status, customer.package?.profileName),
           comment: `LNB-${customer.name}`,
-          disabled: customer.status !== 'active',
         });
 
         if (!success) {

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
+import { toMikrotikRate } from '@/lib/rate-limit-format';
 import { serverError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
@@ -145,7 +146,7 @@ export async function POST(req: NextRequest) {
       // Update on MikroTik
       let applied = false;
       try {
-        applied = await routerClient.changeSimpleQueueSpeed(username, fupRateLimit);
+        applied = await routerClient.changeSimpleQueueSpeed(username, toMikrotikRate(fupRateLimit) ?? fupRateLimit);
       } catch (e) {
         console.error(`MikroTik change queue speed failed:`, e);
       }
@@ -189,7 +190,7 @@ export async function POST(req: NextRequest) {
       // Update on MikroTik
       let restored = false;
       try {
-        restored = await routerClient.changeSimpleQueueSpeed(username, normalSpeed);
+        restored = await routerClient.changeSimpleQueueSpeed(username, toMikrotikRate(normalSpeed) ?? normalSpeed);
       } catch (e) {
         console.error(`MikroTik restore queue speed failed:`, e);
       }

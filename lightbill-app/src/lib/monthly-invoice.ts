@@ -110,6 +110,11 @@ export async function createMonthlyInvoice(cust: Subscriber, period: string, due
   const exist = await prisma.invoice.findFirst({ where: { tenantId: cust.tenantId, customerId: cust.id, period } });
   if (exist) return false;
 
+  // Never a month from before the customer existed (postpaid bills the
+  // previous month, also for someone installed only days ago).
+  const since = [cust.installDate, ...(cust.activatedAt ? [cust.activatedAt] : [])].sort((a, b) => a.getTime() - b.getTime())[0];
+  if (period < periodOf(zonedParts(since))) return false;
+
   // Prepaid pays ahead: nothing to sell for a month the customer is away in.
   // Their bill for the rest of the month follows when they return.
   if (isSuspended(cust) && cust.paymentType === 'prabayar' && period >= periodOf(zonedParts(new Date()))) return false;

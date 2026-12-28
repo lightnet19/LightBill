@@ -2,3 +2,8 @@
 export function isUniqueViolation(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002';
 }
+
+/** True when a record cannot be deleted because others still refer to it (P2003). */
+export function isStillReferenced(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2003';
+}

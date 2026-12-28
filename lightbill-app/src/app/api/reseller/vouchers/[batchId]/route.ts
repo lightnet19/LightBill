@@ -25,7 +25,7 @@ export async function GET(
       where: { id: batchId },
       include: {
         package: true,
-        router: true,
+        router: { select: { id: true, name: true } },
         vouchers: {
           orderBy: { username: 'asc' }
         }

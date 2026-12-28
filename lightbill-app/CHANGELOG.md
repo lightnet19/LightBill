@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Keamanan
+- Reseller tidak lagi menerima data router lengkap (alamat, username, token sinkronisasi, secret RADIUS) dari halaman voucher. **Ganti token sinkronisasi dan secret RADIUS** bila ISP Anda punya akun reseller.
+- Halaman deposit reseller menampilkan nomor rekening contoh seolah milik ISP. Kini reseller diarahkan menghubungi admin ISP.
+- Router, paket, ODP, dan mitra milik ISP lain tidak bisa dipasang ke pelanggan atau batch voucher.
+- Membuat tagihan langsung berstatus lunas memerlukan izin verifikasi pembayaran dan dicatat sebagai pembayaran.
+
+### Diperbaiki
+- Akun PPPoE di router kini mengikuti pelanggan saat ditambah, diubah (status, paket, username, password, router), atau dihapus. Bila router gagal dihubungi, form memberi tahu.
+- Sinkronisasi router tidak lagi menonaktifkan akun pelanggan terisolir; akun tetap aktif di profil `isolir`.
+- Pascabayar tidak lagi ditagih untuk bulan sebelum pemasangan.
+- Tunggakan di dashboard memakai total tagihan termasuk pajak dan biaya admin; grafik keuangan berurutan menurut bulan; laporan bulanan, tahunan, dan insentif memakai zona waktu ISP.
+- Kode voucher tidak pernah sama dengan voucher yang sudah ada; voucher yang gagal masuk ke router dilaporkan.
+- RADIUS: pemakaian di atas 4 GB per sesi terhitung, FUP memakai total sebulan, dan kecepatan dikirim dalam format RouterOS. Kecepatan setelah FUP kini bisa diisi di halaman Paket.
+- Pelanggan dengan username PPPoE yang sama di dua ISP pada satu server bisa login ke portal masing-masing.
+- Menghapus pelanggan, paket, atau router yang masih dipakai menampilkan alasan yang jelas; aksi massal melaporkan pelanggan yang gagal.
+
 ## [5.12.0] - 2026-12-28
 
 Rilis perbaikan alur **tagihan, pembayaran, isolir, dan WhatsApp**, serta aturan baru untuk pelanggan **berhenti sementara**. Ada migrasi database `0011` dan `0012`: hanya kolom baru, data lama tidak diubah. Upgrade: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.

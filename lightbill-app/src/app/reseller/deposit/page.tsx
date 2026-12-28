@@ -20,17 +20,12 @@ interface DepositTransaction {
   createdAt: string;
 }
 
-interface PaymentMethod {
-  bank: string;
-  accountNo: string;
-  holder: string;
-}
 export default function ResellerDepositPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [deposits, setDeposits] = useState<DepositTransaction[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [contact, setContact] = useState<{ name: string; phone: string | null } | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -61,7 +56,7 @@ export default function ResellerDepositPage() {
       }
 
       setDeposits(data.deposits);
-      setPaymentMethods(data.paymentMethods);
+      setContact(data.contact ?? null);
     } catch {
       setError('Kesalahan koneksi internet.');
     } finally {
@@ -144,21 +139,11 @@ export default function ResellerDepositPage() {
               <span>Rekening Pembayaran / Transfer</span>
             </h3>
             
-            <p className="text-sm text-muted mb-20">Silakan lakukan transfer ke salah satu rekening resmi di bawah ini untuk mengisi ulang saldo deposit reseller Anda.</p>
-
-            <div className="grid-3 gap-16">
-              {loading ? (
-                <div className="col-span-3 text-center py-20 text-muted">Memuat rekening tujuan...</div>
-              ) : paymentMethods.map((method, idx) => (
-                <div key={idx} className="p-16 rounded-md flex flex-col justify-between" style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid var(--glass-border)' }}>
-                  <div>
-                    <strong className="text-primary-clr text-sm block mb-8">{method.bank}</strong>
-                    <h4 className="text-base font-mono font-bold tracking-wider mb-4">{method.accountNo}</h4>
-                  </div>
-                  <span className="text-xs text-muted mt-8">a/n {method.holder}</span>
-                </div>
-              ))}
-            </div>
+            <p className="text-sm text-muted">
+              Minta nomor rekening tujuan langsung ke admin{contact ? <> <strong>{contact.name}</strong></> : ' ISP Anda'}
+              {contact?.phone ? <> di nomor <strong>{contact.phone}</strong></> : ''}, lalu transfer dan isi form konfirmasi.
+              Jangan transfer ke rekening yang tidak dikonfirmasi admin.
+            </p>
 
             <div className="p-12 rounded-md mt-20 flex gap-12 items-start" style={{ backgroundColor: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.1)' }}>
               <Info style={{ width: '16px', height: '16px', color: 'var(--primary-clr)', marginTop: '2px' }} />

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { forbidden, requireAnyStaff, requireStaff } from '@/lib/auth';
 import { decryptOrNull, encrypt } from '@/lib/crypto';
 import { can, Action } from '@/lib/permissions';
+import { isStillReferenced } from '@/lib/prisma-errors';
 
 
 export async function GET(req: NextRequest) {
@@ -115,6 +116,11 @@ export async function DELETE(req: NextRequest) {
   const user = guard.user;
 
   const { id } = await req.json();
-  await prisma.router.delete({ where: { id, tenantId: user.tenantId } });
+  try {
+    await prisma.router.delete({ where: { id, tenantId: user.tenantId } });
+  } catch (err) {
+    if (!isStillReferenced(err)) throw err;
+    return Response.json({ error: 'Router masih dipakai pelanggan, voucher, atau pendaftaran. Pindahkan dulu sebelum menghapus.' }, { status: 409 });
+  }
   return Response.json({ success: true });
 }

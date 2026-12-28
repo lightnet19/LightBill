@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { billingDay, billingOptions, createMonthlyInvoice } from '@/lib/monthly-invoice';
-import { getRouterClient } from '@/lib/mikrotik';
+import { pushAccount } from '@/lib/router-account';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
-import { errorMessage } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,11 +102,13 @@ async function runJob(req: NextRequest) {
           customer: {
             include: {
               router: true,
+              package: true,
             },
           },
         },
       });
 
+      const isolated = new Set<string>();
       for (const inv of overdueInvoices) {
         const customer = inv.customer;
         
@@ -123,19 +124,11 @@ async function runJob(req: NextRequest) {
           data: { status: 'isolir' },
         });
 
-        // Update MikroTik Router (Set PPPoE Secret Profile to 'isolir' and disconnect active session)
-        if (customer.router && customer.pppoeUser) {
-          try {
-            const client = getRouterClient(customer.router);
-            await client.updatePPPoESecret(customer.pppoeUser, {
-              profile: 'isolir',
-              disabled: false,
-            });
-            await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
-          } catch (err) {
-            console.warn(`[Cron-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
-          }
-        }
+        // Isolate on the router once per customer, however many bills are overdue
+        if (isolated.has(customer.id)) continue;
+        isolated.add(customer.id);
+        const push = await pushAccount({ ...customer, status: 'isolir' });
+        if (!push.ok) console.warn(`[Cron-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${push.error}`);
 
         isolatedCount++;
       }

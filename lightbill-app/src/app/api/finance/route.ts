@@ -4,7 +4,11 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { invoiceTotal } from '@/lib/payment/settle-invoice';
-import { appTimezone } from '@/lib/time';
+import { periodOf, zonedParts } from '@/lib/time';
+
+/** "2026-12" -> "Des 2026" */
+const monthLabel = (period: string) =>
+  new Date(`${period}-15T00:00:00Z`).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 export async function GET(request: Request) {
   try {
@@ -68,8 +72,8 @@ export async function GET(request: Request) {
 
     // Group invoices
     paidInvoices.forEach((inv) => {
-      const date = inv.paidDate || inv.paidDate || new Date();
-      const monthKey = new Date(date).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: appTimezone() });
+      const date = inv.paidDate || new Date();
+      const monthKey = periodOf(zonedParts(new Date(date)));
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -78,7 +82,7 @@ export async function GET(request: Request) {
 
     // Group hotspot purchases
     mitraPurchases.forEach((tx) => {
-      const monthKey = new Date(tx.createdAt).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: appTimezone() });
+      const monthKey = periodOf(zonedParts(tx.createdAt));
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -87,7 +91,7 @@ export async function GET(request: Request) {
 
     // Group expenses
     expenses.forEach((exp) => {
-      const monthKey = new Date(exp.date).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: appTimezone() });
+      const monthKey = periodOf(zonedParts(exp.date));
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -95,15 +99,12 @@ export async function GET(request: Request) {
     });
 
     // Calculate monthly profits
-    const chartData = Object.entries(monthlyData).map(([name, data]) => ({
-      name,
+    const chartData = Object.entries(monthlyData).sort(([a], [b]) => a.localeCompare(b)).map(([period, data]) => ({
+      name: monthLabel(period),
       income: data.income,
       expense: data.expense,
       profit: data.income - data.expense,
-    })).sort((a, b) => {
-      // Very simple sorting helper by date parsing
-      return new Date(a.name).getTime() - new Date(b.name).getTime();
-    });
+    }));
 
     // Expenses by Category
     const categoryData: Record<string, number> = {};

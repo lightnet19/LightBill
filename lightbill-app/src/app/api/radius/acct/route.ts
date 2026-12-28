@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRouterClient } from "@/lib/mikrotik";
+import { toMikrotikRate } from "@/lib/rate-limit-format";
+import { monthlyRadiusUsage } from "@/lib/radius-usage";
 import { radiusAttr, verifyRadiusRequest } from "@/lib/radius-guard";
 import { errorMessage, errorProp } from '@/lib/errors';
 
@@ -24,8 +26,12 @@ export async function POST(req: NextRequest) {
     const framedIp = radiusAttr(body, "Framed-IP-Address", "framedIp");
     const macAddress = radiusAttr(body, "Calling-Station-Id", "macAddress");
     const nasIpAddress = radiusAttr(body, "NAS-IP-Address", "nasIpAddress");
-    const bIn = counter(radiusAttr(body, "Acct-Input-Octets", "bytesIn"));
-    const bOut = counter(radiusAttr(body, "Acct-Output-Octets", "bytesOut"));
+    // Octet counters are 32 bits: every 4 GB they restart and the matching
+    // Gigawords attribute counts the restarts.
+    const total = (octets: bigint | null, gigawords: bigint | null) =>
+      octets === null || gigawords === null ? null : octets + (gigawords << BigInt(32));
+    const bIn = total(counter(radiusAttr(body, "Acct-Input-Octets", "bytesIn")), counter(radiusAttr(body, "Acct-Input-Gigawords", "gigawordsIn")));
+    const bOut = total(counter(radiusAttr(body, "Acct-Output-Octets", "bytesOut")), counter(radiusAttr(body, "Acct-Output-Gigawords", "gigawordsOut")));
     if (bIn === null || bOut === null) {
       return NextResponse.json({ message: "Invalid octet counters" }, { status: 400 });
     }
@@ -100,10 +106,22 @@ export async function POST(req: NextRequest) {
         },
       });
     } else if (acctStatusType === "Interim-Update") {
-      // Update session
-      const session = await prisma.radiusSession.update({
+      // Update the session; if its Start was lost, begin recording it now.
+      const session = await prisma.radiusSession.upsert({
         where: { sessionId: sessionId },
-        data: {
+        create: {
+          sessionId,
+          tenantId: customer.tenantId,
+          customerId: customer.id,
+          routerId: router.id,
+          framedIp: framedIp || null,
+          macAddress: macAddress || null,
+          bytesIn: bIn,
+          bytesOut: bOut,
+          status: "active",
+          startTime: new Date(),
+        },
+        update: {
           bytesIn: bIn,
           bytesOut: bOut,
           updatedAt: new Date(),
@@ -112,7 +130,8 @@ export async function POST(req: NextRequest) {
 
       // --- FUP Logic Integration ---
       if (customer.package?.fupLimit && customer.package?.fupRateLimit && !session.isFupEnforced) {
-        const totalBytes = bIn + bOut;
+        // The limit is per month, over all sessions, like the check at login.
+        const totalBytes = await monthlyRadiusUsage(customer.id);
         const fupLimitBytes = BigInt(customer.package.fupLimit) * BigInt(1024 * 1024 * 1024);
 
         if (totalBytes >= fupLimitBytes) {
@@ -127,7 +146,7 @@ export async function POST(req: NextRequest) {
           // Call MikroTik to change queue speed or disconnect/re-auth
           try {
             const routerClient = getRouterClient(router);
-            const changed = await routerClient.changeSimpleQueueSpeed(username, customer.package.fupRateLimit);
+            const changed = await routerClient.changeSimpleQueueSpeed(username, toMikrotikRate(customer.package.fupRateLimit) ?? customer.package.fupRateLimit);
             if (!changed) {
               console.log(`📡 [RADIUS FUP] Direct queue change failed for ${username}. Disconnecting session to force FUP re-auth.`);
               await routerClient.removePPPoEActiveConnection(username);
