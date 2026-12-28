@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- SumoPod Managed Payment (QRIS only) as a payment gateway: invoice page, customer portal, pay page, hotspot vouchers and staff payment links. Each ISP sets its own API key, webhook signing secret and sandbox/live mode; the webhook URL is `/api/payment/sumopod/webhook?tenant=<slug>`. SumoPod has no status check, so a payment is recorded only when its signed webhook arrives. Who pays the QRIS fee is set in the SumoPod dashboard; Light.Bill's fee option does not apply.
+- The isolation web-proxy script now lets isolated customers reach SumoPod.
+
+### Upgrade notes
+- Run `npx prisma migrate deploy` (migration `0016`).
+- ISPs using SumoPod with the isolation web proxy must add the new `*sumopod*` allow rule on their routers (before the deny rule).
+
 ## [5.14.0] - 2026-12-28
 
 Rilis **satu gateway WhatsApp per ISP** dan perbaikan **variabel pesan blast**. Tidak ada migrasi database. Upgrade: backup database dan folder sesi WhatsApp, `npm ci`, `npm run build`, lalu restart.

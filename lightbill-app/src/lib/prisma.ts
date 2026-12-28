@@ -36,7 +36,7 @@ if (globalForPrisma.prisma) {
 export const ENCRYPTED_FIELDS = {
   tenant: [
     'midtransServerKey', 'xenditApiKey', 'xenditCallbackToken', 'ocrSpaceApiKey',
-    'tripayApiKey', 'tripayPrivateKey', 'duitkuApiKey', 'telegramBotToken',
+    'tripayApiKey', 'tripayPrivateKey', 'duitkuApiKey', 'sumopodApiKey', 'sumopodWebhookSecret', 'telegramBotToken',
     'telegramWebhookSecret', 'emailSmtpPass', 'resendApiKey', 'churnAiApiKey', 'waApiKey', 'aiApiKey',
   ],
   customer: ['pppoePass'],

@@ -54,6 +54,10 @@ export async function GET(req: NextRequest) {
       duitkuMerchantCode: tenant.duitkuMerchantCode || '',
       duitkuApiKey: tenant.duitkuApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       duitkuIsProduction: tenant.duitkuIsProduction,
+      sumopodApiKey: tenant.sumopodApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      sumopodWebhookSecret: tenant.sumopodWebhookSecret ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
+      sumopodIsProduction: tenant.sumopodIsProduction,
+      slug: tenant.slug,
       chargeFeeToCustomer: tenant.chargeFeeToCustomer,
       ocrSpaceApiKey: tenant.ocrSpaceApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       enablePPN: tenant.enablePPN,
@@ -119,6 +123,9 @@ export async function PUT(req: NextRequest) {
       duitkuMerchantCode,
       duitkuApiKey,
       duitkuIsProduction,
+      sumopodApiKey,
+      sumopodWebhookSecret,
+      sumopodIsProduction,
       chargeFeeToCustomer,
       ocrSpaceApiKey,
       enablePPN,
@@ -185,6 +192,7 @@ export async function PUT(req: NextRequest) {
     if (midtransIsProduction !== undefined) updateData.midtransIsProduction = midtransIsProduction;
     if (tripayIsProduction !== undefined) updateData.tripayIsProduction = tripayIsProduction === true;
     if (duitkuIsProduction !== undefined) updateData.duitkuIsProduction = duitkuIsProduction === true;
+    if (sumopodIsProduction !== undefined) updateData.sumopodIsProduction = sumopodIsProduction === true;
     if (tripayMerchantCode !== undefined) updateData.tripayMerchantCode = tripayMerchantCode;
     if (duitkuMerchantCode !== undefined) updateData.duitkuMerchantCode = duitkuMerchantCode;
     if (chargeFeeToCustomer !== undefined) updateData.chargeFeeToCustomer = chargeFeeToCustomer;
@@ -297,6 +305,12 @@ export async function PUT(req: NextRequest) {
     if (duitkuApiKey !== undefined && !isMaskedSecret(duitkuApiKey)) {
       updateData.duitkuApiKey = duitkuApiKey || null;
     }
+    if (sumopodApiKey !== undefined && !isMaskedSecret(sumopodApiKey)) {
+      updateData.sumopodApiKey = String(sumopodApiKey ?? '').trim() || null;
+    }
+    if (sumopodWebhookSecret !== undefined && !isMaskedSecret(sumopodWebhookSecret)) {
+      updateData.sumopodWebhookSecret = String(sumopodWebhookSecret ?? '').trim() || null;
+    }
     if (ocrSpaceApiKey !== undefined && !isMaskedSecret(ocrSpaceApiKey)) {
       updateData.ocrSpaceApiKey = ocrSpaceApiKey || null;
     }
@@ -315,7 +329,8 @@ export async function PUT(req: NextRequest) {
     // (or admin while no owner account exists).
     const PAYMENT_FIELDS = ['paymentGateway', 'midtransClientKey', 'midtransServerKey', 'midtransIsProduction',
       'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode', 'tripayIsProduction',
-      'duitkuMerchantCode', 'duitkuApiKey', 'duitkuIsProduction', 'chargeFeeToCustomer'];
+      'duitkuMerchantCode', 'duitkuApiKey', 'duitkuIsProduction', 'chargeFeeToCustomer',
+      'sumopodApiKey', 'sumopodWebhookSecret', 'sumopodIsProduction'];
     const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
     const paymentChanged = PAYMENT_FIELDS.some((f) => updateData[f] !== undefined && (before as Record<string, unknown> | null)?.[f] !== updateData[f]
     );

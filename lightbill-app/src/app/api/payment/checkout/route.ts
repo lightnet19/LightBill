@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (tenant.paymentGateway === 'tripay' || tenant.paymentGateway === 'duitku' || tenant.paymentGateway === 'simulator') {
+    if (['tripay', 'duitku', 'sumopod', 'simulator'].includes(tenant.paymentGateway)) {
       const origin = getServerBaseUrl(req, tenant);
       const paymentUrl = `${origin}/invoice/${invoice.id}`;
       

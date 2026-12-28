@@ -75,6 +75,7 @@ export async function GET(
 /ip proxy access add action=allow dst-host="${new URL(lnbHost).hostname}" comment="Allow LNB domain"
 /ip proxy access add action=allow dst-host="*xendit*" comment="Allow payment gateway"
 /ip proxy access add action=allow dst-host="*midtrans*" comment="Allow payment gateway"
+/ip proxy access add action=allow dst-host="*sumopod*" comment="Allow payment gateway"
 /ip proxy access add action=deny redirect-to="${lnbHost}/isolir" dst-port=80 comment="Redirect to LNB Isolir Page"`,
       },
       {

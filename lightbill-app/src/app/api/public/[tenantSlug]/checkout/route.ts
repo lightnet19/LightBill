@@ -175,7 +175,7 @@ export async function POST(
 
       paymentUrl = data.invoice_url;
       paymentToken = data.id;
-    } else if (['tripay', 'duitku', 'simulator'].includes(tenant.paymentGateway)) {
+    } else if (['tripay', 'duitku', 'sumopod', 'simulator'].includes(tenant.paymentGateway)) {
       // These gateways take one invoice per transaction and let the customer
       // pick a channel on the invoice page.
       if (selectedInvoices.length !== 1) {

@@ -40,7 +40,7 @@ model Tenant {
   backupLogs           BackupLog[]
   sessionHistories     CustomerSessionHistory[]
   oltDevices           OltDevice[]
-  paymentGateway       String                      @default("none") // none, midtrans, xendit, tripay, duitku, simulator
+  paymentGateway       String                      @default("none") // none, midtrans, xendit, tripay, duitku, sumopod, simulator
   midtransClientKey    String?
   midtransServerKey    String?
   midtransIsProduction Boolean                     @default(false)
@@ -58,6 +58,11 @@ model Tenant {
   duitkuMerchantCode String?
   duitkuApiKey       String?
   duitkuIsProduction Boolean @default(false)
+
+  // SumoPod Managed Payment (QRIS)
+  sumopodApiKey        String?
+  sumopodWebhookSecret String? // Signing Secret (whsec_...)
+  sumopodIsProduction  Boolean @default(false)
 
   // === SETTING BIAYA GATEWAY ===
   chargeFeeToCustomer Boolean @default(false)
@@ -901,7 +906,7 @@ model PaymentTransaction {
   tenantId       String
   invoiceId      String
   invoiceIds     String? // JSON array: every invoice this order pays (advance payment)
-  gateway        String // tripay | duitku | simulator | midtrans | xendit
+  gateway        String // tripay | duitku | simulator | midtrans | xendit | sumopod
   externalRef    String    @unique // Reference ID
   paymentChannel String? // BRIVA | BNI_VA | BCA_VA | MANDIRI_VA | QRIS, dll
   vaNumber       String? // Nomor Virtual Account
