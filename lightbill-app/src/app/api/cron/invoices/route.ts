@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { buildInvoiceBreakdown } from '@/lib/billing';
+import { billingDay, billingOptions, createMonthlyInvoice } from '@/lib/monthly-invoice';
 import { getRouterClient } from '@/lib/mikrotik';
 import { subscriberWhere } from '@/lib/hotspot-customer';
-import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
-import { isUniqueViolation } from '@/lib/prisma-errors';
 import { zonedParts, daysInMonth, periodOf, addMonths, addDays, endOfZonedDay } from '@/lib/time';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
@@ -52,28 +50,13 @@ async function runJob(req: NextRequest) {
         },
       });
 
-      const options = {
-        enableProrata: false, // Invoices generated via regular monthly cron don't use prorata (only new signups do)
-        enableTax: tenant.enablePPN,
-        taxRate: tenant.ppnRate,
-        taxType: tenant.ppnType as 'inclusive' | 'exclusive',
-        enableAdminFee: tenant.enableAdminFee,
-        adminFeeType: tenant.adminFeeType as 'flat' | 'percent',
-        adminFeeValue: tenant.adminFeeValue
-      };
+      // Invoices generated via the regular monthly cron don't use prorata (only new signups do)
+      const options = billingOptions(tenant);
 
       for (const cust of customers) {
         if (!cust.package) continue;
 
-        // Determine the customer's billing day
-        let billDay = 1;
-        if (cust.billingMode === 'CYCLE') {
-          // Fallback to installDate or createdAt if activatedAt is missing
-          const anchorDate = cust.activatedAt || cust.installDate || cust.createdAt;
-          billDay = zonedParts(new Date(anchorDate)).day;
-        } else {
-          billDay = cust.billingDayFixed || 1;
-        }
+        const billDay = billingDay(cust);
 
         // Determine if today is the billing day (with month-end fallback)
         let isBillingDay = false;
@@ -93,66 +76,8 @@ async function runJob(req: NextRequest) {
           // Due at the end of the local day, dueDays from today.
           const dueDate = endOfZonedDay(addDays(today, dueDays));
 
-          // Check if invoice already exists
-          const exist = await prisma.invoice.findFirst({
-            where: {
-              tenantId: tenant.id,
-              customerId: cust.id,
-              period,
-            },
-          });
-
-          if (!exist) {
-            const breakdown = buildInvoiceBreakdown(
-              cust.package.price,
-              cust.activatedAt || cust.installDate,
-              period,
-              options
-            );
-
-            try {
-            await prisma.$transaction(async (tx) => {
-              const newInvoice = await tx.invoice.create({
-                data: {
-                  tenantId: tenant.id,
-                  customerId: cust.id,
-                  period,
-                  periodKey: period,
-                  amount: cust.package.price,
-                  baseAmount: breakdown.baseAmount,
-                  taxRate: breakdown.taxRate,
-                  taxAmount: breakdown.taxAmount,
-                  taxType: breakdown.taxType,
-                  adminFee: breakdown.adminFee,
-                  totalAmount: breakdown.totalAmount,
-                  prorataFactor: breakdown.prorataFactor,
-                  prorataNote: breakdown.prorataNote,
-                  status: 'terbit', // auto-published
-                  dueDate,
-                },
-              });
-
-              const refResult = await applyAccumulatedReferralDiscounts(
-                tx,
-                cust.id,
-                tenant.id,
-                newInvoice.id,
-                breakdown.totalAmount
-              );
-
-              if (refResult.discountAmount > 0) {
-                await tx.invoice.update({
-                  where: { id: newInvoice.id },
-                  data: discountedInvoiceData(refResult),
-                });
-              }
-            });
-            } catch (err) {
-              // Another run created this period's invoice first.
-              if (isUniqueViolation(err)) continue;
-              throw err;
-            }
-
+          // Days of a temporary stop are not billed (lib/monthly-invoice.ts)
+          if (await createMonthlyInvoice(cust, period, dueDate, cust.activatedAt || cust.installDate, options)) {
             generatedCount++;
           }
         }

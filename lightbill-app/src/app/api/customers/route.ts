@@ -7,6 +7,7 @@ import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { getRouterClient } from '@/lib/mikrotik';
+import { endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 import { errorMessage } from '@/lib/errors';
 
@@ -171,10 +172,7 @@ export async function POST(req: NextRequest) {
 
     const updatedCustomer = await prisma.customer.update({
       where: { id: customerId },
-      data: {
-        status: 'isolir',
-        suspendType: 'sementara'
-      }
+      data: startSuspension(customer)
     });
 
     const currentPeriod = periodOf(zonedParts(new Date()));
@@ -231,13 +229,12 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
     }
 
+    const wasSuspended = isSuspended(customer);
     const updatedCustomer = await prisma.customer.update({
       where: { id: customerId },
-      data: {
-        status: 'active',
-        suspendType: null
-      }
+      data: { status: 'active', ...(await endSuspension(customer)) }
     });
+    if (wasSuspended) await settleBillsAfterReturn(customerId);
 
     if (customer.pppoeUser && customer.router) {
       try {
@@ -246,6 +243,8 @@ export async function POST(req: NextRequest) {
           profile: customer.package?.profileName || 'default',
           disabled: false,
         });
+        // Drop the isolated session so the customer redials with the full profile.
+        await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
       } catch (err) {
         console.warn(`[Reactivate Customer] Gagal mengupdate MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
       }
@@ -352,6 +351,10 @@ export async function PUT(req: NextRequest) {
     activatedAt = new Date();
   }
 
+  // The edit form can also end a temporary stop, by setting another status.
+  const endsSuspension = isSuspended(existingCustomer) && body.status !== undefined && body.status !== 'isolir';
+  const suspensionEnd = endsSuspension ? await endSuspension(existingCustomer) : {};
+
   let customer;
   try {
     customer = await prisma.customer.update({
@@ -366,6 +369,7 @@ export async function PUT(req: NextRequest) {
         billingMode: body.billingMode,
         billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
         activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
+        ...suspensionEnd,
         ...(revokePortalSessions ? { clientTokenVersion: { increment: 1 } } : {}),
       },
       include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
@@ -374,6 +378,7 @@ export async function PUT(req: NextRequest) {
     if (isUniqueViolation(err)) return duplicatePppoe();
     throw err;
   }
+  if (endsSuspension && body.status === 'active') await settleBillsAfterReturn(customer.id);
   return Response.json(redactCustomer(customer, user));
 }
 

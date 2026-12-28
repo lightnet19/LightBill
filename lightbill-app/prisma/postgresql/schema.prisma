@@ -309,6 +309,7 @@ model Customer {
   macAddress         String?
   status             String    @default("active") // active, isolir, nonaktif
   suspendType        String? // null = normal/tagihan, 'sementara' = berhenti sementara oleh admin
+  suspensions        String? // JSON: riwayat berhenti sementara [{ from, to }]; to null = masih berhenti
   paymentType        String    @default("pascabayar") // pascabayar, prabayar
   idType             String?   @default("KTP") // KTP, SIM, PASSPORT
   idNumber           String? // Identity number (optional)

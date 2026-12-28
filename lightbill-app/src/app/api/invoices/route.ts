@@ -4,9 +4,9 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { settleInvoices } from '@/lib/payment/settle-invoice';
-import { isUniqueViolation } from '@/lib/prisma-errors';
 import { serverError } from '@/lib/http';
 import { getRouterClient } from '@/lib/mikrotik';
+import { createMonthlyInvoice } from '@/lib/monthly-invoice';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 import { parseDeadline } from '@/lib/time';
@@ -119,66 +119,8 @@ export async function POST(req: NextRequest) {
       };
 
       for (const cust of customers) {
-        // Check if invoice already exists for this customer in this period
-        const exist = await prisma.invoice.findFirst({
-          where: {
-            tenantId: user.tenantId,
-            customerId: cust.id,
-            period,
-          },
-        });
-
-        if (!exist) {
-          const breakdown = buildInvoiceBreakdown(
-            cust.package.price,
-            cust.installDate,
-            period,
-            options
-          );
-
-          try {
-          await prisma.$transaction(async (tx) => {
-            const newInvoice = await tx.invoice.create({
-              data: {
-                tenantId: user.tenantId,
-                customerId: cust.id,
-                period,
-                periodKey: period,
-                amount: cust.package.price,
-                baseAmount: breakdown.baseAmount,
-                taxRate: breakdown.taxRate,
-                taxAmount: breakdown.taxAmount,
-                taxType: breakdown.taxType,
-                adminFee: breakdown.adminFee,
-                totalAmount: breakdown.totalAmount,
-                prorataFactor: breakdown.prorataFactor,
-                prorataNote: breakdown.prorataNote,
-                status: 'terbit', // auto-published
-                dueDate: parsedDueDate,
-              },
-            });
-
-            const refResult = await applyAccumulatedReferralDiscounts(
-              tx,
-              cust.id,
-              user.tenantId,
-              newInvoice.id,
-              breakdown.totalAmount
-            );
-
-            if (refResult.discountAmount > 0) {
-              await tx.invoice.update({
-                where: { id: newInvoice.id },
-                data: discountedInvoiceData(refResult),
-              });
-            }
-          });
-          } catch (err) {
-            if (isUniqueViolation(err)) continue; // generated concurrently
-            throw err;
-          }
-          generatedCount++;
-        }
+        // Days of a temporary stop are not billed (lib/monthly-invoice.ts)
+        if (await createMonthlyInvoice(cust, period, parsedDueDate, cust.installDate, options)) generatedCount++;
       }
 
       await prisma.activityLog.create({
