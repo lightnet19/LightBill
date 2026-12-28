@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.0] - 2026-12-28
+
 ### Changed
 - Styling memakai satu sistem di seluruh aplikasi: utility Tailwind v4 untuk tata letak, `globals.css` untuk komponen. Kelas berbasis piksel (`gap-8`) dikonversi ke skala Tailwind (`gap-2`); utility selalu menang atas kelas komponen.
 
