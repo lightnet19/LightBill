@@ -185,7 +185,8 @@ export async function POST(request: Request) {
         name,
         username: username.toLowerCase().trim(),
         role,
-        isActive: isActive !== undefined ? isActive : true,
+        // Left out means unchanged: it must not switch a disabled account back on.
+        isActive: isActive !== undefined ? isActive : target.isActive,
       };
 
       if (password) {

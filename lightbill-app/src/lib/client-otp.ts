@@ -70,7 +70,13 @@ export async function verifyLoginOtp(customerId: string, submitted: string): Pro
     orderBy: { createdAt: 'desc' },
   });
   if (!otp || otp.expiresAt.getTime() < Date.now()) return 'expired';
-  if (otp.attempts >= OTP_MAX_ATTEMPTS) return 'too_many_attempts';
+  // Count the guess before looking at it, so guesses sent at once cannot all
+  // slip in under the limit.
+  const counted = await prisma.clientLoginOtp.updateMany({
+    where: { id: otp.id, attempts: { lt: OTP_MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  });
+  if (counted.count === 0) return 'too_many_attempts';
 
   const code = submitted.replace(/\D/g, '');
   const expected = Buffer.from(otp.codeHash, 'hex');
@@ -78,8 +84,8 @@ export async function verifyLoginOtp(customerId: string, submitted: string): Pro
   const match = code.length === 6 && expected.length === actual.length && timingSafeEqual(expected, actual);
 
   if (!match) {
-    const updated = await prisma.clientLoginOtp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-    return updated.attempts >= OTP_MAX_ATTEMPTS ? 'too_many_attempts' : 'invalid';
+    const { attempts } = await prisma.clientLoginOtp.findUniqueOrThrow({ where: { id: otp.id }, select: { attempts: true } });
+    return attempts >= OTP_MAX_ATTEMPTS ? 'too_many_attempts' : 'invalid';
   }
   // Consume atomically so a code cannot be used twice in parallel.
   const consumed = await prisma.clientLoginOtp.updateMany({

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { safeEqual } from '@/lib/payment/verify';
 import { serverError } from '@/lib/http';
+import { sendTelegramMessage } from '@/lib/telegram-engine';
 
 export async function POST(
   request: Request,
@@ -58,25 +59,10 @@ export async function POST(
             where: { id: linkToken.id }
           });
 
-          // Send confirmation message back to customer via Telegram API
-          const tenant = await prisma.tenant.findUnique({
-            where: { id: tenantId }
-          });
-
-          const botToken = tenant?.telegramBotToken;
-          if (botToken) {
-            const replyText = `✅ *Penautan Berhasil!*\n\nHalo *${linkToken.customer.name}*,\nAkun Anda berhasil ditautkan dengan bot notifikasi *${tenant.name}*.\n\nAnda akan menerima informasi tagihan, pemberitahuan isolir, dan status layanan langsung di sini.`;
-            
-            await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                chat_id: chatId,
-                text: replyText,
-                parse_mode: 'Markdown'
-              })
-            });
-          }
+          // Send confirmation message back to customer via Telegram API.
+          // sendTelegramMessage retries unformatted when a name breaks Markdown.
+          const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+          await sendTelegramMessage(tenantId, chatId, `✅ *Penautan Berhasil!*\n\nHalo *${linkToken.customer.name}*,\nAkun Anda berhasil ditautkan dengan bot notifikasi *${tenant?.name}*.\n\nAnda akan menerima informasi tagihan, pemberitahuan isolir, dan status layanan langsung di sini.`);
         } else {
           // Token invalid or expired
           const tenant = await prisma.tenant.findUnique({
