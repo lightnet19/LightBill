@@ -1,0 +1,51 @@
+/*
+ * Tailwind for the pages listed below, and only inside `.tw`, so it cannot
+ * change the rest of the app. No preflight: globals.css stays the base.
+ * To move another page over: convert its px utilities (globals `gap-8` is 8px,
+ * Tailwind's is `gap-2`), add it here, import this file and wrap it in `.tw`.
+ */
+@import 'tailwindcss/theme.css' theme(inline reference);
+
+/* The app is dark unless <html> has `.light`. */
+@custom-variant dark (&:where(html:not(.light) *));
+
+@theme inline reference {
+  --color-background: var(--bg-input);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-card);
+  --color-muted: var(--bg-card-hover);
+  --color-muted-foreground: var(--text-secondary);
+  --color-subtle: var(--text-muted);
+  --color-border: var(--border-color);
+  --color-primary: var(--primary);
+  --color-primary-bg: var(--primary);
+  --color-primary-glow: var(--primary);
+  --color-success: var(--success);
+  --color-success-bg: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger);
+  --color-destructive: var(--danger);
+  --color-info: var(--info);
+  --color-purple: var(--secondary);
+  --color-dark: var(--bg-card-hover);
+  --color-darker: var(--bg-input);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@source './dashboard/monitor/page.tsx';
+@source './dashboard/monitor/radius-sessions/page.tsx';
+@source './dashboard/network/page.tsx';
+@source './dashboard/whatsapp/page.tsx';
+@source './dashboard/whatsapp/AiAgentCard.tsx';
+@source '../components/BandwidthChart.tsx';
+
+/* `border`, `border-b` and friends take the theme's colour unless one is named. */
+:where(.tw *) {
+  border-color: var(--border-color);
+}
+
+.tw {
+  @tailwind utilities source(none);
+}

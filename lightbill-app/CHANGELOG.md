@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Light theme: table headers, the customer portal sign-in fields, and the analytics and payroll pages were dark-on-dark and unreadable.
+- Fifteen colour variables were used but never defined, so buttons (such as the portal's "Masuk ke Portal") lost their background and borders disappeared.
+- Secondary buttons showed the browser's grey face; the template filter did not show which one was selected.
+- The connection monitor and RADIUS session pages had almost no styling: they use Tailwind classes, and Tailwind was never installed. It now compiles for those pages, scoped to them.
+- The network and WhatsApp pages used many classes that did not exist (switches, spacing, status dots, column layouts). They now use the same Tailwind setup (`src/app/tw.css`); their old pixel-based classes were converted to it.
+- Network and WhatsApp tabs are underlined tabs that wrap instead of being cut off; the AI agent settings have their own tab; the ODC/ODP tables use the full width on laptop screens.
+- Sub-pages showed "Dashboard" as their title.
+- Phone layout: the churn search box was squeezed to nothing. The template search box is full width.
+
 ## [5.15.4] - 2026-12-28
 
 ### Fixed

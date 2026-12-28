@@ -73,6 +73,26 @@
 
   --shadow-card: 0 4px 24px var(--shadow-color), 0 1px 2px rgba(0,0,0,0.2);
   --shadow-glow: 0 0 30px var(--primary-glow);
+
+  /* Names the pages use. An undefined variable silently drops the whole
+     declaration (a button with no background), so every name lives here;
+     test/theme-variables.test.ts checks it. */
+  --secondary: hsl(var(--clr-secondary));
+  --foreground: var(--text-primary);
+  --muted: hsl(var(--clr-muted-fg));
+  --error: var(--danger);
+  --border: var(--border-color);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --primary-clr: var(--primary);
+  --warning-text: var(--warning);
+  --primary-rgb: 128, 90, 242;
+  --success-rgb: 23, 207, 99;
+  --danger-rgb: 238, 43, 61;
+  --card: var(--bg-card);
+  --card-bg: var(--bg-card);
+  --card-hover-bg: var(--bg-card-hover);
+  --body-bg: var(--bg-body);
+  --bg-secondary: var(--bg-card-hover);
 }
 
 /* Elegant Light Mode Variable Overrides */
@@ -100,6 +120,9 @@
   --bg-modal-overlay: rgba(255, 255, 255, 0.85);
   --border-color: hsla(var(--clr-border) / 0.8);
   --border-active: hsla(var(--clr-border) / 1);
+
+  --warning-text: hsl(32 95% 30%);
+  --primary-rgb: 79, 48, 232;
 }
 
 
@@ -116,7 +139,9 @@ body {
 }
 a { color: var(--primary); text-decoration: none; }
 img { max-width: 100%; display: block; }
-button { cursor: pointer; font-family: inherit; }
+/* Buttons start unstyled; without this a button whose classes set no
+   background keeps the browser's grey face. */
+button { cursor: pointer; font-family: inherit; background: transparent; border: 0 solid var(--border-color); color: inherit; }
 input, select, textarea { font-family: inherit; }
 
 /* --- Scrollbar --- */
@@ -174,7 +199,8 @@ input, select, textarea { font-family: inherit; }
   box-shadow: inset 3px 0 0 var(--primary);
 }
 .sidebar-link svg { width: 18px; height: 18px; flex-shrink: 0; }
-.sidebar-link .badge-count {
+.sidebar-link .badge-secondary { background: var(--bg-card-hover); color: var(--text-secondary); }
+.badge-count {
   margin-left: auto; font-size: 11px; font-weight: 600;
   background: var(--danger); color: #fff;
   padding: 1px 7px; border-radius: 10px; min-width: 20px; text-align: center;
@@ -279,7 +305,7 @@ input, select, textarea { font-family: inherit; }
 .data-table th {
   padding: 12px 16px; text-align: left;
   font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;
-  color: var(--text-muted); background: rgba(15, 26, 53, 0.8);
+  color: var(--text-secondary); background: var(--bg-card-hover);
   border-bottom: 1px solid var(--border-color); white-space: nowrap;
 }
 .data-table td {
@@ -321,6 +347,8 @@ input, select, textarea { font-family: inherit; }
 .btn svg { width: 16px; height: 16px; }
 .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
 .btn-primary:hover { background: var(--primary-hover); box-shadow: 0 4px 14px var(--primary-glow); }
+.btn-secondary { background: var(--bg-card-hover); color: var(--text-primary); border-color: var(--border-color); }
+.btn-secondary:hover { border-color: var(--primary); }
 .btn-success { background: var(--success); color: #fff; }
 .btn-success:hover { filter: brightness(1.1); }
 .btn-danger { background: var(--danger); color: #fff; }
@@ -331,6 +359,7 @@ input, select, textarea { font-family: inherit; }
 }
 .btn-ghost:hover { background: rgba(59, 130, 246, 0.08); color: var(--text-primary); border-color: var(--border-active); }
 .btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-xs { padding: 4px 8px; font-size: 11px; }
 .btn-icon { padding: 8px; }
 
 /* --- Forms --- */
@@ -473,7 +502,7 @@ input, select, textarea { font-family: inherit; }
 
 .login-card {
   position: relative; z-index: 1;
-  background: rgba(15, 26, 53, 0.7);
+  background: var(--glass-bg);
   backdrop-filter: blur(24px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-xl);
@@ -494,7 +523,7 @@ input, select, textarea { font-family: inherit; }
 .login-logo h1 { font-size: 24px; font-weight: 900; }
 .login-logo p { font-size: 13px; color: var(--text-muted); }
 .login-form .form-group { margin-bottom: 18px; }
-.login-form .form-input { padding: 12px 16px; font-size: 14px; background: rgba(12, 21, 41, 0.8); }
+.login-form .form-input { padding: 12px 16px; font-size: 14px; background: var(--bg-input); }
 .login-error {
   background: var(--danger-bg); border: 1px solid rgba(239,68,68,0.2);
   border-radius: var(--radius-sm); padding: 10px 14px;
@@ -1549,6 +1578,7 @@ input, select, textarea { font-family: inherit; }
 /* Tabs System Client */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   border-bottom: 1px solid var(--glass-border);
   overflow-x: auto;
@@ -1956,4 +1986,15 @@ input, select, textarea { font-family: inherit; }
 @media (max-width: 768px) {
   /* Long page titles truncate instead of pushing the header actions off-screen. */
   .main-header > :first-child { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+}
+
+@media (max-width: 640px) {
+  .tabs { gap: 2px; }
+  .tabs .tab-btn { padding: 8px 10px; font-size: 12px; }
+}
+
+/* Two summary cards a row on phones instead of one tall column. */
+@media (max-width: 640px) {
+  .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi-card { flex-direction: column; align-items: flex-start; padding: 12px; gap: 8px; min-width: 0; }
 }

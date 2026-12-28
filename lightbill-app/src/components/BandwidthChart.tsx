@@ -47,11 +47,11 @@ export function BandwidthChart({ data }: BandwidthChartProps) {
         </div>
         <div className="flex gap-4 text-xs font-medium">
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full bg-[#3b82f6] opacity-80" />
+            <span className="w-3 h-3 shrink-0 rounded-full bg-[#3b82f6] opacity-80" />
             <span className="text-foreground">Download</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full bg-[#f97316] opacity-80" />
+            <span className="w-3 h-3 shrink-0 rounded-full bg-[#f97316] opacity-80" />
             <span className="text-foreground">Upload</span>
           </div>
         </div>
@@ -61,7 +61,7 @@ export function BandwidthChart({ data }: BandwidthChartProps) {
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={paddedData}
-            margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+            margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
           >
             <defs>
               <linearGradient id="colorRx" x1="0" y1="0" x2="0" y2="1">
@@ -78,14 +78,15 @@ export function BandwidthChart({ data }: BandwidthChartProps) {
               dataKey="time"
               tickLine={false}
               axisLine={false}
-              className="text-[10px] fill-muted-foreground font-medium"
+              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
               dy={10}
             />
             <YAxis
               tickLine={false}
               axisLine={false}
-              className="text-[10px] fill-muted-foreground font-medium"
+              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
               tickFormatter={formatBps}
+              width={68}
             />
             <Tooltip
               contentStyle={{

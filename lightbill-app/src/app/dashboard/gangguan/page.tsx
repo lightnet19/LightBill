@@ -165,7 +165,7 @@ export default function GangguanPage() {
                   <p className="text-xs font-bold">{s.title}</p>
                   <p className="text-[10px] text-muted">{s.reason} Terdampak sekitar {s.affected} pelanggan.</p>
                 </div>
-                {canManage && <button type="button" className="btn btn-sm" onClick={() => prefill(s)}>Catat</button>}
+                {canManage && <button type="button" className="btn btn-ghost btn-sm" onClick={() => prefill(s)}>Catat</button>}
               </div>
             ))}
           </div>
@@ -189,8 +189,8 @@ export default function GangguanPage() {
               {i.noticeAt && <p className="text-[10px] text-muted">Sudah dikabari ke {i.noticeCount} pelanggan pada {fmt(i.noticeAt)}.</p>}
               {canManage && (
                 <div className="flex gap-8 flex-wrap">
-                  {!i.noticeAt && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => openNotice(i, 'start')}>Kabari pelanggan</button>}
-                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setEnd(i)}>Ubah perkiraan</button>
+                  {!i.noticeAt && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'start')}>Kabari pelanggan</button>}
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEnd(i)}>Ubah perkiraan</button>
                   <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => window.confirm(`Tandai selesai: ${i.title}?`) && send({ action: 'resolve', id: i.id }, 'Gangguan ditandai selesai.')}>Tandai selesai</button>
                 </div>
               )}
@@ -220,7 +220,7 @@ export default function GangguanPage() {
           {notice.preview.tooMany && <p className="text-xs text-danger">Penerima melebihi batas {notice.preview.max} pesan per hari. Persempit gangguan ke ODP yang terdampak saja.</p>}
           <p className="text-[10px] text-muted">Pesan dikirim bertahap dengan jeda acak, jadi butuh beberapa menit. Setiap jenis pesan hanya bisa dikirim sekali untuk satu gangguan.</p>
           <div className="flex gap-8">
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setNotice(null)}>Batal</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setNotice(null)}>Batal</button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -281,7 +281,7 @@ export default function GangguanPage() {
                   {i.resolvedNoticeAt && `, pulih dikabari ${i.resolvedNoticeCount}`}
                 </p>
                 {canManage && i.noticeAt && !i.resolvedNoticeAt && (
-                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => openNotice(i, 'resolved')}>Kabari sudah pulih</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'resolved')}>Kabari sudah pulih</button>
                 )}
               </div>
             ))}

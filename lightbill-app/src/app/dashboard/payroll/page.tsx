@@ -319,7 +319,7 @@ export default function PayrollPage() {
       
       {/* Upper Filter & Month Selector */}
       <div className="card mb-24" style={{
-        background: 'rgba(30, 41, 59, 0.7)',
+        background: 'var(--glass-bg)',
         backdropFilter: 'blur(8px)',
         border: '1px solid rgba(255, 255, 255, 0.05)',
         borderRadius: '12px',
@@ -341,11 +341,11 @@ export default function PayrollPage() {
             value={selectedPeriod} 
             onChange={(e) => setSelectedPeriod(e.target.value)}
             style={{
-              backgroundColor: '#0f172a',
+              backgroundColor: 'var(--bg-input)',
               border: '1px solid rgba(255,255,255,0.1)',
               borderRadius: '6px',
               padding: '6px 12px',
-              color: '#fff',
+              color: 'var(--text-primary)',
               outline: 'none'
             }}
           />
@@ -378,7 +378,7 @@ export default function PayrollPage() {
           </div>
 
           {activeTab === 'settings' && (
-            <div className="card" style={{ maxWidth: '600px', margin: '0 auto', background: '#1e293b', padding: '24px', borderRadius: '12px' }}>
+            <div className="card" style={{ maxWidth: '600px', margin: '0 auto', background: 'var(--bg-card)', padding: '24px', borderRadius: '12px' }}>
               <h4 style={{ margin: '0 0 16px 0', fontSize: '16px' }}>Pengaturan Kebijakan HR & Gaji</h4>
               <form onSubmit={handleUpdateSettings}>
                 <div className="form-group mb-16">
@@ -426,11 +426,11 @@ export default function PayrollPage() {
           )}
 
           {activeTab === 'profiles' && (
-            <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '20px' }}>
+            <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
               <div className="table-responsive">
                 <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.05)', color: '#94a3b8' }}>
+                    <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                       <th style={{ padding: '12px 8px' }}>Karyawan</th>
                       <th style={{ padding: '12px 8px' }}>Peran</th>
                       <th style={{ padding: '12px 8px' }}>Gaji Pokok</th>
@@ -442,7 +442,7 @@ export default function PayrollPage() {
                   </thead>
                   <tbody>
                     {staffList.map(staff => (
-                      <tr key={staff.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <tr key={staff.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td style={{ padding: '12px 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <div style={{
                             width: '32px',
@@ -498,7 +498,7 @@ export default function PayrollPage() {
                   justifyContent: 'center',
                   padding: '20px'
                 }}>
-                  <div className="card" style={{ background: '#1e293b', width: '100%', maxWidth: '480px', padding: '24px', borderRadius: '12px' }}>
+                  <div className="card" style={{ background: 'var(--bg-card)', width: '100%', maxWidth: '480px', padding: '24px', borderRadius: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
                       <h4 style={{ margin: 0 }}>Pengaturan Profil Gaji: {editingProfile.name}</h4>
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingProfile(null)}>×</button>
@@ -557,7 +557,7 @@ export default function PayrollPage() {
           )}
 
           {activeTab === 'run' && (
-            <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '20px' }}>
+            <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <h4 style={{ margin: 0, fontSize: '16px' }}>Daftar Penggajian Staf Periode {selectedPeriod}</h4>
                 <button 
@@ -570,7 +570,7 @@ export default function PayrollPage() {
               </div>
 
               {payrolls.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
+                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
                   <div style={{ fontSize: '32px', marginBottom: '8px' }}>📂</div>
                   <div>Belum ada draf gaji untuk periode ini. Silakan klik &quot;Hitung & Generate Gaji&quot; di atas.</div>
                 </div>
@@ -578,7 +578,7 @@ export default function PayrollPage() {
                 <div className="table-responsive">
                   <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                      <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.05)', color: '#94a3b8' }}>
+                      <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                         <th style={{ padding: '12px 8px' }}>Karyawan</th>
                         <th style={{ padding: '12px 8px' }}>Gaji Pokok</th>
                         <th style={{ padding: '12px 8px' }}>Uang Harian</th>
@@ -591,7 +591,7 @@ export default function PayrollPage() {
                     </thead>
                     <tbody>
                       {payrolls.map(pay => (
-                        <tr key={pay.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <tr key={pay.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                           <td style={{ padding: '12px 8px' }}>
                             <div style={{ fontWeight: '600' }}>{pay.staff?.name}</div>
                             <div className="text-muted text-xs">{pay.staff?.role}</div>
@@ -650,7 +650,7 @@ export default function PayrollPage() {
                   justifyContent: 'center',
                   padding: '20px'
                 }}>
-                  <div className="card" style={{ background: '#1e293b', width: '100%', maxWidth: '380px', padding: '24px', borderRadius: '12px' }}>
+                  <div className="card" style={{ background: 'var(--bg-card)', width: '100%', maxWidth: '380px', padding: '24px', borderRadius: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
                       <h4 style={{ margin: 0 }}>Edit Potongan: {editingDeductionPayroll.staff?.name}</h4>
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingDeductionPayroll(null)}>×</button>
@@ -677,7 +677,7 @@ export default function PayrollPage() {
         /* TECHNICIAN SELF-SERVICE VIEW */
         <div className="technician-view">
           {!myPayroll ? (
-            <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '40px', textAlign: 'center', color: '#94a3b8' }}>
+            <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '40px', textAlign: 'center', color: 'var(--text-secondary)' }}>
               <div style={{ fontSize: '32px', marginBottom: '8px' }}>📂</div>
               <h4>Data Gaji Belum Dibuat</h4>
               <p className="text-xs">Slip gaji untuk periode bulan ini belum di-generate oleh admin HR.</p>
@@ -686,10 +686,10 @@ export default function PayrollPage() {
             <div>
               {/* Printable Payslip Container */}
               <div id="payslip-printable" className="card mb-24" style={{
-                background: '#1e293b',
+                background: 'var(--bg-card)',
                 borderRadius: '12px',
                 padding: '24px',
-                border: '1px solid rgba(255,255,255,0.05)',
+                border: '1px solid var(--border-color)',
                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '16px', marginBottom: '20px' }}>
@@ -717,8 +717,8 @@ export default function PayrollPage() {
                   </div>
                 </div>
 
-                <div style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '8px', marginBottom: '12px' }}>
-                  <h5 style={{ margin: 0, fontSize: '14px', fontWeight: 'bold', color: '#94a3b8' }}>RINCIAN GAJI & PENERIMAAN</h5>
+                <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', marginBottom: '12px' }}>
+                  <h5 style={{ margin: 0, fontSize: '14px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>RINCIAN GAJI & PENERIMAAN</h5>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
@@ -751,10 +751,10 @@ export default function PayrollPage() {
 
               {/* Field Incentives Table */}
               <div className="card" style={{
-                background: '#1e293b',
+                background: 'var(--bg-card)',
                 borderRadius: '12px',
                 padding: '20px',
-                border: '1px solid rgba(255,255,255,0.05)'
+                border: '1px solid var(--border-color)'
               }}>
                 <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>📋 Rincian Pekerjaan Lapangan & Komisi</h4>
                 
@@ -764,7 +764,7 @@ export default function PayrollPage() {
                   <div className="table-responsive">
                     <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                       <thead>
-                        <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.05)', color: '#94a3b8' }}>
+                        <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                           <th style={{ padding: '8px' }}>Tanggal</th>
                           <th style={{ padding: '8px' }}>Tipe Pekerjaan</th>
                           <th style={{ padding: '8px' }}>ID Referensi</th>
@@ -773,7 +773,7 @@ export default function PayrollPage() {
                       </thead>
                       <tbody>
                         {myIncentives.map(item => (
-                          <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                          <tr key={item.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                             <td style={{ padding: '8px' }}>{new Date(item.createdAt).toLocaleDateString('id-ID')}</td>
                             <td style={{ padding: '8px' }}>
                               <span className={`badge ${item.type === 'TICKET_RESOLVED' ? 'bg-primary' : 'bg-success'}`}>
