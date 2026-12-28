@@ -73,7 +73,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'customerId is required' }, { status: 400 });
     }
 
-    const conversation = await getOrCreateConversation(user.tenantId, customerId, channel);
+    // Only this ISP's own customer: a conversation would expose their record.
+    if (!(await prisma.customer.findFirst({ where: { id: String(customerId), tenantId: user.tenantId }, select: { id: true } }))) {
+      return NextResponse.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+    }
+
+    const conversation = await getOrCreateConversation(user.tenantId, String(customerId), channel);
     return NextResponse.json(conversation, { status: 201 });
   } catch (err) {
     console.error('Error creating conversation:', err);

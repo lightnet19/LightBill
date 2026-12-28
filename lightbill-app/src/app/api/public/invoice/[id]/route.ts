@@ -347,8 +347,8 @@ export async function POST(
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined
           },
-          success_redirect_url: `${req.nextUrl.origin}/invoice/${invoice.id}`,
-          failure_redirect_url: `${req.nextUrl.origin}/invoice/${invoice.id}`
+          success_redirect_url: `${getServerBaseUrl(req, tenant)}/invoice/${invoice.id}`,
+          failure_redirect_url: `${getServerBaseUrl(req, tenant)}/invoice/${invoice.id}`
         })
       });
 

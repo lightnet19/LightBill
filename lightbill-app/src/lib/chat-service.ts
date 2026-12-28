@@ -22,7 +22,11 @@ export async function getOrCreateConversation(tenantId: string, customerId: stri
   return prisma.chatConversation.update({
     where: { id: conversation.id },
     data: conversation.channel !== channel ? { channel } : {},
-    include: { customer: true, staff: true },
+    // Named fields only: the full rows hold password hashes and 2FA secrets.
+    include: {
+      customer: { select: { id: true, name: true, phone: true, status: true, pppoeUser: true } },
+      staff: { select: { id: true, name: true, role: true } },
+    },
   });
 }
 

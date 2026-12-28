@@ -1,3 +1,4 @@
+import { getServerBaseUrl } from '@/lib/server-url';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
     });
     if (!router) return Response.json({ error: 'Tidak ada router aktif terdaftar untuk hotspot.' }, { status: 400 });
 
-    const order = await createHotspotOrder({ tenant, pkg, routerId: router.id, phone: cleanPhone, origin: req.nextUrl.origin });
+    const order = await createHotspotOrder({ tenant, pkg, routerId: router.id, phone: cleanPhone, origin: getServerBaseUrl(req, tenant) });
     if (!order.ok) return Response.json({ error: order.error }, { status: order.status });
     const { gateway, token, paymentUrl, invoiceId } = order;
     return Response.json({ success: true, gateway, token, paymentUrl, invoiceId });

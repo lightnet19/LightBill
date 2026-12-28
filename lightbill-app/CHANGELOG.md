@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Ada migrasi database `0015` (hanya membersihkan tautan bayar yang salah). Jalankan `npx prisma migrate deploy` setelah upgrade.
+
+### Keamanan
+- **API live chat tidak lagi bisa membuka percakapan untuk pelanggan ISP lain.** Sebelumnya, dengan mengetahui ID-nya, staf bisa mengambil data pelanggan ISP lain di server yang sama.
+- Jawaban API itu hanya memuat nama, telepon, status, dan username PPPoE pelanggan serta nama dan peran staf, bukan seluruh baris (password, hash password, rahasia 2FA).
+
+### Tautan pembayaran
+- **Tautan bayar memakai alamat ISP, bukan `localhost`.** Berlaku untuk tautan yang disimpan di tagihan dan halaman kembali setelah membayar lewat Xendit dan voucher hotspot. Alamatnya diambil dari URL server ISP, lalu `NEXTAUTH_URL`.
+- Bot WhatsApp dan tombol kirim tautan di halaman Tagihan mengirim alamat lengkap, bukan `/invoice/...`.
+
 ## [5.13.1] - 2026-12-28
 
 Rilis perbaikan **rotasi kunci enkripsi, agen AI, dan batas tebakan**. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. ISP yang sudah merotasi `ENCRYPTION_KEY` dan melepas kunci lama: pasang lagi `ENCRYPTION_KEY_PREVIOUS`, lalu jalankan `npx tsx scripts/reencrypt.ts --apply`.
