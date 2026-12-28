@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Light theme: table headers, the customer portal sign-in fields, and the analytics and payroll pages were dark-on-dark and unreadable.
+- Fifteen colour variables were used but never defined, so buttons (such as the portal's "Masuk ke Portal") lost their background and borders disappeared.
+- Secondary buttons showed the browser's grey face; the template filter did not show which one was selected.
+- Phone layout: the churn search box was squeezed to nothing. The template search box is full width.
+
 ## [5.15.4] - 2026-12-28
 
 ### Fixed

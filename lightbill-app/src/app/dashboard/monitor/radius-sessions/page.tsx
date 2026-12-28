@@ -197,7 +197,7 @@ export default function RadiusSessionsMonitorPage() {
           </div>
 
           <button
-            className="flex items-center gap-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-border px-3.5 py-2 rounded-lg text-xs font-bold transition disabled:opacity-50"
+            className="btn btn-secondary btn-sm"
             onClick={() => loadSessions()}
             disabled={loading}
           >

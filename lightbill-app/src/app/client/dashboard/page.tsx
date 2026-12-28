@@ -1193,7 +1193,7 @@ export default function ClientDashboardPage() {
               {selectedTicket ? (
                 <div className="flex flex-col h-full" style={{ height: '450px' }}>
                   {/* Chat Header */}
-                  <div className="card-header" style={{ padding: '12px 16px', background: 'rgba(15, 26, 53, 0.8)' }}>
+                  <div className="card-header" style={{ padding: '12px 16px', background: 'var(--bg-card-hover)' }}>
                     <div>
                       <span className="text-xs text-muted">TIKET #{selectedTicket.id}</span>
                       <h4 className="font-bold truncate" style={{ maxWidth: '220px', fontSize: '13px' }}>{selectedTicket.subject}</h4>
@@ -1254,7 +1254,7 @@ export default function ClientDashboardPage() {
                       </button>
                     </form>
                   ) : (
-                    <div className="p-16 text-center text-xs text-muted" style={{ background: 'rgba(15, 26, 53, 0.4)' }}>
+                    <div className="p-16 text-center text-xs text-muted" style={{ background: 'var(--bg-card-hover)' }}>
                       🔒 Tiket ini telah ditutup/diselesaikan. Buat tiket baru jika masalah masih berlanjut.
                     </div>
                   )}

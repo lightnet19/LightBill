@@ -230,9 +230,9 @@ export default function TemplatesPage() {
           
           {/* Controls: Search and Filters */}
           <div className="card space-y-12" style={{ padding: 16 }}>
-            <div className="flex flex-col md:flex-row gap-12">
-              <div className="relative flex-1">
-                <Search className="absolute left-12 top-10 text-muted" size={16} />
+            <div className="flex flex-col gap-12">
+              <div style={{ position: 'relative' }}>
+                <Search className="text-muted" size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
                 <input
                   type="text"
                   placeholder="Cari template..."
@@ -244,11 +244,7 @@ export default function TemplatesPage() {
               <div className="flex flex-wrap gap-8">
                 <button
                   onClick={() => setSelectedFilter('all')}
-                  className={`btn btn-xs py-8 px-12 rounded-lg text-xs font-semibold border ${
-                    selectedFilter === 'all' 
-                      ? 'bg-primary/20 text-primary border-primary/30 font-bold' 
-                      : 'bg-dark/40 border-slate-800 text-muted hover:text-slate-300'
-                  }`}
+                  className={`btn btn-sm ${selectedFilter === 'all' ? 'btn-primary' : 'btn-ghost'}`}
                 >
                   Semua
                 </button>
@@ -256,11 +252,7 @@ export default function TemplatesPage() {
                   <button
                     key={type.value}
                     onClick={() => setSelectedFilter(type.value)}
-                    className={`btn btn-xs py-8 px-12 rounded-lg text-xs font-semibold border ${
-                      selectedFilter === type.value 
-                        ? 'bg-primary/20 text-primary border-primary/30 font-bold' 
-                        : 'bg-dark/40 border-slate-800 text-muted hover:text-slate-300'
-                    }`}
+                    className={`btn btn-sm ${selectedFilter === type.value ? 'btn-primary' : 'btn-ghost'}`}
                   >
                     {type.label.split(' ')[0]}
                   </button>

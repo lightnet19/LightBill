@@ -427,7 +427,7 @@ export default function VerificationPage() {
                   </div>
 
                   {/* OCR AI Analysis Panel */}
-                  <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: 'rgba(15, 26, 53, 0.4)' }}>
+                  <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg-card-hover)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '16px' }}>🤖</span>
                       <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 800 }}>Analisis Pemindai Resi (OCR)</h3>

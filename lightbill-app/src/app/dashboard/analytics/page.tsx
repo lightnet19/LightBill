@@ -272,7 +272,7 @@ export default function AnalyticsPage() {
       
       {/* Top Title Card */}
       <div className="card mb-24" style={{
-        background: 'rgba(30, 41, 59, 0.7)',
+        background: 'var(--glass-bg)',
         backdropFilter: 'blur(8px)',
         border: '1px solid rgba(255, 255, 255, 0.05)',
         borderRadius: '12px',
@@ -313,7 +313,7 @@ export default function AnalyticsPage() {
 
       {/* CHURN PREDICTION TAB */}
       {activeTab === 'churn' && (
-        <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '20px' }}>
+        <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
           
           {/* Controls row */}
           <div style={{
@@ -324,7 +324,7 @@ export default function AnalyticsPage() {
             gap: '16px',
             marginBottom: '20px'
           }}>
-            <div style={{ display: 'flex', gap: '12px', flex: 1, maxWidth: '500px' }}>
+            <div style={{ display: 'flex', gap: '12px', flex: '1 1 320px', maxWidth: '500px' }}>
               <input 
                 type="text" 
                 placeholder="Cari pelanggan berdasarkan Nama / Username PPPoE..." 
@@ -357,7 +357,7 @@ export default function AnalyticsPage() {
 
           {/* Customer Risks Table */}
           {filteredChurn.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px', color: '#94a3b8' }}>
+            <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-secondary)' }}>
               <div style={{ fontSize: '48px', marginBottom: '12px' }}>🛡️</div>
               <h4>Tidak ada data pelanggan yang cocok</h4>
               <p className="text-xs">Cobalah memfilter dengan kriteria lain atau jalankan recalculation di atas.</p>
@@ -366,7 +366,7 @@ export default function AnalyticsPage() {
             <div className="table-responsive">
               <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.05)', color: '#94a3b8' }}>
+                  <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                     <th style={{ padding: '12px 8px' }}>Pelanggan</th>
                     <th style={{ padding: '12px 8px' }}>User PPPoE / Detail</th>
                     <th style={{ padding: '12px 8px' }}>Tingkat Risiko Churn</th>
@@ -380,7 +380,7 @@ export default function AnalyticsPage() {
                     const factors: string[] = JSON.parse(item.riskFactors || '[]');
 
                     return (
-                      <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <tr key={item.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td style={{ padding: '12px 8px' }}>
                           <div style={{ fontWeight: '600' }}>{item.customer.name}</div>
                           <div className="text-muted text-xs">{item.customer.phone || 'No phone'}</div>
@@ -417,7 +417,7 @@ export default function AnalyticsPage() {
                           ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                               {factors.map((f, idx) => (
-                                <span key={idx} className="text-xs" style={{ color: '#cbd5e1' }}>
+                                <span key={idx} className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                                   ⚠️ {f}
                                 </span>
                               ))}
@@ -453,7 +453,7 @@ export default function AnalyticsPage() {
       {activeTab === 'forecast' && (
         <div style={{ animation: 'fadeIn 0.3s ease' }}>
           {forecastLoading ? (
-            <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '60px', textAlign: 'center' }}>
+            <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '60px', textAlign: 'center' }}>
               <div className="text-lg font-semibold mb-2">Menghitung Proyeksi Keuangan...</div>
               <p className="text-muted text-xs">Mengevaluasi tren pertumbuhan dan memproses model regresi matematika.</p>
             </div>
@@ -464,7 +464,7 @@ export default function AnalyticsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-24" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}>
                 
                 {/* Revenue forecast chart */}
-                <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '20px' }}>
+                <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
                   <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>💸 Proyeksi Pendapatan Bulanan (12 Bulan ke Depan)</h4>
                   <div style={{ width: '100%', height: '300px' }}>
                     <ResponsiveContainer width="100%" height="100%">
@@ -473,7 +473,7 @@ export default function AnalyticsPage() {
                         <XAxis dataKey="name" stroke="#64748b" fontSize={11} />
                         <YAxis stroke="#64748b" fontSize={11} tickFormatter={(v) => `Rp ${v.toLocaleString('id-ID')}`} />
                         <Tooltip 
-                          contentStyle={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)' }}
+                          contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
                           formatter={(value) => value != null ? `Rp ${Number(value).toLocaleString('id-ID')}` : 'N/A'}
                         />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
@@ -485,7 +485,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Subscriber growth forecast chart */}
-                <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '20px' }}>
+                <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
                   <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>👥 Proyeksi Basis Pelanggan Aktif</h4>
                   <div style={{ width: '100%', height: '300px' }}>
                     <ResponsiveContainer width="100%" height="100%">
@@ -494,7 +494,7 @@ export default function AnalyticsPage() {
                         <XAxis dataKey="name" stroke="#64748b" fontSize={11} />
                         <YAxis stroke="#64748b" fontSize={11} />
                         <Tooltip 
-                          contentStyle={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)' }}
+                          contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
                         />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Line type="monotone" dataKey="Pelanggan Riil" stroke="#f59e0b" strokeWidth={3} activeDot={{ r: 8 }} connectNulls />
@@ -508,7 +508,7 @@ export default function AnalyticsPage() {
 
               {/* AI Narrative Commentary Card */}
               <div className="card" style={{
-                background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+                background: 'var(--bg-card)',
                 borderRadius: '12px',
                 padding: '24px',
                 border: '1px solid rgba(255, 255, 255, 0.05)',
@@ -520,18 +520,18 @@ export default function AnalyticsPage() {
                     {settings.churnAlgorithmMode === 'AI' ? 'AI Executive Growth Report (Gemini/GPT Powered)' : 'Mathematical Trend Analysis Report'}
                   </h4>
                 </div>
-                <div className="text-sm" style={{ color: '#cbd5e1', lineHeight: '1.7', whiteSpace: 'pre-line' }}>
+                <div className="text-sm" style={{ color: 'var(--text-secondary)', lineHeight: '1.7', whiteSpace: 'pre-line' }}>
                   {narrativeReport || 'Belum ada data laporan yang diproses. Silakan jalankan re-analisis data churn terlebih dahulu.'}
                 </div>
               </div>
 
               {/* Numerical projections list table */}
-              <div className="card" style={{ background: '#1e293b', borderRadius: '12px', padding: '20px' }}>
+              <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
                 <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>📋 Tabel Rincian Angka Proyeksi Bulanan</h4>
                 <div className="table-responsive">
                   <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                      <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.05)', color: '#94a3b8' }}>
+                      <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                         <th style={{ padding: '8px' }}>Bulan Proyeksi</th>
                         <th style={{ padding: '8px', textAlign: 'right' }}>Perkiraan Pendapatan</th>
                         <th style={{ padding: '8px', textAlign: 'right' }}>Perkiraan Jumlah Pelanggan</th>
@@ -539,7 +539,7 @@ export default function AnalyticsPage() {
                     </thead>
                     <tbody>
                       {forecastData.map((d, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)' }}>
                           <td style={{ padding: '8px' }}>
                             <strong>{d.monthStr}</strong> <span className="text-muted text-xs">(Bulan ke-{idx + 1})</span>
                           </td>
@@ -563,7 +563,7 @@ export default function AnalyticsPage() {
 
       {/* SETTINGS CONFIGURATION TAB */}
       {activeTab === 'settings' && (
-        <div className="card" style={{ maxWidth: '600px', margin: '0 auto', background: '#1e293b', padding: '24px', borderRadius: '12px' }}>
+        <div className="card" style={{ maxWidth: '600px', margin: '0 auto', background: 'var(--bg-card)', padding: '24px', borderRadius: '12px' }}>
           <h4 style={{ margin: '0 0 16px 0', fontSize: '16px', fontWeight: 'bold' }}>⚙️ Pengaturan Mesin Prediksi Churn & Forecasting</h4>
           <form onSubmit={handleSaveSettings}>
             
