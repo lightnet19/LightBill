@@ -74,7 +74,21 @@ export async function POST(req: NextRequest) {
     }
 
     // An existing session may only be updated for the customer it belongs to.
-    const existing = await prisma.radiusSession.findUnique({ where: { sessionId } });
+    let existing = await prisma.radiusSession.findUnique({ where: { sessionId } });
+    // RouterOS numbers sessions per router and starts over after a reboot, so
+    // a new session can carry the id of one that ended, or of one on another
+    // router. The old record keeps its usage under an archived id.
+    if (existing && acctStatusType === "Start" && (existing.status === "closed" || existing.routerId !== router.id)) {
+      await prisma.radiusSession.update({
+        where: { id: existing.id },
+        data: {
+          sessionId: `${existing.sessionId}#${existing.id}`,
+          status: "closed",
+          stopTime: existing.stopTime ?? existing.updatedAt,
+        },
+      });
+      existing = null;
+    }
     if (existing && existing.customerId !== customer.id) {
       return NextResponse.json({ message: "Session belongs to another customer" }, { status: 409 });
     }
@@ -96,7 +110,7 @@ export async function POST(req: NextRequest) {
           sessionId: sessionId,
           tenantId: customer.tenantId,
           customerId: customer.id,
-          routerId: customer.routerId,
+          routerId: router.id,
           framedIp: framedIp || null,
           macAddress: macAddress || null,
           bytesIn: bIn,

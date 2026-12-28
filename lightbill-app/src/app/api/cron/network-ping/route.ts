@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
+import { retryPendingAccounts } from '@/lib/router-account';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 
@@ -31,6 +32,8 @@ async function runJob(req: NextRequest) {
     });
 
     for (const router of routers) {
+      // One router's trouble must not stop the checks of the others.
+      try {
       const pingStart = Date.now();
       let routerOnline = false;
       let latency = 0;
@@ -192,6 +195,13 @@ async function runJob(req: NextRequest) {
         notifiedOffline: isTransitionToOffline,
         notifiedRecovery: isRecovery,
       });
+
+      // Isolations and reactivations it missed while it was unreachable.
+      if (routerOnline) await retryPendingAccounts(router.id);
+      } catch (err) {
+        console.error(`[Network Ping Cron] Router ${router.name}:`, err);
+        summary.push({ routerId: router.id, routerName: router.name, error: errorMessage(err) });
+      }
     }
 
     // Overdue tickets must raise an alert even when nobody opens the ticket board.

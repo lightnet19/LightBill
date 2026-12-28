@@ -29,6 +29,8 @@ const make = (over: Record<string, unknown> = {}) => prisma.customer.create({
 });
 
 beforeEach(async () => {
+  // When the job last ran in another test is not a gap to catch up on.
+  await prisma.cronLock.deleteMany({ where: { name: 'cron:invoices:last-run' } });
   othersBills = await prisma.invoice.findMany({ select: { id: true, status: true } });
   othersStatus = await prisma.customer.findMany({ select: { id: true, status: true } });
   vi.useFakeTimers({ toFake: ['Date'] });

@@ -36,6 +36,8 @@ interface Mitra {
   }>;
 }
 
+interface DepositRequest { id: string; mitraName: string; amount: number | null; description: string; createdAt: string }
+
 interface VoucherBatch {
   id: string;
   name: string;
@@ -62,6 +64,7 @@ export default function HotspotPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [routers, setRouters] = useState<Router[]>([]);
   const [mitras, setMitras] = useState<Mitra[]>([]);
+  const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
 
   // Selected details
   const [selectedBatch, setSelectedBatch] = useState<VoucherBatchDetail | null>(null);
@@ -109,6 +112,7 @@ export default function HotspotPage() {
         setPackages(json.hotspotPackages || []);
         setRouters(json.routers || []);
         setMitras(json.mitras || []);
+        setDepositRequests(json.depositRequests || []);
 
         // Prepopulate defaults in form
         if (json.routers?.length > 0 && !form.routerId) {
@@ -234,6 +238,27 @@ export default function HotspotPage() {
       } else {
         alert(`Gagal: ${data.error}`);
       }
+    } catch (err) {
+      alert(`Gagal: ${errorMessage(err)}`);
+    } finally {
+      setMitraActionLoading(false);
+    }
+  };
+
+  const answerDeposit = async (r: DepositRequest, approve: boolean) => {
+    const nominal = r.amount ? formatRupiah(r.amount) : 'nominal tidak terbaca';
+    if (!confirm(approve
+      ? `Uang ${nominal} dari ${r.mitraName} sudah masuk rekening? Saldonya akan ditambah.`
+      : `Tolak konfirmasi deposit ${nominal} dari ${r.mitraName}?`)) return;
+    setMitraActionLoading(true);
+    try {
+      const res = await apiFetch('/api/mitra', {
+        method: 'POST',
+        body: JSON.stringify({ action: approve ? 'approve_deposit' : 'reject_deposit', id: r.id }),
+      });
+      const data = await res.json();
+      alert(res.ok ? data.message : `Gagal: ${data.error}`);
+      await loadData();
     } catch (err) {
       alert(`Gagal: ${errorMessage(err)}`);
     } finally {
@@ -617,6 +642,25 @@ export default function HotspotPage() {
 
           {/* Mitras List */}
           <div className="card">
+            {depositRequests.length > 0 && (
+              <div style={{ marginBottom: '20px' }}>
+                <h3 style={{ margin: '0 0 4px 0', fontSize: '15px', fontWeight: 800 }}>🔔 Konfirmasi Deposit Menunggu ({depositRequests.length})</h3>
+                <p className="text-xs text-muted" style={{ margin: '0 0 12px 0' }}>Cocokkan dengan mutasi rekening. Tolak yang saldonya sudah pernah ditambah lewat Top Up.</p>
+                {depositRequests.map((r) => (
+                  <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '10px 0', borderTop: '1px solid var(--border)' }}>
+                    <div>
+                      <strong className="text-sm">{r.mitraName}</strong>
+                      <div className="text-xs text-muted">{r.description.replace('[PENDING] ', '')}</div>
+                      <div className="text-xs text-muted">{new Date(r.createdAt).toLocaleString('id-ID')}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button className="btn btn-success btn-sm" disabled={mitraActionLoading || !r.amount} onClick={() => answerDeposit(r, true)}>Setujui</button>
+                      <button className="btn btn-ghost btn-sm" disabled={mitraActionLoading} onClick={() => answerDeposit(r, false)}>Tolak</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>👥 Daftar Mitra Aktif & Saldo Reseller</h3>
             {mitras.length === 0 ? (
               <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada mitra terdaftar. Tambahkan mitra di formulir sebelah kiri.</div>

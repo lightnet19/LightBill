@@ -256,6 +256,9 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
 }
 
 
+/** Registrations store the code as typed (the sign-up form uppercases it); a partner's slug is lowercase. */
+export const slugVariants = (slug: string) => [slug, slug.toUpperCase()];
+
 /**
  * Applies all REWARDED referral rewards to a customer's monthly invoice.
  * Returns the total accumulated discount.

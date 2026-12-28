@@ -8,6 +8,16 @@ import { serverError } from '@/lib/http';
 
 const MAX_DEPOSIT = 100_000_000;
 
+/** A partner's transfer report (api/reseller/deposit): Rp 0 until staff answer it. */
+const pendingDeposit = { type: 'deposit', amount: 0, description: { startsWith: '[PENDING]' } };
+
+/** The reported amount. The route writes it first, before any text typed by the partner. */
+function requestedAmount(description: string | null): number | null {
+  const m = /^\[PENDING\] Konfirmasi Rp ([\d.]+) via /.exec(description ?? '');
+  const n = m ? Number(m[1].replaceAll('.', '')) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 export async function GET(request: Request) {
   try {
     const guard = await requireStaff(request, Action.MANAGE_MITRA);
@@ -27,9 +37,19 @@ export async function GET(request: Request) {
       orderBy: { name: 'asc' },
     });
 
+    // Transfers reported by partners that nobody has answered yet
+    const requests = await prisma.mitraTransaction.findMany({
+      where: { tenantId, ...pendingDeposit },
+      orderBy: { createdAt: 'asc' },
+      include: { mitra: { select: { name: true } } },
+    });
+
     return NextResponse.json({
       success: true,
       mitras,
+      depositRequests: requests.map((r) => ({
+        id: r.id, mitraName: r.mitra.name, amount: requestedAmount(r.description), description: r.description, createdAt: r.createdAt,
+      })),
     });
   } catch (error) {
     console.error('Error fetching mitras:', error);
@@ -171,6 +191,43 @@ export async function POST(request: Request) {
         success: true,
         message: `Sukses menambahkan saldo deposit Rp ${depAmount.toLocaleString('id-ID')} ke mitra "${mitra.name}".`,
         mitra,
+      });
+    }
+
+    if (action === 'approve_deposit' || action === 'reject_deposit') {
+      const approve = action === 'approve_deposit';
+      const report = await prisma.mitraTransaction.findFirst({
+        where: { id: String(id ?? ''), tenantId, ...pendingDeposit },
+        include: { mitra: { select: { name: true } } },
+      });
+      if (!report) {
+        return NextResponse.json({ success: false, error: 'Konfirmasi deposit tidak ditemukan atau sudah diproses.' }, { status: 404 });
+      }
+      const reported = requestedAmount(report.description);
+      if (approve && (reported === null || reported > MAX_DEPOSIT)) {
+        return NextResponse.json({ success: false, error: 'Nominal konfirmasi tidak valid. Tolak, lalu isi saldo lewat Top Up.' }, { status: 400 });
+      }
+      const credit = approve ? reported! : 0;
+      const note = report.description!.replace('[PENDING]', approve ? '[DISETUJUI]' : '[DITOLAK]');
+      // The conditional update lets only one of two simultaneous clicks through.
+      const done = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.mitraTransaction.updateMany({
+          where: { id: report.id, ...pendingDeposit },
+          data: { amount: credit, description: note },
+        });
+        if (claimed.count !== 1) return false;
+        if (credit > 0) await tx.mitra.update({ where: { id: report.mitraId }, data: { balance: { increment: credit } } });
+        await tx.activityLog.create({
+          data: { tenantId, staffId: user.id, action: `mitra_deposit_${approve ? 'approve' : 'reject'}`, detail: `${report.mitra.name}: ${note}` },
+        });
+        return true;
+      });
+      if (!done) return NextResponse.json({ success: false, error: 'Konfirmasi deposit sudah diproses.' }, { status: 409 });
+      return NextResponse.json({
+        success: true,
+        message: approve
+          ? `Deposit Rp ${credit.toLocaleString('id-ID')} masuk ke saldo ${report.mitra.name}.`
+          : `Konfirmasi deposit ${report.mitra.name} ditolak.`,
       });
     }
 

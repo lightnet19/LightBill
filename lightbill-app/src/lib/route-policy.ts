@@ -145,6 +145,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/routers/[id]/traffic': { GET: { kind: 'staff', action: Action.MONITOR_NETWORK } },
   '/api/routers/[id]/webhook/session': { POST: { kind: 'machine' } },
   '/api/routers': { GET: { kind: 'staffAnyOf', actions: [Action.VIEW_NETWORK, Action.VIEW_CUSTOMERS] }, POST: { kind: 'staff', action: Action.MANAGE_NETWORK }, PUT: { kind: 'staff', action: Action.MANAGE_NETWORK }, DELETE: { kind: 'staff', action: Action.MANAGE_NETWORK } },
+  '/api/routers/ping': { POST: { kind: 'staff', action: Action.MONITOR_NETWORK } },
   '/api/routers/test': { GET: { kind: 'staff', action: Action.MANAGE_NETWORK }, POST: { kind: 'staff', action: Action.MANAGE_NETWORK } },
   '/api/settings/setup-guide/[routerId]': { GET: { kind: 'staff', action: Action.MANAGE_NETWORK } },
   '/api/staff': { GET: { kind: 'staff', action: Action.VIEW_STAFF }, POST: { kind: 'staff', action: Action.MANAGE_STAFF } },

@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [logs, total] = await prisma.$transaction([
+    const [logs, total, actions] = await prisma.$transaction([
       prisma.activityLog.findMany({
         where: whereClause,
         include: {
@@ -60,10 +60,13 @@ export async function GET(request: NextRequest) {
         take: limit,
       }),
       prisma.activityLog.count({ where: whereClause }),
+      // What this ISP's log really contains, for the filter list
+      prisma.activityLog.findMany({ where: { tenantId: user.tenantId }, distinct: ['action'], select: { action: true }, orderBy: { action: 'asc' } }),
     ]);
 
     return NextResponse.json({
       logs,
+      actions: actions.map((a) => a.action),
       pagination: {
         total,
         page,

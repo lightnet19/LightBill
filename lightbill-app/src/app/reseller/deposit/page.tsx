@@ -85,7 +85,7 @@ export default function ResellerDepositPage() {
         return;
       }
 
-      setSuccess('Konfirmasi transfer berhasil dikirim. WhatsApp notifikasi telah terkirim ke admin.');
+      setSuccess('Konfirmasi transfer berhasil dikirim. Saldo bertambah setelah admin menyetujuinya.');
       setForm({
         amount: '',
         senderBank: '',
@@ -176,15 +176,16 @@ export default function ResellerDepositPage() {
                   </thead>
                   <tbody>
                     {deposits.map(dep => {
-                      const isPending = dep.description?.includes('[PENDING]');
+                      const isPending = dep.description?.startsWith('[PENDING]');
+                      const isRejected = dep.description?.startsWith('[DITOLAK]');
                       return (
                         <tr key={dep.id}>
                           <td className="text-xs text-muted">{new Date(dep.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
                           <td>
                             <span className="text-sm font-medium block">{dep.description}</span>
                           </td>
-                          <td className="text-right font-mono font-bold" style={{ color: isPending ? 'var(--warning)' : 'var(--success)' }}>
-                            {isPending ? 'Pending' : `+Rp ${dep.amount.toLocaleString('id-ID')}`}
+                          <td className="text-right font-mono font-bold" style={{ color: isPending ? 'var(--warning)' : isRejected ? 'var(--danger)' : 'var(--success)' }}>
+                            {isPending ? 'Pending' : isRejected ? 'Ditolak' : `+Rp ${dep.amount.toLocaleString('id-ID')}`}
                           </td>
                         </tr>
                       );

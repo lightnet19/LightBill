@@ -86,9 +86,7 @@ export default function ResellerReferralPage() {
       setCustomSlug(data.mitra.slug || '');
       setReferredCustomers(data.stats.referredCustomers || []);
       
-      // Filter transactions for commission type
-      const commissions = (data.transactions || []).filter((tx: Transaction) => tx.type === 'commission');
-      setCommissionTransactions(commissions);
+      setCommissionTransactions(data.commissions || []);
 
     } catch {
       setError('Kesalahan koneksi saat mengambil data.');

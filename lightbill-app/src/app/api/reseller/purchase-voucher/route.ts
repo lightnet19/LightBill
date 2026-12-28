@@ -235,7 +235,9 @@ export async function POST(request: Request) {
           name: v.username,
           password: v.password,
           profile: profileName,
-          comment: userComment
+          comment: userComment,
+          // Same limit as vouchers sold online; without it they never run out
+          limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined
         });
         if (created) onRouter++;
       }
