@@ -34,6 +34,8 @@ interface Verification {
   updatedAt: string;
   customer: Customer;
   invoice: Invoice | null;
+  /** All bills this receipt pays, tax and fees included. */
+  billTotal: number | null;
   verifiedBy?: {
     name: string;
     role: string;
@@ -121,7 +123,7 @@ export default function VerificationPage() {
       const nameMatch = v.customer?.name?.toLowerCase().includes(query);
       const invoiceMatch = v.invoice?.code?.toLowerCase().includes(query);
       const phoneMatch = v.senderPhone?.includes(query);
-      const amountMatch = v.amount?.toString().includes(query) || v.invoice?.amount?.toString().includes(query);
+      const amountMatch = v.amount?.toString().includes(query) || v.billTotal?.toString().includes(query);
       return nameMatch || invoiceMatch || phoneMatch || amountMatch;
     }
 
@@ -253,7 +255,7 @@ export default function VerificationPage() {
               filteredVerifications.map((item) => {
                 const isSelected = item.id === selectedId;
                 const statusColor = item.status === 'approved' ? 'var(--success)' : item.status === 'rejected' ? 'var(--danger)' : 'var(--warning)';
-                const displayAmount = item.amount || item.invoice?.amount || 0;
+                const displayAmount = item.amount || item.billTotal || 0;
 
                 return (
                   <div 
@@ -410,9 +412,9 @@ export default function VerificationPage() {
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span className="text-muted">Nominal Invoice:</span>
+                        <span className="text-muted">Total Tagihan:</span>
                         <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--foreground)' }}>
-                          {selectedItem.invoice ? formatRupiah(selectedItem.invoice.amount) : 'Rp 0'}
+                          {selectedItem.billTotal !== null ? formatRupiah(selectedItem.billTotal) : '-'}
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -440,9 +442,9 @@ export default function VerificationPage() {
                           </span>
                         </div>
 
-                        {selectedItem.invoice && selectedItem.amount === selectedItem.invoice.amount ? (
+                        {selectedItem.billTotal !== null && selectedItem.amount === selectedItem.billTotal ? (
                           <div style={{ background: 'var(--success-bg)', color: 'var(--success)', fontSize: '11px', padding: '8px 12px', borderRadius: '6px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            ✅ Nominal 100% Sesuai Tagihan. Aman untuk disetujui!
+                            ✅ Nominal sama dengan total tagihan. Cocokkan dengan foto resi.
                           </div>
                         ) : (
                           <div style={{ background: 'var(--warning-bg)', color: 'var(--warning)', fontSize: '11px', padding: '8px 12px', borderRadius: '6px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>

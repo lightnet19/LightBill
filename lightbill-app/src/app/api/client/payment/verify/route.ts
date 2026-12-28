@@ -7,11 +7,16 @@ import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from '@/lib/receipt
 import { sendNotification } from '@/lib/notification-service';
 import { invoicesWithAdvance, parseAdvanceMonths } from '@/lib/payment/advance';
 import { errorMessage } from '@/lib/errors';
+import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
   if (!client) return unauthorizedClient();
+
+  // Each upload stores an image, runs OCR (the ISP's quota) and sends a message.
+  const limit = await rateLimit(`client-receipt:${client.id}`, 10, 60 * 60 * 1000);
+  if (!limit.success) return tooManyRequests(limit, 'Terlalu banyak unggahan bukti. Coba lagi nanti.');
 
   try {
     const formData = await req.formData();

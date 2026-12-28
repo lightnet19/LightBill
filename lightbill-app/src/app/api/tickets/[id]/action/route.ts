@@ -103,10 +103,10 @@ export async function POST(
           where: { staffId: finalStaffId }
         });
         if (profile && profile.ticketIncentive > 0) {
+          // One incentive per ticket, whoever resolves it again after a reopen.
           const existingLog = await prisma.incentiveLog.findFirst({
             where: {
               tenantId: user.tenantId,
-              staffId: finalStaffId,
               type: 'TICKET_RESOLVED',
               referenceId: ticket.id
             }
