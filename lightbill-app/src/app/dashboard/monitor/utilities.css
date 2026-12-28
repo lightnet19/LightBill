@@ -1,0 +1,29 @@
+/*
+ * The connection monitor pages are written with Tailwind classes. Utilities are
+ * generated for those files only, and only inside `.tw`, so they cannot change
+ * the look of the rest of the app. No preflight: globals.css stays the base.
+ */
+@import 'tailwindcss/theme.css' theme(inline reference);
+
+/* The app is dark unless <html> has `.light`. */
+@custom-variant dark (&:where(html:not(.light) *));
+
+@theme inline reference {
+  --color-background: var(--bg-input);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-card);
+  --color-muted: var(--bg-card-hover);
+  --color-muted-foreground: var(--text-secondary);
+  --color-border: var(--border-color);
+  --color-primary: var(--primary);
+  --color-destructive: var(--danger);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@source './page.tsx';
+@source './radius-sessions/page.tsx';
+@source '../../../components/BandwidthChart.tsx';
+
+.tw {
+  @tailwind utilities source(none);
+}

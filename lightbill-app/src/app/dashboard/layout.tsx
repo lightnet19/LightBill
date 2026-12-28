@@ -235,12 +235,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const normalizedPathname = pathname;
 
   const pageTitle = (() => {
-    for (const section of visibleSections) {
-      for (const item of section.items) {
-        if (normalizedPathname === item.href) return item.label;
-      }
-    }
-    return 'Dashboard';
+    // The longest menu entry containing this path, so sub-pages keep their section's name.
+    const match = visibleSections
+      .flatMap((section) => section.items)
+      .filter((item) => normalizedPathname === item.href || normalizedPathname.startsWith(`${item.href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0];
+    return match?.label ?? 'Dashboard';
   })();
 
   return (
