@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Ada migrasi database `0015` (hanya membersihkan tautan bayar yang salah). Jalankan `npx prisma migrate deploy` setelah upgrade.
+## [5.13.2] - 2026-12-28
+
+Rilis perbaikan **keamanan API live chat dan tautan pembayaran**. Ada migrasi database `0015` (hanya membersihkan tautan bayar yang salah). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Pastikan URL server ISP atau `NEXTAUTH_URL` berisi domain asli, bukan `localhost`.
 
 ### Keamanan
 - **API live chat tidak lagi bisa membuka percakapan untuk pelanggan ISP lain.** Sebelumnya, dengan mengetahui ID-nya, staf bisa mengambil data pelanggan ISP lain di server yang sama.
