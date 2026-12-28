@@ -13,12 +13,13 @@ vi.mock('@/lib/whatsapp-engine', async (importOriginal) => {
 
 import prisma from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
-import { waEngine, runBlastJob } from '@/lib/whatsapp-engine';
+import { getWaEngine, runBlastJob } from '@/lib/whatsapp-engine';
 import { call } from './helpers/request';
 import * as api from '@/app/api/network/incidents/route';
 
 const A = 'tenant-notice-a';
 const B = 'tenant-notice-b';
+const waEngine = getWaEngine(A);
 const token = (t: string, role = 'owner') => signToken({ id: `${t}-s`, username: 's', role, tenantId: t, type: 'staff' }, '1h');
 
 async function wipe() {

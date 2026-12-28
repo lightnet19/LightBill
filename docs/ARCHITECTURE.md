@@ -64,7 +64,7 @@ Data lama berupa plaintext tetap terbaca dan dienkripsi oleh `scripts/reencrypt.
 | Berkas | Lokasi | Akses |
 | :--- | :--- | :--- |
 | Bukti transfer | `RECEIPT_STORAGE_DIR` (default `storage/receipts`, di luar `public/`) | Hanya staf berwenang lewat `/api/finance/receipts/...`; gambar di-encode ulang dengan `sharp` |
-| Sesi WhatsApp lokal | `whatsapp_session/` | Lokal server |
+| Sesi WhatsApp lokal | `whatsapp_session/<id ISP>/` | Lokal server |
 | Backup | ZIP berisi CSV + `manifest.json` (SHA-256) | Ekspor oleh owner/admin, restore hanya owner |
 
 ---

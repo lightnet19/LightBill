@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Perhatian bila satu server dipakai lebih dari satu ISP:** login WhatsApp yang sudah ada dipindahkan otomatis ke satu ISP (yang sudah mengatur WhatsApp, atau ISP pertama; tetapkan lain dengan `WHATSAPP_GATEWAY_TENANT="slug-isp"` di `.env` **sebelum** restart). ISP lain tidak lagi bisa mengirim lewat nomor itu dan harus menghubungkan WhatsApp sendiri di halaman WhatsApp. Sampai itu dilakukan, pesan WhatsApp mereka tidak terkirim. Server dengan satu ISP tidak perlu melakukan apa pun. Tidak ada migrasi database.
+
 ### Keamanan
-- **Server multi-ISP: gateway WhatsApp hanya bisa dikelola ISP pemiliknya.** Sebelumnya admin ISP mana pun bisa melihat API key, kode QR, dan log gateway bersama, menggantinya dengan akunnya sendiri (sehingga pesan ISP lain, termasuk kode masuk, lewat akun itu), atau mengeluarkan sesinya. Pemiliknya adalah ISP yang sudah mengatur WhatsApp (atau ISP pertama); tetapkan lain lewat `WHATSAPP_GATEWAY_TENANT`. ISP lain tetap bisa mengirim blast, dengan batas anti-banned milik pemilik.
+- **Server multi-ISP: tiap ISP kini punya gateway WhatsApp sendiri.** Sebelumnya hanya ada satu gateway per server, sehingga admin ISP mana pun bisa melihat API key, kode QR, dan log bersama, menggantinya, atau mengeluarkan sesinya, dan pesan semua ISP keluar lewat satu nomor. Kini nomor, login, antrean blast, batas anti-banned, log, dan bot terpisah; pesan masuk hanya dicocokkan dengan pelanggan ISP pemilik nomor.
 - Nama atau teks berisi tanda `<` tidak lagi menjadi HTML di email notifikasi.
 
 ## [5.13.2] - 2026-12-28

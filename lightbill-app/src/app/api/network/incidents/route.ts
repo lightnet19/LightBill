@@ -5,7 +5,7 @@ import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { INCIDENT_SCOPES, type IncidentScope, affectedWhere, ownsTarget, suggestIncidents, targetName, targetWhere } from '@/lib/network-incidents';
 import { MAX_NOTICE_RECIPIENTS, noticeMessage, noticeRecipients, type NoticeKind } from '@/lib/incident-notices';
-import { BlastBusyError, addEngineLog, createBlastJob, ensureWhatsAppSettings, isWhatsAppReady, runBlastJob, waEngine } from '@/lib/whatsapp-engine';
+import { BlastBusyError, addEngineLog, createBlastJob, ensureWhatsAppSettings, isWhatsAppReady, runBlastJob, getWaEngine } from '@/lib/whatsapp-engine';
 
 const bad = (error: string, status = 400) => NextResponse.json({ success: false, error }, { status });
 
@@ -127,9 +127,9 @@ export async function POST(request: Request) {
       if (kind === 'resolved' && !incident.noticeAt) return bad('Pelanggan belum pernah diberi kabar gangguan ini, jadi tidak perlu kabar pulih.', 409);
       const sentAt = kind === 'start' ? incident.noticeAt : incident.resolvedNoticeAt;
 
-      await ensureWhatsAppSettings();
+      await ensureWhatsAppSettings(user.tenantId);
       const { recipients, skippedNoPhone, skippedInactive } = await noticeRecipients(user.tenantId, incident);
-      const cap = Math.min(MAX_NOTICE_RECIPIENTS, waEngine.defaultBlastConfig.dailyLimit);
+      const cap = Math.min(MAX_NOTICE_RECIPIENTS, getWaEngine(user.tenantId).defaultBlastConfig.dailyLimit);
       const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
       const make = (customerName: string) => noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', customerName, title: incident.title, estimatedEnd: incident.estimatedEnd });
 
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
           skippedNoPhone,
           skippedInactive,
           alreadySentAt: sentAt,
-          whatsappReady: isWhatsAppReady(),
+          whatsappReady: isWhatsAppReady(user.tenantId),
           max: cap,
           tooMany: recipients.length > cap,
           sample: make('Budi'),
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
       }
 
       if (sentAt) return bad('Kabar ini sudah pernah dikirim untuk gangguan ini.', 409);
-      if (!isWhatsAppReady()) return bad('WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.', 409);
+      if (!isWhatsAppReady(user.tenantId)) return bad('WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.', 409);
       if (recipients.length === 0) return bad('Tidak ada pelanggan aktif dengan nomor WhatsApp di area ini.');
       if (recipients.length > cap) return bad(`Penerima (${recipients.length}) melebihi batas ${cap} per pengiriman. Gangguan tetap dicatat dan dijawab oleh agen; persempit ke ODP bila ingin mengirim kabar.`);
 
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
         if (err instanceof BlastBusyError) return bad(err.message, 409);
         throw err;
       }
-      runBlastJob().catch((err) => addEngineLog(`[BLAST] Pemberitahuan gangguan gagal berjalan: ${err instanceof Error ? err.message : String(err)}`));
+      runBlastJob(user.tenantId).catch((err) => addEngineLog(user.tenantId, `[BLAST] Pemberitahuan gangguan gagal berjalan: ${err instanceof Error ? err.message : String(err)}`));
       await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'incident_notice', detail: `Kabar ${kind === 'start' ? 'gangguan' : 'pulih'} diantrekan ke ${recipients.length} pelanggan: ${incident.title}` } });
       return NextResponse.json({ success: true, message: `Kabar diantrekan untuk ${recipients.length} pelanggan, dikirim bertahap dengan proteksi anti-ban.`, queued: recipients.length });
     }

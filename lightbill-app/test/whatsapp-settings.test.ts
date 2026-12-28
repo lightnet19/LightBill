@@ -5,11 +5,12 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import prisma from '@/lib/prisma';
 import { isEncrypted } from '@/lib/crypto';
-import { waEngine, loadWhatsAppSettings } from '@/lib/whatsapp-engine';
+import { getWaEngine, loadWhatsAppSettings } from '@/lib/whatsapp-engine';
 import * as waApi from '@/app/api/whatsapp/route';
 import { call } from './helpers/request';
 import { staffToken } from './helpers/auth';
 import { FX } from './setup/fixtures';
+const waEngine = getWaEngine(FX.tenantId);
 
 afterAll(async () => {
   await prisma.tenant.update({
@@ -45,7 +46,7 @@ describe('WhatsApp settings', () => {
     // Simulate a fresh process: the in-memory engine starts from defaults.
     Object.assign(waEngine, { gatewayMode: 'local', apiKey: '', apiUrl: '', phoneNumber: '', botEnabled: true, settingsLoaded: false });
     waEngine.defaultBlastConfig.dailyLimit = 200;
-    await loadWhatsAppSettings();
+    await loadWhatsAppSettings(FX.tenantId);
     expect(waEngine).toMatchObject({ gatewayMode: 'cloud', apiKey: 'token-rahasia-123', phoneNumber: '628120000000', botEnabled: false, settingsLoaded: true });
     expect(waEngine.defaultBlastConfig.dailyLimit).toBe(150);
   });

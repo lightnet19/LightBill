@@ -19,7 +19,7 @@ import { settleInvoices } from '@/lib/payment/settle-invoice';
 import { handleWebBotReply } from '@/lib/chat-service';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { withCronLock } from '@/lib/cron-lock';
-import { createBlastJob, runBlastJob, waEngine } from '@/lib/whatsapp-engine';
+import { createBlastJob, runBlastJob, getWaEngine } from '@/lib/whatsapp-engine';
 import { approveRegistration } from '@/lib/field-registration-service';
 import * as verifikasi from '@/app/api/finance/verifikasi/route';
 import * as hotspotCheckout from '@/app/api/payment/hotspot/checkout/route';
@@ -329,12 +329,13 @@ describe('tickets', () => {
 
 describe('messaging', () => {
   it('a blast waits when WhatsApp is disconnected', async () => {
+    const waEngine = getWaEngine(T);
     const before = { gatewayMode: waEngine.gatewayMode, status: waEngine.status, sock: waEngine.sock, blastJob: waEngine.blastJob, settingsLoaded: waEngine.settingsLoaded };
     try {
       Object.assign(waEngine, { gatewayMode: 'local', status: 'disconnected', sock: null, blastJob: null, settingsLoaded: true });
       const queue = [1, 2].map((i) => ({ phone: `08127770000${i}`, message: 'm' }));
       const job = createBlastJob({ tenantId: T, cohort: 'x', queue, config: { minDelayMs: 0, maxDelayMs: 0 } });
-      await runBlastJob();
+      await runBlastJob(T);
       expect(job).toMatchObject({ status: 'paused', failedCount: 0, processedIndex: 0 });
     } finally {
       Object.assign(waEngine, before);

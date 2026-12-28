@@ -39,20 +39,23 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-  waEngine, whatsappSessionDir, hasSavedWhatsAppSession, startWhatsAppEngine,
+  getWaEngine, whatsappSessionDir, hasSavedWhatsAppSession, startWhatsAppEngine,
   disconnectWhatsAppEngine, stopWhatsAppEngine,
 } from '@/lib/whatsapp-engine';
 import { DisconnectReason } from '@whiskeysockets/baileys';
 import { call } from './helpers/request';
 import { staffToken } from './helpers/auth';
 import * as waApi from '@/app/api/whatsapp/route';
+import { FX } from './setup/fixtures';
+const waEngine = getWaEngine(FX.tenantId);
 
 let dir: string;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-session-'));
-  fs.writeFileSync(path.join(dir, 'creds.json'), '{}');
   vi.stubEnv('WHATSAPP_SESSION_DIR', dir);
+  fs.mkdirSync(path.join(dir, FX.tenantId));
+  fs.writeFileSync(path.join(dir, FX.tenantId, 'creds.json'), '{}');
   sockets.length = 0;
   makeSock.mockClear();
   Object.assign(waEngine, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', blastJob: null, settingsLoaded: true });
@@ -71,27 +74,31 @@ const closeWith = async (code: number) => {
 };
 
 describe('session location', () => {
-  it('defaults to whatsapp_session in the working directory', () => {
+  it('defaults to a folder per ISP under whatsapp_session in the working directory', () => {
     vi.stubEnv('WHATSAPP_SESSION_DIR', '');
-    expect(whatsappSessionDir()).toBe(path.join(process.cwd(), 'whatsapp_session'));
+    expect(whatsappSessionDir(FX.tenantId)).toBe(path.join(process.cwd(), 'whatsapp_session', FX.tenantId));
   });
 
   it('can be moved outside the app folder, so a new release folder keeps the login', () => {
-    expect(whatsappSessionDir()).toBe(dir);
-    expect(hasSavedWhatsAppSession()).toBe(true);
+    expect(whatsappSessionDir(FX.tenantId)).toBe(path.join(dir, FX.tenantId));
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
     vi.stubEnv('WHATSAPP_SESSION_DIR', 'relative/wa');
-    expect(whatsappSessionDir()).toBe(path.join(process.cwd(), 'relative/wa'));
+    expect(whatsappSessionDir(FX.tenantId)).toBe(path.join(process.cwd(), 'relative/wa', FX.tenantId));
+  });
+
+  it('refuses an id that would leave the session folder', () => {
+    expect(() => whatsappSessionDir('../x')).toThrow();
   });
 });
 
 describe('disconnect on purpose', () => {
   it('keeps the saved login, does not log out of WhatsApp, and does not reconnect by itself', async () => {
     vi.useFakeTimers();
-    await startWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
     const sock = sockets[0];
     waEngine.status = 'connected';
 
-    await disconnectWhatsAppEngine();
+    await disconnectWhatsAppEngine(FX.tenantId);
     expect(sock.end).toHaveBeenCalled();
     expect(sock.logout).not.toHaveBeenCalled();
     expect(waEngine.status).toBe('disconnected');
@@ -100,48 +107,48 @@ describe('disconnect on purpose', () => {
     await closeWith(DisconnectReason.connectionClosed); // what the library reports after end()
     await vi.advanceTimersByTimeAsync(10_000);
     expect(makeSock).toHaveBeenCalledTimes(1); // no automatic reconnect
-    expect(hasSavedWhatsAppSession()).toBe(true);
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
   });
 
   it('connects again from the saved login, no QR needed', async () => {
-    await startWhatsAppEngine();
-    await disconnectWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
+    await disconnectWhatsAppEngine(FX.tenantId);
     expect(waEngine.manualStop).toBe(true);
-    await startWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
     expect(waEngine.manualStop).toBe(false);
     expect(makeSock).toHaveBeenCalledTimes(2);
-    expect(hasSavedWhatsAppSession()).toBe(true);
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
   });
 });
 
 describe('unexpected disconnects', () => {
   it('a dropped connection reconnects by itself and keeps the login', async () => {
     vi.useFakeTimers();
-    await startWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
     await closeWith(DisconnectReason.connectionLost);
     await vi.advanceTimersByTimeAsync(4000);
     expect(makeSock).toHaveBeenCalledTimes(2);
-    expect(hasSavedWhatsAppSession()).toBe(true);
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
   });
 
   it('WhatsApp ending the link deletes the login and asks for a new scan', async () => {
     vi.useFakeTimers();
-    await startWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
     await closeWith(DisconnectReason.loggedOut);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(makeSock).toHaveBeenCalledTimes(1);
-    expect(hasSavedWhatsAppSession()).toBe(false);
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(false);
     expect(waEngine.logs.join('\n')).toMatch(/pairing ulang/);
   });
 });
 
 describe('explicit log out', () => {
   it('logs out of WhatsApp and deletes the login', async () => {
-    await startWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
     const sock = sockets[0];
-    await stopWhatsAppEngine();
+    await stopWhatsAppEngine(FX.tenantId);
     expect(sock.logout).toHaveBeenCalled();
-    expect(hasSavedWhatsAppSession()).toBe(false);
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(false);
   });
 });
 
@@ -150,13 +157,13 @@ describe('admin route', () => {
     call(waApi.POST, '/api/whatsapp', { token: await staffToken(role), body: { action } });
 
   it('only people who manage messaging may disconnect, and the login stays', async () => {
-    await startWhatsAppEngine();
+    await startWhatsAppEngine(FX.tenantId);
     expect((await post('disconnect_local', 'kasir')).status).toBe(403);
     expect(sockets[0].end).not.toHaveBeenCalled();
 
     expect((await post('disconnect_local', 'admin')).status).toBe(200);
     expect(sockets[0].end).toHaveBeenCalled();
-    expect(hasSavedWhatsAppSession()).toBe(true);
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
   });
 
   it('tells the page whether a saved login exists', async () => {

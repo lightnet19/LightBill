@@ -34,7 +34,8 @@ vi.mock('@whiskeysockets/baileys', async (orig) => ({
 
 import prisma from '@/lib/prisma';
 import { FX } from './setup/fixtures';
-import { startWhatsAppEngine, waEngine } from '@/lib/whatsapp-engine';
+import { startWhatsAppEngine, getWaEngine } from '@/lib/whatsapp-engine';
+const waEngine = getWaEngine(FX.tenantId);
 
 const LID = '99887766554433@lid';
 const other = 'tenant-aaa-first';
@@ -47,7 +48,7 @@ beforeEach(async () => {
   });
   await prisma.tenant.create({ data: { id: other, name: 'ISP Lain', slug: other } });
   await prisma.package.create({ data: { id: 'pkg-other', tenantId: other, name: 'Voucher ISP Lain', price: 1, speed: '1M', profileName: 'x', type: 'hotspot', validDays: 1 } });
-  await startWhatsAppEngine();
+  await startWhatsAppEngine(FX.tenantId);
 });
 afterEach(async () => {
   waEngine.sock = null;

@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vites
 const wa = vi.hoisted(() => ({ sent: [] as { phone: string; text: string }[] }));
 vi.mock('@/lib/whatsapp-engine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/whatsapp-engine')>()),
-  sendWhatsAppMessage: vi.fn(async (phone: string, text: string) => { wa.sent.push({ phone, text }); return true; }),
+  sendWhatsAppMessage: vi.fn(async (_tenantId: string, phone: string, text: string) => { wa.sent.push({ phone, text }); return true; }),
 }));
 
 import prisma from '@/lib/prisma';

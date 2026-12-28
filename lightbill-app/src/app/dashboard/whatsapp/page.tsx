@@ -61,7 +61,6 @@ export default function WhatsAppDashboard() {
     localMemoryUsage: '0 MB',
     localQrCode: null as string | null,
     localHasSavedSession: false,
-    gatewayShared: false,
     dailySentCount: 0,
     dailyLimit: 200,
     blastConfig: {
@@ -514,12 +513,6 @@ export default function WhatsAppDashboard() {
 
   return (
     <div style={{ maxWidth: '100%' }}>
-      {settings.gatewayShared && (
-        <div className="alert alert-warning mb-20">
-          <AlertTriangle size={16} />
-          <span className="flex-1">Gateway WhatsApp di server ini dikelola ISP lain. Pengaturan, koneksi, dan log hanya bisa diakses oleh ISP tersebut.</span>
-        </div>
-      )}
       {error && (
         <div className="alert alert-error mb-20 animate-fade-in">
           <AlertTriangle size={16} />

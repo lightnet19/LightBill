@@ -20,7 +20,7 @@ vi.mock('@/lib/mikrotik', async (importOriginal) => ({
 }));
 vi.mock('@/lib/whatsapp-engine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/whatsapp-engine')>()),
-  sendWhatsAppMessage: vi.fn(async (_phone: string, text: string) => { net.alerts.push(text); return true; }),
+  sendWhatsAppMessage: vi.fn(async (_tenantId: string, _phone: string, text: string) => { net.alerts.push(text); return true; }),
 }));
 
 import prisma from '@/lib/prisma';
