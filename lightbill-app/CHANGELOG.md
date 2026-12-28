@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.15.4] - 2026-12-28
+
 ### Fixed
 - The receipt review screen compared the transfer with the invoice amount before tax and fees, so a short payment was marked "100% match" and a correct one was flagged. It now shows the total of all bills the receipt pays.
 - Approving a receipt recorded the OCR reading as the amount paid; a misread figure ended up in the income reports. The bill total is recorded now.
