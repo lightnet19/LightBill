@@ -42,6 +42,10 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action = 'create', id, name, odcId, location, lat, lng, capacity, notes } = body;
 
+    if (capacity && !(Number(capacity) >= 1)) {
+      return NextResponse.json({ success: false, error: 'Kapasitas harus 1 atau lebih.' }, { status: 400 });
+    }
+
     // An ODP can only hang off this ISP's own ODC.
     if (odcId && !(await prisma.odc.findFirst({ where: { id: odcId, tenantId: user.tenantId }, select: { id: true } }))) {
       return NextResponse.json({ success: false, error: 'ODC tidak ditemukan.' }, { status: 400 });

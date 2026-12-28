@@ -740,6 +740,7 @@ export default function BillingPage() {
                 <label className="form-label">Periode Tagihan *</label>
                 <input
                   className="form-input"
+                  type="month"
                   placeholder="Format: YYYY-MM (Contoh: 2026-06)"
                   value={genForm.period}
                   onChange={e => setGenForm({ ...genForm, period: e.target.value })}
@@ -823,6 +824,7 @@ export default function BillingPage() {
                   <label className="form-label">Periode *</label>
                   <input
                     className="form-input"
+                    type="month"
                     placeholder="Contoh: 2026-06"
                     value={addForm.period}
                     onChange={e => setAddForm({ ...addForm, period: e.target.value })}

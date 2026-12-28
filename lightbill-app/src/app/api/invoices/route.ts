@@ -82,9 +82,14 @@ export async function POST(req: NextRequest) {
 
     // ACTION: BATCH GENERATE INVOICES
     if (action === 'generate') {
-      const { period, dueDate, enableProrata, enableTax } = body;
+      const { dueDate, enableProrata, enableTax } = body;
+      const period = String(body.period ?? '').trim();
       if (!period || !dueDate) {
         return Response.json({ error: 'Periode dan Tanggal Jatuh Tempo wajib diisi.' }, { status: 400 });
+      }
+      // A mistyped period ("2027-1") would bill everyone, and again once corrected.
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+        return Response.json({ error: 'Periode harus berformat YYYY-MM.' }, { status: 400 });
       }
 
       const parsedDueDate = parseDeadline(dueDate);
@@ -119,7 +124,7 @@ export async function POST(req: NextRequest) {
 
       for (const cust of customers) {
         // Days of a temporary stop are not billed (lib/monthly-invoice.ts)
-        if (await createMonthlyInvoice(cust, period, parsedDueDate, cust.installDate, options)) generatedCount++;
+        if (await createMonthlyInvoice(cust, period, parsedDueDate, cust.activatedAt || cust.installDate, options)) generatedCount++;
       }
 
       await prisma.activityLog.create({
@@ -248,7 +253,7 @@ export async function POST(req: NextRequest) {
     const isTaxEnabled = enableTax !== undefined ? enableTax : tenant.enablePPN;
     const breakdown = buildInvoiceBreakdown(
       parsedAmount,
-      customer.installDate,
+      customer.activatedAt || customer.installDate,
       period,
       {
         enableProrata: enableProrata === true,

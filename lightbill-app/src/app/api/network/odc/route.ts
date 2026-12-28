@@ -39,6 +39,10 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action = 'create', id, name, location, lat, lng, capacity, notes } = body;
 
+    if (capacity && !(Number(capacity) >= 1)) {
+      return NextResponse.json({ success: false, error: 'Kapasitas harus 1 atau lebih.' }, { status: 400 });
+    }
+
     if (action === 'create') {
       if (!name) {
         return NextResponse.json(
