@@ -15,7 +15,7 @@ vi.mock('@/lib/mikrotik', async (original) => ({
   getRouterClient: (router: { tenantId: string }) => {
     const up = () => { if (!ros.online) throw new Error('router offline'); };
     return {
-      ping: async () => ros.online && router.tenantId === 'tenant-rra',
+      ping: async () => router.tenantId !== 'tenant-rra' || ros.online,
       updatePPPoESecret: async (name: string, f: object) => {
         up();
         if (!ros.accounts.has(name)) return false;
@@ -57,6 +57,21 @@ import * as radiusAcct from '@/app/api/radius/acct/route';
 
 const T = 'tenant-rra', C = 'cust-rra', R = 'router-rra', P = 'pkg-rra', M = 'mitra-rra', NAS = '198.51.100.44';
 let admin: string, reseller: string;
+// The cron jobs run for every ISP in the shared database: put the others back.
+let others: { bills: { id: string; status: string }[]; customers: { id: string; status: string }[]; routers: { id: string; isOnline: boolean }[] };
+const snapshot = async () => ({
+  bills: await prisma.invoice.findMany({ select: { id: true, status: true } }),
+  customers: await prisma.customer.findMany({ select: { id: true, status: true } }),
+  routers: await prisma.router.findMany({ select: { id: true, isOnline: true } }),
+});
+async function restoreOthers() {
+  await prisma.invoice.deleteMany({ where: { id: { notIn: others.bills.map((i) => i.id) } } });
+  for (const { id, status } of others.bills) await prisma.invoice.updateMany({ where: { id }, data: { status } });
+  for (const { id, status } of others.customers) await prisma.customer.updateMany({ where: { id }, data: { status } });
+  for (const { id, isOnline } of others.routers) await prisma.router.updateMany({ where: { id }, data: { isOnline } });
+  await prisma.routerPingLog.deleteMany({ where: { routerId: { in: others.routers.map((x) => x.id) }, createdAt: { gte: startedAt } } });
+}
+let startedAt: Date;
 const cron = { headers: { authorization: `Bearer ${TEST_CRON_SECRET}` } };
 const customer = (id: string, over: Record<string, unknown> = {}) => prisma.customer.create({
   data: { id, tenantId: T, routerId: R, packageId: P, name: id, pppoeUser: id, pppoePass: 'rahasia', status: 'active', installDate: new Date('2030-01-01'), ...over },
@@ -79,6 +94,8 @@ beforeEach(async () => {
   ros.online = true; ros.accounts.clear(); ros.vouchers = [];
   process.env.RADIUS_API_SECRET = 'radius-secret-rra';
   await wipe();
+  others = await snapshot();
+  startedAt = new Date();
   await prisma.tenant.create({ data: { id: T, name: T, slug: T, phone: '081200000000' } });
   await prisma.router.create({ data: { id: R, tenantId: T, name: 'R', host: '192.0.2.44', username: 'u', password: 'p', nasIpAddress: NAS } });
   await prisma.package.create({ data: { id: P, tenantId: T, name: 'P', price: 10000, speed: '10M', profileName: 'p10', type: 'hotspot', validDays: 3 } });
@@ -88,7 +105,12 @@ beforeEach(async () => {
   const token = (s: { id: string; role: string }) => signToken({ id: s.id, username: s.id, role: s.role, tenantId: T, tenantSlug: T, type: 'staff' }, '1h');
   admin = await token(a); reseller = await token(r);
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  await wipe();
+  await restoreOthers();
+});
 afterAll(async () => { delete process.env.RADIUS_API_SECRET; await wipe(); });
 
 describe('account changes while the router is offline', () => {
