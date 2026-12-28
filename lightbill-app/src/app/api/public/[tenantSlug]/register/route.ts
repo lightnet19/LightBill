@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getServerBaseUrl } from '@/lib/server-url';
 import { limitByIp } from '@/lib/rate-limit';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { sendDirectNotification } from '@/lib/notification-service';
@@ -186,8 +187,8 @@ export async function POST(
     const uniqueNotify = Array.from(new Set(notifyNumbers.filter(Boolean)));
 
     if (uniqueNotify.length > 0) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-      const detailLink = `${appUrl}/dashboard/registrasi`;
+      // Configured address only: a Host header must not decide where an admin is sent.
+      const detailLink = `${getServerBaseUrl(null, tenant)}/dashboard/registrasi`;
       const adminMessage = `🔔 *PENDAFTARAN MANDIRI BARU (PUBLIK)*\n\nHalo Admin, ada pendaftaran pelanggan baru secara mandiri:\n\n• *Pelanggan:* ${nameKtp}\n• *No. HP:* ${phone}\n• *Alamat:* ${address}\n• *Paket:* ${registration.package.name}\n• *Kode Referral:* ${referralCode || '-'}\n\nSilakan tinjau dan setujui pendaftaran ini di dashboard:\n🔗 ${detailLink}`;
 
       for (const phoneNum of uniqueNotify) {

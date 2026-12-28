@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
 import { sendDirectNotification } from '@/lib/notification-service';
 import { serverError } from '@/lib/http';
+import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
 
 export async function GET(request: Request) {
   try {
@@ -76,6 +77,10 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    // Every confirmation sends the ISP a WhatsApp message.
+    const limit = await rateLimit(`reseller-deposit:${mitra.id}`, 5, 60 * 60 * 1000);
+    if (!limit.success) return tooManyRequests(limit, 'Terlalu banyak konfirmasi deposit. Coba lagi nanti.');
 
     // Create a 0-amount transaction record representing the pending request so it shows in history
     const pendingTx = await prisma.mitraTransaction.create({

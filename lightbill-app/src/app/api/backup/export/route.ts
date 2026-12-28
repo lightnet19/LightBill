@@ -123,7 +123,7 @@ export async function POST(request: Request) {
           continue;
       }
 
-      const csvContent = stringify(data.map(serializeRow), { header: true });
+      const csvContent = stringify(data.map(serializeRow), { header: true, escape_formulas: true });
       archive.append(csvContent, { name: csvName });
       manifest.push({ file: csvName, rows: data.length, sha256: createHash('sha256').update(csvContent).digest('hex') });
     }

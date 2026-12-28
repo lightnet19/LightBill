@@ -32,12 +32,14 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Unauthorized to confirm handover for this device' }, { status: 403 });
   }
 
-  const updated = await prisma.deviceAsset.update({
-    where: { id: deviceId, tenantId: user.tenantId },
-    data: {
-      status: 'BORROWED',
-    },
+  const confirmed = await prisma.deviceAsset.updateMany({
+    where: { id: deviceId, tenantId: user.tenantId, status: 'PENDING_HANDOVER', staffId: device.staffId },
+    data: { status: 'BORROWED' },
   });
+  if (confirmed.count === 0) {
+    return Response.json({ error: 'Status perangkat baru saja berubah. Muat ulang halaman.' }, { status: 409 });
+  }
+  const updated = await prisma.deviceAsset.findUniqueOrThrow({ where: { id: deviceId } });
 
   await prisma.inventoryLog.create({
     data: {
