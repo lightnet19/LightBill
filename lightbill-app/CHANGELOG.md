@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Memerlukan migrasi database `0014` (menambah satu kolom).
+## [5.13.0] - 2026-12-28
+
+Rilis perbaikan **router, penagihan, mitra/reseller, RADIUS, dan pemantauan**, serta persetujuan deposit reseller. **Memerlukan migrasi database `0014`** (menambah satu kolom). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Sesudahnya pastikan cron `network-ping` aktif dan jalankan Sinkronisasi sekali di setiap router.
 
 ### Router dan penagihan
 - **Perubahan akun yang gagal diterapkan ke router kini dicoba lagi otomatis.** Sebelumnya, pelanggan yang membayar saat router offline tetap terputus, dan pelanggan yang diisolir saat router offline tetap bisa internetan, sampai staf melakukan sinkronisasi manual. Percobaan ulang berjalan lewat cron `network-ping` begitu router kembali online.
