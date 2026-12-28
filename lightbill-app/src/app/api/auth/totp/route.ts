@@ -6,8 +6,11 @@ import { requireAnyStaff } from '@/lib/auth';
 import { auditSecurity } from '@/lib/audit';
 import { serverError } from '@/lib/http';
 import { issueStaffToken, needsTotpSetup, STAFF_COOKIE, staffCookieOptions, TOTP_REQUIRED_ROLES } from '@/lib/staff-session';
+import { isRateLimited, recordFailure, tooManyRequests } from '@/lib/rate-limit';
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, otpauthUri, verifyTotp } from '@/lib/totp';
 import { checkStaffSecondFactor, recoveryCodesLeft } from '@/lib/staff-totp';
+
+const GUESS_WINDOW_MS = 15 * 60 * 1000;
 
 /**
  * Two-factor authentication for the signed-in staff member.
@@ -54,6 +57,16 @@ export async function POST(req: NextRequest) {
     if (!staff) return NextResponse.json({ error: 'Akun tidak ditemukan.' }, { status: 404 });
     const actor = { tenantId: staff.tenantId, staffId: staff.id };
 
+    // A borrowed session must not be able to guess the code or password.
+    const guesses = `totp-manage:${staff.id}`;
+    if ((action === 'disable' || action === 'regenerate') && await isRateLimited(guesses, 5)) {
+      return tooManyRequests({ reset: Date.now() + GUESS_WINDOW_MS }, 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
+    }
+    const refused = async (error: string) => {
+      await recordFailure(guesses, GUESS_WINDOW_MS);
+      return NextResponse.json({ error }, { status: 401 });
+    };
+
     if (action === 'setup') {
       if (staff.totpEnabledAt) return NextResponse.json({ error: '2FA sudah aktif.' }, { status: 409 });
       const secret = generateTotpSecret();
@@ -90,10 +103,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'ISP mewajibkan 2FA untuk peran Anda; 2FA tidak dapat dimatikan.' }, { status: 403 });
       }
       if (typeof body.password !== 'string' || !compareSync(body.password, staff.passwordHash)) {
-        return NextResponse.json({ error: 'Password salah.' }, { status: 401 });
+        return refused('Password salah.');
       }
       const check = await checkStaffSecondFactor(staff, String(body.code || ''));
-      if (!check.ok) return NextResponse.json({ error: 'Kode verifikasi salah.' }, { status: 401 });
+      if (!check.ok) return refused('Kode verifikasi salah.');
       await prisma.staff.update({
         where: { id: staff.id },
         data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, totpLastStep: null, totpRecoveryCodes: null, tokenVersion: { increment: 1 } },
@@ -105,7 +118,7 @@ export async function POST(req: NextRequest) {
     if (action === 'regenerate') {
       if (!staff.totpEnabledAt) return NextResponse.json({ error: '2FA belum aktif.' }, { status: 409 });
       const check = await checkStaffSecondFactor(staff, String(body.code || ''), { allowRecovery: false });
-      if (!check.ok) return NextResponse.json({ error: 'Kode dari aplikasi authenticator salah.' }, { status: 401 });
+      if (!check.ok) return refused('Kode dari aplikasi authenticator salah.');
       const codes = generateRecoveryCodes();
       await prisma.staff.update({
         where: { id: staff.id },

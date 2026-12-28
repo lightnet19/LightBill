@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Tanpa migrasi database.
+
+### Keamanan
+- **Rotasi kunci enkripsi kini ikut mengenkripsi ulang rahasia 2FA staf.** Sebelumnya `scripts/reencrypt.ts` melewatkannya, sehingga setelah kunci lama dilepas staf ber-2FA tidak bisa masuk dengan kode authenticator.
+- Batas salah tebak kode login pelanggan tidak bisa dilewati dengan mengirim banyak tebakan sekaligus, dan batas laju di database menghitung semua permintaan yang datang bersamaan.
+- Mematikan 2FA atau membuat ulang kode cadangan dibatasi 5 kali salah per 15 menit.
+
+### Agen AI dan lainnya
+- **Agen AI dengan model Gemini 3 kini bisa memakai alatnya** (tagihan, modem, tiket): *thought signature* dikirim balik bersama hasil alat. Sebelumnya permintaan lanjutan ditolak dan percakapan jatuh ke bot menu.
+- Konfirmasi penautan Telegram tetap terkirim bila nama mengandung karakter Markdown.
+- Mengubah akun staf tanpa menyebut status tidak lagi mengaktifkan kembali akun nonaktif.
+
 ## [5.13.0] - 2026-12-28
 
 Rilis perbaikan **router, penagihan, mitra/reseller, RADIUS, dan pemantauan**, serta persetujuan deposit reseller. **Memerlukan migrasi database `0014`** (menambah satu kolom). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Sesudahnya pastikan cron `network-ping` aktif dan jalankan Sinkronisasi sekali di setiap router.

@@ -66,19 +66,14 @@ class DbStore implements RateLimitStore {
 
   async increment(key: string, windowMs: number) {
     const now = Date.now();
-    const row = await prisma.rateLimitBucket.findUnique({ where: { key } });
-    if (!row || row.resetAt.getTime() <= now) {
-      const resetAt = new Date(now + windowMs);
-      const saved = await prisma.rateLimitBucket.upsert({
-        where: { key },
-        create: { key, count: 1, resetAt },
-        update: { count: 1, resetAt },
-      });
-      return { count: saved.count, resetAt: saved.resetAt.getTime() };
-    }
-    const saved = await prisma.rateLimitBucket.update({
+    const resetAt = new Date(now + windowMs);
+    // Two steps that are each atomic: requests arriving together when a window
+    // ends are all counted, instead of each starting it again at 1.
+    await prisma.rateLimitBucket.updateMany({ where: { key, resetAt: { lte: new Date(now) } }, data: { count: 0, resetAt } });
+    const saved = await prisma.rateLimitBucket.upsert({
       where: { key },
-      data: { count: { increment: 1 } },
+      create: { key, count: 1, resetAt },
+      update: { count: { increment: 1 } },
     });
     return { count: saved.count, resetAt: saved.resetAt.getTime() };
   }

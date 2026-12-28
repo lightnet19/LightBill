@@ -21,6 +21,8 @@ export interface AiToolCall {
   id: string;
   name: string;
   args: Record<string, unknown>;
+  /** Opaque value Gemini attaches to a call and requires back with its result. */
+  signature?: string;
 }
 
 export interface AiTurn {
@@ -110,9 +112,15 @@ function geminiProvider(apiKey: string, model: string): AiProvider {
         else if (it.kind === 'assistant_calls') {
           contents.push({
             role: 'model',
-            parts: [...(it.text ? [{ text: it.text }] : []), ...it.calls.map((c) => ({ functionCall: { name: c.name, args: c.args } }))],
+            parts: [...(it.text ? [{ text: it.text }] : []), ...it.calls.map((c) => ({ functionCall: { name: c.name, args: c.args }, ...(c.signature ? { thoughtSignature: c.signature } : {}) }))],
           });
-        } else contents.push({ role: 'user', parts: [{ functionResponse: { name: it.name, response: { result: it.result } } }] });
+        } else {
+          // Results of calls made together go back together, in one turn.
+          const part = { functionResponse: { name: it.name, response: { result: it.result } } };
+          const last = contents.at(-1) as { role: string; parts: object[] } | undefined;
+          if (last?.role === 'user' && 'functionResponse' in last.parts[0]) last.parts.push(part);
+          else contents.push({ role: 'user', parts: [part] });
+        }
       }
       const data = await postJson(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -124,12 +132,12 @@ function geminiProvider(apiKey: string, model: string): AiProvider {
           ...(tools.length ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }] } : {}),
         },
       );
-      const parts = (data.candidates as { content?: { parts?: { text?: string; functionCall?: { name: string; args?: Record<string, unknown> } }[] } }[] | undefined)?.[0]?.content?.parts;
+      const parts = (data.candidates as { content?: { parts?: { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; thoughtSignature?: string }[] } }[] | undefined)?.[0]?.content?.parts;
       if (!parts) throw new AiProviderError('Layanan AI tidak memberi jawaban.');
       let calls = 0;
       return {
         text: parts.map((p) => p.text ?? '').join('').trim(),
-        toolCalls: parts.filter((p) => p.functionCall).map((p) => ({ id: `${p.functionCall!.name}-${calls++}`, name: p.functionCall!.name, args: parseArgs(p.functionCall!.args) })),
+        toolCalls: parts.filter((p) => p.functionCall).map((p) => ({ id: `${p.functionCall!.name}-${calls++}`, name: p.functionCall!.name, args: parseArgs(p.functionCall!.args), ...(p.thoughtSignature ? { signature: p.thoughtSignature } : {}) })),
       };
     },
   };

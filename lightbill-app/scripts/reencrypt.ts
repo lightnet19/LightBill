@@ -9,7 +9,7 @@
  * the old one, run with --apply, then remove ENCRYPTION_KEY_PREVIOUS.
  *
  * Covered: Tenant gateway/bot/SMTP secrets, Customer.pppoePass,
- * CustomerRegistration.pppoePass, Router.password and OltDevice
+ * CustomerRegistration.pppoePass, the staff 2FA secrets, Router.password and OltDevice
  * username/password/enablePass/agentToken.
  *
  * Values that cannot be decrypted with either key are reported and left
@@ -68,10 +68,11 @@ async function main() {
   }
   console.log(APPLY ? 'Mode: --apply (menulis perubahan)' : 'Mode: laporan saja (tambahkan --apply untuk menulis)');
 
-  const tables: Array<{ model: 'tenant' | 'customer' | 'customerRegistration'; table: string; fields: readonly string[] }> = [
+  const tables: Array<{ model: 'tenant' | 'customer' | 'customerRegistration' | 'staff'; table: string; fields: readonly string[] }> = [
     { model: 'tenant', table: 'Tenant', fields: ENCRYPTED_FIELDS.tenant },
     { model: 'customer', table: 'Customer', fields: ENCRYPTED_FIELDS.customer },
     { model: 'customerRegistration', table: 'CustomerRegistration', fields: ENCRYPTED_FIELDS.customerRegistration },
+    { model: 'staff', table: 'Staff', fields: ENCRYPTED_FIELDS.staff },
   ];
   for (const { model, table, fields } of tables) {
     console.log(`\n${table}`);
