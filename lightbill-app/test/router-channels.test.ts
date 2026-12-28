@@ -2,7 +2,7 @@
  * Router connection channels, voucher pushes to an unreachable router, and
  * Telegram replies for ISP names that break Markdown.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 import type { Router } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { call } from './helpers/request';
@@ -41,10 +41,22 @@ describe('multi-channel router client', () => {
 });
 
 describe('voucher batch on an unreachable router', () => {
-  beforeEach(() => Object.assign(net, { calls: 0, reachable: false }));
+  // Its own router: other tests switch the shared one to RADIUS, which needs no accounts.
+  const ROUTER = 'router-channels';
+  beforeEach(async () => {
+    Object.assign(net, { calls: 0, reachable: false });
+    await prisma.router.upsert({
+      where: { id: ROUTER }, update: { authMode: 'local' },
+      create: { id: ROUTER, tenantId: FX.tenantId, name: 'R-kanal', host: '10.9.9.9', port: 80, username: 'a', password: 'b', authMode: 'local' },
+    });
+  });
+  afterAll(async () => {
+    await prisma.voucherBatch.deleteMany({ where: { routerId: ROUTER } });
+    await prisma.router.delete({ where: { id: ROUTER } });
+  });
   const generate = async (name: string) => call(hotspot.POST, '/api/hotspot', {
     method: 'POST', token: await staffToken('owner'),
-    body: { routerId: FX.routerId, name, profileName: 'default', price: 0, qty: 50 },
+    body: { routerId: ROUTER, name, profileName: 'default', price: 0, qty: 50 },
   });
   const cleanup = async (name: string) => prisma.voucherBatch.deleteMany({ where: { tenantId: FX.tenantId, name } });
 
