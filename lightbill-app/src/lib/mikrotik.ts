@@ -1539,6 +1539,28 @@ export class MultiChannelRouterClient implements RouterClient {
     throw new RouterUnavailableError(`Router "${this.routerName}" tidak dapat dihubungi: ${why}`);
   }
 
+  /**
+   * For the calls whose clients answer `false` instead of throwing when the
+   * router cannot be reached: a `false` must also move on to the next channel.
+   */
+  private async tryEachChannel(method: keyof RouterClient, args: unknown[]): Promise<boolean> {
+    type AnyMethod = (...a: unknown[]) => Promise<boolean>;
+    let answered = false;
+    let lastError: unknown;
+    for (const channel of this.channels) {
+      try {
+        if (await (channel[method] as unknown as AnyMethod).apply(channel, args)) return true;
+        answered = true;
+      } catch (err) {
+        lastError = err;
+        console.warn(`⚠️ [MikroTik] Channel gagal untuk "${this.routerName}": ${errorMessage(err) || err}`);
+      }
+    }
+    if (answered) return false;
+    const why = this.reason ?? (lastError ? errorMessage(lastError) : 'tidak ada jalur koneksi');
+    throw new RouterUnavailableError(`Router "${this.routerName}" tidak dapat dihubungi: ${why}`);
+  }
+
   async ping(): Promise<boolean> {
     for (const channel of this.channels) {
       try {
@@ -1564,19 +1586,19 @@ export class MultiChannelRouterClient implements RouterClient {
     return this.executeWithFallback<boolean>('deletePPPoESecret', [name]);
   }
   async removePPPoEActiveConnection(name: string): Promise<boolean> {
-    return this.executeWithFallback<boolean>('removePPPoEActiveConnection', [name]);
+    return this.tryEachChannel('removePPPoEActiveConnection', [name]);
   }
   async createHotspotUser(user: HotspotUserInput): Promise<boolean> {
-    return this.executeWithFallback<boolean>('createHotspotUser', [user]);
+    return this.tryEachChannel('createHotspotUser', [user]);
   }
   async deleteHotspotUser(name: string): Promise<boolean> {
-    return this.executeWithFallback<boolean>('deleteHotspotUser', [name]);
+    return this.tryEachChannel('deleteHotspotUser', [name]);
   }
   async removeHotspotActiveConnection(username: string): Promise<boolean> {
-    return this.executeWithFallback<boolean>('removeHotspotActiveConnection', [username]);
+    return this.tryEachChannel('removeHotspotActiveConnection', [username]);
   }
   async changeSimpleQueueSpeed(username: string, rateLimit: string): Promise<boolean> {
-    return this.executeWithFallback<boolean>('changeSimpleQueueSpeed', [username, rateLimit]);
+    return this.tryEachChannel('changeSimpleQueueSpeed', [username, rateLimit]);
   }
   async getIpPools() { return this.executeWithFallback<IpPool[]>('getIpPools'); }
 }

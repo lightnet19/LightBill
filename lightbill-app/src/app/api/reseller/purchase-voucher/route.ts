@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
 import { getRouterClient } from '@/lib/mikrotik';
+import { pushHotspotUsers } from '@/lib/voucher-push';
 import { randomVoucherString, uniqueVoucherCodes, validateVoucherOptions, VoucherSpaceError } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
@@ -230,17 +231,14 @@ export async function POST(request: Request) {
         ? (comment ? `macLock: true, ${comment}` : 'macLock: true')
         : (comment || `Reseller: ${mitra.name}`);
 
-      for (const v of result.vouchers) {
-        const created = await client.createHotspotUser({
-          name: v.username,
-          password: v.password,
-          profile: profileName,
-          comment: userComment,
-          // Same limit as vouchers sold online; without it they never run out
-          limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined
-        });
-        if (created) onRouter++;
-      }
+      onRouter = await pushHotspotUsers(client, result.vouchers.map((v) => ({
+        name: v.username,
+        password: v.password,
+        profile: profileName,
+        comment: userComment,
+        // Same limit as vouchers sold online; without it they never run out
+        limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined,
+      })));
 
     } catch (err) {
       console.warn(`[Reseller Purchase MikroTik Error] Gagal push user ke MikroTik: ${errorMessage(err)}`);

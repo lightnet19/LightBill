@@ -65,39 +65,12 @@ export async function POST(
           await sendTelegramMessage(tenantId, chatId, `✅ *Penautan Berhasil!*\n\nHalo *${linkToken.customer.name}*,\nAkun Anda berhasil ditautkan dengan bot notifikasi *${tenant?.name}*.\n\nAnda akan menerima informasi tagihan, pemberitahuan isolir, dan status layanan langsung di sini.`);
         } else {
           // Token invalid or expired
-          const tenant = await prisma.tenant.findUnique({
-            where: { id: tenantId }
-          });
-          const botToken = tenant?.telegramBotToken;
-          if (botToken) {
-            await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                chat_id: chatId,
-                text: `❌ *Tautan tidak valid atau telah kedaluwarsa.*\n\nSilakan buat kode penautan baru dari Portal Klien dan coba lagi.`,
-                parse_mode: 'Markdown'
-              })
-            });
-          }
+          await sendTelegramMessage(tenantId, chatId, `❌ *Tautan tidak valid atau telah kedaluwarsa.*\n\nSilakan buat kode penautan baru dari Portal Klien dan coba lagi.`);
         }
       } else {
         // Just /start without token
-        const tenant = await prisma.tenant.findUnique({
-          where: { id: tenantId }
-        });
-        const botToken = tenant?.telegramBotToken;
-        if (botToken) {
-          await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: `👋 *Halo!*\n\nBot ini digunakan untuk mengirimkan notifikasi resmi dari *${tenant?.name || 'Light.Bill'}*.\n\nUntuk menghubungkan akun Anda, silakan masuk ke Portal Pelanggan, pilih profil Anda, lalu klik "Hubungkan Telegram".`,
-              parse_mode: 'Markdown'
-            })
-          });
-        }
+        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+        await sendTelegramMessage(tenantId, chatId, `👋 *Halo!*\n\nBot ini digunakan untuk mengirimkan notifikasi resmi dari *${tenant?.name || 'Light.Bill'}*.\n\nUntuk menghubungkan akun Anda, silakan masuk ke Portal Pelanggan, pilih profil Anda, lalu klik "Hubungkan Telegram".`);
       }
     }
 
