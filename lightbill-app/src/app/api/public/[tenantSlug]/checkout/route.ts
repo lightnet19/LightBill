@@ -1,3 +1,4 @@
+import { getServerBaseUrl } from '@/lib/server-url';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
@@ -161,8 +162,8 @@ export async function POST(
             given_names: customer.name,
             mobile_number: customer.phone || undefined
           },
-          success_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}/sukses?customerId=${customer.id}&invoiceIds=${selectedInvoices.map((i) => i.id).join(',')}`,
-          failure_redirect_url: `${req.nextUrl.origin}/bayar/${tenantSlug}?customerId=${customer.id}`
+          success_redirect_url: `${getServerBaseUrl(req, tenant)}/bayar/${tenantSlug}/sukses?customerId=${customer.id}&invoiceIds=${selectedInvoices.map((i) => i.id).join(',')}`,
+          failure_redirect_url: `${getServerBaseUrl(req, tenant)}/bayar/${tenantSlug}?customerId=${customer.id}`
         })
       });
 

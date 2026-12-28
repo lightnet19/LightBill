@@ -11,6 +11,7 @@ import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { getServerBaseUrl } from '@/lib/server-url';
+import { absolutePayUrl } from '@/lib/payment/link';
 import { formatDateIndonesian } from '@/lib/time';
 
 /** Prisma args selecting a customer's unpaid bills (no voucher orders), oldest first. */
@@ -62,6 +63,6 @@ export async function payReply(customer: BotCustomer, manualTransferNote: string
   }
   // The gateway's own link, else the invoice page (which offers every payment method).
   const tenant = await prisma.tenant.findUnique({ where: { id: customer.tenantId }, select: { lnbServerUrl: true } });
-  const payUrl = inv.paymentUrl || `${getServerBaseUrl(null, tenant)}/invoice/${inv.id}`;
+  const payUrl = absolutePayUrl(inv.paymentUrl, inv.id, getServerBaseUrl(null, tenant));
   return `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${formatPeriodIndonesian(inv.period)}*\n• Total: *${rp(invoiceTotal(inv))}*\n${arrearsLine(unpaid)}\n🔗 *Link Pembayaran Instan:* ${payUrl}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_${manualTransferNote}_`;
 }

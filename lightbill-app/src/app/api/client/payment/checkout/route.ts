@@ -148,8 +148,8 @@ export async function POST(req: NextRequest) {
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined
           },
-          success_redirect_url: `${req.nextUrl.origin}/client/dashboard`,
-          failure_redirect_url: `${req.nextUrl.origin}/client/dashboard`
+          success_redirect_url: `${getServerBaseUrl(req, tenant)}/client/dashboard`,
+          failure_redirect_url: `${getServerBaseUrl(req, tenant)}/client/dashboard`
         })
       });
 

@@ -1,3 +1,4 @@
+import { getServerBaseUrl } from '@/lib/server-url';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -133,8 +134,8 @@ export async function POST(req: NextRequest) {
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined
           },
-          success_redirect_url: `${req.nextUrl.origin}/dashboard`,
-          failure_redirect_url: `${req.nextUrl.origin}/dashboard`
+          success_redirect_url: `${getServerBaseUrl(req, tenant)}/dashboard`,
+          failure_redirect_url: `${getServerBaseUrl(req, tenant)}/dashboard`
         })
       });
 
@@ -164,7 +165,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (tenant.paymentGateway === 'tripay' || tenant.paymentGateway === 'duitku' || tenant.paymentGateway === 'simulator') {
-      const origin = req.nextUrl.origin;
+      const origin = getServerBaseUrl(req, tenant);
       const paymentUrl = `${origin}/invoice/${invoice.id}`;
       
       // Save payment URL and temporary token to database
