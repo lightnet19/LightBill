@@ -514,7 +514,7 @@ export default function ClientDashboardPage() {
   // Online Payment Checkout Gateway Handler
   const handleOnlineCheckout = async (invoice: Invoice) => {
     const gateway = customer?.tenant?.paymentGateway;
-    if (gateway === 'simulator' || gateway === 'tripay' || gateway === 'duitku') {
+    if (gateway === 'simulator' || gateway === 'tripay' || gateway === 'duitku' || gateway === 'sumopod') {
       // Not opened after a request, so the browser does not block it.
       window.open(`/invoice/${invoice.id}${advanceMonths > 0 ? `?advance=${advanceMonths}` : ''}`, '_blank');
       setSelectedInvoice(null);

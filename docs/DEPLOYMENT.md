@@ -26,7 +26,7 @@ Panduan ini membawa Anda dari server kosong sampai Light.Bill melayani pelanggan
 | Domain | 1 subdomain, mis. `billing.isp-anda.id` | Wajib HTTPS untuk produksi |
 | Akses jaringan | Server menjangkau API MikroTik (8728/8729) dan OLT | Lewat LAN, VPN, atau agen bridge (bagian 5.6) |
 
-Siapkan juga akun gateway pembayaran (Midtrans, Xendit, Tripay, atau Duitku) bila pembayaran online akan dipakai.
+Siapkan juga akun gateway pembayaran (Midtrans, Xendit, Tripay, Duitku, atau SumoPod) bila pembayaran online akan dipakai.
 
 ---
 
@@ -352,6 +352,9 @@ Bridge tanpa token dapat dipakai siapa pun untuk mencoba login ke router yang da
 | Xendit | `https://billing.isp-anda.id/api/payment/webhook` | API Key **dan Callback Verification Token** (tanpa token, callback ditolak) |
 | Tripay | `https://billing.isp-anda.id/api/payment/tripay/webhook` | API Key, Private Key, kode merchant |
 | Duitku | dikirim otomatis per transaksi | Merchant Code, API Key |
+| SumoPod (QRIS saja) | `https://billing.isp-anda.id/api/payment/sumopod/webhook?tenant=slug-isp` (salin dari Pengaturan) | API Key dan Signing Secret webhook |
+
+SumoPod: simpan URL webhook di dashboard (**Save & Test**), baru salin Signing Secret ke Light.Bill; tanpa secret itu pembayaran tidak tercatat. API Key dan secret mode sandbox berbeda dengan mode live. Biaya QRIS dibebankan ke pelanggan atau ke ISP diatur di dashboard SumoPod. Notifikasi yang gagal sampai harus dikirim ulang dari dashboard itu.
 
 Uji dengan satu tagihan bernominal kecil di mode sandbox gateway sebelum beralih ke produksi.
 

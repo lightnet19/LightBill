@@ -17,9 +17,9 @@ export function parseInvoiceIds(raw: string | null | undefined): string[] {
   }
 }
 
-/** Remember an order created at a redirect gateway (Midtrans, Xendit). */
+/** Remember an order created at a redirect gateway (Midtrans, Xendit, SumoPod). */
 export async function recordGatewayOrder(order: {
-  tenantId: string; gateway: 'midtrans' | 'xendit'; externalRef: string; invoiceIds: string[]; amount: number;
+  tenantId: string; gateway: 'midtrans' | 'xendit' | 'sumopod'; externalRef: string; invoiceIds: string[]; amount: number;
 }) {
   await prisma.paymentTransaction.create({
     data: {

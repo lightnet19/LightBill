@@ -13,7 +13,7 @@ import { periodOf, zonedParts } from '@/lib/time';
 import { recordGatewayOrder } from './orders';
 
 const GATEWAY_TIMEOUT_MS = 15_000;
-const SUPPORTED = ['midtrans', 'xendit', 'tripay', 'duitku', 'simulator'];
+const SUPPORTED = ['midtrans', 'xendit', 'tripay', 'duitku', 'sumopod', 'simulator'];
 
 export type HotspotOrder =
   | { ok: true; gateway: string; /** Order id, also the key to poll for the voucher. */ token: string; /** Absolute, or a path on this server. */ paymentUrl: string; invoiceId: string }
@@ -58,6 +58,7 @@ export async function createHotspotOrder(input: {
   if (gateway === 'none') return fail(400, 'Fitur pembayaran online tidak aktif.');
   if (!SUPPORTED.includes(gateway)) return fail(400, 'Metode pembayaran tidak valid.');
   if (gateway === 'midtrans' && !tenant.midtransServerKey) return fail(500, 'Config Midtrans Server Key tidak lengkap.');
+  if (gateway === 'sumopod' && !tenant.sumopodApiKey) return fail(500, 'Config API Key SumoPod tidak lengkap.');
   if (gateway === 'xendit' && !tenant.xenditApiKey) return fail(500, 'Config API Key Xendit tidak lengkap.');
 
   const pppoeUser = `${HOTSPOT_USER_PREFIX}${phone}`;

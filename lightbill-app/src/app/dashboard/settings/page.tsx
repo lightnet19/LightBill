@@ -25,12 +25,16 @@ interface TenantSettings {
   name: string;
   phone: string;
   address: string;
-  paymentGateway: 'none' | 'midtrans' | 'xendit' | 'tripay' | 'duitku' | 'simulator';
+  paymentGateway: 'none' | 'midtrans' | 'xendit' | 'tripay' | 'duitku' | 'sumopod' | 'simulator';
   midtransClientKey: string;
   midtransServerKey: string;
   midtransIsProduction: boolean;
   xenditApiKey: string;
   xenditCallbackToken: string;
+  sumopodApiKey: string;
+  sumopodWebhookSecret: string;
+  sumopodIsProduction: boolean;
+  slug: string;
   tripayApiKey: string;
   tripayPrivateKey: string;
   tripayMerchantCode: string;
@@ -84,6 +88,10 @@ export default function SettingsPage() {
     midtransIsProduction: false,
     xenditApiKey: '',
     xenditCallbackToken: '',
+    sumopodApiKey: '',
+    sumopodWebhookSecret: '',
+    sumopodIsProduction: false,
+    slug: '',
     tripayApiKey: '',
     tripayPrivateKey: '',
     tripayMerchantCode: '',
@@ -150,6 +158,10 @@ export default function SettingsPage() {
             midtransIsProduction: !!data.midtransIsProduction,
             xenditApiKey: data.xenditApiKey || '',
             xenditCallbackToken: data.xenditCallbackToken || '',
+            sumopodApiKey: data.sumopodApiKey || '',
+            sumopodWebhookSecret: data.sumopodWebhookSecret || '',
+            sumopodIsProduction: !!data.sumopodIsProduction,
+            slug: data.slug || '',
             tripayApiKey: data.tripayApiKey || '',
             tripayPrivateKey: data.tripayPrivateKey || '',
             tripayMerchantCode: data.tripayMerchantCode || '',
@@ -204,6 +216,7 @@ export default function SettingsPage() {
   const getGatewayWebhookUrl = () => {
     if (typeof window === 'undefined') return '';
     const origin = window.location.origin;
+    if (settings.paymentGateway === 'sumopod') return `${origin}/api/payment/sumopod/webhook?tenant=${encodeURIComponent(settings.slug)}`;
     if (settings.paymentGateway === 'tripay') return `${origin}/api/payment/tripay/webhook`;
     if (settings.paymentGateway === 'duitku') return `${origin}/api/payment/duitku/webhook`;
     if (settings.paymentGateway === 'simulator') return `${origin}/api/payment/simulator/webhook`;
@@ -216,6 +229,9 @@ export default function SettingsPage() {
     }
     if (settings.paymentGateway === 'xendit') {
       return <span>Salin tautan di bawah ke dashboard <strong>Xendit &rarr; Settings &rarr; Developers &rarr; Webhooks</strong> agar status invoice otomatis berubah menjadi <strong>LUNAS</strong>.</span>;
+    }
+    if (settings.paymentGateway === 'sumopod') {
+      return <span>Salin tautan di bawah ke dashboard <strong>SumoPod &rarr; Managed Payment &rarr; Settings &rarr; Webhook</strong>, klik <strong>Save &amp; Test</strong>, lalu salin Signing Secret yang muncul ke kolom di atas.</span>;
     }
     if (settings.paymentGateway === 'tripay') {
       return <span>Salin tautan di bawah ke dashboard <strong>Tripay &rarr; Merchant &rarr; Webhook</strong> agar status invoice otomatis berubah menjadi <strong>LUNAS</strong>.</span>;
@@ -268,6 +284,12 @@ export default function SettingsPage() {
         setSuccess('Pengaturan ISP & Payment Gateway berhasil diperbarui!');
         if (settings.midtransServerKey && !settings.midtransServerKey.includes('DIKUNCI')) {
           setSettings(prev => ({ ...prev, midtransServerKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
+        }
+        if (settings.sumopodApiKey && !settings.sumopodApiKey.includes('DIKUNCI')) {
+          setSettings(prev => ({ ...prev, sumopodApiKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
+        }
+        if (settings.sumopodWebhookSecret && !settings.sumopodWebhookSecret.includes('DIKUNCI')) {
+          setSettings(prev => ({ ...prev, sumopodWebhookSecret: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
         }
         if (settings.xenditApiKey && !settings.xenditApiKey.includes('DIKUNCI')) {
           setSettings(prev => ({ ...prev, xenditApiKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
@@ -496,6 +518,7 @@ export default function SettingsPage() {
                 <option value="none">Tidak Menggunakan (Hanya Pembayaran Manual/Kasir)</option>
                 <option value="midtrans">Midtrans (Virtual Account, QRIS, ShopeePay, Alfamart)</option>
                 <option value="xendit">Xendit (Virtual Account, QRIS, e-Wallet, Retail Outlets)</option>
+                <option value="sumopod">SumoPod Managed Payment (QRIS saja)</option>
                 <option value="tripay">Tripay (Virtual Account, QRIS - Gateway Lokal)</option>
                 <option value="duitku">Duitku (Virtual Account, QRIS - Gateway Lokal)</option>
                 <option value="simulator">Simulator (Mode Uji Coba Pembayaran Lokal)</option>
@@ -615,6 +638,52 @@ export default function SettingsPage() {
                     Wajib diisi. Webhook Xendit tanpa token yang cocok akan ditolak.
                   </p>
                 </div>
+              </div>
+            )}
+
+            {/* SumoPod Config */}
+            {settings.paymentGateway === 'sumopod' && (
+              <div className="animate-fade-in space-y-16">
+                <div className="divider" />
+                <div className="grid gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <div className="form-group mb-0">
+                    <label className="form-label flex items-center gap-4" htmlFor="sumopodApiKey">
+                      <Lock size={12} style={{ color: 'var(--primary)' }} /> SumoPod API Key
+                    </label>
+                    <input
+                      id="sumopodApiKey"
+                      type="password"
+                      className="form-control font-mono text-xs"
+                      value={settings.sumopodApiKey}
+                      onChange={e => setSettings({ ...settings, sumopodApiKey: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group mb-0">
+                    <label className="form-label flex items-center gap-4" htmlFor="sumopodSecret">
+                      <Lock size={12} style={{ color: 'var(--primary)' }} /> Webhook Signing Secret
+                    </label>
+                    <input
+                      id="sumopodSecret"
+                      type="password"
+                      className="form-control font-mono text-xs"
+                      value={settings.sumopodWebhookSecret}
+                      onChange={e => setSettings({ ...settings, sumopodWebhookSecret: e.target.value })}
+                      placeholder="whsec_..."
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted leading-relaxed">
+                  Hanya QRIS. Tanpa Signing Secret, pembayaran tidak akan pernah tercatat lunas. Bila webhook gagal sampai, kirim ulang dari dashboard SumoPod.
+                  Siapa yang menanggung biaya QRIS (0,7% + Rp300) diatur di dashboard SumoPod, bukan di Light.Bill.
+                </p>
+                <label className="flex items-center gap-12 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={settings.sumopodIsProduction}
+                    onChange={e => setSettings({ ...settings, sumopodIsProduction: e.target.checked })}
+                  />
+                  <span><strong>Aktifkan Mode Produksi (Live)</strong> — memakai API Key dan Signing Secret mode live.</span>
+                </label>
               </div>
             )}
 

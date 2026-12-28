@@ -4,6 +4,7 @@ import { limitByIp } from '@/lib/rate-limit';
 import { createMockTransaction } from '@/lib/payment/simulator-engine';
 import { createTripayTransaction } from '@/lib/payment/tripay-engine';
 import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
+import { createSumopodPayment } from '@/lib/payment/sumopod-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { buildPaymentInstructions } from '@/lib/payment/instructions';
 import QRCode from 'qrcode';
@@ -14,6 +15,8 @@ import { parseAdvanceMonths, quoteAdvance } from '@/lib/payment/advance';
 
 /** Gateways whose payment code or QR is shown on this page (the others redirect). */
 const CHANNEL_GATEWAYS = ['tripay', 'duitku', 'simulator'];
+/** Gateways that can charge several of the oldest bills in one payment. */
+const MULTI_BILL_GATEWAYS = [...CHANNEL_GATEWAYS, 'sumopod'];
 
 /**
  * The customer's `count` oldest unpaid bills, paid as one. Null unless `id` is
@@ -186,8 +189,7 @@ export async function POST(
       return Response.json({ error: 'Fitur pembayaran online tidak aktif.' }, { status: 400 });
     }
 
-    const channelGateway = CHANNEL_GATEWAYS.includes(tenant.paymentGateway);
-    const count = channelGateway ? parseBills(body.bills) : 1;
+    const count = MULTI_BILL_GATEWAYS.includes(tenant.paymentGateway) ? parseBills(body.bills) : 1;
     const bills = count > 1 ? await oldestBills(invoice, count) : [invoice];
     if (!bills) {
       return Response.json({ error: 'Tagihan yang dipilih sudah berubah. Kembali ke halaman tagihan dan pilih ulang.' }, { status: 409 });
@@ -276,6 +278,26 @@ export async function POST(
       paymentUrl = tx.paymentUrl || `/invoice/${invoice.id}?ref=${tx.externalRef}`;
       paymentToken = tx.externalRef;
       transactionData = tx;
+    }
+    else if (tenant.paymentGateway === 'sumopod') {
+      if (!tenant.sumopodApiKey) {
+        return Response.json({ error: 'Konfigurasi SumoPod tidak lengkap.' }, { status: 500 });
+      }
+      const page = `${getServerBaseUrl(req, tenant)}/invoice/${invoice.id}`;
+      const created = await createSumopodPayment({
+        config: { apiKey: tenant.sumopodApiKey, isProduction: tenant.sumopodIsProduction },
+        tenantId: tenant.id,
+        orderId: uniqueOrderId,
+        invoiceIds: bills.map((inv) => inv.id),
+        amount,
+        // A voucher buyer goes back to the page that shows the code.
+        returnUrl: invoice.externalId?.startsWith('HOT-')
+          ? `${getServerBaseUrl(req, tenant)}/hotspot/buy?token=${invoice.externalId}`
+          : `${page}?kembali=1`,
+        cancelUrl: page,
+      });
+      if (!created) return Response.json({ error: 'Gagal menghubungi server SumoPod.' }, { status: 502 });
+      return Response.json({ success: true, gateway: 'sumopod', paymentUrl: created.paymentUrl });
     }
     else if (tenant.paymentGateway === 'midtrans') {
       if (!tenant.midtransServerKey) {

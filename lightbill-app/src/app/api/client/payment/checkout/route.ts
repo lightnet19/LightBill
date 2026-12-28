@@ -4,6 +4,7 @@ import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { createMockTransaction } from '@/lib/payment/simulator-engine';
 import { createTripayTransaction } from '@/lib/payment/tripay-engine';
 import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
+import { createSumopodPayment } from '@/lib/payment/sumopod-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { invoicesWithAdvance, parseAdvanceMonths } from '@/lib/payment/advance';
 import { recordGatewayOrder, setOrderInvoices } from '@/lib/payment/orders';
@@ -56,6 +57,27 @@ export async function POST(req: NextRequest) {
     const description = invoicesToPay.length > 1 
       ? `Tagihan Internet (Advance ${invoicesToPay.length} Bulan)`
       : `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`;
+
+    // ==========================================
+    // SUMOPOD GATEWAY (QRIS)
+    // ==========================================
+    if (tenant.paymentGateway === 'sumopod') {
+      if (!tenant.sumopodApiKey) {
+        return Response.json({ error: 'Konfigurasi SumoPod tidak lengkap.' }, { status: 500 });
+      }
+      const page = `${getServerBaseUrl(req, tenant)}/invoice/${invoice.id}`;
+      const created = await createSumopodPayment({
+        config: { apiKey: tenant.sumopodApiKey, isProduction: tenant.sumopodIsProduction },
+        tenantId: tenant.id,
+        orderId: uniqueOrderId,
+        invoiceIds: invoiceIdsToPay,
+        amount: totalGrossAmount,
+        returnUrl: `${page}?kembali=1`,
+        cancelUrl: page,
+      });
+      if (!created) return Response.json({ error: 'Gagal menghubungi server SumoPod.' }, { status: 502 });
+      return Response.json({ success: true, gateway: 'sumopod', paymentUrl: created.paymentUrl });
+    }
 
     // ==========================================
     // MIDTRANS GATEWAY

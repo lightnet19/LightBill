@@ -71,6 +71,8 @@ export default function InvoicePaymentPage() {
   const advanceMonths = Number(searchParams.get('advance')) || 0;
   // Several unpaid months chosen on the pay page.
   const billCount = Number(searchParams.get('bills')) || 1;
+  // Back from a hosted payment page; the webhook may still be on its way.
+  const returned = searchParams.get('kembali') === '1';
   const selection = advanceMonths > 0 ? `advance=${advanceMonths}` : billCount > 1 ? `bills=${billCount}` : '';
 
   const [loading, setLoading] = useState(true);
@@ -181,6 +183,18 @@ export default function InvoicePaymentPage() {
     }
   }, [transaction, invoiceId]);
 
+  useEffect(() => {
+    if (!returned || invoice?.status === 'lunas') return;
+    const timer = setInterval(async () => {
+      const res = await fetch(`/api/public/invoice/${invoiceId}`).catch(() => null);
+      const data = res?.ok ? await res.json() : null;
+      if (data?.invoice.status === 'lunas') setInvoice(data.invoice);
+    }, 5000);
+    // Give up after ten minutes; reloading the page starts again.
+    const stop = setTimeout(() => clearInterval(timer), 10 * 60 * 1000);
+    return () => { clearInterval(timer); clearTimeout(stop); };
+  }, [returned, invoice?.status, invoiceId]);
+
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -214,7 +228,7 @@ export default function InvoicePaymentPage() {
       if (data.paymentUrl) {
         // If it's a redirect-based gateway (like midtrans/xendit), redirect.
         // Else it will reload this page with the new ref.
-        if (tenant?.paymentGateway === 'midtrans' || tenant?.paymentGateway === 'xendit') {
+        if (['midtrans', 'xendit', 'sumopod'].includes(tenant?.paymentGateway ?? '')) {
           window.location.href = data.paymentUrl;
         } else {
           router.replace(`/invoice/${invoiceId}?ref=${data.token}${selection ? `&${selection}` : ''}`);
@@ -241,6 +255,8 @@ export default function InvoicePaymentPage() {
           { id: 'simulator_va', name: 'Simulator BNI Virtual Account', desc: 'Mock Virtual Account Bank BNI' },
           { id: 'simulator_qris', name: 'Simulator QRIS Instan', desc: 'Mock Pembayaran QRIS / E-Wallet' }
         ];
+      case 'sumopod':
+        return [{ id: 'QRIS', name: 'QRIS', desc: 'Scan dengan m-banking atau e-wallet apa pun' }];
       case 'tripay':
         return [
           { id: 'BCAVA', name: 'BCA Virtual Account', desc: 'Transfer otomatis Bank BCA' },
@@ -549,6 +565,12 @@ export default function InvoicePaymentPage() {
                 <h3 className="font-bold text-sm text-secondary uppercase tracking-wider">Pilih Metode Pembayaran</h3>
                 <p className="text-xs text-muted">Pilih Virtual Account Bank atau QRIS untuk verifikasi pembayaran otomatis.</p>
               </div>
+
+              {returned && (
+                <p className="text-xs text-muted" role="status">
+                  Jika Anda sudah membayar, tunggu sebentar: halaman ini berubah menjadi lunas setelah pembayaran terkonfirmasi. Jangan membayar dua kali.
+                </p>
+              )}
 
               {error && <div className="login-error text-xs">{error}</div>}
 

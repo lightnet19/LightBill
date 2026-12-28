@@ -148,9 +148,10 @@ Semua pelunasan melewati satu layanan idempoten, `settleInvoices` (`src/lib/paym
 | Xendit | `/api/payment/webhook` | Callback token, lalu cek invoice ke API Xendit berdasarkan `external_id` milik kita |
 | Tripay | `/api/payment/tripay/webhook` | HMAC private key (constant-time) |
 | Duitku | `/api/payment/duitku/webhook` | Signature MD5 (constant-time) |
+| SumoPod | `/api/payment/sumopod/webhook?tenant=<slug>` | Tanda tangan Svix (HMAC-SHA256) dengan Signing Secret per ISP; API SumoPod tidak punya cek status |
 | Simulator | `/api/payment/simulator/webhook` | HMAC `SIMULATOR_SECRET`; nonaktif di produksi kecuali `ENABLE_PAYMENT_SIMULATOR=true` |
 
-Untuk setiap gateway, nominal yang dibayar wajib mencukupi tagihan. Tripay, Duitku, dan simulator mengidentifikasi pembayaran lewat `PaymentTransaction.externalRef`; Midtrans dan Xendit lewat `Invoice.externalId`. Pembelian voucher hotspot ditandai catatan `HOTSPOT_VOUCHER:` pada tagihan dan dipenuhi oleh `src/lib/payment/fulfillment.ts`.
+Untuk setiap gateway, nominal yang dibayar wajib mencukupi tagihan. Tripay, Duitku, SumoPod, dan simulator mengidentifikasi pembayaran lewat `PaymentTransaction.externalRef`; Midtrans dan Xendit lewat `Invoice.externalId`. Pembelian voucher hotspot ditandai catatan `HOTSPOT_VOUCHER:` pada tagihan dan dipenuhi oleh `src/lib/payment/fulfillment.ts`.
 
 ---
 

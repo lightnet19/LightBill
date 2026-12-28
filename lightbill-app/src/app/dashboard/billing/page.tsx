@@ -52,7 +52,7 @@ export default function BillingPage() {
 
   // Payment Gateway states
   const [isp, setIsp] = useState<{ name: string; address: string | null; phone: string | null }>({ name: '', address: null, phone: null });
-  const [paymentGateway, setPaymentGateway] = useState<'none' | 'midtrans' | 'xendit' | 'tripay' | 'duitku' | 'simulator'>('none');
+  const [paymentGateway, setPaymentGateway] = useState<'none' | 'midtrans' | 'xendit' | 'tripay' | 'duitku' | 'sumopod' | 'simulator'>('none');
   const [generatingPayLink, setGeneratingPayLink] = useState(false);
   const [sendingPayLink, setSendingPayLink] = useState(false);
 

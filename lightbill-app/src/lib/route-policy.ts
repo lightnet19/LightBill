@@ -116,6 +116,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/payment/hotspot/status': { GET: { kind: 'public' } },
   '/api/payment/hotspot/packages': { GET: { kind: 'public' } },
   '/api/payment/simulator/webhook': { POST: { kind: 'machine' } },
+  '/api/payment/sumopod/webhook': { POST: { kind: 'machine' } },
   '/api/payment/tripay/webhook': { POST: { kind: 'machine' } },
   '/api/payment/webhook': { POST: { kind: 'machine' } },
   '/api/public/[tenantSlug]/checkout': { POST: { kind: 'public' } },

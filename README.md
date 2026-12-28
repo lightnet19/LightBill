@@ -72,7 +72,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 - Template pesan dinamis yang dapat dikustomisasi
 
 ### 🤖 Pembayaran & OCR Otomatis
-- Integrasi **Midtrans**, **Xendit**, **Tripay**, **Duitku**
+- Integrasi **Midtrans**, **Xendit**, **Tripay**, **Duitku**, **SumoPod** (QRIS)
 - Webhook terverifikasi (signature + konfirmasi ke gateway) dan pelunasan idempoten
 - **Portal voucher hotspot** publik: bayar online, voucher langsung terbit
 - **OCR bukti transfer**: lokal (Tesseract.js, data bahasa Indonesia disertakan sehingga tanpa akses internet) secara default, atau OCR.space bila ISP mengisi API key
@@ -110,7 +110,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 | **Enkripsi** | AES-256-GCM | Kredensial gateway, bot, router, OLT, dan password PPPoE |
 | **WhatsApp** | Baileys (Multi-Device) | Gateway resmi tanpa API berbayar |
 | **Telegram** | Telegram Bot API | Notifikasi real-time gratis |
-| **Payment** | Midtrans / Xendit / Tripay / Duitku | Multi-gateway dengan webhook |
+| **Payment** | Midtrans / Xendit / Tripay / Duitku / SumoPod | Multi-gateway dengan webhook |
 | **Grafik** | Recharts | Monitoring bandwidth & keuangan |
 | **Styling** | Vanilla CSS (token HSL) + CSS Modules | Tema gelap/terang, responsif hingga 390px |
 | **Testing** | Vitest + GitHub Actions | 1.200+ test: otorisasi, pembayaran, keamanan |
@@ -348,7 +348,7 @@ Semua fase pengembangan utama telah **selesai**. Berikut status modul yang sudah
 | RADIUS Server Terpusat | ✅ |
 | WhatsApp & Telegram Notification Gateway | ✅ |
 | Agen AI WhatsApp untuk pelanggan, Gangguan Jaringan, Pesan Proaktif | ✅ (uji coba lapangan berjalan) |
-| Multi-Payment Gateway (Midtrans, Xendit, Tripay, Duitku) | ✅ |
+| Multi-Payment Gateway (Midtrans, Xendit, Tripay, Duitku, SumoPod) | ✅ |
 | OCR Auto-Confirmation Bukti Transfer | ✅ |
 | Portal Mandiri Pelanggan | ✅ |
 | Laporan Keuangan & Ekspor PDF | ✅ |

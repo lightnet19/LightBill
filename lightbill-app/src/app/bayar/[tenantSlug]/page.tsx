@@ -183,7 +183,7 @@ export default function PublicBillingPortal() {
   const handleCheckout = async () => {
     if (selectedInvoiceIds.length === 0 || !customer || !tenant) return;
 
-    if (tenant.paymentGateway === 'simulator' || tenant.paymentGateway === 'tripay' || tenant.paymentGateway === 'duitku') {
+    if (['simulator', 'tripay', 'duitku', 'sumopod'].includes(tenant.paymentGateway)) {
       // The invoice page charges the oldest N bills; open it on the oldest.
       const oldest = invoices.filter(inv => selectedInvoiceIds.includes(inv.id)).sort((a, b) => a.period.localeCompare(b.period))[0];
       router.push(`/invoice/${oldest.id}${selectedInvoiceIds.length > 1 ? `?bills=${selectedInvoiceIds.length}` : ''}`);
