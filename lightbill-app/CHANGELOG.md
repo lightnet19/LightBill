@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.14.0] - 2026-12-28
+
+Rilis **satu gateway WhatsApp per ISP** dan perbaikan **variabel pesan blast**. Tidak ada migrasi database. Upgrade: backup database dan folder sesi WhatsApp, `npm ci`, `npm run build`, lalu restart.
+
 **Perhatian bila satu server dipakai lebih dari satu ISP:** login WhatsApp yang sudah ada dipindahkan otomatis ke satu ISP (yang sudah mengatur WhatsApp, atau ISP pertama; tetapkan lain dengan `WHATSAPP_GATEWAY_TENANT="slug-isp"` di `.env` **sebelum** restart). ISP lain tidak lagi bisa mengirim lewat nomor itu dan harus menghubungkan WhatsApp sendiri di halaman WhatsApp. Sampai itu dilakukan, pesan WhatsApp mereka tidak terkirim. Server dengan satu ISP tidak perlu melakukan apa pun. Tidak ada migrasi database.
 
 ### Keamanan
