@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.3] - 2026-12-28
+
 ### Fixed
 - **Portal pelanggan:** membuka portal tidak lagi memindahkan percakapan WhatsApp ke web (balasan staf sebelumnya bisa tidak sampai ke ponsel), tidak membuat percakapan kosong, dan tidak menghapus tanda belum dibaca sebelum chat dibuka.
 - **Riwayat tiket** di portal tidak lagi menampilkan nominal insentif teknisi, termasuk pada riwayat lama.
