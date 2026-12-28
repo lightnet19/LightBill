@@ -81,7 +81,7 @@ export default function ConnectionMonitorPage() {
       const res = await apiFetch(`/api/routers/${routerId}/traffic?interface=${encodeURIComponent(iface)}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.success) {
+        if (data.success && routerId === selectedRouterIdRef.current && iface === selectedInterfaceRef.current) {
           const rx = data.rx || 0;
           const tx = data.tx || 0;
           setWanRx(rx);
@@ -110,6 +110,7 @@ export default function ConnectionMonitorPage() {
       // Use the new pppoe-traffic endpoint which returns connections with rxBps/txBps
       const res = await apiFetch(`/api/routers/${routerId}/pppoe-traffic`);
       const data = await res.json();
+      if (routerId !== selectedRouterIdRef.current) return; // router changed meanwhile
       if (data.success) {
         setActiveConnections(data.activeConnections || []);
       } else {
@@ -117,6 +118,7 @@ export default function ConnectionMonitorPage() {
         setActiveConnections([]);
       }
     } catch (err) {
+      if (routerId !== selectedRouterIdRef.current) return;
       setErrorMsg(errorMessage(err) || 'Terjadi kesalahan koneksi jaringan.');
       setActiveConnections([]);
     } finally {
@@ -138,6 +140,8 @@ export default function ConnectionMonitorPage() {
 
   // Handle router change
   useEffect(() => {
+    // Set before polling: pollData reads the router from this ref.
+    selectedRouterIdRef.current = selectedRouterId;
     if (selectedRouterId) {
       pollData();
     }
@@ -203,8 +207,8 @@ export default function ConnectionMonitorPage() {
     .sort((a, b) => ((b.rxBps || 0) + (b.txBps || 0)) - ((a.rxBps || 0) + (a.txBps || 0)))[0];
 
   const reloadOnSelectedRouterId = useEffectEvent(() => {
-    selectedRouterIdRef.current = selectedRouterId;
-    // Clear traffic data chart on router switch
+    // Nothing of the previous router may stay on screen (or be disconnected)
+    setActiveConnections([]);
     setTrafficData([]);
     setWanRx(0);
     setWanTx(0);

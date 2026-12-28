@@ -390,10 +390,15 @@ export default function WhatsAppDashboard() {
   // Save Anti-Ban configuration
   const handleSaveAntiBanConfig = async () => {
     try {
-      await apiFetch('/api/whatsapp', {
+      const res = await apiFetch('/api/whatsapp', {
         method: 'POST',
         body: JSON.stringify({ action: 'save_settings', settings: {}, blastConfig: antiBanConfig })
       });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || 'Gagal menyimpan konfigurasi Anti-Ban.');
+        return;
+      }
       setSuccess('Konfigurasi Anti-Ban disimpan.');
       setShowAntiBanPanel(false);
       setTimeout(() => setSuccess(null), 3000);

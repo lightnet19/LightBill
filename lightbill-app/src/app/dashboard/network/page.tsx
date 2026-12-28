@@ -198,22 +198,23 @@ export default function NetworkDashboard() {
 
   const fetchIpamPools = async (routerId: string) => {
     const pools = await loadIpamPools(routerId);
-    if (pools) setIpamPools(pools);
+    setIpamPools(pools ?? []);
     setIpamPoolsFor(routerId);
   };
 
   const fetchNocStats = async (routerId: string) => {
     const stats = await loadNocStats(routerId);
-    if (stats) setNocStats(stats);
+    setNocStats(stats);
     setNocStatsFor(routerId);
   };
 
   const handleTestPing = async () => {
     setPingTesting(true);
     try {
-      const res = await apiFetch('/api/cron/network-ping', { method: 'POST' });
+      const res = await apiFetch('/api/routers/ping', { method: 'POST' });
       if (res.ok) {
-        setSuccess('Ping sweep selesai dijalankan secara manual!');
+        const data = await res.json();
+        setSuccess(`Pemeriksaan selesai: ${data.online} dari ${data.total} router online.`);
         await fetchNocRouters();
         if (selectedRouterForNoc) {
           await fetchNocStats(selectedRouterForNoc);
@@ -242,7 +243,7 @@ export default function NetworkDashboard() {
     let stale = false;
     loadNocStats(selectedRouterForNoc).then((stats) => {
       if (stale) return;
-      if (stats) setNocStats(stats);
+      setNocStats(stats); // null on failure: never another router's numbers
       setNocStatsFor(selectedRouterForNoc);
     });
     return () => { stale = true; };
@@ -253,7 +254,7 @@ export default function NetworkDashboard() {
     let stale = false;
     loadIpamPools(selectedRouterForIpam).then((pools) => {
       if (stale) return;
-      if (pools) setIpamPools(pools);
+      setIpamPools(pools ?? []);
       setIpamPoolsFor(selectedRouterForIpam);
     });
     return () => { stale = true; };

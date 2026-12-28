@@ -4,14 +4,6 @@ import { useState, useEffect, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { Activity, Search, Filter, ChevronLeft, ChevronRight, RefreshCw, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
-const ACTIVITY_ACTIONS = [
-  'LOGIN', 'LOGOUT',
-  'CREATE_CUSTOMER', 'UPDATE_CUSTOMER', 'DELETE_CUSTOMER',
-  'CREATE_INVOICE', 'UPDATE_INVOICE', 'DELETE_INVOICE', 'PAYMENT_SUCCESS',
-  'CREATE_ROUTER', 'UPDATE_ROUTER', 'DELETE_ROUTER',
-  'CREATE_PACKAGE', 'UPDATE_PACKAGE', 'DELETE_PACKAGE', 'GENERATE_VOUCHER',
-  'SYSTEM_BACKUP', 'SYSTEM_RESTORE', 'OTHER'
-];
 
 interface ActivityLog {
   id: string;
@@ -25,7 +17,9 @@ interface ActivityLog {
 export default function ActivityLogsPage() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [actions, setActions] = useState<string[]>([]);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState(''); // applied on submit
   const [actionFilter, setActionFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1, limit: 20 });
@@ -44,6 +38,7 @@ export default function ActivityLogsPage() {
       if (!res.ok) throw new Error('Gagal mengambil data log');
       const data = await res.json();
       setLogs(data.logs);
+      setActions(data.actions ?? []);
       setPagination(data.pagination);
     } catch (err) {
       console.error(err);
@@ -55,23 +50,17 @@ export default function ActivityLogsPage() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
-    fetchLogs(1);
+    if (searchInput === search && page === 1) fetchLogs(1);
+    else setSearch(searchInput);
   };
 
   const getActionColor = (action: string) => {
-    switch(action) {
-      case 'LOGIN': return 'text-green-500 bg-green-500/10 border border-green-500/20';
-      case 'LOGOUT': return 'text-red-500 bg-red-500/10 border border-red-500/20';
-      case 'DELETE_CUSTOMER':
-      case 'DELETE_ROUTER':
-      case 'DELETE_PACKAGE': return 'text-orange-500 bg-orange-500/10 border border-orange-500/20';
-      case 'CREATE_CUSTOMER':
-      case 'CREATE_ROUTER':
-      case 'CREATE_PACKAGE': return 'text-blue-500 bg-blue-500/10 border border-blue-500/20';
-      case 'SYSTEM_BACKUP':
-      case 'SYSTEM_RESTORE': return 'text-purple-500 bg-purple-500/10 border border-purple-500/20';
-      default: return 'text-gray-400 bg-gray-500/10 border border-gray-500/20';
-    }
+    if (/fail|reject|down|duplicate/i.test(action)) return 'text-red-500 bg-red-500/10 border border-red-500/20';
+    if (/delete|isolir|suspend|kick/i.test(action)) return 'text-orange-500 bg-orange-500/10 border border-orange-500/20';
+    if (/^security\.backup/i.test(action)) return 'text-purple-500 bg-purple-500/10 border border-purple-500/20';
+    if (/login|settled|approve|recovery|reactivate/i.test(action)) return 'text-green-500 bg-green-500/10 border border-green-500/20';
+    if (/create|generate|register/i.test(action)) return 'text-blue-500 bg-blue-500/10 border border-blue-500/20';
+    return 'text-gray-400 bg-gray-500/10 border border-gray-500/20';
   };
 
   const reloadOnFetchLogsPage = useEffectEvent(() => {
@@ -109,8 +98,8 @@ export default function ActivityLogsPage() {
             <input
               type="text"
               placeholder="Cari berdasarkan detail aktivitas..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               className="input pl-36 w-full"
             />
           </form>
@@ -126,8 +115,8 @@ export default function ActivityLogsPage() {
                 className="input pl-36 w-full text-sm"
               >
                 <option value="ALL">Semua Aktivitas</option>
-                {ACTIVITY_ACTIONS.map((action) => (
-                  <option key={action} value={action}>{action.replace(/_/g, ' ')}</option>
+                {actions.map((action) => (
+                  <option key={action} value={action}>{action.replace(/[_.]/g, ' ')}</option>
                 ))}
               </select>
             </div>

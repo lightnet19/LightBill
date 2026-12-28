@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
+import { slugVariants } from '@/lib/referral-service';
 import { serverError } from '@/lib/http';
 
 export async function GET(request: Request) {
@@ -44,12 +45,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { slug } = body;
 
-    if (!slug) {
+    if (typeof slug !== 'string' || !slug.trim()) {
       return NextResponse.json({ success: false, error: 'Slug tidak boleh kosong.' }, { status: 400 });
     }
 
     // Clean and validate slug
-    const cleanedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    const cleanedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
     if (cleanedSlug.length < 3) {
       return NextResponse.json({ success: false, error: 'Slug minimal harus 3 karakter alfanumerik.' }, { status: 400 });
     }
@@ -67,9 +68,16 @@ export async function POST(request: Request) {
     }
 
     // Update slug
-    await prisma.mitra.update({
-      where: { id: mitra.id },
-      data: { slug: cleanedSlug }
+    // Customers who signed up with the old link stay this partner's: their
+    // commission is found by the code on the registration.
+    await prisma.$transaction(async (tx) => {
+      await tx.mitra.update({ where: { id: mitra.id }, data: { slug: cleanedSlug } });
+      if (mitra.slug && mitra.slug !== cleanedSlug) {
+        await tx.customerRegistration.updateMany({
+          where: { tenantId: mitra.tenantId, referralCode: { in: slugVariants(mitra.slug) } },
+          data: { referralCode: cleanedSlug.toUpperCase() },
+        });
+      }
     });
 
     return NextResponse.json({

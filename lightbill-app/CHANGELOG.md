@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Memerlukan migrasi database `0014` (menambah satu kolom).
+
+### Router dan penagihan
+- **Perubahan akun yang gagal diterapkan ke router kini dicoba lagi otomatis.** Sebelumnya, pelanggan yang membayar saat router offline tetap terputus, dan pelanggan yang diisolir saat router offline tetap bisa internetan, sampai staf melakukan sinkronisasi manual. Percobaan ulang berjalan lewat cron `network-ping` begitu router kembali online.
+- **Tagihan bulanan yang terlewat karena server mati pada tanggal tagih kini tetap dibuat** saat cron `invoices` berjalan lagi (paling jauh 31 hari). Kegagalan pada satu pelanggan tidak lagi menghentikan penagihan dan isolir pelanggan lain; namanya dicatat di log aktivitas.
+- Gangguan saat memeriksa satu router tidak lagi menghentikan pemeriksaan router lain.
+
+### Mitra dan reseller
+- **Konfirmasi deposit** dari reseller kini tampil di halaman Hotspot dan bisa disetujui atau ditolak. Sebelumnya konfirmasi hanya dikirim lewat WhatsApp dan berstatus "Pending" selamanya.
+- Jumlah dan daftar pelanggan referral reseller tidak lagi selalu kosong, dan riwayat komisi tampil lengkap. Mengganti slug referral tidak lagi menghilangkan komisi pelanggan yang sudah mendaftar lewat tautan lama.
+- Voucher yang dibeli reseller kini membawa batas pemakaian sesuai masa aktif paket di router non-RADIUS. Sebelumnya tanpa batas.
+
+### RADIUS
+- Nomor sesi yang terpakai lagi setelah router restart, atau sama dengan sesi di router lain, dicatat sebagai sesi baru. Sebelumnya pemakaiannya ditolak atau menimpa catatan lama.
+- Voucher dari batch tanpa paket bisa dipakai login kembali pada hari yang sama.
+
+### Pemantauan
+- Data trafik dan daftar koneksi pelanggan tidak lagi ditandai boleh disimpan oleh cache bersama (CDN atau proxy).
+- Monitor PPPoE tidak lagi menampilkan koneksi router sebelumnya setelah router diganti; statistik NOC dan IP pool juga tidak menampilkan angka router lain saat gagal dimuat.
+- Tombol ping manual di halaman Jaringan berfungsi (sebelumnya selalu ditolak).
+- Filter log aktivitas memakai jenis aktivitas yang benar-benar ada; sebelumnya hampir semua pilihan tidak menghasilkan apa pun.
+- Kegagalan menyimpan konfigurasi Anti-Ban kini ditampilkan.
+
 ## [5.12.3] - 2026-12-28
 
 Rilis perbaikan **pembayaran, dashboard staf, dan portal pelanggan**. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart.

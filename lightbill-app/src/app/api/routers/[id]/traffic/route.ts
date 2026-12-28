@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       cached: true,
     }, {
       headers: {
-        'Cache-Control': 'public, max-age=8, s-maxage=8, stale-while-revalidate=4',
+        'Cache-Control': 'private, no-store',
       }
     });
   }
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       tx: traffic.tx,
     }, {
       headers: {
-        'Cache-Control': 'public, max-age=8, s-maxage=8, stale-while-revalidate=4',
+        'Cache-Control': 'private, no-store',
       }
     });
   } catch (error) {

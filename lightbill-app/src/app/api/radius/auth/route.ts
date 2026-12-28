@@ -64,8 +64,9 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ "Reply-Message": "Voucher is bound to another device" }, { status: 403 });
         }
 
-        if (voucher.usedAt && pkg) {
-          const validDays = pkg.validDays || 1;
+        if (voucher.usedAt) {
+          // A batch without a package gets one day, as at the first login
+          const validDays = pkg?.validDays || 1;
           const expiryTime = new Date(voucher.usedAt.getTime() + validDays * 24 * 3600 * 1000);
           const remainingSeconds = Math.floor((expiryTime.getTime() - now.getTime()) / 1000);
 
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
             "Reply-Message": "Access granted",
             "Session-Timeout": remainingSeconds.toString(),
           };
-          const rate = toMikrotikRate(pkg.speed);
+          const rate = toMikrotikRate(pkg?.speed);
           if (rate) replyData["Mikrotik-Rate-Limit"] = rate;
           return NextResponse.json(replyData, { status: 200 });
         }

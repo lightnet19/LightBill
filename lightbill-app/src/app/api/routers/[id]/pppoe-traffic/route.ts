@@ -89,7 +89,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       activeConnections,
     }, {
       headers: {
-        'Cache-Control': 'public, max-age=8, s-maxage=8, stale-while-revalidate=4',
+        'Cache-Control': 'private, no-store',
       }
     });
   } catch (error) {
