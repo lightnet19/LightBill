@@ -218,7 +218,7 @@ async function runJob(req: NextRequest) {
 
             for (const phone of phones) {
               try {
-                await sendWhatsAppMessage(phone, alertText);
+                await sendWhatsAppMessage(olt.tenant.id, phone, alertText);
               } catch (waErr) {
                 console.error(`[ZTP Cron] WA alert failed for ${phone}:`, errorMessage(waErr));
               }

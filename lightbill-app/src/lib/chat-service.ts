@@ -7,9 +7,9 @@ import { errorMessage } from '@/lib/errors';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
 
 /** Sends a live-chat reply to a WhatsApp customer through whichever gateway the ISP uses. */
-export async function forwardToWhatsApp(phone: string, text: string): Promise<boolean> {
+export async function forwardToWhatsApp(tenantId: string, phone: string, text: string): Promise<boolean> {
   try {
-    return await sendWhatsAppMessage(phone, text);
+    return await sendWhatsAppMessage(tenantId, phone, text);
   } catch (err) {
     console.error('Error sending WhatsApp message in live chat forward:', err);
     return false;
@@ -82,7 +82,7 @@ export async function sendMessage(
 
   // Forward staff replies to WhatsApp if the channel is whatsapp
   if (senderType === 'staff' && conversation.channel === 'whatsapp' && conversation.customer.phone) {
-    forwardToWhatsApp(conversation.customer.phone, content).catch(err => {
+    forwardToWhatsApp(conversation.tenantId, conversation.customer.phone, content).catch(err => {
       console.error("Failed to forward live chat reply to WhatsApp:", err);
     });
   }

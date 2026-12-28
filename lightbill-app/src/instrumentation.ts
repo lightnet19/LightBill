@@ -17,9 +17,8 @@ export async function register() {
     // Reconnect the local WhatsApp (Baileys) session saved by an earlier QR
     // scan. Not fatal: the dashboard can still start it manually.
     try {
-      const { autoStartWhatsAppEngine, loadWhatsAppSettings } = await import('./lib/whatsapp-engine');
-      await loadWhatsAppSettings();
-      await autoStartWhatsAppEngine();
+      const { autoStartWhatsAppEngines } = await import('./lib/whatsapp-engine');
+      await autoStartWhatsAppEngines();
     } catch (err) {
       console.error('[WhatsApp] Gagal menyambungkan ulang otomatis:', err instanceof Error ? err.message : err);
     }

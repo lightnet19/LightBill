@@ -1,4 +1,4 @@
-import { sendWhatsAppMessage, isWhatsAppReady } from '@/lib/whatsapp-engine';
+import { sendWhatsAppMessage, isWhatsAppReady, ensureWhatsAppSettings } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { sendEmail } from '@/lib/email-engine';
 import prisma from '@/lib/prisma';
@@ -35,7 +35,8 @@ export async function sendNotification(
     const tenant = customer.tenant;
     const routing = tenant.notificationRouting || 'wa_primary_telegram_fallback';
 
-    const hasWA = isWhatsAppReady() && customer.phone;
+    await ensureWhatsAppSettings(tenant.id);
+    const hasWA = isWhatsAppReady(tenant.id) && customer.phone;
     const hasTelegram = customer.telegramChatId && tenant.telegramBotToken;
     const hasEmail = customer.email && tenant.emailProvider !== 'none';
 
@@ -48,7 +49,7 @@ export async function sendNotification(
       // 1. Jalur Utama: WhatsApp
       if (hasWA && customer.phone) {
         console.log(`[Notification Service] Trying WhatsApp primary...`);
-        const sent = await sendWhatsAppMessage(customer.phone, payload.text);
+        const sent = await sendWhatsAppMessage(tenant.id, customer.phone, payload.text);
         if (sent) {
           return { success: true, channelUsed: 'whatsapp' };
         }
@@ -83,7 +84,7 @@ export async function sendNotification(
       const channels: ('whatsapp' | 'telegram' | 'email')[] = [];
 
       if (hasWA && customer.phone) {
-        const sent = await sendWhatsAppMessage(customer.phone, payload.text);
+        const sent = await sendWhatsAppMessage(tenant.id, customer.phone, payload.text);
         if (sent) {
           sentAny = true;
           channels.push('whatsapp');
@@ -141,7 +142,8 @@ export async function sendDirectNotification(
       return { success: false, channelUsed: 'none' };
     }
 
-    const hasWA = isWhatsAppReady() && targets.phone;
+    await ensureWhatsAppSettings(tenantId);
+    const hasWA = isWhatsAppReady(tenantId) && targets.phone;
     const hasTelegram = targets.telegramChatId && tenant.telegramBotToken;
     const hasEmail = targets.email && tenant.emailProvider !== 'none';
 
@@ -149,7 +151,7 @@ export async function sendDirectNotification(
 
     // Coba kirim via WhatsApp
     if (hasWA && targets.phone) {
-      const sent = await sendWhatsAppMessage(targets.phone, payload.text);
+      const sent = await sendWhatsAppMessage(tenantId, targets.phone, payload.text);
       if (sent) return { success: true, channelUsed: 'whatsapp' };
     }
 

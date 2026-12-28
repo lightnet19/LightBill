@@ -5,14 +5,16 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  waEngine, createBlastJob, runBlastJob, pauseBlastJob, resumeBlastJob, sendWhatsAppMessage,
-  isWhatsAppReady, blastConfigError, BlastBusyError, autoStartWhatsAppEngine, hasSavedWhatsAppSession, type BlastConfig,
+  getWaEngine, createBlastJob, runBlastJob, pauseBlastJob, resumeBlastJob, sendWhatsAppMessage,
+  isWhatsAppReady, blastConfigError, BlastBusyError, autoStartWhatsAppEngines, hasSavedWhatsAppSession, whatsappSessionDir, type BlastConfig,
 } from '@/lib/whatsapp-engine';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { sendNotification } from '@/lib/notification-service';
 import { FX } from './setup/fixtures';
+import prisma from '@/lib/prisma';
+const waEngine = getWaEngine(FX.tenantId);
 
 const fast: Partial<BlastConfig> = { minDelayMs: 1, maxDelayMs: 1, batchSize: 50, batchCooldownMs: 1, dailyLimit: 1000, typingSimulation: false };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -55,24 +57,24 @@ afterEach(async () => {
 
 describe('cloud gateway', () => {
   it('sends through the provider and reports its answer', async () => {
-    expect(await sendWhatsAppMessage('0812-3456-789', 'Tagihan Anda')).toBe(true);
+    expect(await sendWhatsAppMessage(FX.tenantId, '0812-3456-789', 'Tagihan Anda')).toBe(true);
     expect(sent).toEqual([{ url: 'https://api.fonnte.com/send', auth: 'fonnte-token', target: '628123456789', message: 'Tagihan Anda' }]);
 
     reply = { status: 200, body: { status: false, reason: 'invalid token' } };
-    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+    expect(await sendWhatsAppMessage(FX.tenantId, '08123456789', 'x')).toBe(false);
     reply = { status: 500, body: {} };
-    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+    expect(await sendWhatsAppMessage(FX.tenantId, '08123456789', 'x')).toBe(false);
   });
 
   it('does not pretend to send without an API key', async () => {
     waEngine.apiKey = '';
-    expect(isWhatsAppReady()).toBe(false);
-    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+    expect(isWhatsAppReady(FX.tenantId)).toBe(false);
+    expect(await sendWhatsAppMessage(FX.tenantId, '08123456789', 'x')).toBe(false);
     expect(sent).toHaveLength(0);
   });
 
   it('is used by customer notifications', async () => {
-    expect(isWhatsAppReady()).toBe(true);
+    expect(isWhatsAppReady(FX.tenantId)).toBe(true);
     const res = await sendNotification(FX.customerActive, { subject: 'Tes', text: 'Pesan tes' });
     expect(res).toMatchObject({ success: true, channelUsed: 'whatsapp' });
     expect(sent.map((s) => s.message)).toEqual(['Pesan tes']);
@@ -100,8 +102,8 @@ describe('local gateway (Baileys)', () => {
     const { sock, calls } = fakeSocket();
     Object.assign(waEngine, { status: 'connected', sock });
     waEngine.defaultBlastConfig.typingDurationMs = 1;
-    expect(isWhatsAppReady()).toBe(true);
-    expect(await sendWhatsAppMessage('0812-3456-789', 'Kuitansi')).toBe(true);
+    expect(isWhatsAppReady(FX.tenantId)).toBe(true);
+    expect(await sendWhatsAppMessage(FX.tenantId, '0812-3456-789', 'Kuitansi')).toBe(true);
     expect(calls).toEqual([
       ['presence', 'composing', '628123456789@s.whatsapp.net'],
       ['presence', 'paused', '628123456789@s.whatsapp.net'],
@@ -111,39 +113,43 @@ describe('local gateway (Baileys)', () => {
   });
 
   it('reports a failure when the socket is not connected or the send fails', async () => {
-    expect(isWhatsAppReady()).toBe(false);
-    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+    expect(isWhatsAppReady(FX.tenantId)).toBe(false);
+    expect(await sendWhatsAppMessage(FX.tenantId, '08123456789', 'x')).toBe(false);
     const { sock } = fakeSocket({ fail: true });
     Object.assign(waEngine, { status: 'connected', sock });
-    expect(await sendWhatsAppMessage('08123456789', 'x')).toBe(false);
+    expect(await sendWhatsAppMessage(FX.tenantId, '08123456789', 'x')).toBe(false);
   });
 
   it('runs blasts through the socket too', async () => {
     const { sock, calls } = fakeSocket();
     Object.assign(waEngine, { status: 'connected', sock });
     createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(3), config: fast });
-    await runBlastJob();
+    await runBlastJob(FX.tenantId);
     expect(calls.filter((c) => c[0] === 'message').map((c) => c[2])).toEqual(['Halo 0', 'Halo 1', 'Halo 2']);
   });
 
   it('reconnects a saved session at server start, and only then', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lnb-wa-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lnb-wa-'));
+    vi.stubEnv('WHATSAPP_SESSION_DIR', root);
     const start = vi.fn(async () => {});
     try {
-      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
+      expect(await autoStartWhatsAppEngines({ start })).toEqual([]);
+      const dir = whatsappSessionDir(FX.tenantId);
+      fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'creds.json'), '{}');
       expect(hasSavedWhatsAppSession(dir)).toBe(true);
-      waEngine.gatewayMode = 'cloud'; // the ISP chose the cloud gateway
-      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
-      waEngine.gatewayMode = 'local';
-      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(true);
+      await prisma.tenant.update({ where: { id: FX.tenantId }, data: { waGatewayMode: 'cloud' } }); // the ISP chose the cloud gateway
+      expect(await autoStartWhatsAppEngines({ start })).toEqual([]);
+      await prisma.tenant.update({ where: { id: FX.tenantId }, data: { waGatewayMode: 'local' } });
+      expect(await autoStartWhatsAppEngines({ start })).toEqual([FX.tenantId]);
       expect(start).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledWith(FX.tenantId);
       vi.stubEnv('WHATSAPP_AUTOSTART', 'false');
-      expect(await autoStartWhatsAppEngine({ dir, start })).toBe(false);
+      expect(await autoStartWhatsAppEngines({ start })).toEqual([]);
       expect(start).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllEnvs();
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
@@ -151,14 +157,14 @@ describe('local gateway (Baileys)', () => {
 describe('blast queue', () => {
   it('sends every target once', async () => {
     createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(4), config: fast });
-    await runBlastJob();
+    await runBlastJob(FX.tenantId);
     expect(sent.map((s) => s.message)).toEqual(['Halo 0', 'Halo 1', 'Halo 2', 'Halo 3']);
     expect(waEngine.blastJob).toMatchObject({ status: 'done', sentCount: 4, failedCount: 0 });
   });
 
   it('stops at the daily limit', async () => {
     createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(5), config: { ...fast, dailyLimit: 3 } });
-    await runBlastJob();
+    await runBlastJob(FX.tenantId);
     expect(sent).toHaveLength(3);
     expect(waEngine.blastJob!.status).toBe('paused');
     expect(waEngine.dailySentCount).toBe(3);
@@ -166,10 +172,10 @@ describe('blast queue', () => {
 
   it('pausing and resuming during a delay never runs two sending loops', async () => {
     createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(6), config: { ...fast, minDelayMs: 40, maxDelayMs: 40 } });
-    void runBlastJob();
+    void runBlastJob(FX.tenantId);
     await sleep(15); // first message sent, loop asleep in its delay
-    pauseBlastJob();
-    resumeBlastJob();
+    pauseBlastJob(FX.tenantId);
+    resumeBlastJob(FX.tenantId);
     await waitDone();
     await sleep(100); // give an orphaned loop time to wake up
     expect(sent.map((s) => s.message)).toEqual(['Halo 0', 'Halo 1', 'Halo 2', 'Halo 3', 'Halo 4', 'Halo 5']);
@@ -177,7 +183,7 @@ describe('blast queue', () => {
 
   it('clearing a running blast stops it', async () => {
     createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(10), config: { ...fast, minDelayMs: 30, maxDelayMs: 30 } });
-    void runBlastJob();
+    void runBlastJob(FX.tenantId);
     await sleep(10);
     waEngine.blastJob = null;
     await sleep(120);
@@ -186,7 +192,7 @@ describe('blast queue', () => {
 
   it('refuses a new blast while one is still active', async () => {
     createBlastJob({ tenantId: FX.tenantId, cohort: 'a', queue: queue(3), config: { ...fast, minDelayMs: 50, maxDelayMs: 50 } });
-    void runBlastJob();
+    void runBlastJob(FX.tenantId);
     expect(() => createBlastJob({ tenantId: FX.tenantId, cohort: 'b', queue: queue(1) })).toThrow(BlastBusyError);
   });
 
@@ -196,7 +202,7 @@ describe('blast queue', () => {
     waEngine.dailyCountResetDate = '2026-12-01';
     waEngine.dailySentCount = 200;
     createBlastJob({ tenantId: FX.tenantId, cohort: 'all', queue: queue(1), config: { ...fast, dailyLimit: 200 } });
-    await runBlastJob();
+    await runBlastJob(FX.tenantId);
     expect(sent).toHaveLength(1);
     expect(waEngine.dailyCountResetDate).toBe('2026-12-02');
   });

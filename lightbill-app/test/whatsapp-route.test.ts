@@ -13,11 +13,12 @@ vi.mock('@/lib/whatsapp-engine', async (importOriginal) => {
 
 import prisma from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
-import { waEngine } from '@/lib/whatsapp-engine';
+import { getWaEngine } from '@/lib/whatsapp-engine';
 import { call } from './helpers/request';
 import { staffToken } from './helpers/auth';
 import { FX } from './setup/fixtures';
 import * as waApi from '@/app/api/whatsapp/route';
+const waEngine = getWaEngine(FX.tenantId);
 
 const OTHER = 'tenant-wa-other';
 const C1 = 'cust-wa-billed';

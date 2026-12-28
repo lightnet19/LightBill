@@ -73,6 +73,8 @@ export interface BlastJob {
 // GLOBAL SINGLETON STATE
 // ─────────────────────────────────────────────
 interface GlobalWhatsAppState {
+  /** Each ISP has its own engine: number, login, gateway, queue, bot and log. */
+  tenantId: string;
   sock: WASocket | null;
   status: 'disconnected' | 'initializing' | 'pairing' | 'connected';
   qrCode: string | null;
@@ -94,7 +96,7 @@ interface GlobalWhatsAppState {
   manualStop: boolean;
 }
 
-const globalObject = global as typeof globalThis & { whatsappEngine?: GlobalWhatsAppState };
+const globalObject = global as typeof globalThis & { whatsappEngines?: Map<string, GlobalWhatsAppState> };
 
 /** Calendar day in the ISP's time zone (APP_TIMEZONE, default WIB). */
 function todayKey(): string {
@@ -112,8 +114,11 @@ const DEFAULT_BLAST_CONFIG: BlastConfig = {
   typingDurationMs: 2500,
 };
 
-if (!globalObject.whatsappEngine) {
-  globalObject.whatsappEngine = {
+const engines = (globalObject.whatsappEngines ??= new Map<string, GlobalWhatsAppState>());
+
+function newEngine(tenantId: string): GlobalWhatsAppState {
+  return {
+    tenantId,
     sock: null,
     status: 'disconnected',
     qrCode: null,
@@ -136,24 +141,31 @@ if (!globalObject.whatsappEngine) {
   };
 }
 
-export const waEngine: GlobalWhatsAppState = globalObject.whatsappEngine;
+/** The WhatsApp engine of one ISP, created on first use. */
+export function getWaEngine(tenantId: string): GlobalWhatsAppState {
+  if (!tenantId) throw new Error('WhatsApp engine butuh tenantId.');
+  let engine = engines.get(tenantId);
+  if (!engine) engines.set(tenantId, (engine = newEngine(tenantId)));
+  return engine;
+}
 
 // ─────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────
-export function addEngineLog(message: string) {
+export function addEngineLog(tenantId: string, message: string) {
+  const waEngine = getWaEngine(tenantId);
   const time = new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() });
   const line = `[${time}] ${message}`;
   waEngine.logs.push(line);
   if (waEngine.logs.length > 80) waEngine.logs.shift();
 }
 
-function addBlastLog(message: string) {
+function addBlastLog(waEngine: GlobalWhatsAppState, message: string) {
   if (!waEngine.blastJob) return;
   const time = new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() });
   waEngine.blastJob.logs.push(`[${time}] ${message}`);
   if (waEngine.blastJob.logs.length > 200) waEngine.blastJob.logs.shift();
-  addEngineLog(message); // mirror to engine log
+  addEngineLog(waEngine.tenantId, message); // mirror to engine log
 }
 
 function extractNumber(jid: string): string {
@@ -166,13 +178,13 @@ function extractNumber(jid: string): string {
  * remoteJidAlt or is known from an earlier message. Null for groups, status
  * and channels. Replies still go to the original address.
  */
-async function senderPhoneJid(sock: WASocket, key: proto.IMessageKey & { remoteJidAlt?: string }): Promise<string | null> {
+async function senderPhoneJid(tenantId: string, sock: WASocket, key: proto.IMessageKey & { remoteJidAlt?: string }): Promise<string | null> {
   const jid = key.remoteJid;
   if (jid?.endsWith('@s.whatsapp.net')) return jid;
   if (!jid?.endsWith('@lid')) return null;
   if (key.remoteJidAlt?.endsWith('@s.whatsapp.net')) return key.remoteJidAlt;
   const known = await sock.signalRepository?.lidMapping?.getPNForLID(jid).catch(() => null);
-  if (!known) addEngineLog('[WARNING] Pesan masuk dilewati: WhatsApp tidak menyertakan nomor pengirimnya.');
+  if (!known) addEngineLog(tenantId, '[WARNING] Pesan masuk dilewati: WhatsApp tidak menyertakan nomor pengirimnya.');
   return known ?? null;
 }
 
@@ -182,20 +194,20 @@ function randInt(min: number, max: number): number {
 }
 
 /** Random delay between minDelayMs and maxDelayMs */
-async function humanDelay(min: number, max: number) {
+async function humanDelay(waEngine: GlobalWhatsAppState, min: number, max: number) {
   const ms = randInt(min, max);
-  addBlastLog(`[ANTI-BAN] Jeda acak ${(ms / 1000).toFixed(1)}s sebelum pesan berikutnya...`);
+  addBlastLog(waEngine, `[ANTI-BAN] Jeda acak ${(ms / 1000).toFixed(1)}s sebelum pesan berikutnya...`);
   await delay(ms);
 }
 
 /** Reset daily counter if date has changed */
-function checkDailyReset() {
+function checkDailyReset(waEngine: GlobalWhatsAppState) {
   // The daily limit resets at local midnight, not at 07:00 WIB (UTC midnight).
   const today = todayKey();
   if (waEngine.dailyCountResetDate !== today) {
     waEngine.dailySentCount = 0;
     waEngine.dailyCountResetDate = today;
-    addEngineLog('[ANTI-BAN] Penghitung harian direset (hari baru).');
+    addEngineLog(waEngine.tenantId, '[ANTI-BAN] Penghitung harian direset (hari baru).');
   }
 }
 
@@ -219,7 +231,7 @@ export interface WhatsAppSettings {
   botEnabled?: boolean;
 }
 
-function applySettings(t: {
+function applySettings(waEngine: GlobalWhatsAppState, t: {
   waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
   waBotEnabled: boolean; waBlastConfig: string | null;
 }) {
@@ -237,15 +249,65 @@ const SETTINGS_SELECT = {
   waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
 } as const;
 
+/** Loads the gateway settings an ISP saved into its engine. */
+export async function loadWhatsAppSettings(tenantId: string): Promise<void> {
+  const waEngine = getWaEngine(tenantId);
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: SETTINGS_SELECT });
+  if (tenant) applySettings(waEngine, tenant);
+  waEngine.settingsLoaded = true;
+}
+
+/** Loads the saved settings once per process (lazy, for routes and senders). */
+export async function ensureWhatsAppSettings(tenantId: string): Promise<void> {
+  if (!getWaEngine(tenantId).settingsLoaded) await loadWhatsAppSettings(tenantId);
+}
+
+/** Saves gateway and/or anti-ban settings for an ISP and applies them. */
+export async function saveWhatsAppSettings(
+  tenantId: string,
+  settings: WhatsAppSettings | undefined,
+  blastConfig: Partial<BlastConfig> | undefined,
+): Promise<void> {
+  const waEngine = getWaEngine(tenantId);
+  const data: Record<string, unknown> = {};
+  if (settings) {
+    if (settings.gatewayMode !== undefined) data.waGatewayMode = settings.gatewayMode === 'cloud' ? 'cloud' : 'local';
+    if (settings.apiUrl !== undefined) data.waApiUrl = settings.apiUrl || null;
+    if (settings.apiKey !== undefined) data.waApiKey = settings.apiKey || null;
+    if (settings.phoneNumber !== undefined) data.waPhoneNumber = settings.phoneNumber || null;
+    if (settings.botEnabled !== undefined) data.waBotEnabled = !!settings.botEnabled;
+  }
+  if (blastConfig) data.waBlastConfig = JSON.stringify({ ...waEngine.defaultBlastConfig, ...blastConfig });
+  const tenant = await prisma.tenant.update({ where: { id: tenantId }, data, select: SETTINGS_SELECT });
+  applySettings(waEngine, tenant);
+  waEngine.settingsLoaded = true;
+}
+
 /**
- * The ISP that controls the gateway. The engine is one per installation (one
- * WhatsApp number): WHATSAPP_GATEWAY_TENANT (a tenant slug) names the ISP,
- * otherwise it is the one that configured WhatsApp, or the first ISP.
+ * Folder holding the Baileys logins, one subfolder per ISP. WHATSAPP_SESSION_DIR
+ * keeps it outside the app folder, so a new release folder or a different
+ * working directory does not lose them and force another QR scan.
  */
-export async function gatewayOwnerTenantId(): Promise<string | null> {
+export function whatsappSessionRoot(): string {
+  const configured = process.env.WHATSAPP_SESSION_DIR?.trim();
+  return configured ? path.resolve(process.cwd(), configured) : path.join(process.cwd(), 'whatsapp_session');
+}
+
+/** One ISP's saved login (multi-device auth state). */
+export function whatsappSessionDir(tenantId: string): string {
+  if (!/^[A-Za-z0-9_-]+$/.test(tenantId)) throw new Error('tenantId tidak valid untuk folder sesi.');
+  return path.join(whatsappSessionRoot(), tenantId);
+}
+
+/**
+ * Who the single shared login of older versions belongs to:
+ * WHATSAPP_GATEWAY_TENANT (a tenant slug), otherwise the ISP that configured
+ * WhatsApp, or the first ISP.
+ */
+async function legacySessionOwnerId(): Promise<string | null> {
   const slug = process.env.WHATSAPP_GATEWAY_TENANT?.trim();
   if (slug) {
-    // A typo must not hand the gateway to someone else.
+    // A typo must not hand the login to someone else.
     const named = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
     return named?.id ?? null;
   }
@@ -258,90 +320,70 @@ export async function gatewayOwnerTenantId(): Promise<string | null> {
   return owner?.id ?? null;
 }
 
-/** Loads the gateway owner's saved settings into the engine. */
-export async function loadWhatsAppSettings(): Promise<void> {
-  const id = await gatewayOwnerTenantId();
-  const tenant = id ? await prisma.tenant.findUnique({ where: { id }, select: SETTINGS_SELECT }) : null;
-  if (tenant) applySettings(tenant);
-  waEngine.settingsLoaded = true;
-}
-
-/** Loads the saved settings once per process (lazy, for routes and senders). */
-export async function ensureWhatsAppSettings(): Promise<void> {
-  if (!waEngine.settingsLoaded) await loadWhatsAppSettings();
-}
-
-/** Saves gateway and/or anti-ban settings for an ISP and applies them. */
-export async function saveWhatsAppSettings(
-  tenantId: string,
-  settings: WhatsAppSettings | undefined,
-  blastConfig: Partial<BlastConfig> | undefined,
-): Promise<void> {
-  const data: Record<string, unknown> = {};
-  if (settings) {
-    if (settings.gatewayMode !== undefined) data.waGatewayMode = settings.gatewayMode === 'cloud' ? 'cloud' : 'local';
-    if (settings.apiUrl !== undefined) data.waApiUrl = settings.apiUrl || null;
-    if (settings.apiKey !== undefined) data.waApiKey = settings.apiKey || null;
-    if (settings.phoneNumber !== undefined) data.waPhoneNumber = settings.phoneNumber || null;
-    if (settings.botEnabled !== undefined) data.waBotEnabled = !!settings.botEnabled;
-  }
-  if (blastConfig) data.waBlastConfig = JSON.stringify({ ...waEngine.defaultBlastConfig, ...blastConfig });
-  const tenant = await prisma.tenant.update({ where: { id: tenantId }, data, select: SETTINGS_SELECT });
-  applySettings(tenant);
-  waEngine.settingsLoaded = true;
-}
-
-/** Folder holding the Baileys login (multi-device auth state). */
-/**
- * Where the saved login lives. WHATSAPP_SESSION_DIR keeps it outside the app
- * folder, so a new release folder or a different working directory does not
- * lose it and force another QR scan.
- */
-export function whatsappSessionDir(): string {
-  const configured = process.env.WHATSAPP_SESSION_DIR?.trim();
-  return configured ? path.resolve(process.cwd(), configured) : path.join(process.cwd(), 'whatsapp_session');
+/** Moves a login saved directly in the root folder into its ISP's subfolder, so no new QR scan is needed. */
+export async function adoptLegacySession(): Promise<void> {
+  const root = whatsappSessionRoot();
+  if (!hasSavedWhatsAppSession(root)) return;
+  const owner = await legacySessionOwnerId();
+  if (!owner) return;
+  const dir = whatsappSessionDir(owner);
+  if (hasSavedWhatsAppSession(dir)) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const files = fs.readdirSync(root, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name);
+  // creds.json last: it marks the move as complete if the process stops halfway.
+  files.sort((a, b) => Number(a === 'creds.json') - Number(b === 'creds.json'));
+  for (const name of files) fs.renameSync(path.join(root, name), path.join(dir, name));
+  addEngineLog(owner, '[SYSTEM] Login WhatsApp lama dipindahkan ke folder ISP ini.');
 }
 
 /** True when a Baileys login was saved earlier (QR already scanned). */
-export function hasSavedWhatsAppSession(dir = whatsappSessionDir()): boolean {
+export function hasSavedWhatsAppSession(dir: string): boolean {
   return fs.existsSync(path.join(dir, 'creds.json'));
 }
 
 /**
- * Called once at server start: reconnect the local WhatsApp engine when a
- * login was saved, so notifications keep working after a restart without an
- * admin pressing "Start". Set WHATSAPP_AUTOSTART=false to disable.
+ * Called once at server start: reconnect every ISP's local engine whose login
+ * was saved, so notifications keep working after a restart without an admin
+ * pressing "Start". Set WHATSAPP_AUTOSTART=false to disable.
  */
-export async function autoStartWhatsAppEngine(
-  opts: { dir?: string; start?: () => Promise<void> } = {},
-): Promise<boolean> {
-  if (process.env.WHATSAPP_AUTOSTART === 'false') return false;
-  if (!hasSavedWhatsAppSession(opts.dir)) return false;
-  // The ISP chose the cloud gateway: keep the local session asleep.
-  if (waEngine.gatewayMode === 'cloud') return false;
-  addEngineLog('[SYSTEM] Sesi WhatsApp tersimpan ditemukan. Menyambungkan ulang otomatis...');
-  await (opts.start ?? startWhatsAppEngine)();
-  return true;
+export async function autoStartWhatsAppEngines(
+  opts: { start?: (tenantId: string) => Promise<void> } = {},
+): Promise<string[]> {
+  await adoptLegacySession();
+  if (process.env.WHATSAPP_AUTOSTART === 'false') return [];
+  const started: string[] = [];
+  for (const { id } of await prisma.tenant.findMany({ select: { id: true }, orderBy: { createdAt: 'asc' } })) {
+    if (!hasSavedWhatsAppSession(whatsappSessionDir(id))) continue;
+    await loadWhatsAppSettings(id);
+    // The ISP chose the cloud gateway: keep its local session asleep.
+    if (getWaEngine(id).gatewayMode === 'cloud') continue;
+    addEngineLog(id, '[SYSTEM] Sesi WhatsApp tersimpan ditemukan. Menyambungkan ulang otomatis...');
+    await (opts.start ?? startWhatsAppEngine)(id);
+    started.push(id);
+  }
+  return started;
 }
 
-export async function startWhatsAppEngine() {
+export async function startWhatsAppEngine(tenantId: string) {
+  const waEngine = getWaEngine(tenantId);
   if (waEngine.sock || ['connected', 'initializing'].includes(waEngine.status)) {
-    addEngineLog('[SYSTEM] Engine sudah berjalan.');
+    addEngineLog(tenantId, '[SYSTEM] Engine sudah berjalan.');
     return;
   }
 
   waEngine.manualStop = false;
   waEngine.status = 'initializing';
-  addEngineLog('[ENGINE] Memulai embedded Baileys WhatsApp client (Multi-Device)...');
+  addEngineLog(tenantId, '[ENGINE] Memulai embedded Baileys WhatsApp client (Multi-Device)...');
 
   try {
-    const sessionDir = whatsappSessionDir();
+    await adoptLegacySession();
+    const sessionDir = whatsappSessionDir(tenantId);
     if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
     // Baileys helper, not a React hook (the name only starts with "use").
     // eslint-disable-next-line react-hooks/rules-of-hooks
     const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
-    addEngineLog('[ENGINE] Credentials storage dimuat.');
+    addEngineLog(tenantId, '[ENGINE] Credentials storage dimuat.');
 
     // Fetch latest WA Web version — Baileys' bundled default goes stale and
     // WhatsApp rejects it with CB:failure 405 (see GitHub issue #1).
@@ -349,10 +391,10 @@ export async function startWhatsAppEngine() {
     try {
       const latest = await fetchLatestBaileysVersion();
       waVersion = latest.version;
-      addEngineLog(`[ENGINE] Menggunakan versi WA Web ${waVersion.join('.')} (terbaru).`);
+      addEngineLog(tenantId, `[ENGINE] Menggunakan versi WA Web ${waVersion.join('.')} (terbaru).`);
     } catch {
       waVersion = [2, 3000, 1043857760];
-      addEngineLog('[ENGINE] Gagal fetch versi terbaru, pakai fallback [2,3000,1043857760].');
+      addEngineLog(tenantId, '[ENGINE] Gagal fetch versi terbaru, pakai fallback [2,3000,1043857760].');
     }
 
     const sock = makeWASocket({
@@ -372,8 +414,8 @@ export async function startWhatsAppEngine() {
         waEngine.status = 'pairing';
         try {
           waEngine.qrCode = await QRCode.toDataURL(qr);
-          addEngineLog('[ENGINE] QR Code siap dipindai. Buka WhatsApp > Tautkan Perangkat.');
-        } catch { addEngineLog('[ERROR] Gagal membuat QR Code image.'); }
+          addEngineLog(tenantId, '[ENGINE] QR Code siap dipindai. Buka WhatsApp > Tautkan Perangkat.');
+        } catch { addEngineLog(tenantId, '[ERROR] Gagal membuat QR Code image.'); }
       }
 
       if (connection === 'open') {
@@ -381,16 +423,11 @@ export async function startWhatsAppEngine() {
         waEngine.qrCode = null;
         waEngine.uptime = new Date();
         const num = extractNumber(sock.user?.id || '');
-        addEngineLog(`[ENGINE] ✅ Terhubung sebagai +${num}`);
+        addEngineLog(tenantId, `[ENGINE] ✅ Terhubung sebagai +${num}`);
         try {
-          // The local engine serves the installation's ISP; there is no tenant
-          // with the id 'default', so look the ISP up instead.
-          const tenant = await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } });
-          if (tenant) {
-            await prisma.activityLog.create({
-              data: { tenantId: tenant.id, action: 'whatsapp_local_connect', detail: `Engine terhubung sebagai +${num}` }
-            });
-          }
+          await prisma.activityLog.create({
+            data: { tenantId, action: 'whatsapp_local_connect', detail: `Engine terhubung sebagai +${num}` }
+          });
         } catch { /* ignore */ }
       }
 
@@ -401,17 +438,17 @@ export async function startWhatsAppEngine() {
         const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         const loggedOut = code === DisconnectReason.loggedOut;
         const shouldReconnect = !loggedOut && !waEngine.manualStop;
-        addEngineLog(`[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
+        addEngineLog(tenantId, `[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
         waEngine.status = 'disconnected';
 
         if (shouldReconnect) {
-          setTimeout(startWhatsAppEngine, 3000);
+          setTimeout(() => startWhatsAppEngine(tenantId), 3000);
         } else if (loggedOut) {
           // WhatsApp itself ended this login (device removed on the phone, or revoked by WhatsApp).
-          try { fs.rmSync(whatsappSessionDir(), { recursive: true, force: true }); } catch { /* ignore */ }
-          addEngineLog('[ENGINE] WhatsApp mengakhiri tautan perangkat ini (dikeluarkan dari ponsel atau dicabut WhatsApp). Sesi dihapus; pairing ulang diperlukan.');
+          try { fs.rmSync(whatsappSessionDir(tenantId), { recursive: true, force: true }); } catch { /* ignore */ }
+          addEngineLog(tenantId, '[ENGINE] WhatsApp mengakhiri tautan perangkat ini (dikeluarkan dari ponsel atau dicabut WhatsApp). Sesi dihapus; pairing ulang diperlukan.');
         } else {
-          addEngineLog('[ENGINE] Diputus sementara. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
+          addEngineLog(tenantId, '[ENGINE] Diputus sementara. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
         }
       }
     });
@@ -424,14 +461,15 @@ export async function startWhatsAppEngine() {
         try {
         if (msg.key.fromMe || !msg.message) continue;
         const jid = msg.key.remoteJid;
-        const phoneJid = await senderPhoneJid(sock, msg.key);
+        const phoneJid = await senderPhoneJid(tenantId, sock, msg.key);
         if (!jid || !phoneJid) continue;
 
         const senderNum = extractNumber(phoneJid);
         const imageMessage = msg.message.imageMessage;
         
         // Find if this number belongs to a customer
-        const matchedCust = await findCustomerByPhone(senderNum);
+        // Only this ISP's customers: the number they wrote to is this ISP's.
+        const matchedCust = await findCustomerByPhone(senderNum, tenantId);
 
         if (matchedCust) {
           // Get or create conversation in DB on whatsapp channel
@@ -448,14 +486,14 @@ export async function startWhatsAppEngine() {
             });
 
             if (waEngine.botEnabled && conversation.subject !== 'livechat') {
-              addEngineLog(`[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`);
-              handleImageMessage(sock, jid, senderNum, imageMessage, conversation.id, false).catch(err => {
-                addEngineLog(`[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${errorMessage(err)}`);
+              addEngineLog(tenantId, `[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`);
+              handleImageMessage(tenantId, sock, jid, senderNum, imageMessage, conversation.id, false).catch(err => {
+                addEngineLog(tenantId, `[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${errorMessage(err)}`);
               });
             } else {
-              addEngineLog(`[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
-              handleImageMessage(sock, jid, senderNum, imageMessage, conversation.id, true).catch(err => {
-                addEngineLog(`[BOT ERROR] Gagal menyimpan gambar dari +${senderNum}: ${errorMessage(err)}`);
+              addEngineLog(tenantId, `[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
+              handleImageMessage(tenantId, sock, jid, senderNum, imageMessage, conversation.id, true).catch(err => {
+                addEngineLog(tenantId, `[BOT ERROR] Gagal menyimpan gambar dari +${senderNum}: ${errorMessage(err)}`);
               });
             }
             continue;
@@ -492,13 +530,13 @@ export async function startWhatsAppEngine() {
                   where: { id: conversation.id },
                   data: { subject: null, ...resolvedConversation }
                 });
-                await handleBotReply(sock, jid, senderNum, text, matchedCust, conversation.id);
+                await handleBotReply(tenantId, sock, jid, senderNum, text, matchedCust, conversation.id);
               } else {
-                addEngineLog(`[LIVECHAT] Pesan dari +${senderNum} masuk ke live chat (bot dibypass).`);
+                addEngineLog(tenantId, `[LIVECHAT] Pesan dari +${senderNum} masuk ke live chat (bot dibypass).`);
               }
             } else {
               if (waEngine.botEnabled) {
-                addEngineLog(`[BOT] Pesan masuk dari +${senderNum}: "${text.slice(0, 50)}"`);
+                addEngineLog(tenantId, `[BOT] Pesan masuk dari +${senderNum}: "${text.slice(0, 50)}"`);
                 await answerWithBot(sock, jid, senderNum, text, matchedCust, conversation.id);
               }
             }
@@ -507,30 +545,31 @@ export async function startWhatsAppEngine() {
           // Unregistered number
           const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
           if (imageMessage && waEngine.botEnabled) {
-            handleImageMessage(sock, jid, senderNum, imageMessage).catch(() => {});
+            handleImageMessage(tenantId, sock, jid, senderNum, imageMessage).catch(() => {});
           } else if (text.trim() && waEngine.botEnabled) {
-            await handleBotReply(sock, jid, senderNum, text);
+            await handleBotReply(tenantId, sock, jid, senderNum, text);
           }
         }
         } catch (err) {
-          addEngineLog(`[BOT ERROR] Pesan masuk gagal diproses: ${errorMessage(err)}`);
+          addEngineLog(tenantId, `[BOT ERROR] Pesan masuk gagal diproses: ${errorMessage(err)}`);
         }
       }
     });
 
   } catch (err) {
     waEngine.status = 'disconnected';
-    addEngineLog(`[FATAL] Engine gagal start: ${errorMessage(err)}`);
+    addEngineLog(tenantId, `[FATAL] Engine gagal start: ${errorMessage(err)}`);
   }
 }
 
-export async function stopWhatsAppEngine() {
-  addEngineLog('[ENGINE] Menghentikan engine...');
+export async function stopWhatsAppEngine(tenantId: string) {
+  const waEngine = getWaEngine(tenantId);
+  addEngineLog(tenantId, '[ENGINE] Menghentikan engine...');
 
   // Stop blast if running
   if (waEngine.blastJob && waEngine.blastJob.status === 'running') {
     waEngine.blastJob.status = 'paused';
-    addBlastLog('[BLAST] Blast dihentikan karena engine dimatikan.');
+    addBlastLog(waEngine, '[BLAST] Blast dihentikan karena engine dimatikan.');
   }
 
   if (waEngine.sock) {
@@ -541,8 +580,8 @@ export async function stopWhatsAppEngine() {
   waEngine.qrCode = null;
   waEngine.uptime = null;
 
-  try { fs.rmSync(whatsappSessionDir(), { recursive: true, force: true }); } catch { /* ignore */ }
-  addEngineLog('[ENGINE] Session cleared. Engine berhenti.');
+  try { fs.rmSync(whatsappSessionDir(tenantId), { recursive: true, force: true }); } catch { /* ignore */ }
+  addEngineLog(tenantId, '[ENGINE] Session cleared. Engine berhenti.');
 }
 
 /**
@@ -550,13 +589,14 @@ export async function stopWhatsAppEngine() {
  * reconnects without a QR scan. Unlike stopWhatsAppEngine it does not log the
  * device out of WhatsApp and does not delete the session folder.
  */
-export async function disconnectWhatsAppEngine() {
-  addEngineLog('[ENGINE] Memutus koneksi sementara (login tetap tersimpan)...');
+export async function disconnectWhatsAppEngine(tenantId: string) {
+  const waEngine = getWaEngine(tenantId);
+  addEngineLog(tenantId, '[ENGINE] Memutus koneksi sementara (login tetap tersimpan)...');
   waEngine.manualStop = true;
 
   if (waEngine.blastJob && waEngine.blastJob.status === 'running') {
     waEngine.blastJob.status = 'paused';
-    addBlastLog('[BLAST] Blast dijeda karena koneksi diputus.');
+    addBlastLog(waEngine, '[BLAST] Blast dijeda karena koneksi diputus.');
   }
 
   const sock = waEngine.sock;
@@ -581,10 +621,10 @@ export class BlastBusyError extends Error {}
  * no delay, or thousands of messages a day) get WhatsApp numbers banned.
  * Returns an error message, or null when the (partial) config is acceptable.
  */
-export function blastConfigError(cfg: unknown): string | null {
+export function blastConfigError(cfg: unknown, base: BlastConfig = DEFAULT_BLAST_CONFIG): string | null {
   if (cfg === undefined || cfg === null) return null;
   if (typeof cfg !== 'object') return 'Konfigurasi blast tidak valid.';
-  const c = { ...waEngine.defaultBlastConfig, ...(cfg as Partial<BlastConfig>) };
+  const c = { ...base, ...(cfg as Partial<BlastConfig>) };
   const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
   if (!int(c.minDelayMs, 3_000, 600_000)) return 'Jeda minimum harus 3–600 detik.';
   if (!int(c.maxDelayMs, c.minDelayMs, 900_000)) return 'Jeda maksimum harus ≥ jeda minimum dan ≤ 900 detik.';
@@ -597,8 +637,8 @@ export function blastConfigError(cfg: unknown): string | null {
 }
 
 /** True while a blast is sending or paused mid-way (it still owns the queue). */
-export function hasActiveBlast(): boolean {
-  const s = waEngine.blastJob?.status;
+export function hasActiveBlast(tenantId: string): boolean {
+  const s = getWaEngine(tenantId).blastJob?.status;
   return s === 'running' || s === 'paused' || s === 'queued';
 }
 
@@ -610,9 +650,10 @@ export function createBlastJob(params: {
   config?: Partial<BlastConfig>;
 }): BlastJob {
   // Replacing a running job would leave its loop sending in the background.
-  if (hasActiveBlast()) {
+  if (hasActiveBlast(params.tenantId)) {
     throw new BlastBusyError('Masih ada blast yang berjalan atau dijeda. Selesaikan atau hapus dulu.');
   }
+  const waEngine = getWaEngine(params.tenantId);
   const job: BlastJob = {
     id: `blast_${Date.now()}`,
     tenantId: params.tenantId,
@@ -632,23 +673,24 @@ export function createBlastJob(params: {
   };
 
   waEngine.blastJob = job;
-  addBlastLog(`[BLAST] Job baru dibuat: ${job.id} — ${job.totalTargets} target, cohort [${job.cohort}]`);
-  addBlastLog(`[BLAST] Konfigurasi: delay ${job.config.minDelayMs/1000}s–${job.config.maxDelayMs/1000}s, batch ${job.config.batchSize} pesan, cooldown ${job.config.batchCooldownMs/60000}mnt, limit harian ${job.config.dailyLimit}.`);
+  addBlastLog(waEngine, `[BLAST] Job baru dibuat: ${job.id} — ${job.totalTargets} target, cohort [${job.cohort}]`);
+  addBlastLog(waEngine, `[BLAST] Konfigurasi: delay ${job.config.minDelayMs/1000}s–${job.config.maxDelayMs/1000}s, batch ${job.config.batchSize} pesan, cooldown ${job.config.batchCooldownMs/60000}mnt, limit harian ${job.config.dailyLimit}.`);
   return job;
 }
 
 /** Start executing the current blast job with full anti-ban logic */
-export async function runBlastJob() {
+export async function runBlastJob(tenantId: string) {
+  const waEngine = getWaEngine(tenantId);
   // Only wait when settings are not loaded yet: a resumed job must flip to
   // "running" right away, before an older loop wakes up.
-  if (!waEngine.settingsLoaded) await loadWhatsAppSettings();
+  if (!waEngine.settingsLoaded) await loadWhatsAppSettings(tenantId);
   const job = waEngine.blastJob;
   if (!job || job.status === 'done') {
-    addEngineLog('[BLAST] Tidak ada job aktif untuk dijalankan.');
+    addEngineLog(tenantId, '[BLAST] Tidak ada job aktif untuk dijalankan.');
     return;
   }
   if (job.status === 'running') {
-    addEngineLog('[BLAST] Job sudah berjalan.');
+    addEngineLog(tenantId, '[BLAST] Job sudah berjalan.');
     return;
   }
 
@@ -658,30 +700,30 @@ export async function runBlastJob() {
   // takes over and the old loop stops when it wakes.
   const runId = ++job.runId;
   const current = () => waEngine.blastJob === job && job.runId === runId && job.status === 'running';
-  addBlastLog(`[BLAST] ▶ Memulai pengiriman. Target: ${job.totalTargets} kontak.`);
+  addBlastLog(waEngine, `[BLAST] ▶ Memulai pengiriman. Target: ${job.totalTargets} kontak.`);
 
-  checkDailyReset();
+  checkDailyReset(waEngine);
 
   let inBatchCount = 0;
 
   while (job.processedIndex < job.queue.length) {
     // Check pause/stop/clear signal, or a newer run of the same job
     if (!current()) {
-      if (waEngine.blastJob === job && job.runId === runId) addBlastLog('[BLAST] ⏸ Job dijeda/dihentikan secara manual.');
+      if (waEngine.blastJob === job && job.runId === runId) addBlastLog(waEngine, '[BLAST] ⏸ Job dijeda/dihentikan secara manual.');
       return;
     }
 
     // Check daily limit
     if (waEngine.dailySentCount >= job.config.dailyLimit) {
       job.status = 'paused';
-      addBlastLog(`[ANTI-BAN] ⚠ Batas harian ${job.config.dailyLimit} pesan tercapai! Blast dijeda otomatis hingga besok.`);
+      addBlastLog(waEngine, `[ANTI-BAN] ⚠ Batas harian ${job.config.dailyLimit} pesan tercapai! Blast dijeda otomatis hingga besok.`);
       break;
     }
 
     // Disconnected: wait for the connection instead of failing everyone left.
-    if (!isWhatsAppReady()) {
+    if (!isWhatsAppReady(tenantId)) {
       job.status = 'paused';
-      addBlastLog('[BLAST] ⏸ WhatsApp tidak terhubung. Blast dijeda; sambungkan kembali lalu tekan Lanjutkan.');
+      addBlastLog(waEngine, '[BLAST] ⏸ WhatsApp tidak terhubung. Blast dijeda; sambungkan kembali lalu tekan Lanjutkan.');
       break;
     }
 
@@ -689,35 +731,35 @@ export async function runBlastJob() {
     job.processedIndex++;
     inBatchCount++;
 
-    const sent = await sendSingleMessageSafe(item, job.config);
+    const sent = await sendSingleMessageSafe(waEngine, item, job.config);
     if (sent) {
       job.sentCount++;
       waEngine.dailySentCount++;
-      addBlastLog(`[BLAST] ✅ [${job.sentCount}/${job.totalTargets}] Terkirim ke ${item.customerName || item.phone}`);
+      addBlastLog(waEngine, `[BLAST] ✅ [${job.sentCount}/${job.totalTargets}] Terkirim ke ${item.customerName || item.phone}`);
     } else {
       job.failedCount++;
-      addBlastLog(`[BLAST] ❌ Gagal kirim ke ${item.customerName || item.phone}`);
+      addBlastLog(waEngine, `[BLAST] ❌ Gagal kirim ke ${item.customerName || item.phone}`);
     }
 
     // Batch cooldown: after every `batchSize` messages, take a long break
     if (inBatchCount >= job.config.batchSize && job.processedIndex < job.queue.length) {
       inBatchCount = 0;
       const cooldownMin = (job.config.batchCooldownMs / 60000).toFixed(1);
-      addBlastLog(`[ANTI-BAN] 🛑 Batch selesai. Cooldown ${cooldownMin} menit untuk menghindari deteksi spam...`);
+      addBlastLog(waEngine, `[ANTI-BAN] 🛑 Batch selesai. Cooldown ${cooldownMin} menit untuk menghindari deteksi spam...`);
       await delay(job.config.batchCooldownMs);
       if (!current()) return;
-      addBlastLog(`[ANTI-BAN] ✅ Cooldown selesai. Melanjutkan pengiriman...`);
-      checkDailyReset();
+      addBlastLog(waEngine, `[ANTI-BAN] ✅ Cooldown selesai. Melanjutkan pengiriman...`);
+      checkDailyReset(waEngine);
     } else if (job.processedIndex < job.queue.length) {
       // Human-like random delay between messages
-      await humanDelay(job.config.minDelayMs, job.config.maxDelayMs);
+      await humanDelay(waEngine, job.config.minDelayMs, job.config.maxDelayMs);
     }
   }
 
   if (current()) {
     job.status = 'done';
     job.finishedAt = new Date();
-    addBlastLog(`[BLAST] 🎉 Selesai! Terkirim: ${job.sentCount}, Gagal: ${job.failedCount}, Total: ${job.totalTargets}.`);
+    addBlastLog(waEngine, `[BLAST] 🎉 Selesai! Terkirim: ${job.sentCount}, Gagal: ${job.failedCount}, Total: ${job.totalTargets}.`);
 
     // Log summary to ActivityLog
     try {
@@ -735,15 +777,16 @@ export async function runBlastJob() {
 
 /** Send a single message with typing simulation and safe error handling */
 async function sendSingleMessageSafe(
+  waEngine: GlobalWhatsAppState,
   item: BlastQueueItem,
   config: BlastConfig
 ): Promise<boolean> {
   if (waEngine.gatewayMode === 'cloud') {
-    return sendViaCloud(item);
+    return sendViaCloud(waEngine, item);
   }
 
   if (waEngine.status !== 'connected' || !waEngine.sock) {
-    addEngineLog(`[WARNING] Engine tidak terhubung. Pesan ke ${item.phone} dilewati.`);
+    addEngineLog(waEngine.tenantId, `[WARNING] Engine tidak terhubung. Pesan ke ${item.phone} dilewati.`);
     return false;
   }
 
@@ -760,7 +803,7 @@ async function sendSingleMessageSafe(
     await waEngine.sock.sendMessage(jid, { text: item.message });
     return true;
   } catch (err) {
-    addEngineLog(`[ERROR] Kirim ke ${item.phone}: ${errorMessage(err)}`);
+    addEngineLog(waEngine.tenantId, `[ERROR] Kirim ke ${item.phone}: ${errorMessage(err)}`);
     return false;
   }
 }
@@ -770,9 +813,9 @@ async function sendSingleMessageSafe(
  * the Authorization header and `target`/`message` as form fields. Delivered
  * only when the provider answers `status: true`.
  */
-async function sendViaCloud(item: BlastQueueItem): Promise<boolean> {
+async function sendViaCloud(waEngine: GlobalWhatsAppState, item: BlastQueueItem): Promise<boolean> {
   if (!waEngine.apiKey) {
-    addEngineLog(`[CLOUD] API key belum diisi. Pesan ke ${item.phone} tidak dikirim.`);
+    addEngineLog(waEngine.tenantId, `[CLOUD] API key belum diisi. Pesan ke ${item.phone} tidak dikirim.`);
     return false;
   }
   const target = toJid(item.phone).split('@')[0];
@@ -786,43 +829,47 @@ async function sendViaCloud(item: BlastQueueItem): Promise<boolean> {
     });
     const data = await res.json().catch(() => null) as { status?: boolean; reason?: string; detail?: string } | null;
     if (res.ok && data?.status === true) {
-      addEngineLog(`[CLOUD] Terkirim ke ${target}.`);
+      addEngineLog(waEngine.tenantId, `[CLOUD] Terkirim ke ${target}.`);
       return true;
     }
-    addEngineLog(`[CLOUD] Gagal kirim ke ${target}: ${data?.reason || data?.detail || `HTTP ${res.status}`}`);
+    addEngineLog(waEngine.tenantId, `[CLOUD] Gagal kirim ke ${target}: ${data?.reason || data?.detail || `HTTP ${res.status}`}`);
     return false;
   } catch (err) {
-    addEngineLog(`[CLOUD] Gagal kirim ke ${target}: ${errorMessage(err)}`);
+    addEngineLog(waEngine.tenantId, `[CLOUD] Gagal kirim ke ${target}: ${errorMessage(err)}`);
     return false;
   }
 }
 
 /** WhatsApp can deliver: the local engine is connected, or the cloud gateway has a key. */
-export function isWhatsAppReady(): boolean {
+export function isWhatsAppReady(tenantId: string): boolean {
+  const waEngine = getWaEngine(tenantId);
   if (waEngine.gatewayMode === 'cloud') return !!waEngine.apiKey;
   return waEngine.status === 'connected' && !!waEngine.sock;
 }
 
 /** Direct send (for single auto-triggered messages like payment receipt) */
-export async function sendWhatsAppMessage(phone: string, text: string): Promise<boolean> {
-  await ensureWhatsAppSettings();
-  return sendSingleMessageSafe({ phone, message: text }, waEngine.defaultBlastConfig);
+export async function sendWhatsAppMessage(tenantId: string, phone: string, text: string): Promise<boolean> {
+  await ensureWhatsAppSettings(tenantId);
+  const waEngine = getWaEngine(tenantId);
+  return sendSingleMessageSafe(waEngine, { phone, message: text }, waEngine.defaultBlastConfig);
 }
 
 /** Pause current running blast */
-export function pauseBlastJob() {
+export function pauseBlastJob(tenantId: string) {
+  const waEngine = getWaEngine(tenantId);
   if (waEngine.blastJob?.status === 'running') {
     waEngine.blastJob.status = 'paused';
-    addBlastLog('[BLAST] ⏸ Blast dijeda oleh admin.');
+    addBlastLog(waEngine, '[BLAST] ⏸ Blast dijeda oleh admin.');
   }
 }
 
 /** Resume a paused blast */
-export function resumeBlastJob() {
+export function resumeBlastJob(tenantId: string) {
+  const waEngine = getWaEngine(tenantId);
   if (waEngine.blastJob?.status === 'paused') {
-    addBlastLog('[BLAST] ▶ Melanjutkan blast...');
+    addBlastLog(waEngine, '[BLAST] ▶ Melanjutkan blast...');
     // Fire-and-forget; re-entry is guarded inside runBlastJob
-    runBlastJob();
+    runBlastJob(tenantId);
   }
 }
 
@@ -841,16 +888,17 @@ export async function answerWithBot(
   customer: Customer & { package: Package | null },
   conversationId: string,
 ): Promise<void> {
-  const ai = await agentReply(customer, conversationId, text, addEngineLog);
+  const ai = await agentReply(customer, conversationId, text, (line) => addEngineLog(customer.tenantId, line));
   if (ai.handled) {
     await sendBotMessageWithPresence(sock, jid, ai.reply);
-    if (ai.handedOff) addEngineLog(`[AI] Percakapan +${senderNum} diteruskan ke staf.`);
+    if (ai.handedOff) addEngineLog(customer.tenantId, `[AI] Percakapan +${senderNum} diteruskan ke staf.`);
     return;
   }
-  await handleBotReply(sock, jid, senderNum, text, customer, conversationId);
+  await handleBotReply(customer.tenantId, sock, jid, senderNum, text, customer, conversationId);
 }
 
 async function handleBotReply(
+  tenantId: string,
   sock: WASocket,
   senderJid: string,
   senderNum: string,
@@ -863,7 +911,7 @@ async function handleBotReply(
   try {
     let matchedCust = preMatchedCust;
     if (!matchedCust) {
-      matchedCust = await findCustomerByPhone(senderNum);
+      matchedCust = await findCustomerByPhone(senderNum, tenantId);
     }
 
     if (!matchedCust) {
@@ -996,7 +1044,7 @@ async function handleBotReply(
               reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* Rp ${chosenPkg.price.toLocaleString('id-ID')}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
             } else {
               reply = '❌ Mohon maaf, pembelian voucher online sedang tidak tersedia. Ketik *5* untuk menghubungi admin.';
-              addEngineLog(`[BOT] Pembelian voucher gagal: ${order.error}`);
+              addEngineLog(tenantId, `[BOT] Pembelian voucher gagal: ${order.error}`);
             }
           }
         }
@@ -1010,7 +1058,7 @@ async function handleBotReply(
 
     if (reply) {
       await sendBotMessageWithPresence(sock, senderJid, reply);
-      addEngineLog(`[BOT] Balasan terkirim ke +${senderNum}`);
+      addEngineLog(tenantId, `[BOT] Balasan terkirim ke +${senderNum}`);
 
       try {
         await prisma.activityLog.create({
@@ -1020,7 +1068,7 @@ async function handleBotReply(
     }
 
   } catch (err) {
-    addEngineLog(`[BOT ERROR] Gagal membalas +${senderNum}: ${errorMessage(err)}`);
+    addEngineLog(tenantId, `[BOT ERROR] Gagal membalas +${senderNum}: ${errorMessage(err)}`);
   }
 }
 
@@ -1033,6 +1081,7 @@ async function sendBotMessageWithPresence(sock: WASocket, senderJid: string, rep
 }
 
 async function handleImageMessage(
+  tenantId: string,
   sock: WASocket,
   senderJid: string,
   senderNum: string,
@@ -1060,14 +1109,14 @@ async function handleImageMessage(
       relativeUrl = saved.url;
       buffer = saved.jpeg;
     } catch (err) {
-      addEngineLog(`[BOT] Gambar bukti bayar ditolak: ${errorMessage(err) || err}`);
+      addEngineLog(tenantId, `[BOT] Gambar bukti bayar ditolak: ${errorMessage(err) || err}`);
       await sock.sendMessage(senderJid, { text: '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.' });
       return;
     }
-    addEngineLog(`[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
+    addEngineLog(tenantId, `[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
 
     // 3. Query Customer first to retrieve Tenant specific OCR API Key
-    const matchedCust = await findCustomerByPhone(senderNum);
+    const matchedCust = await findCustomerByPhone(senderNum, tenantId);
 
     if (conversationId && matchedCust) {
       // Save image message to DB with actual relativeUrl
@@ -1088,7 +1137,7 @@ async function handleImageMessage(
     }
 
     if (!matchedCust) {
-      addEngineLog(`[BOT WARNING] Pengirim +${senderNum} mengirim gambar tetapi tidak terdaftar.`);
+      addEngineLog(tenantId, `[BOT WARNING] Pengirim +${senderNum} mengirim gambar tetapi tidak terdaftar.`);
       const reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem Light.Bill.\n\nSilakan hubungi Admin untuk mendaftarkan nomor WhatsApp Anda agar bukti transfer dapat diverifikasi secara otomatis. Terima kasih!`;
       
       await sock.sendPresenceUpdate('composing', senderJid);
@@ -1098,13 +1147,12 @@ async function handleImageMessage(
       return;
     }
 
-    const tenantId = matchedCust.tenantId;
     const ocrApiKey = matchedCust.tenant.ocrSpaceApiKey;
 
     // 4. Perform OCR with tenant key
-    addEngineLog(`[BOT] Menjalankan OCR pada bukti bayar...`);
+    addEngineLog(tenantId, `[BOT] Menjalankan OCR pada bukti bayar...`);
     const { text: ocrText, amount: ocrAmount } = await performOcr(buffer, ocrApiKey);
-    addEngineLog(`[BOT] OCR Selesai. Est. nominal: Rp ${ocrAmount?.toLocaleString('id-ID') || 'Tidak terdeteksi'}`);
+    addEngineLog(tenantId, `[BOT] OCR Selesai. Est. nominal: Rp ${ocrAmount?.toLocaleString('id-ID') || 'Tidak terdeteksi'}`);
 
     // 5. The receipt pays the oldest unpaid invoice, overdue ones included
     const unpaidInvoice = await oldestUnpaidInvoice(matchedCust.id);
@@ -1142,9 +1190,9 @@ async function handleImageMessage(
     await delay(2000);
     await sock.sendPresenceUpdate('paused', senderJid);
     await sock.sendMessage(senderJid, { text: reply });
-    addEngineLog(`[BOT] Balasan bukti bayar terkirim ke +${senderNum}`);
+    addEngineLog(tenantId, `[BOT] Balasan bukti bayar terkirim ke +${senderNum}`);
 
   } catch (err) {
-    addEngineLog(`[BOT ERROR] Gagal menangani pesan gambar dari +${senderNum}: ${errorMessage(err)}`);
+    addEngineLog(tenantId, `[BOT ERROR] Gagal menangani pesan gambar dari +${senderNum}: ${errorMessage(err)}`);
   }
 }

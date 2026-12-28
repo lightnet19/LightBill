@@ -122,7 +122,7 @@ async function runJob(req: NextRequest) {
         // WhatsApp alert
         for (const phone of phones) {
           try {
-            await sendWhatsAppMessage(phone, alertText);
+            await sendWhatsAppMessage(tenant.id, phone, alertText);
           } catch (waErr) {
             console.error(`[Network Ping Cron] WA Alert failed for ${phone}:`, errorMessage(waErr));
           }
@@ -152,7 +152,7 @@ async function runJob(req: NextRequest) {
         // WhatsApp recovery
         for (const phone of phones) {
           try {
-            await sendWhatsAppMessage(phone, recoveryText);
+            await sendWhatsAppMessage(tenant.id, phone, recoveryText);
           } catch (waErr) {
             console.error(`[Network Ping Cron] WA Recovery failed for ${phone}:`, errorMessage(waErr));
           }

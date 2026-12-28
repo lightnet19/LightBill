@@ -5,17 +5,17 @@ import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import {
-  waEngine,
+  getWaEngine,
   startWhatsAppEngine,
   stopWhatsAppEngine,
   disconnectWhatsAppEngine,
   hasSavedWhatsAppSession,
+  whatsappSessionDir,
   sendWhatsAppMessage,
   addEngineLog,
   createBlastJob,
   saveWhatsAppSettings,
   ensureWhatsAppSettings,
-  gatewayOwnerTenantId,
   BlastBusyError,
   blastConfigError,
   runBlastJob,
@@ -44,7 +44,8 @@ export async function GET(request: Request) {
     const guard = await requireStaff(request, Action.SEND_MESSAGES);
     if (!guard.ok) return guard.response;
     const user = guard.user;
-    await ensureWhatsAppSettings();
+    await ensureWhatsAppSettings(user.tenantId);
+    const waEngine = getWaEngine(user.tenantId);
 
     const templates = await prisma.template.findMany({
       where: { tenantId: user.tenantId },
@@ -62,25 +63,20 @@ export async function GET(request: Request) {
 
     // The gateway API key and the device-pairing QR code grant control of the
     // ISP's WhatsApp account: only messaging managers may see them.
-    // On a server shared by several ISPs only the one that owns the gateway
-    // sees its key, QR code, number and logs.
-    const ownsGateway = (await gatewayOwnerTenantId()) === user.tenantId;
     const canManage = can(user, Action.MANAGE_MESSAGING);
-    const canControl = canManage && ownsGateway;
     const settings = {
-      gatewayShared: !ownsGateway,
       gatewayMode: waEngine.gatewayMode,
       apiUrl: waEngine.apiUrl,
-      apiKey: canControl ? waEngine.apiKey : undefined,
-      phoneNumber: ownsGateway ? waEngine.phoneNumber : '',
+      apiKey: canManage ? waEngine.apiKey : undefined,
+      phoneNumber: waEngine.phoneNumber,
       botEnabled: waEngine.botEnabled,
       localStatus: waEngine.status,
       localUptime: waEngine.uptime
         ? Math.floor((Date.now() - waEngine.uptime.getTime()) / 60000) + 'm'
         : '0m',
       localMemoryUsage: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + ' MB',
-      localQrCode: canControl ? waEngine.qrCode : null,
-      localHasSavedSession: hasSavedWhatsAppSession(),
+      localQrCode: canManage ? waEngine.qrCode : null,
+      localHasSavedSession: hasSavedWhatsAppSession(whatsappSessionDir(user.tenantId)),
       dailySentCount: waEngine.dailySentCount,
       dailyLimit: waEngine.defaultBlastConfig.dailyLimit,
       blastConfig: waEngine.defaultBlastConfig,
@@ -88,9 +84,7 @@ export async function GET(request: Request) {
 
     // Serialize blast job (without full queue for perf)
     let blastJob = null;
-    // Its own blast; the gateway owner may also see (and stop) another ISP's,
-    // without the log lines that name that ISP's customers.
-    if (waEngine.blastJob && (waEngine.blastJob.tenantId === user.tenantId || ownsGateway)) {
+    if (waEngine.blastJob) {
       const j = waEngine.blastJob;
       blastJob = {
         id: j.id,
@@ -102,7 +96,7 @@ export async function GET(request: Request) {
         startedAt: j.startedAt,
         finishedAt: j.finishedAt,
         processedIndex: j.processedIndex,
-        logs: j.tenantId === user.tenantId ? j.logs.slice(-30) : [], // last 30 lines only
+        logs: j.logs.slice(-30), // last 30 lines only
         progressPct: j.totalTargets > 0
           ? Math.round((j.processedIndex / j.totalTargets) * 100)
           : 0,
@@ -127,7 +121,7 @@ export async function GET(request: Request) {
       botLogs,
       settings,
       ai,
-      localLogs: ownsGateway ? waEngine.logs : [],
+      localLogs: waEngine.logs,
       blastJob,
     });
   } catch (error) {
@@ -140,7 +134,8 @@ export async function POST(request: Request) {
     const guard = await requireStaff(request, Action.SEND_MESSAGES);
     if (!guard.ok) return guard.response;
     const user = guard.user;
-    await ensureWhatsAppSettings();
+    await ensureWhatsAppSettings(user.tenantId);
+    const waEngine = getWaEngine(user.tenantId);
 
     const body = await request.json();
     const { action, settings, templateId, title, content, type,
@@ -162,20 +157,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Simulasi tidak tersedia di produksi.' }, { status: 404 });
     }
 
-    // One gateway serves the whole server: only its owner may change or control it.
-    const ownsGateway = (await gatewayOwnerTenantId()) === user.tenantId;
-    const job = waEngine.blastJob;
-    const foreignGateway = !ownsGateway && (
-      ['save_settings', 'start_local', 'disconnect_local', 'stop_local', 'local_clear_logs'].includes(action) ||
-      (['blast_pause', 'blast_resume', 'blast_clear'].includes(action) && !!job && job.tenantId !== user.tenantId)
-    );
-    if (foreignGateway) {
-      return NextResponse.json({ success: false, error: 'Gateway WhatsApp di server ini dikelola ISP lain.' }, { status: 403 });
-    }
-
     // ── Save Settings ──────────────────────────────────────────────
     if (action === 'save_settings') {
-      const configError = blastConfigError(blastConfig);
+      const configError = blastConfigError(blastConfig, waEngine.defaultBlastConfig);
       if (configError) return NextResponse.json({ success: false, error: configError }, { status: 400 });
       if (settings && settings.gatewayMode !== undefined && !['local', 'cloud'].includes(settings.gatewayMode)) {
         return NextResponse.json({ success: false, error: 'Mode gateway tidak valid.' }, { status: 400 });
@@ -183,7 +167,7 @@ export async function POST(request: Request) {
       // Saved to the database (API key encrypted) so they survive a restart.
       await saveWhatsAppSettings(user.tenantId, settings, blastConfig);
       if (blastConfig) {
-        addEngineLog(`[CONFIG] Blast config diperbarui: delay ${waEngine.defaultBlastConfig.minDelayMs/1000}s–${waEngine.defaultBlastConfig.maxDelayMs/1000}s, batch ${waEngine.defaultBlastConfig.batchSize}.`);
+        addEngineLog(user.tenantId, `[CONFIG] Blast config diperbarui: delay ${waEngine.defaultBlastConfig.minDelayMs/1000}s–${waEngine.defaultBlastConfig.maxDelayMs/1000}s, batch ${waEngine.defaultBlastConfig.batchSize}.`);
       }
       await prisma.activityLog.create({
         data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_save_settings', detail: `Mode: ${waEngine.gatewayMode}. Bot: ${waEngine.botEnabled}` }
@@ -240,7 +224,7 @@ export async function POST(request: Request) {
 
     // ── Engine Control ─────────────────────────────────────────────
     if (action === 'start_local') {
-      startWhatsAppEngine(); // non-blocking
+      startWhatsAppEngine(user.tenantId); // non-blocking
       await prisma.activityLog.create({
         data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_local_start', detail: 'Memulai embedded Baileys engine' }
       });
@@ -248,7 +232,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'disconnect_local') {
-      await disconnectWhatsAppEngine();
+      await disconnectWhatsAppEngine(user.tenantId);
       await prisma.activityLog.create({
         data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_local_disconnect', detail: 'Koneksi diputus sementara; login WhatsApp tetap tersimpan' }
       });
@@ -256,7 +240,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'stop_local') {
-      await stopWhatsAppEngine();
+      await stopWhatsAppEngine(user.tenantId);
       await prisma.activityLog.create({
         data: { tenantId: user.tenantId, staffId: user.id, action: 'whatsapp_local_stop', detail: 'Engine dihentikan' }
       });
@@ -270,12 +254,12 @@ export async function POST(request: Request) {
 
     // ── Blast Controls ─────────────────────────────────────────────
     if (action === 'blast_pause') {
-      pauseBlastJob();
+      pauseBlastJob(user.tenantId);
       return NextResponse.json({ success: true, message: 'Blast dijeda.' });
     }
 
     if (action === 'blast_resume') {
-      resumeBlastJob();
+      resumeBlastJob(user.tenantId);
       return NextResponse.json({ success: true, message: 'Blast dilanjutkan.' });
     }
 
@@ -397,7 +381,7 @@ export async function POST(request: Request) {
       });
 
       // Create job and fire-and-forget
-      const configError = blastConfigError(blastConfig);
+      const configError = blastConfigError(blastConfig, waEngine.defaultBlastConfig);
       if (configError) return NextResponse.json({ success: false, error: configError }, { status: 400 });
       try {
         createBlastJob({
@@ -405,8 +389,7 @@ export async function POST(request: Request) {
           staffId: user.id,
           cohort,
           queue,
-          // The anti-ban limits protect the owner's number.
-          config: ownsGateway ? blastConfig ?? {} : {},
+          config: blastConfig ?? {},
         });
       } catch (err) {
         if (err instanceof BlastBusyError) return NextResponse.json({ success: false, error: err.message }, { status: 409 });
@@ -414,7 +397,7 @@ export async function POST(request: Request) {
       }
 
       // Run in background (non-blocking)
-      runBlastJob();
+      runBlastJob(user.tenantId);
 
       return NextResponse.json({
         success: true,
@@ -460,7 +443,7 @@ export async function POST(request: Request) {
 
       const msg = `📢 *DETAIL KONEKSI LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih,\n*Light.Bill ISP*`;
 
-      const sent = await sendWhatsAppMessage(customer.phone, msg);
+      const sent = await sendWhatsAppMessage(user.tenantId, customer.phone, msg);
       if (sent) {
         await prisma.activityLog.create({
           data: {
@@ -483,7 +466,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Nomor telepon dan isi pesan wajib diisi.' }, { status: 400 });
       }
 
-      const sent = await sendWhatsAppMessage(phone, customMsg);
+      const sent = await sendWhatsAppMessage(user.tenantId, phone, customMsg);
       if (sent) {
         await prisma.activityLog.create({
           data: {

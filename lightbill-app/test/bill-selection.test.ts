@@ -15,7 +15,7 @@ vi.mock('@/lib/whatsapp-engine', async (importOriginal) => ({
 }));
 
 import prisma from '@/lib/prisma';
-import { waEngine, answerWithBot } from '@/lib/whatsapp-engine';
+import { getWaEngine, answerWithBot } from '@/lib/whatsapp-engine';
 import { oldestUnpaidInvoice } from '@/lib/bot-billing';
 import { call } from './helpers/request';
 import { staffToken } from './helpers/auth';
@@ -24,6 +24,7 @@ import * as waApi from '@/app/api/whatsapp/route';
 import * as isolir from '@/app/api/isolir/lookup/route';
 import * as verifikasi from '@/app/api/finance/verifikasi/route';
 import * as finance from '@/app/api/finance/route';
+const waEngine = getWaEngine(FX.tenantId);
 
 const OTHER = 'tenant-bill-other';
 const C = 'cust-bill';
