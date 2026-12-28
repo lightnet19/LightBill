@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.1] - 2026-12-28
+
 ### Fixed
 - Menyimpan data pelanggan yang belum punya tanggal aktivasi (misalnya hasil impor router) mengisinya dengan hari ini, sehingga tanggal tagih bergeser dan bulan berjalan bisa diprorata. Tanggal aktivasi kini hanya diisi saat pelanggan nonaktif diaktifkan.
 - Admin tidak bisa menyimpan Pengaturan ISP ("Hanya owner yang dapat mengubah pengaturan payment gateway") walau tidak mengubah apa pun.
