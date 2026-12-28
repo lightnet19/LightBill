@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.16.0] - 2026-12-28
+
+### Changed
+- Tailwind CSS is now a build dependency (`tailwindcss`, `@tailwindcss/postcss`, `postcss.config.mjs`). Install with dev dependencies before `npm run build`.
+
 ### Fixed
 - Light theme: table headers, the customer portal sign-in fields, and the analytics and payroll pages were dark-on-dark and unreadable.
 - Fifteen colour variables were used but never defined, so buttons (such as the portal's "Masuk ke Portal") lost their background and borders disappeared.
