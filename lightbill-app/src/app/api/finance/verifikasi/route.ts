@@ -9,6 +9,14 @@ import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
 
+/** The bills a receipt pays: its own list, else the invoice's advance-payment group. */
+async function billedInvoiceIds(tenantId: string, invoiceIds: string | null, invoice: { id: string; bulkTransactionId: string | null }) {
+  const listed = parseInvoiceIds(invoiceIds);
+  if (listed.length > 0) return listed;
+  if (!invoice.bulkTransactionId) return [invoice.id];
+  return (await prisma.invoice.findMany({ where: { bulkTransactionId: invoice.bulkTransactionId, tenantId }, select: { id: true } })).map((i) => i.id);
+}
+
 export async function GET(request: Request) {
   try {
     const guard = await requireStaff(request, Action.VERIFY_PAYMENTS);
@@ -33,7 +41,15 @@ export async function GET(request: Request) {
       }
     });
 
-    return NextResponse.json({ success: true, verifications });
+    // What the transfer has to cover, tax and fees included, for every month paid.
+    const withTotals = await Promise.all(verifications.map(async (v) => {
+      if (!v.invoice) return { ...v, billTotal: null };
+      const ids = await billedInvoiceIds(user.tenantId, v.invoiceIds, v.invoice);
+      const bills = await prisma.invoice.findMany({ where: { id: { in: ids }, tenantId: user.tenantId }, select: { totalAmount: true, amount: true } });
+      return { ...v, billTotal: bills.reduce((sum, i) => sum + invoiceTotal(i), 0) };
+    }));
+
+    return NextResponse.json({ success: true, verifications: withTotals });
   } catch (error) {
     console.error('Error fetching verifications:', error);
     return serverError(error, 'api/finance/verifikasi', 'Gagal memuat antrean verifikasi.');
@@ -102,6 +118,7 @@ export async function POST(request: Request) {
       // Settle the invoice (or every invoice of a bulk advance payment).
       const customer = verification.customer;
       let mikrotikReactivationStatus: ReactivationStatus = 'skipped_not_isolir';
+      let settled: string[] = [];
       // Back in the queue when nothing was settled, so the receipt is not lost.
       const reopen = () => prisma.manualPaymentVerification.updateMany({
         where: { id: verificationId, status: 'approved' },
@@ -110,20 +127,15 @@ export async function POST(request: Request) {
       try {
         // The receipt lists the invoices it pays. Receipts from before that
         // list existed fall back to the invoice's advance-payment group.
-        let invoiceIds = parseInvoiceIds(verification.invoiceIds);
-        if (invoiceIds.length === 0) {
-          invoiceIds = target.bulkTransactionId
-            ? (await prisma.invoice.findMany({ where: { bulkTransactionId: target.bulkTransactionId, tenantId: user.tenantId }, select: { id: true } })).map((i) => i.id)
-            : [target.id];
-        }
+        const invoiceIds = await billedInvoiceIds(user.tenantId, verification.invoiceIds, target);
         const isBulk = invoiceIds.length > 1;
         const result = await settleInvoices({
           tenantId: user.tenantId,
           invoiceIds,
           source: 'verification',
           method: 'transfer',
-          // Single invoice: record the amount read from the receipt; bulk or unreadable: the invoice total.
-          paidAmounts: isBulk || !verification.amount ? undefined : { [target.id]: Math.round(verification.amount) },
+          // The bill total is recorded as paid: the amount on the receipt is
+          // only an OCR reading (or our own estimate), never a confirmed figure.
           notes: notes || `Disetujui secara manual${isBulk ? ' (Bulk Advance)' : ''} oleh ${user.name} (${user.role})`,
           actor: { staffId: user.id, label: user.name },
         });
@@ -131,6 +143,7 @@ export async function POST(request: Request) {
           await reopen();
           return NextResponse.json({ success: false, error: 'Tagihan untuk bukti ini sudah lunas sebelumnya. Periksa kemungkinan pembayaran ganda, lalu tolak bukti ini.' }, { status: 409 });
         }
+        settled = result.settledIds;
         mikrotikReactivationStatus = result.reactivation[customer.id] ?? 'skipped_not_isolir';
       } catch (err) {
         await reopen();
@@ -142,9 +155,10 @@ export async function POST(request: Request) {
 
       // 4. Send approval WhatsApp notification to customer
       if (customer.phone) {
+        const paid = await prisma.invoice.aggregate({ where: { id: { in: settled }, tenantId: user.tenantId }, _sum: { paidAmount: true } });
         const statusNotes = reactivationNote(mikrotikReactivationStatus);
 
-        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Jumlah Transfer:* Rp ${(verification.amount || invoiceTotal(target)).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
+        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* Rp ${(paid._sum.paidAmount ?? 0).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
 
         sendNotification(customer.id, {
           subject: 'PEMBAYARAN VERIFIKASI SUKSES',
