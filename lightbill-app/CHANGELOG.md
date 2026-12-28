@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.12.2] - 2026-12-28
+
+Rilis perbaikan **pembayaran, voucher hotspot, pemulihan backup, OLT, tiket bot, dan login staf**. Satu migrasi database (`0013`). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
+
 ### Changed
 - Pembuatan voucher untuk mitra oleh staf ditolak bila saldo mitra kurang. Sebelumnya saldo bisa menjadi minus. Pemotongan saldo dan pembuatan voucher kini satu transaksi.
 - Mode reset pada pemulihan backup berhenti dengan penjelasan bila data lama masih dirujuk tiket, tagihan, atau voucher. Tidak ada data yang diubah.
