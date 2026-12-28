@@ -1,6 +1,6 @@
 'use client';
 
-import '../utilities.css';
+import '../../../tw.css';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
