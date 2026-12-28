@@ -1082,7 +1082,7 @@ export default function NetworkDashboard() {
       {/* Tabs Layout */}
       <div className="card tab-card mb-6">
         <div className="tab-header flex flex-wrap sm:flex-nowrap justify-between items-start gap-3">
-          <div className="tabs flex-1 min-w-0">
+          <div className="tabs flex-1 min-w-full sm:min-w-0">
             <button
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'map' ? 'active' : ''}`}
               onClick={() => setActiveTab('map')}

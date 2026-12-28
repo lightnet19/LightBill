@@ -46,4 +46,14 @@ describe('styling', () => {
       .filter((f) => /className="(?:[^"]* )?table(?: [^"]*)?"/.test(readFileSync(path.join(src, f), 'utf8')));
     expect(offenders).toEqual([]);
   });
+
+  it('dialogs use a class that exists, so they are not see-through', () => {
+    const src = path.join(app, '..');
+    const defined = read('globals.css');
+    const used = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.tsx'))
+      .flatMap((f) => [...readFileSync(path.join(src, f), 'utf8').matchAll(/(?<![\w-])modal(?:-[a-z]+)*(?=[ "'`])/g)].map((m) => m[0]))
+      .filter((name) => name !== 'modal' && name.startsWith('modal-'));
+    expect([...new Set(used)].filter((name) => !defined.includes(`.${name}`))).toEqual([]);
+  });
 });

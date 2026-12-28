@@ -917,7 +917,7 @@ export default function RegistrasiPage() {
 
       {/* MODAL: REJECTION REASON */}
       {rejectingReg && (
-        <div className="modal-backdrop" style={{
+        <div style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -959,7 +959,7 @@ export default function RegistrasiPage() {
 
       {/* MODAL: APPROVED SUCCESS RECEIPT */}
       {approvedResult && (
-        <div className="modal-backdrop" style={{
+        <div style={{
           position: 'fixed',
           top: 0,
           left: 0,

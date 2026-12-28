@@ -375,13 +375,13 @@ export default function ResellerVouchersPage() {
       {/* MODAL 1: PURCHASE VOUCHER BATCH */}
       {showPurchaseModal && (
         <div className="modal-overlay" style={{ zIndex: 1000 }}>
-          <div className="modal-card" style={{ maxWidth: '550px', width: '90%' }}>
+          <div className="modal" style={{ maxWidth: '550px' }}>
             <div className="modal-header">
               <h3 className="text-lg font-bold mb-0">Beli Batch Voucher</h3>
-              <button className="btn-close" onClick={() => setShowPurchaseModal(false)}>×</button>
+              <button className="modal-close" onClick={() => setShowPurchaseModal(false)}>×</button>
             </div>
             
-            <form onSubmit={handlePurchaseSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handlePurchaseSubmit} className="modal-body flex flex-col gap-4">
               <div className="form-group">
                 <label className="form-label font-semibold">Pilih Router Tujuan</label>
                 <select
@@ -540,22 +540,22 @@ export default function ResellerVouchersPage() {
       {/* MODAL 2: VOUCHER BATCH DETAILS */}
       {showDetailsModal && (
         <div className="modal-overlay" style={{ zIndex: 1000 }}>
-          <div className="modal-card" style={{ maxWidth: '650px', width: '90%', maxHeight: '85vh' }}>
+          <div className="modal modal-lg">
             <div className="modal-header">
               <div>
                 <h3 className="text-lg font-bold mb-0">Detail Batch: {selectedBatch?.name}</h3>
                 <span className="text-xxs text-muted font-mono">{selectedBatch?.router.name} • {selectedBatch?.profileName}</span>
               </div>
-              <button className="btn-close" onClick={() => setShowDetailsModal(false)}>×</button>
+              <button className="modal-close" onClick={() => setShowDetailsModal(false)}>×</button>
             </div>
 
             {detailsLoading ? (
-              <div className="text-center py-10">
+              <div className="modal-body text-center py-10">
                 <div className="spinner mb-3" style={{ margin: '0 auto' }}></div>
                 <p className="text-muted text-sm">Mengambil detail voucher...</p>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="modal-body flex flex-col gap-4">
                 <div className="flex justify-between items-center">
                   <span className="text-xs text-muted">Daftar Akun Voucher Hotspot ({selectedBatchVouchers.length} lembar)</span>
                   <button 
