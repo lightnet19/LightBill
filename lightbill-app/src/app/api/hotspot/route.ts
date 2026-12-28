@@ -5,6 +5,7 @@ import { Action } from '@/lib/permissions';
 
 const MAX_VOUCHER_QTY = 1000;
 import { getRouterClient, parseDataQuota } from '@/lib/mikrotik';
+import { pushHotspotUsers } from '@/lib/voucher-push';
 import { randomVoucherString, uniqueVoucherCodes, validateVoucherOptions, VoucherSpaceError } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
 
@@ -189,17 +190,14 @@ export async function POST(request: Request) {
         ? (comment ? `macLock: true, ${comment}` : 'macLock: true')
         : (comment || undefined);
 
-      for (const v of vouchersData) {
-        const created = await client.createHotspotUser({
-          name: v.username,
-          password: v.password,
-          profile: profileName,
-          comment: userComment,
-          limitUptime: timeLimit || undefined,
-          limitBytesTotal,
-        });
-        if (created) onRouter++;
-      }
+      onRouter = await pushHotspotUsers(client, vouchersData.map((v) => ({
+        name: v.username,
+        password: v.password,
+        profile: profileName,
+        comment: userComment,
+        limitUptime: timeLimit || undefined,
+        limitBytesTotal,
+      })));
     } catch (err) {
       console.error('⚠️ [MikroTik] Gagal push hotspot users ke router:', err);
     }
