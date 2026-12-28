@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatDate, formatDateTime, timeAgo } from '@/lib/api';
+import { apiFetch, formatDate, formatDateTime, getUser, timeAgo } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
 
 interface Device {
   id: string;
@@ -578,7 +579,13 @@ export default function InventoryPage() {
     lowStock: consumables.filter(c => c.quantity <= c.minStockLevel).length,
   };
 
+  // Buttons for actions the server would refuse are not shown.
+  const [viewer, setViewer] = useState<ReturnType<typeof getUser>>(null);
+  const canManage = can(viewer, Action.MANAGE_INVENTORY);
+  const canUse = can(viewer, Action.USE_INVENTORY);
+
   const reloadOnInitData = useEffectEvent(() => {
+    setViewer(getUser());
     initData();
   });
   useEffect(() => afterEffect(reloadOnInitData), [initData]);
@@ -594,7 +601,7 @@ export default function InventoryPage() {
           </div>
         </div>
         
-        {tenantSettings && (
+        {tenantSettings && can(viewer, Action.MANAGE_SETTINGS) && (
           <div className="card" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '12px', margin: 0 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
               <input
@@ -704,9 +711,11 @@ export default function InventoryPage() {
               <option value="IN_REPAIR">Dalam Perbaikan</option>
             </select>
 
-            <button className="btn btn-primary" onClick={() => setShowAddDeviceModal(true)}>
-              + Tambah Perangkat
-            </button>
+            {canManage && (
+              <button className="btn btn-primary" onClick={() => setShowAddDeviceModal(true)}>
+                + Tambah Perangkat
+              </button>
+            )}
           </>
         )}
 
@@ -726,9 +735,11 @@ export default function InventoryPage() {
               <option value="Lainnya">Lain-lain</option>
             </select>
 
-            <button className="btn btn-primary" onClick={() => setShowAddConsumableModal(true)}>
-              + Tambah Barang Baru
-            </button>
+            {canManage && (
+              <button className="btn btn-primary" onClick={() => setShowAddConsumableModal(true)}>
+                + Tambah Barang Baru
+              </button>
+            )}
           </>
         )}
       </div>
@@ -807,13 +818,15 @@ export default function InventoryPage() {
                       ) : d.status === 'PENDING_HANDOVER' && d.staff ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           <div className="text-xs text-muted">Dikirim ke {d.staff.name}</div>
-                          <button
-                            className="btn btn-primary btn-xs"
-                            onClick={() => handleConfirmHandover(d.id)}
-                            style={{ padding: '2px 6px', fontSize: '10px' }}
-                          >
-                            ✓ Konfirmasi Terima
-                          </button>
+                          {canUse && (
+                            <button
+                              className="btn btn-primary btn-xs"
+                              onClick={() => handleConfirmHandover(d.id)}
+                              style={{ padding: '2px 6px', fontSize: '10px' }}
+                            >
+                              ✓ Konfirmasi Terima
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <span className="text-muted text-xs">🏢 Gudang Utama</span>
@@ -835,7 +848,7 @@ export default function InventoryPage() {
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        {d.status === 'AVAILABLE' && (
+                        {canManage && d.status === 'AVAILABLE' && (
                           <button
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
@@ -847,7 +860,7 @@ export default function InventoryPage() {
                             📦 Pinjam
                           </button>
                         )}
-                        {(d.status === 'AVAILABLE' || d.status === 'BORROWED') && (
+                        {canUse && (d.status === 'AVAILABLE' || d.status === 'BORROWED') && (
                           <button
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
@@ -859,7 +872,7 @@ export default function InventoryPage() {
                             🔧 Pasang
                           </button>
                         )}
-                        {(d.status === 'BORROWED' || d.status === 'INSTALLED' || d.status === 'DAMAGED') && (
+                        {canUse && (d.status === 'BORROWED' || d.status === 'INSTALLED' || d.status === 'DAMAGED') && (
                           <button
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
@@ -871,20 +884,24 @@ export default function InventoryPage() {
                             🔄 Tarik
                           </button>
                         )}
-                        <button
-                          className="btn btn-ghost btn-xs btn-icon"
-                          onClick={() => openEditDevice(d)}
-                          title="Edit Detail"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-xs btn-icon"
-                          onClick={() => handleDeleteDevice(d.id, `${d.brand} ${d.model}`)}
-                          title="Hapus"
-                        >
-                          🗑️
-                        </button>
+                        {canManage && (
+                          <>
+                            <button
+                              className="btn btn-ghost btn-xs btn-icon"
+                              onClick={() => openEditDevice(d)}
+                              title="Edit Detail"
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              className="btn btn-ghost btn-xs btn-icon"
+                              onClick={() => handleDeleteDevice(d.id, `${d.brand} ${d.model}`)}
+                              title="Hapus"
+                            >
+                              🗑️
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -942,15 +959,17 @@ export default function InventoryPage() {
                         )}
                       </td>
                       <td>
-                        <button
-                          className="btn btn-ghost btn-xs"
-                          onClick={() => {
-                            setSelectedConsumable(c);
-                            setShowAdjustConsumableModal(true);
-                          }}
-                        >
-                          ⚙️ Sesuaikan Stok
-                        </button>
+                        {canManage && (
+                          <button
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => {
+                              setSelectedConsumable(c);
+                              setShowAdjustConsumableModal(true);
+                            }}
+                          >
+                            ⚙️ Sesuaikan Stok
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

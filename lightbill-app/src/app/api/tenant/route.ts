@@ -332,7 +332,8 @@ export async function PUT(req: NextRequest) {
       'duitkuMerchantCode', 'duitkuApiKey', 'duitkuIsProduction', 'chargeFeeToCustomer',
       'sumopodApiKey', 'sumopodWebhookSecret', 'sumopodIsProduction'];
     const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
-    const paymentChanged = PAYMENT_FIELDS.some((f) => updateData[f] !== undefined && (before as Record<string, unknown> | null)?.[f] !== updateData[f]
+    // The form sends an empty string for a field that was never filled in.
+    const paymentChanged = PAYMENT_FIELDS.some((f) => updateData[f] !== undefined && ((before as Record<string, unknown> | null)?.[f] ?? '') !== (updateData[f] ?? '')
     );
     if (paymentChanged && !(await canOwnerAction(user, Action.MANAGE_PAYMENT_SETTINGS))) {
       return Response.json(

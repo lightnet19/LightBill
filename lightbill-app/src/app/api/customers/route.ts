@@ -354,7 +354,10 @@ export async function PUT(req: NextRequest) {
     (body.status === 'nonaktif' && existingCustomer.status !== 'nonaktif');
 
   let activatedAt = existingCustomer.activatedAt;
-  if (body.status === 'active' && !existingCustomer.activatedAt) {
+  // Only activating an inactive customer starts a subscription. Imported ones are
+  // already in service without a date; stamping today would move their billing day
+  // and prorate the month.
+  if (body.status === 'active' && existingCustomer.status === 'nonaktif' && !existingCustomer.activatedAt) {
     activatedAt = new Date();
   }
 

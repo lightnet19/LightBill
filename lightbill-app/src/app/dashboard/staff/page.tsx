@@ -2,6 +2,7 @@
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
 
 interface Staff {
@@ -84,16 +85,24 @@ export default function StaffPage() {
   const [completionModalJob, setCompletionModalJob] = useState<Job | null>(null);
   const [closingNotes, setClosingNotes] = useState('');
 
+  // What this role may do decides which tabs and forms are shown (and requested).
+  const [viewer, setViewer] = useState<ReturnType<typeof getUser>>(null);
+  const canViewStaff = can(viewer, Action.VIEW_STAFF);
+  const canManageStaff = can(viewer, Action.MANAGE_STAFF);
+  const canViewJobs = can(viewer, Action.VIEW_JOBS);
+  const canManageJobs = can(viewer, Action.MANAGE_JOBS);
+
   const loadData = async () => {
     setLoading(true);
     try {
+      const me = getUser();
       const [resStaff, resAtt, resJobs] = await Promise.all([
-        apiFetch('/api/staff'),
+        can(me, Action.VIEW_STAFF) ? apiFetch('/api/staff') : null,
         apiFetch('/api/attendance'),
-        apiFetch('/api/jobs'),
+        can(me, Action.VIEW_JOBS) ? apiFetch('/api/jobs') : null,
       ]);
 
-      if (resStaff.ok) {
+      if (resStaff?.ok) {
         const data = await resStaff.json();
         setStaffList(data.staff || []);
       }
@@ -101,7 +110,7 @@ export default function StaffPage() {
         const data = await resAtt.json();
         setAttendanceList(data.attendances || []);
       }
-      if (resJobs.ok) {
+      if (resJobs?.ok) {
         const data = await resJobs.json();
         setJobList(data.jobs || []);
       }
@@ -335,6 +344,9 @@ export default function StaffPage() {
   const completedJobsCount = jobList.filter(j => j.status === 'completed').length;
 
   const loadOnMount = useEffectEvent(() => {
+    const me = getUser();
+    setViewer(me);
+    if (!can(me, Action.VIEW_STAFF)) setActiveTab('absensi');
     loadData();
     // Attempt capturing baseline GPS coords
     getBrowserLocation();
@@ -359,48 +371,58 @@ export default function StaffPage() {
 
       {/* Metrics Row (Google Stitch Premium Style) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px' }}>
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--primary)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>👷</div>
-          <div>
-            <div className="text-xs text-muted">Teknisi Jaringan Aktif</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{totalTechnicians} Orang</div>
+        {canViewStaff && (
+          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--primary)' }}>
+            <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>👷</div>
+            <div>
+              <div className="text-xs text-muted">Teknisi Jaringan Aktif</div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{totalTechnicians} Orang</div>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--warning)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📋</div>
-          <div>
-            <div className="text-xs text-muted">Tugas Dalam Pengerjaan</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{activeJobsCount} Antrean</div>
+        {canViewJobs && (
+          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--warning)' }}>
+            <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📋</div>
+            <div>
+              <div className="text-xs text-muted">Tugas Dalam Pengerjaan</div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{activeJobsCount} Antrean</div>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--success)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>✓</div>
-          <div>
-            <div className="text-xs text-muted">Tugas Selesai Terpasang</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{completedJobsCount} Pekerjaan</div>
+        {canViewJobs && (
+          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--success)' }}>
+            <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>✓</div>
+            <div>
+              <div className="text-xs text-muted">Tugas Selesai Terpasang</div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{completedJobsCount} Pekerjaan</div>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Tabs Menu */}
       <div className="tabs" style={{ display: 'flex', borderBottom: '1px solid var(--border)', gap: '8px', paddingBottom: '2px' }}>
-        <button className={`tab-btn ${activeTab === 'karyawan' ? 'active' : ''}`} onClick={() => setActiveTab('karyawan')}>
-          👥 Struktur & Hak Staf ({staffList.length})
-        </button>
+        {canViewStaff && (
+          <button className={`tab-btn ${activeTab === 'karyawan' ? 'active' : ''}`} onClick={() => setActiveTab('karyawan')}>
+            👥 Struktur & Hak Staf ({staffList.length})
+          </button>
+        )}
         <button className={`tab-btn ${activeTab === 'absensi' ? 'active' : ''}`} onClick={() => setActiveTab('absensi')}>
           📍 Absensi GPS Real-time
         </button>
-        <button className={`tab-btn ${activeTab === 'tugas' ? 'active' : ''}`} onClick={() => setActiveTab('tugas')}>
-          🛠️ Work Order Tugas Teknisi ({jobList.length})
-        </button>
+        {canViewJobs && (
+          <button className={`tab-btn ${activeTab === 'tugas' ? 'active' : ''}`} onClick={() => setActiveTab('tugas')}>
+            🛠️ Work Order Tugas Teknisi ({jobList.length})
+          </button>
+        )}
       </div>
 
       {/* TAB 1: Karyawan CRUD */}
-      {activeTab === 'karyawan' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '4fr 8fr', gap: '24px' }}>
-          {/* Staff Form */}
+      {activeTab === 'karyawan' && canViewStaff && (
+        <div style={{ display: 'grid', gridTemplateColumns: canManageStaff ? '4fr 8fr' : '1fr', gap: '24px' }}>
+          {canManageStaff && (
           <div className="card">
             <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>
               {staffForm.action === 'create' ? '➕ Tambah Staf Baru' : '📝 Ubah Data Staf'}
@@ -442,6 +464,7 @@ export default function StaffPage() {
               </div>
             </form>
           </div>
+          )}
 
           {/* Staff List */}
           <div className="card">
@@ -473,11 +496,15 @@ export default function StaffPage() {
                         <span className={`badge ${staff.totpEnabled ? 'badge-active' : 'badge-draft'}`}>{staff.totpEnabled ? 'Aktif' : '—'}</span>
                       </td>
                       <td style={{ textAlign: 'right', display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                        {staff.totpEnabled && staff.id !== getUser()?.id && (
+                        {canManageStaff && staff.totpEnabled && staff.id !== getUser()?.id && (
                           <button className="btn btn-ghost btn-sm" title="Reset 2FA (ponsel hilang)" aria-label={`Reset 2FA ${staff.name}`} onClick={() => handleTotpReset(staff)}>🔐</button>
                         )}
-                        <button className="btn btn-ghost btn-sm" onClick={() => handleStaffEditClick(staff)}>✏️</button>
-                        <button className="btn btn-ghost btn-sm" style={{ color: 'var(--error)' }} onClick={() => handleStaffDelete(staff.id)}>✕</button>
+                        {canManageStaff && (
+                          <>
+                            <button className="btn btn-ghost btn-sm" onClick={() => handleStaffEditClick(staff)}>✏️</button>
+                            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--error)' }} onClick={() => handleStaffDelete(staff.id)}>✕</button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -521,7 +548,7 @@ export default function StaffPage() {
             </div>
 
             {/* Attendance Buttons */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '16px', marginTop: '10px' }}>
               <button className="btn btn-success" onClick={() => handleAttendance('in')} style={{ padding: '16px', fontSize: '15px', fontWeight: 'bold' }}>
                 🌅 Absen Masuk Kerja
               </button>
@@ -566,10 +593,10 @@ export default function StaffPage() {
       )}
 
       {/* TAB 3: Work Order Tugas Teknisi */}
-      {activeTab === 'tugas' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '4fr 8fr', gap: '24px' }}>
+      {activeTab === 'tugas' && canViewJobs && (
+        <div style={{ display: 'grid', gridTemplateColumns: canManageJobs ? '4fr 8fr' : '1fr', gap: '24px' }}>
           
-          {/* Work Order Creation Form */}
+          {canManageJobs && (
           <div className="card">
             <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>➕ Terbitkan Work Order (Tugas Baru)</h3>
             <form onSubmit={handleJobSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -617,12 +644,13 @@ export default function StaffPage() {
               </button>
             </form>
           </div>
+          )}
 
           {/* Jobs List (Work Orders Queue) */}
           <div className="card">
             <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>📋 Antrean Pekerjaan Teknisi</h3>
             {jobList.length === 0 ? (
-              <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada Work Order terdaftar. Terbitkan tugas lewat form sebelah kiri.</div>
+              <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada Work Order terdaftar. {canManageJobs && 'Terbitkan tugas lewat form sebelah kiri.'}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '520px', overflowY: 'auto', paddingRight: '4px' }}>
                 {jobList.map(job => (
