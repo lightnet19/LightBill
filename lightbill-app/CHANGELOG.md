@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Banyak kelas yang selama ini tidak berpengaruh kini berfungsi, antara lain pratinjau WhatsApp di Template Pesan, warna status di Log Aktivitas, halaman referral, dan Syslog Router.
 - Teks yang hampir tak terlihat di mode terang (judul Template Pesan, lencana log).
+- Modal (Tagihan Manual, tambah pelanggan, router, OLT, paket, dan lainnya) terbuka di luar layar atau terpotong pada halaman yang panjang atau pendek; sekarang selalu di tengah layar.
+- Modal beli dan detail voucher reseller tembus pandang.
 - Filter Log Aktivitas yang sempit dan tombol header yang terjepit di ponsel.
 - Syslog Router tidak lagi menggulir seluruh halaman setiap 10 detik.
 

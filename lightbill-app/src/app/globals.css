@@ -468,7 +468,10 @@ input, select, textarea { font-family: inherit; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-.animate-in { animation: slideUp 0.4s ease forwards; }
+/* "backwards", never "forwards": a transform that stays after the animation
+   makes this element the frame for the dialogs inside it, which then open
+   off screen. */
+.animate-in { animation: slideUp 0.4s ease backwards; }
 
 /* --- Login Page --- */
 .login-page {
@@ -1154,7 +1157,7 @@ input, select, textarea { font-family: inherit; }
 }
 
 .animate-scale-up {
-  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes fadeIn {
@@ -1163,7 +1166,7 @@ input, select, textarea { font-family: inherit; }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.2s ease-out forwards;
+  animation: fadeIn 0.2s ease-out backwards;
 }
 
 /* ========================================================
@@ -1309,7 +1312,7 @@ input, select, textarea { font-family: inherit; }
   padding: 32px;
   box-shadow: var(--shadow-card);
   z-index: 2;
-  animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .login-logo {
@@ -1542,7 +1545,7 @@ input, select, textarea { font-family: inherit; }
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card), 0 20px 40px rgba(0,0,0,0.5);
   overflow: hidden;
-  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .modal-header {

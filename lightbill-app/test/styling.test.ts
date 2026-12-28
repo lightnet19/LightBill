@@ -56,4 +56,8 @@ describe('styling', () => {
       .filter((name) => name !== 'modal' && name.startsWith('modal-'));
     expect([...new Set(used)].filter((name) => !defined.includes(`.${name}`))).toEqual([]);
   });
+
+  it('no animation keeps a transform on the page, which would move dialogs off screen', () => {
+    expect(read('globals.css').match(/animation:[^;{}]*\b(forwards|both)\b[^;{}]*/g)).toBeNull();
+  });
 });
