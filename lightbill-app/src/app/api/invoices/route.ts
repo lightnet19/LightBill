@@ -421,18 +421,34 @@ export async function DELETE(req: NextRequest) {
       return Response.json({ error: 'ID Tagihan wajib diisi.' }, { status: 400 });
     }
 
-    await prisma.$transaction(async (tx) => {
-      const invoice = await tx.invoice.findFirst({ where: { id, tenantId: user.tenantId }, select: { status: true } });
-      // Referral credit used on an unpaid invoice goes back to the customer;
-      // otherwise deleting the invoice would silently consume it.
-      if (invoice && invoice.status !== 'lunas') {
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: String(id), tenantId: user.tenantId },
+      select: { id: true, period: true, amount: true, totalAmount: true, status: true, customer: { select: { name: true } } },
+    });
+    if (!invoice) return Response.json({ error: 'Tagihan tidak ditemukan.' }, { status: 404 });
+    const paid = Response.json({ error: 'Tagihan lunas tidak dapat dihapus: itu catatan uang yang sudah diterima.' }, { status: 409 });
+    if (invoice.status === 'lunas') return paid;
+
+    const stillPaid = new Error('paid meanwhile');
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Referral credit used on it goes back to the customer. Before the
+        // delete, which clears the link to the invoice.
         await tx.referralReward.updateMany({
-          where: { tenantId: user.tenantId, invoiceId: id, status: 'REDEEMED' },
+          where: { tenantId: user.tenantId, invoiceId: invoice.id, status: 'REDEEMED' },
           data: { status: 'REWARDED', invoiceId: null },
         });
-      }
-      await tx.invoice.delete({ where: { id, tenantId: user.tenantId } });
-    });
+        // Conditional: a payment arriving right now keeps the bill.
+        const gone = await tx.invoice.deleteMany({ where: { id: invoice.id, tenantId: user.tenantId, status: { not: 'lunas' } } });
+        if (gone.count === 0) throw stillPaid;
+        await tx.activityLog.create({
+          data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_delete', detail: `Menghapus tagihan ${invoice.period} ${invoice.customer.name} (Rp ${(invoice.totalAmount ?? invoice.amount).toLocaleString('id-ID')})` },
+        });
+      });
+    } catch (err) {
+      if (err === stillPaid) return paid;
+      throw err;
+    }
 
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
   } catch (error) {
