@@ -14,6 +14,7 @@ export interface TemplateContext {
   customerName?: string | null;
   customerId: string;
   packageName?: string | null;
+  packageSpeed?: string | null;
   invoice?: TemplateInvoice | null;
   ispName: string;
   ispPhone?: string | null;
@@ -31,6 +32,7 @@ export function templateValues(ctx: TemplateContext): Record<string, string> {
     jatuh_tempo: inv ? formatDateIndonesian(new Date(inv.dueDate)) : '-',
     periode: inv ? formatPeriodIndonesian(inv.period) : '-',
     paket: ctx.packageName?.trim() || '-',
+    speed: ctx.packageSpeed?.trim() || '-',
     link_bayar: inv ? `${ctx.baseUrl}/invoice/${inv.id}` : '-',
     link_portal: `${ctx.baseUrl}/client/login`,
     isp_name: ctx.ispName,

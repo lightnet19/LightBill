@@ -411,12 +411,12 @@ async function main() {
   const defaultTemplates = [
     {
       title: 'Reminder Tagihan',
-      content: 'Assalamualaikum {nama},\n\nIni adalah pengingat bahwa tagihan internet Anda sebesar *Rp {tagihan}* untuk periode {periode} akan jatuh tempo pada *{jatuh_tempo}*.\n\nPaket: {paket}\nID Pelanggan: {id}\n\nBayar tagihan praktis di Portal Pelanggan:\n🔗 {link_portal}\n\nSilakan lakukan pembayaran sebelum tanggal jatuh tempo.\n\nTerima kasih,\n{isp_name}',
+      content: 'Assalamualaikum {nama},\n\nIni adalah pengingat bahwa tagihan internet Anda sebesar *{tagihan}* untuk periode {periode} akan jatuh tempo pada *{jatuh_tempo}*.\n\nPaket: {paket}\nID Pelanggan: {id}\n\nBayar tagihan praktis di Portal Pelanggan:\n🔗 {link_portal}\n\nSilakan lakukan pembayaran sebelum tanggal jatuh tempo.\n\nTerima kasih,\n{isp_name}',
       type: 'reminder',
     },
     {
       title: 'Notifikasi Isolir',
-      content: 'Yth. {nama},\n\nLayanan internet Anda telah *diisolir* karena tagihan periode {periode} sebesar *Rp {tagihan}* belum dibayar.\n\nSilakan segera lakukan pembayaran melalui Portal Pelanggan untuk reaktivasi otomatis:\n🔗 {link_portal}\n\nHubungi kami: {isp_phone}\n\n{isp_name}',
+      content: 'Yth. {nama},\n\nLayanan internet Anda telah *diisolir* karena tagihan periode {periode} sebesar *{tagihan}* belum dibayar.\n\nSilakan segera lakukan pembayaran melalui Portal Pelanggan untuk reaktivasi otomatis:\n🔗 {link_portal}\n\nHubungi kami: {isp_phone}\n\n{isp_name}',
       type: 'isolir',
     },
     {
