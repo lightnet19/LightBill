@@ -8,6 +8,7 @@ import { getServerBaseUrl } from '@/lib/server-url';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { serverError } from '@/lib/http';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest) {
 
     const description = invoicesToPay.length > 1 
       ? `Tagihan Internet (Advance ${invoicesToPay.length} Bulan)`
-      : `Tagihan Internet Periode ${invoice.period}`;
+      : `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`;
 
     // ==========================================
     // MIDTRANS GATEWAY

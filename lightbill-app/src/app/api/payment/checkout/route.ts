@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { limitByIp } from '@/lib/rate-limit';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(req: NextRequest) {
   const limited = await limitByIp(req, 'checkout', 10, 60000);
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
               id: invoice.id,
               price: invoiceTotal(invoice),
               quantity: 1,
-              name: `Tagihan Internet Periode ${invoice.period}`
+              name: `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`
             }
           ]
         })
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           external_id: uniqueOrderId,
           amount: invoiceTotal(invoice),
-          description: `Tagihan Internet Light.Bill Periode ${invoice.period}`,
+          description: `Tagihan Internet Light.Bill Periode ${formatPeriodIndonesian(invoice.period)}`,
           customer: {
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined

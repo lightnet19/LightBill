@@ -1,6 +1,6 @@
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { renderTemplate, TEMPLATE_VARIABLES } from '@/lib/template-variables';
-import { appTimezone } from '@/lib/time';
+import { formatDateIndonesian } from '@/lib/time';
 
 export interface TemplateInvoice {
   id: string;
@@ -28,9 +28,7 @@ export function templateValues(ctx: TemplateContext): Record<string, string> {
     nama: ctx.customerName?.trim() || 'Pelanggan',
     id: ctx.customerId,
     tagihan: inv ? `Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}` : '-',
-    jatuh_tempo: inv
-      ? new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: appTimezone() })
-      : '-',
+    jatuh_tempo: inv ? formatDateIndonesian(new Date(inv.dueDate)) : '-',
     periode: inv ? formatPeriodIndonesian(inv.period) : '-',
     paket: ctx.packageName?.trim() || '-',
     link_bayar: inv ? `${ctx.baseUrl}/invoice/${inv.id}` : '-',

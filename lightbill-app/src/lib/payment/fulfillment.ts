@@ -3,6 +3,7 @@ import prisma from '../prisma';
 import { getRouterClient } from '../mikrotik';
 import { sendNotification, sendDirectNotification } from '../notification-service';
 import { settleInvoices, reactivationNote, SettlementError, invoiceTotal } from './settle-invoice';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 const VOUCHER_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -106,7 +107,7 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
   const mikrotik = reactivation[customer.id] ?? 'skipped_not_isolir';
   if (customer.phone) {
     const paidInvoices = invoices.filter((inv: { id: string }) => settled.includes(inv.id));
-    const periodNames = paidInvoices.map((inv: { period: string }) => inv.period).join(', ');
+    const periodNames = paidInvoices.map((inv: { period: string }) => formatPeriodIndonesian(inv.period)).join(', ');
     const totalAmountPaid = paidInvoices.reduce((sum: number, inv: { totalAmount: number | null; amount: number }) => sum + invoiceTotal(inv), 0);
     const waMessage = `📢 *TANDA TERIMA PEMBAYARAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nTerima kasih! Pembayaran online Anda telah terverifikasi sukses secara otomatis.\n\nBerikut adalah rincian kwitansi pembayaran Anda:\n\n• *Periode:* ${periodNames}\n• *Jumlah Bayar:* Rp ${totalAmountPaid.toLocaleString('id-ID')}\n• *Metode:* ${gateway.toUpperCase()} (${paymentType})\n• *Status:* *LUNAS*\n\n${reactivationNote(mikrotik as never)}\n\nTerima kasih telah menjadi pelanggan setia kami!\n*Light.Bill*`;
     sendNotification(customer.id, { subject: 'TANDA TERIMA PEMBAYARAN LIGHT.BILL', text: waMessage })

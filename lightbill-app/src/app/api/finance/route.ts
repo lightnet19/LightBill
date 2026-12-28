@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { invoiceTotal } from '@/lib/payment/settle-invoice';
+import { appTimezone } from '@/lib/time';
 
 export async function GET(request: Request) {
   try {
@@ -19,6 +21,7 @@ export async function GET(request: Request) {
       select: {
         amount: true,
         paidAmount: true,
+        totalAmount: true,
         paidDate: true,
         customer: { select: { name: true } },
       },
@@ -52,7 +55,7 @@ export async function GET(request: Request) {
     });
 
     // Calculations
-    const invoiceIncome = paidInvoices.reduce((acc: number, curr) => acc + (curr.paidAmount || curr.amount), 0);
+    const invoiceIncome = paidInvoices.reduce((acc: number, curr) => acc + (curr.paidAmount || invoiceTotal(curr)), 0);
     // Note: Mitra transactions purchases amounts are stored as negative (e.g. -45000), let's absolute it
     const hotspotIncome = mitraPurchases.reduce((acc: number, curr) => acc + Math.abs(curr.amount), 0);
     const totalIncome = invoiceIncome + hotspotIncome;
@@ -66,16 +69,16 @@ export async function GET(request: Request) {
     // Group invoices
     paidInvoices.forEach((inv) => {
       const date = inv.paidDate || inv.paidDate || new Date();
-      const monthKey = new Date(date).toLocaleString('id-ID', { month: 'short', year: 'numeric' });
+      const monthKey = new Date(date).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: appTimezone() });
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
-      monthlyData[monthKey].income += (inv.paidAmount || inv.amount);
+      monthlyData[monthKey].income += (inv.paidAmount || invoiceTotal(inv));
     });
 
     // Group hotspot purchases
     mitraPurchases.forEach((tx) => {
-      const monthKey = new Date(tx.createdAt).toLocaleString('id-ID', { month: 'short', year: 'numeric' });
+      const monthKey = new Date(tx.createdAt).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: appTimezone() });
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -84,7 +87,7 @@ export async function GET(request: Request) {
 
     // Group expenses
     expenses.forEach((exp) => {
-      const monthKey = new Date(exp.date).toLocaleString('id-ID', { month: 'short', year: 'numeric' });
+      const monthKey = new Date(exp.date).toLocaleString('id-ID', { month: 'short', year: 'numeric', timeZone: appTimezone() });
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -128,7 +131,7 @@ export async function GET(request: Request) {
         ...paidInvoices.map((inv) => ({
           source: 'PPPoE Billing',
           name: inv.customer.name,
-          amount: inv.paidAmount || inv.amount,
+          amount: inv.paidAmount || invoiceTotal(inv),
           date: inv.paidDate || new Date(),
         })),
         ...mitraPurchases.map((tx) => ({

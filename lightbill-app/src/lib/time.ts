@@ -46,6 +46,11 @@ export function zonedParts(date: Date, tz = appTimezone()): DateParts {
   return { year: w.year, month: w.month, day: w.day };
 }
 
+/** "10 Mei 2031", the calendar date in the ISP's timezone. */
+export function formatDateIndonesian(date: Date, tz = appTimezone()): string {
+  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
+}
+
 /** Offset (ms) of the timezone from UTC at the given instant. */
 function offsetMs(date: Date, tz: string): number {
   const w = wallClock(date, tz);

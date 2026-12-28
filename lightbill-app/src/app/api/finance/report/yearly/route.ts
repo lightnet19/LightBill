@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { zonedParts, startOfZonedDay, endOfZonedDay } from '@/lib/time';
 import { serverError } from '@/lib/http';
+import { invoiceTotal } from '@/lib/payment/settle-invoice';
 
 export async function GET(request: Request) {
   try {
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
       select: {
         amount: true,
         paidAmount: true,
+        totalAmount: true,
         paidDate: true,
       },
     });
@@ -107,7 +109,7 @@ export async function GET(request: Request) {
       if (!inv.paidDate) return;
       const mIdx = getMonthIndex(inv.paidDate);
       if (mIdx >= 0 && mIdx < 12) {
-        monthsData[mIdx].income += inv.paidAmount || inv.amount;
+        monthsData[mIdx].income += inv.paidAmount || invoiceTotal(inv);
       }
     });
 

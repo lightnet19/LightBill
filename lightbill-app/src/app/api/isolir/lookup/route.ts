@@ -4,6 +4,7 @@ import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
 import { normalizeIdPhone } from '@/lib/phone';
 import { maskName } from '@/lib/mask';
 import { getClientIp } from '@/lib/client-ip';
+import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function GET(req: NextRequest) {
   try {
@@ -71,14 +72,14 @@ export async function GET(req: NextRequest) {
     const invoices = await prisma.invoice.findMany({
       where: {
         customerId: customer.id,
-        status: { in: ['draft', 'terbit', 'jatuh_tempo', 'isolir'] },
+        status: { in: [...PAYABLE_STATUSES] },
       },
       orderBy: {
         dueDate: 'asc',
       },
     });
 
-    const totalUnpaid = invoices.reduce((sum: number, inv) => sum + (inv.amount || 0), 0);
+    const totalUnpaid = invoices.reduce((sum: number, inv) => sum + invoiceTotal(inv), 0);
 
     return Response.json({
       found: true,
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
       invoices: invoices.map((inv) => ({
         id: inv.id,
         period: inv.period,
-        amount: inv.amount,
+        amount: invoiceTotal(inv),
         dueDate: inv.dueDate.toISOString(),
         paymentUrl: inv.paymentUrl,
         status: inv.status,
