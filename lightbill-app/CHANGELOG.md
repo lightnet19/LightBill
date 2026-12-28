@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.15.2] - 2026-12-28
+
 ### Fixed
 - Routers with more than one connection channel: disconnecting a session, changing queue speed and creating or deleting hotspot users never tried the next channel when the first one could not be reached.
 - Voucher batches on an unreachable router held the request for every voucher (up to 5 seconds each). The push now stops after three failures in a row and reports how many are missing.
