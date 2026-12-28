@@ -1,5 +1,4 @@
 import type { Customer, Package } from '@prisma/client';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
@@ -19,7 +18,8 @@ import { randomUUID } from 'crypto';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
-import { zonedParts } from '@/lib/time';
+import { appTimezone, zonedParts } from '@/lib/time';
+import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
@@ -140,7 +140,7 @@ export const waEngine: GlobalWhatsAppState = globalObject.whatsappEngine;
 // HELPERS
 // ─────────────────────────────────────────────
 export function addEngineLog(message: string) {
-  const time = new Date().toLocaleTimeString('id-ID');
+  const time = new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() });
   const line = `[${time}] ${message}`;
   waEngine.logs.push(line);
   if (waEngine.logs.length > 80) waEngine.logs.shift();
@@ -148,7 +148,7 @@ export function addEngineLog(message: string) {
 
 function addBlastLog(message: string) {
   if (!waEngine.blastJob) return;
-  const time = new Date().toLocaleTimeString('id-ID');
+  const time = new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() });
   waEngine.blastJob.logs.push(`[${time}] ${message}`);
   if (waEngine.blastJob.logs.length > 200) waEngine.blastJob.logs.shift();
   addEngineLog(message); // mirror to engine log
@@ -850,30 +850,10 @@ async function handleBotReply(
       reply = `📡 *STATUS LAYANAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${matchedCust.package?.speed ?? '-'} Mbps*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* atau *!bayar* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
 
     } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
-      const inv = await prisma.invoice.findFirst({
-        where: { customerId: matchedCust.id },
-        orderBy: { period: 'desc' }
-      });
-      if (inv) {
-        const lunas = inv.status === 'lunas';
-        reply = `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• ID Pelanggan: *${matchedCust.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *Rp ${inv.amount.toLocaleString('id-ID')}*\n• Status Pembayaran: *${lunas ? '✅ LUNAS' : '❌ BELUM BAYAR'}*\n• Tanggal Jatuh Tempo: *${inv.dueDate.toLocaleDateString('id-ID')}*\n\n${lunas ? 'Terima kasih banyak! Pembayaran Anda sudah kami terima dan layanan aktif.' : 'Silakan melakukan pembayaran dengan mengetik *3* atau *!bayar* untuk link pembayaran instan.'}`;
-      } else {
-        reply = `Halo Kak *${custName}*, saat ini belum ada tagihan terdaftar di sistem untuk akun Anda.`;
-      }
+      reply = await billReply(matchedCust);
 
     } else if (msgText === '3' || msgText.includes('!bayar') || msgText.includes('bayar') || msgText.includes('pembayaran')) {
-      const inv = await prisma.invoice.findFirst({
-        where: { customerId: matchedCust.id, status: 'terbit' },
-        orderBy: { period: 'desc' }
-      });
-
-      if (!inv) {
-        reply = `Halo Kak *${custName}*,\n\nSemua tagihan Anda telah *Lunas*! Tidak ada pembayaran tertunda saat ini.\nTerima kasih telah berlangganan.`;
-      } else {
-        const payUrl = inv.paymentUrl || (inv.paymentToken ? `https://checkout.xendit.co/web/invoices/${inv.paymentToken}` : null);
-        
-        reply = `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${formatPeriodIndonesian(inv.period)}*\n• Total: *Rp ${inv.amount.toLocaleString('id-ID')}*\n\n🔗 *Link Pembayaran Instan:* ${payUrl || 'Hubungi Admin untuk link bayar'}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* (Gopay, OVO, ShopeePay, Dana, dll) atau *Virtual Account* (Mandiri, BCA, BRI, BNI).\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_Catatan: Jika membayar via transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke nomor WhatsApp ini agar diverifikasi otomatis._`;
-      }
+      reply = await payReply(matchedCust, 'Catatan: Jika membayar via transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke nomor WhatsApp ini agar diverifikasi.');
 
     } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
       const ticket = await prisma.ticket.create({
@@ -1177,16 +1157,8 @@ async function handleImageMessage(
     const { text: ocrText, amount: ocrAmount } = await performOcr(buffer, ocrApiKey);
     addEngineLog(`[BOT] OCR Selesai. Est. nominal: Rp ${ocrAmount?.toLocaleString('id-ID') || 'Tidak terdeteksi'}`);
 
-    // 5. Query latest unpaid ('terbit') invoice
-    const unpaidInvoice = await prisma.invoice.findFirst({
-      where: {
-        customerId: matchedCust.id,
-        status: 'terbit'
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
-    });
+    // 5. The receipt pays the oldest unpaid invoice, overdue ones included
+    const unpaidInvoice = await oldestUnpaidInvoice(matchedCust.id);
 
     // 6. Create ManualPaymentVerification in pending status
     const verification = await prisma.manualPaymentVerification.create({

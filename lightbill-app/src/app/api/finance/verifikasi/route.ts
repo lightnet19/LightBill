@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { sendNotification } from '@/lib/notification-service';
-import { settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
+import { invoiceTotal, settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
@@ -103,8 +103,8 @@ export async function POST(request: Request) {
           invoiceIds,
           source: 'verification',
           method: 'transfer',
-          // Single invoice: record the transferred amount; bulk: each invoice total.
-          paidAmounts: bulkId ? undefined : { [verification.invoiceId]: verification.amount || verification.invoice.amount || 0 },
+          // Single invoice: record the amount read from the receipt; bulk or unreadable: the invoice total.
+          paidAmounts: bulkId || !verification.amount ? undefined : { [verification.invoiceId]: verification.amount },
           notes: notes || `Disetujui secara manual${bulkId ? ' (Bulk Advance)' : ''} oleh ${user.name} (${user.role})`,
           actor: { staffId: user.id, label: user.name },
         });
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
       if (customer.phone) {
         const statusNotes = reactivationNote(mikrotikReactivationStatus);
 
-        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Jumlah Transfer:* Rp ${(verification.amount || verification.invoice?.amount || 0).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
+        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Jumlah Transfer:* Rp ${(verification.amount || (verification.invoice ? invoiceTotal(verification.invoice) : 0)).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
 
         sendNotification(customer.id, {
           subject: 'PEMBAYARAN VERIFIKASI SUKSES',

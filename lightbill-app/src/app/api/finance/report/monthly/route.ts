@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { zonedParts, startOfZonedDay, endOfZonedDay, daysInMonth as monthLength } from '@/lib/time';
 import { serverError } from '@/lib/http';
+import { invoiceTotal } from '@/lib/payment/settle-invoice';
 
 export async function GET(request: Request) {
   try {
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
       select: {
         amount: true,
         paidAmount: true,
+        totalAmount: true,
         paidDate: true,
         method: true,
       },
@@ -110,7 +112,7 @@ export async function GET(request: Request) {
       if (!inv.paidDate) return;
       const idx = getDayIndex(inv.paidDate);
       if (idx >= 0 && idx < daysInMonth) {
-        const amt = inv.paidAmount || inv.amount;
+        const amt = inv.paidAmount || invoiceTotal(inv);
         const isCash = inv.method?.toLowerCase() === 'tunai';
         if (isCash) {
           daysData[idx].income_cash += amt;

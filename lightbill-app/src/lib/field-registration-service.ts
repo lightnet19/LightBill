@@ -7,6 +7,7 @@ import { processReferral, redeemReferralRewards } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
 import { periodOf, zonedParts } from '@/lib/time';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { formatDateIndonesian } from '@/lib/time';
 
 export interface ApproveResult {
   customer: Customer;
@@ -245,7 +246,7 @@ export async function approveRegistration(
   if (routerProvisioned && result.customer.phone) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
     const loginLink = `${appUrl}/client/login`;
-    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${result.invoice.dueDate.toLocaleDateString('id-ID')})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
+    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate)})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
 
     sendNotification(result.customer.id, {
       subject: 'AKUN INTERNET AKTIF',

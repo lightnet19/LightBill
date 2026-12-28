@@ -1,0 +1,66 @@
+/**
+ * Which bill a customer is told about, and how. Shared by the WhatsApp blast,
+ * the WhatsApp menu bot, the live-chat bot and the bot simulator, so that they
+ * cannot disagree on the invoice, the amount or the date.
+ *
+ * The bill is always the OLDEST unpaid one: customers must pay in order (see
+ * computeInvoicePriority). Drafts and cancelled invoices are never shown.
+ */
+import { prisma } from '@/lib/prisma';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { getServerBaseUrl } from '@/lib/server-url';
+import { formatDateIndonesian } from '@/lib/time';
+
+/** Prisma args selecting a customer's unpaid invoices, oldest first. */
+export const unpaidInvoicesArgs = () => ({
+  where: { status: { in: [...PAYABLE_STATUSES] } },
+  orderBy: { period: 'asc' as const },
+});
+
+const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+
+type BotCustomer = { id: string; name: string; tenantId: string };
+
+const unpaidOf = (customerId: string) => {
+  const args = unpaidInvoicesArgs();
+  return prisma.invoice.findMany({ where: { customerId, ...args.where }, orderBy: args.orderBy });
+};
+
+/** The invoice a payment without further details belongs to. */
+export async function oldestUnpaidInvoice(customerId: string) {
+  return (await unpaidOf(customerId))[0] ?? null;
+}
+
+/** One line on the total when more than one month is open. */
+function arrearsLine(unpaid: { totalAmount: number | null; amount: number }[]): string {
+  if (unpaid.length < 2) return '';
+  return `• Total Tunggakan: *${rp(unpaid.reduce((sum, i) => sum + invoiceTotal(i), 0))}* (${unpaid.length} tagihan, dibayar mulai dari yang terlama)\n`;
+}
+
+/** Menu 2: the bill to pay now, else the last paid one. */
+export async function billReply(customer: BotCustomer): Promise<string> {
+  const unpaid = await unpaidOf(customer.id);
+  const inv = unpaid[0] ?? (await prisma.invoice.findFirst({
+    where: { customerId: customer.id, status: 'lunas' },
+    orderBy: { period: 'desc' },
+  }));
+  if (!inv) return `Halo Kak *${customer.name}*, saat ini belum ada tagihan terdaftar di sistem untuk akun Anda.`;
+
+  const paid = inv.status === 'lunas';
+  const status = paid ? '✅ LUNAS' : inv.status === 'jatuh_tempo' ? '❌ BELUM BAYAR (lewat jatuh tempo)' : '❌ BELUM BAYAR';
+  return `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\n• ID Pelanggan: *${customer.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *${rp(invoiceTotal(inv))}*\n• Status Pembayaran: *${status}*\n• Tanggal Jatuh Tempo: *${formatDateIndonesian(inv.dueDate)}*\n${arrearsLine(unpaid)}\n${paid ? 'Terima kasih banyak! Semua tagihan Anda sudah lunas.' : 'Silakan ketik *3* atau *!bayar* untuk link pembayaran instan.'}`;
+}
+
+/** Menu 3: how to pay the oldest unpaid bill. */
+export async function payReply(customer: BotCustomer, manualTransferNote: string): Promise<string> {
+  const unpaid = await unpaidOf(customer.id);
+  const inv = unpaid[0];
+  if (!inv) {
+    return `Halo Kak *${customer.name}*,\n\nSemua tagihan Anda telah *Lunas*! Tidak ada pembayaran tertunda saat ini.\nTerima kasih telah berlangganan.`;
+  }
+  // The gateway's own link, else the invoice page (which offers every payment method).
+  const tenant = await prisma.tenant.findUnique({ where: { id: customer.tenantId }, select: { lnbServerUrl: true } });
+  const payUrl = inv.paymentUrl || `${getServerBaseUrl(null, tenant)}/invoice/${inv.id}`;
+  return `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${formatPeriodIndonesian(inv.period)}*\n• Total: *${rp(invoiceTotal(inv))}*\n${arrearsLine(unpaid)}\n🔗 *Link Pembayaran Instan:* ${payUrl}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_${manualTransferNote}_`;
+}

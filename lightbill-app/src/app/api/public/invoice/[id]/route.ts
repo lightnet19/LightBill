@@ -8,6 +8,7 @@ import { getServerBaseUrl } from '@/lib/server-url';
 import { buildPaymentInstructions } from '@/lib/payment/instructions';
 import QRCode from 'qrcode';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function GET(
   req: NextRequest,
@@ -258,7 +259,7 @@ export async function POST(
               id: invoice.id,
               price: invoice.totalAmount ?? invoice.amount,
               quantity: 1,
-              name: `Tagihan Internet Periode ${invoice.period}`
+              name: `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`
             }
           ]
         })

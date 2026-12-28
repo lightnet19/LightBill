@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(
   req: NextRequest,
@@ -123,7 +124,7 @@ export async function POST(
             id: inv.id,
             price: inv.totalAmount ?? inv.amount,
             quantity: 1,
-            name: `Tagihan Internet Periode ${inv.period}`
+            name: `Tagihan Internet Periode ${formatPeriodIndonesian(inv.period)}`
           }))
         })
       });

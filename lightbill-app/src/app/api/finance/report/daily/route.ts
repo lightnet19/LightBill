@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { zonedParts, startOfZonedDay, endOfZonedDay } from "@/lib/time";
 import { serverError } from '@/lib/http';
+import { invoiceTotal } from '@/lib/payment/settle-invoice';
 
 export async function GET(request: Request) {
   try {
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
         id: true,
         amount: true,
         paidAmount: true,
+        totalAmount: true,
         paidDate: true,
         method: true,
         customer: {
@@ -118,7 +120,7 @@ export async function GET(request: Request) {
         source: 'PPPoE Billing',
         name: inv.customer.name,
         detail: inv.customer.pppoeUser || '',
-        amount: inv.paidAmount || inv.amount,
+        amount: inv.paidAmount || invoiceTotal(inv),
         method: inv.method || 'Transfer',
         date: inv.paidDate || new Date(),
       })),
@@ -145,7 +147,7 @@ export async function GET(request: Request) {
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     // Summarize
-    const totalInvoiceIncome = paidInvoices.reduce((acc, curr) => acc + (curr.paidAmount || curr.amount), 0);
+    const totalInvoiceIncome = paidInvoices.reduce((acc, curr) => acc + (curr.paidAmount || invoiceTotal(curr)), 0);
     const totalHotspotIncome = mitraPurchases.reduce((acc, curr) => acc + Math.abs(curr.amount), 0);
     const totalIncome = totalInvoiceIncome + totalHotspotIncome;
     const totalExpense = expenses.reduce((acc, curr) => acc + curr.amount, 0);

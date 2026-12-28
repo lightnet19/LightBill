@@ -27,7 +27,15 @@ import { errorMessage } from '@/lib/errors';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
+import { appTimezone, endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
+import { billReply, unpaidInvoicesArgs } from '@/lib/bot-billing';
 import { renderTemplate, templateValues } from '@/lib/message-template';
+
+/** "2031-05-10" from a date input; anything else is read as an instant. */
+function dateParts(value: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return m ? { year: +m[1], month: +m[2], day: +m[3] } : zonedParts(new Date(value));
+}
 
 export async function GET(request: Request) {
   try {
@@ -236,7 +244,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'local_clear_logs') {
-      waEngine.logs = [`[SYSTEM] Log dibersihkan (${new Date().toLocaleTimeString('id-ID')}).`];
+      waEngine.logs = [`[SYSTEM] Log dibersihkan (${new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() })}).`];
       return NextResponse.json({ success: true });
     }
 
@@ -281,12 +289,12 @@ export async function POST(request: Request) {
       if (cohort === 'all') {
         customers = await prisma.customer.findMany({
           where: { tenantId: user.tenantId, phone: { not: null } },
-          include: { package: true, invoices: { orderBy: { period: 'desc' }, take: 1 } }
+          include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
         });
       } else if (cohort === 'isolir') {
         customers = await prisma.customer.findMany({
           where: { tenantId: user.tenantId, status: 'isolir', phone: { not: null } },
-          include: { package: true, invoices: { orderBy: { period: 'desc' }, take: 1 } }
+          include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
         });
       } else if (cohort === 'unpaid') {
         const { dueDateStart, dueDateEnd } = body;
@@ -297,15 +305,17 @@ export async function POST(request: Request) {
         
         if (dueDateStart || dueDateEnd) {
           invoiceWhere.dueDate = {};
-          if (dueDateStart) invoiceWhere.dueDate.gte = new Date(dueDateStart);
-          if (dueDateEnd) invoiceWhere.dueDate.lte = new Date(dueDateEnd);
+          // Whole calendar days in the ISP's timezone; due dates sit at the end of the day.
+          if (dueDateStart) invoiceWhere.dueDate.gte = startOfZonedDay(dateParts(dueDateStart));
+          if (dueDateEnd) invoiceWhere.dueDate.lte = endOfZonedDay(dateParts(dueDateEnd));
         }
 
         const invs = await prisma.invoice.findMany({
           where: invoiceWhere,
+          orderBy: { period: 'asc' }, // the first per customer is the oldest
           include: {
             customer: {
-              include: { package: true, invoices: { orderBy: { period: 'desc' }, take: 1 } }
+              include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
             }
           }
         });
@@ -328,7 +338,7 @@ export async function POST(request: Request) {
             id: { in: customCustomerIds },
             phone: { not: null }
           },
-          include: { package: true, invoices: { orderBy: { period: 'desc' }, take: 1 } }
+          include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
         });
       } else if (cohort === 'mitra') {
         const mitras = await prisma.mitra.findMany({ where: { tenantId: user.tenantId } });
@@ -477,11 +487,11 @@ export async function POST(request: Request) {
       const msgText = (incomingMessage as string).trim().toLowerCase();
 
       let matchedCust = await prisma.customer.findFirst({
-        where: { phone: { contains: senderNum.slice(-8) } },
+        where: { tenantId: user.tenantId, phone: { contains: senderNum.slice(-8) } },
         include: { package: true }
       });
       if (!matchedCust) {
-        matchedCust = await prisma.customer.findFirst({ include: { package: true } });
+        matchedCust = await prisma.customer.findFirst({ where: { tenantId: user.tenantId }, include: { package: true } });
       }
 
       const custName = matchedCust?.name ?? 'Pelanggan';
@@ -489,18 +499,12 @@ export async function POST(request: Request) {
       let reply = '';
 
       await prisma.activityLog.create({
-        data: { tenantId: matchedCust?.tenantId ?? 'default', action: 'whatsapp_bot_received', detail: `Sim: "${incomingMessage}" dari ${custName}` }
+        data: { tenantId: user.tenantId, action: 'whatsapp_bot_received', detail: `Sim: "${incomingMessage}" dari ${custName}` }
       }).catch(() => {});
 
       if (msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
         if (matchedCust) {
-          const inv = await prisma.invoice.findFirst({ where: { customerId: matchedCust.id }, orderBy: { period: 'desc' } });
-          if (inv) {
-            const lunas = inv.status === 'lunas';
-            reply = `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• ID: ${matchedCust.id}\n• Periode: ${inv.period}\n• Jumlah: Rp ${inv.amount.toLocaleString('id-ID')}\n• Status: ${lunas ? '✅ LUNAS' : '❌ BELUM BAYAR'}\n• Jatuh Tempo: ${inv.dueDate.toLocaleDateString('id-ID')}\n\n${lunas ? 'Terima kasih!' : 'Harap segera bayar ke rek. Mandiri 143009988112 a/n Light.Bill ISP.'}`;
-          } else {
-            reply = `Halo Kak *${custName}*, belum ada tagihan terdaftar.`;
-          }
+          reply = await billReply(matchedCust);
         } else {
           reply = `Nomor Anda belum terdaftar di sistem.`;
         }
@@ -532,7 +536,7 @@ export async function POST(request: Request) {
       } else if (msgText.includes('!voucher') || msgText === 'beli voucher' || msgText === 'voucher') {
         try {
           const pkgs = await prisma.package.findMany({
-            where: { type: 'hotspot', isActive: true },
+            where: { tenantId: user.tenantId, type: 'hotspot', isActive: true },
             orderBy: { price: 'asc' }
           });
           
@@ -555,7 +559,7 @@ export async function POST(request: Request) {
         
         try {
           const pkgs = await prisma.package.findMany({
-            where: { type: 'hotspot', isActive: true },
+            where: { tenantId: user.tenantId, type: 'hotspot', isActive: true },
             orderBy: { price: 'asc' }
           });
           
@@ -563,7 +567,7 @@ export async function POST(request: Request) {
             reply = `❌ Nomor paket tidak valid. Ketik *!voucher* untuk melihat daftar paket hotspot yang tersedia.`;
           } else {
             const chosenPkg = pkgs[idx];
-            const tenant = await prisma.tenant.findFirst();
+            const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
             const router = await prisma.router.findFirst({ where: { tenantId: tenant?.id } });
             
             if (!tenant || !router) {
@@ -675,7 +679,7 @@ export async function POST(request: Request) {
       }
 
       await prisma.activityLog.create({
-        data: { tenantId: matchedCust?.tenantId ?? 'default', action: 'whatsapp_bot_replied', detail: `Bot → ${custName}: "${reply.slice(0, 50)}"` }
+        data: { tenantId: user.tenantId, action: 'whatsapp_bot_replied', detail: `Bot → ${custName}: "${reply.slice(0, 50)}"` }
       }).catch(() => {});
 
       return NextResponse.json({ success: true, reply, matchedCustomer: matchedCust });

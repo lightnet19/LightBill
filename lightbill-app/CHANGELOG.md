@@ -9,13 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.11.0] - 2026-12-28
 
-Rilis fitur: **scan QR WhatsApp cukup sekali**. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. Untuk memanfaatkannya penuh, atur `WHATSAPP_SESSION_DIR` (lihat di bawah).
+Rilis fitur: **scan QR WhatsApp cukup sekali**, serta perbaikan **pemilihan tagihan** di semua pesan ke pelanggan. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. Untuk memanfaatkannya penuh, atur `WHATSAPP_SESSION_DIR` (lihat di bawah).
 
 ### Added
 - **Scan QR WhatsApp cukup sekali.** Login WhatsApp lokal sudah disimpan dan dipakai lagi otomatis saat aplikasi start; dua hal yang membuatnya hilang kini bisa dihindari:
   - **Putuskan Sementara** (tombol baru di halaman WhatsApp) menutup koneksi tanpa mengeluarkan perangkat dan tanpa menghapus sesi; **Sambungkan** memakai login yang sama tanpa QR. Tombol lama menjadi **Keluar & Hapus Login** dan kini meminta konfirmasi, karena itu satu-satunya tombol yang mengeluarkan perangkat dari WhatsApp dan menghapus sesi. Halaman menampilkan bila login tersimpan.
   - **`WHATSAPP_SESSION_DIR`** memindahkan folder sesi ke luar folder aplikasi (disarankan `/var/lib/lightbill/whatsapp_session`), sehingga memasang aplikasi ke folder baru atau menjalankannya dari direktori kerja lain tidak lagi menghilangkan login. Tanpa pengaturan ini, lokasi bawaan tidak berubah (`whatsapp_session/` di folder aplikasi).
 - Log engine kini menjelaskan alasan scan ulang diperlukan: WhatsApp mengakhiri tautan perangkat (dikeluarkan dari ponsel atau dicabut WhatsApp), bukan sekadar "terputus".
+
+### Changed
+- **Satu aturan tagihan untuk semua pesan.** Blast, bot menu WhatsApp, bot live chat, dan simulator kini memakai modul yang sama (`src/lib/bot-billing.ts`): tagihan **belum lunas yang tertua**, dengan total termasuk pajak dan biaya admin. Bila tunggakan lebih dari satu bulan, bot juga menyebut jumlah seluruhnya.
+- Periode di tanda terima, deskripsi pembayaran di gateway, dan pesan tautan bayar tampil sebagai "Desember 2026", bukan `2026-12`. Tanggal di pesan pelanggan dan jam di log WhatsApp memakai zona waktu ISP.
+
+### Fixed
+- **Variabel tagihan di blast** (`{tagihan}`, `{periode}`, `{jatuh_tempo}`, `{link_bayar}`) menampilkan tagihan yang sudah lunas, batal, atau draft. Sekarang hanya tagihan belum lunas; bila tidak ada, hasilnya `-`.
+- **Filter jatuh tempo di blast "belum bayar"** melewatkan tagihan yang jatuh tempo pada tanggal akhir rentang.
+- **Bot menu WhatsApp** memberi tahu pelanggan yang lewat jatuh tempo bahwa semua tagihannya lunas, menampilkan nominal sebelum pajak dan biaya admin, menyebut tagihan batal sebagai belum bayar, dan membuat tautan Xendit tebakan. Sekarang tautannya ke gateway atau halaman invoice.
+- **Foto bukti transfer lewat WhatsApp** dari pelanggan yang lewat jatuh tempo tidak terhubung ke tagihan mana pun, sehingga persetujuannya tidak melunasi tagihan.
+- **Persetujuan bukti transfer** yang nominalnya tidak terbaca mencatat pembayaran sebelum pajak dan biaya admin. Sekarang total tagihan.
+- **Unggah bukti di portal** memakai nominal sebelum pajak dan menerima tagihan batal atau draft.
+- **Halaman isolir** menampilkan nominal sebelum pajak dan ikut menghitung draft.
+- **Ringkasan keuangan** mengelompokkan transaksi menurut jam server, sehingga transaksi tanggal 1 sebelum pukul 07.00 WIB masuk ke bulan sebelumnya.
+
+### Security
+- **Simulator bot** dapat menampilkan data pelanggan, membuat tiket, dan memakai paket voucher milik ISP lain. Sekarang terbatas pada ISP staf yang memakainya.
 
 ## [5.10.1] - 2026-12-27
 

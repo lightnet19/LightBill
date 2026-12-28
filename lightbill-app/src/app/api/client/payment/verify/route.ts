@@ -7,6 +7,7 @@ import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from '@/lib/receipt
 import { sendNotification } from '@/lib/notification-service';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { errorMessage } from '@/lib/errors';
+import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -51,9 +52,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tagihan ini sudah lunas.' }, { status: 400 });
     }
 
+    if (!PAYABLE_STATUSES.includes(invoice.status)) {
+      return NextResponse.json({ error: 'Tagihan ini tidak dapat dibayar.' }, { status: 400 });
+    }
+
     // --- LOGIKA ADVANCE PAYMENT ---
     const invoicesToPay: { id: string, amount: number }[] = [invoice];
-    let totalGrossAmount = invoice.amount;
+    let totalGrossAmount = invoiceTotal(invoice);
     let baseDate = new Date(invoice.dueDate);
     
     if (monthsToAdvance > 0) {
@@ -107,9 +112,9 @@ export async function POST(req: NextRequest) {
            }
         }
 
-        if (nextInvoice && nextInvoice.status !== 'lunas') {
+        if (nextInvoice && PAYABLE_STATUSES.includes(nextInvoice.status)) {
            invoicesToPay.push(nextInvoice);
-           totalGrossAmount += nextInvoice.amount;
+           totalGrossAmount += invoiceTotal(nextInvoice);
         }
       }
     }
@@ -197,7 +202,7 @@ export async function POST(req: NextRequest) {
 
     // Send WhatsApp notification to customer if possible
     if (client.phone) {
-      const waMessage = `📑 *BUKTI PEMBAYARAN DITERIMA VIA PORTAL*\n\nHalo Kak *${client.name}*,\n\nTerima kasih! Bukti transfer manual Anda untuk tagihan periode *${formatPeriodIndonesian(invoice.period)}* telah kami terima via portal mandiri.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* Rp ${(ocrAmount || invoice.amount).toLocaleString('id-ID')}\n\n_Bukti Anda telah masuk antrean peninjauan oleh Admin dan Kasir. Layanan akan aktif kembali setelah verifikasi selesai._`;
+      const waMessage = `📑 *BUKTI PEMBAYARAN DITERIMA VIA PORTAL*\n\nHalo Kak *${client.name}*,\n\nTerima kasih! Bukti transfer manual Anda untuk tagihan periode *${formatPeriodIndonesian(invoice.period)}* telah kami terima via portal mandiri.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* Rp ${(ocrAmount || totalGrossAmount).toLocaleString('id-ID')}\n\n_Bukti Anda telah masuk antrean peninjauan oleh Admin dan Kasir. Layanan akan aktif kembali setelah verifikasi selesai._`;
       
       sendNotification(client.id, {
         subject: 'BUKTI PEMBAYARAN DITERIMA VIA PORTAL',
@@ -210,7 +215,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Bukti transfer berhasil diunggah dan masuk antrean verifikasi.',
-      amount: ocrAmount || invoice.amount
+      amount: ocrAmount || totalGrossAmount
     });
 
   } catch (err) {

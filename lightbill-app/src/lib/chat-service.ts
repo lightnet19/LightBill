@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { billReply, payReply } from '@/lib/bot-billing';
 import prisma from '@/lib/prisma';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { getRouterClient } from './mikrotik';
@@ -156,32 +156,10 @@ export async function handleWebBotReply(
     reply = `📡 *STATUS LAYANAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${matchedCust.package?.speed ?? '-'} Mbps*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan pilih menu *3* atau ketik *3* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
 
   } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
-    const inv = await prisma.invoice.findFirst({
-      where: { customerId: matchedCust.id },
-      orderBy: { period: 'desc' }
-    });
-    if (inv) {
-      const lunas = inv.status === 'lunas';
-      reply = `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• ID Pelanggan: *${matchedCust.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}*\n• Status Pembayaran: *${lunas ? '✅ LUNAS' : '❌ BELUM BAYAR'}*\n• Tanggal Jatuh Tempo: *${inv.dueDate.toLocaleDateString('id-ID')}*\n\n${lunas ? 'Terima kasih banyak! Pembayaran Anda sudah kami terima dan layanan aktif.' : 'Silakan melakukan pembayaran dengan memilih menu *3* atau ketik *3* untuk link pembayaran instan.'}`;
-    } else {
-      reply = `Halo Kak *${custName}*, saat ini belum ada tagihan terdaftar di sistem untuk akun Anda.`;
-    }
+    reply = await billReply(matchedCust);
 
   } else if (msgText === '3' || msgText.includes('!bayar') || msgText.includes('bayar') || msgText.includes('pembayaran')) {
-    const inv = await prisma.invoice.findFirst({
-      where: { customerId: matchedCust.id, status: { in: ['terbit', 'jatuh_tempo'] } },
-      orderBy: { period: 'desc' }
-    });
-
-    if (!inv) {
-      reply = `Halo Kak *${custName}*,\n\nSemua tagihan Anda telah *Lunas*! Tidak ada pembayaran tertunda saat ini.\nTerima kasih telah berlangganan.`;
-    } else {
-      // The gateway's own link, else the invoice page (which offers every payment method).
-      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
-      const payUrl = inv.paymentUrl || `${appUrl}/invoice/${inv.id}`;
-      
-      reply = `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${formatPeriodIndonesian(inv.period)}*\n• Total: *Rp ${(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}*\n\n🔗 *Link Pembayaran Instan:* ${payUrl}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_Catatan: Anda juga dapat melakukan transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke WhatsApp admin agar diverifikasi._`;
-    }
+    reply = await payReply(matchedCust, 'Catatan: Anda juga dapat melakukan transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke WhatsApp admin agar diverifikasi.');
 
   } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
     const ticket = await prisma.ticket.create({
