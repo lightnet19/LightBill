@@ -485,7 +485,7 @@ export default function BillingPage() {
           <div className="text-center text-muted" style={{ padding: '80px' }}>Belum ada data tagihan ditemukan.</div>
         ) : (
           <div className="table-responsive">
-            <table className="table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
                   <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>No. Invoice</th>

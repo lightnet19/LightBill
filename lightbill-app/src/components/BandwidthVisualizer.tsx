@@ -254,17 +254,17 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
   }, [isLive, intervalMs, token]);
 
   return (
-    <div className="card space-y-16" style={{ background: 'linear-gradient(135deg, var(--bg-card), rgba(99, 102, 241, 0.02))' }}>
+    <div className="card space-y-4" style={{ background: 'linear-gradient(135deg, var(--bg-card), rgba(99, 102, 241, 0.02))' }}>
       
       {/* Visualizer Header */}
-      <div className="flex justify-between items-center flex-wrap gap-12 pb-12 border-b" style={{ borderColor: 'var(--glass-border)' }}>
-        <div className="flex items-center gap-8">
+      <div className="flex justify-between items-center flex-wrap gap-3 pb-3 border-b" style={{ borderColor: 'var(--glass-border)' }}>
+        <div className="flex items-center gap-2">
           <div className="icon-box-primary" style={{ width: '32px', height: '32px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Activity size={18} className={isLive ? 'animate-pulse' : ''} />
           </div>
           <div>
             <h4 className="font-semibold" style={{ fontSize: '15px', letterSpacing: '-0.2px' }}>Pemantauan Bandwidth Real-Time</h4>
-            <div className="flex items-center gap-6 mt-2">
+            <div className="flex items-center gap-1.5 mt-0.5">
               <span className={`badge-dot ${isLive ? 'bg-success' : 'bg-muted'}`} style={{ width: '6px', height: '6px', backgroundColor: isLive ? 'var(--success)' : 'var(--text-muted)' }} />
               <span className="text-xs text-muted">
                 {isLive ? 'Koneksi Live Monitor Aktif' : 'Monitoring Ditangguhkan'}
@@ -274,10 +274,10 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         </div>
 
         {/* Controls toolbar */}
-        <div className="flex items-center gap-8">
-          <div className="flex items-center bg-input rounded-md p-2" style={{ border: '1px solid var(--glass-border)' }}>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center bg-input rounded-md p-0.5" style={{ border: '1px solid var(--glass-border)' }}>
             <button 
-              className={`btn btn-sm btn-icon ${isLive ? 'btn-ghost text-primary-clr' : 'btn-primary'}`} 
+              className={`btn btn-sm btn-icon ${isLive ? 'btn-ghost text-primary' : 'btn-primary'}`} 
               onClick={() => setIsLive(!isLive)}
               title={isLive ? 'Pause Live Feed' : 'Start Live Feed'}
               style={{ padding: '4px 8px', borderRadius: '4px' }}
@@ -310,10 +310,10 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
       </div>
 
       {/* Main Stats Display */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-16">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         
         {/* Download Info Box */}
-        <div className="flex items-center gap-12 p-12 rounded-lg" style={{ background: 'rgba(6, 182, 212, 0.04)', border: '1px solid rgba(6, 182, 212, 0.1)' }}>
+        <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'rgba(6, 182, 212, 0.04)', border: '1px solid rgba(6, 182, 212, 0.1)' }}>
           <div className="text-cyan" style={{ color: '#06b6d4' }}>
             <ArrowDownCircle size={32} />
           </div>
@@ -326,7 +326,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         </div>
 
         {/* Upload Info Box */}
-        <div className="flex items-center gap-12 p-12 rounded-lg" style={{ background: 'rgba(168, 85, 247, 0.04)', border: '1px solid rgba(168, 85, 247, 0.1)' }}>
+        <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'rgba(168, 85, 247, 0.04)', border: '1px solid rgba(168, 85, 247, 0.1)' }}>
           <div className="text-purple" style={{ color: '#a855f7' }}>
             <ArrowUpCircle size={32} />
           </div>
@@ -342,7 +342,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
 
       {/* Canvas Chart Area */}
       <div 
-        className="relative rounded-lg overflow-hidden border p-12 flex items-center justify-center" 
+        className="relative rounded-lg overflow-hidden border p-3 flex items-center justify-center" 
         style={{ 
           background: 'rgba(0, 0, 0, 0.2)', 
           borderColor: 'var(--glass-border)',
@@ -352,22 +352,22 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         <canvas ref={canvasRef} style={{ width: '100%', height: '180px' }} />
         
         {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-16 bg-black/85">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-black/85">
             <span className="text-danger font-bold text-xs" style={{ color: 'var(--danger)' }}>KONEKSI ROUTER TERGANGGU</span>
-            <p className="text-xs text-muted mt-4 max-w-sm">{error}</p>
+            <p className="text-xs text-muted mt-1 max-w-sm">{error}</p>
           </div>
         )}
       </div>
 
       {/* Legend Info */}
-      <div className="flex justify-between items-center text-xs text-muted pt-4">
-        <div className="flex gap-16">
-          <span className="flex items-center gap-6">
-            <span className="inline-block w-8 h-8 rounded-full" style={{ backgroundColor: '#06b6d4' }} />
+      <div className="flex justify-between items-center text-xs text-muted pt-1">
+        <div className="flex gap-4">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#06b6d4' }} />
             Download
           </span>
-          <span className="flex items-center gap-6">
-            <span className="inline-block w-8 h-8 rounded-full" style={{ backgroundColor: '#a855f7' }} />
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#a855f7' }} />
             Upload
           </span>
         </div>

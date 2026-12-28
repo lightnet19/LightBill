@@ -101,7 +101,7 @@ export default function SecurityPage() {
   );
 
   return (
-    <div className="space-y-20" style={{ maxWidth: 720 }}>
+    <div className="space-y-5" style={{ maxWidth: 720 }}>
       <div>
         <h3 style={{ margin: 0 }}>Verifikasi Dua Langkah (2FA)</h3>
         <p className="text-sm text-muted" style={{ marginTop: 6 }}>
@@ -126,7 +126,7 @@ export default function SecurityPage() {
           <div className="keep-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, fontFamily: 'monospace', fontSize: 16, fontWeight: 700, margin: '12px 0' }}>
             {recoveryCodes.map((c) => <span key={c}>{c}</span>)}
           </div>
-          <div className="flex gap-8">
+          <div className="flex gap-2">
             <button className="btn btn-secondary btn-sm" onClick={copyCodes}>Salin</button>
             <button className="btn btn-primary btn-sm" onClick={() => { setRecoveryCodes(null); if (status.enabled) window.location.assign(new URL('/dashboard', window.location.href)); }}>
               Sudah saya simpan
@@ -155,7 +155,7 @@ export default function SecurityPage() {
             Kunci manual: <code style={{ fontWeight: 700 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
           </p>
           {codeInput()}
-          <div className="flex gap-8">
+          <div className="flex gap-2">
             <button className="btn btn-primary" type="submit" disabled={busy || code.length !== 6}>Verifikasi & Aktifkan</button>
             <button className="btn btn-ghost" type="button" onClick={() => { setSetup(null); setCode(''); }}>Batal</button>
           </div>
@@ -171,7 +171,7 @@ export default function SecurityPage() {
           <p className="text-sm text-muted">Sisa kode cadangan: {status.recoveryCodesLeft}{status.recoveryCodesLeft <= 3 ? ' — sebaiknya buat ulang.' : ''}</p>
 
           {mode === 'idle' && (
-            <div className="flex gap-8" style={{ flexWrap: 'wrap' }}>
+            <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
               <button className="btn btn-secondary btn-sm" onClick={() => { setMode('regenerate'); setCode(''); setError(''); }}>Buat ulang kode cadangan</button>
               {!status.required && (
                 <button className="btn btn-ghost btn-sm" onClick={() => { setMode('disable'); setCode(''); setPassword(''); setError(''); }}>Matikan 2FA</button>
@@ -183,7 +183,7 @@ export default function SecurityPage() {
             <form onSubmit={regenerate}>
               <p className="text-sm">Kode cadangan lama tidak berlaku lagi setelah dibuat ulang.</p>
               {codeInput()}
-              <div className="flex gap-8">
+              <div className="flex gap-2">
                 <button className="btn btn-primary btn-sm" type="submit" disabled={busy || code.length !== 6}>Buat ulang</button>
                 <button className="btn btn-ghost btn-sm" type="button" onClick={() => setMode('idle')}>Batal</button>
               </div>
@@ -197,7 +197,7 @@ export default function SecurityPage() {
                 <input id="pw" className="form-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required style={{ maxWidth: 260 }} />
               </div>
               {codeInput('Kode authenticator atau kode cadangan', true)}
-              <div className="flex gap-8">
+              <div className="flex gap-2">
                 <button className="btn btn-danger btn-sm" type="submit" disabled={busy}>Matikan 2FA</button>
                 <button className="btn btn-ghost btn-sm" type="button" onClick={() => setMode('idle')}>Batal</button>
               </div>

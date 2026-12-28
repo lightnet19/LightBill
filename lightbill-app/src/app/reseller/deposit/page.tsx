@@ -107,34 +107,34 @@ export default function ResellerDepositPage() {
   useEffect(() => afterEffect(reloadOnRouter), [router]);
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-6">
       {/* Top Navigation */}
       <div>
-        <button className="btn btn-secondary flex items-center gap-8" onClick={() => router.push('/reseller')}>
+        <button className="btn btn-secondary flex items-center gap-2" onClick={() => router.push('/reseller')}>
           <ArrowLeft style={{ width: '16px', height: '16px' }} />
           <span>Kembali ke Dashboard</span>
         </button>
       </div>
 
       {error && (
-        <div className="alert alert-error flex items-start gap-8">
-          <AlertCircle className="flex-shrink-0" style={{ width: '18px', height: '18px' }} />
+        <div className="alert alert-error flex items-start gap-2">
+          <AlertCircle className="shrink-0" style={{ width: '18px', height: '18px' }} />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="alert alert-success flex items-start gap-8">
-          <CheckCircle2 className="flex-shrink-0" style={{ width: '18px', height: '18px', color: 'var(--success)' }} />
+        <div className="alert alert-success flex items-start gap-2">
+          <CheckCircle2 className="shrink-0" style={{ width: '18px', height: '18px', color: 'var(--success)' }} />
           <span>{success}</span>
         </div>
       )}
 
-      <div className="grid-3 gap-24">
+      <div className="grid-3 gap-6">
         {/* Left Col: Instructions & Bank details */}
-        <div className="col-span-2 flex flex-col gap-24">
+        <div className="col-span-2 flex flex-col gap-6">
           <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-            <h3 className="text-lg font-bold mb-16 flex items-center gap-8">
+            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
               <CreditCard style={{ width: '20px', height: '20px', color: 'var(--primary-clr)' }} />
               <span>Rekening Pembayaran / Transfer</span>
             </h3>
@@ -145,7 +145,7 @@ export default function ResellerDepositPage() {
               Jangan transfer ke rekening yang tidak dikonfirmasi admin.
             </p>
 
-            <div className="p-12 rounded-md mt-20 flex gap-12 items-start" style={{ backgroundColor: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.1)' }}>
+            <div className="p-3 rounded-md mt-5 flex gap-3 items-start" style={{ backgroundColor: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.1)' }}>
               <Info style={{ width: '16px', height: '16px', color: 'var(--primary-clr)', marginTop: '2px' }} />
               <div className="text-xs text-muted">
                 <strong>Penting:</strong> Setelah melakukan transfer bank, pastikan Anda mengisi form konfirmasi di sebelah kanan. Admin akan memverifikasi mutasi bank dan saldo Anda akan terisi otomatis.
@@ -155,18 +155,18 @@ export default function ResellerDepositPage() {
 
           {/* Deposit History */}
           <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-            <h3 className="text-lg font-bold mb-16 flex items-center gap-8">
+            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
               <Clock style={{ width: '20px', height: '20px', color: 'var(--success)' }} />
               <span>Riwayat Top-Up Saldo</span>
             </h3>
 
             {loading ? (
-              <div className="text-center py-20 text-muted">Memuat data riwayat...</div>
+              <div className="text-center py-5 text-muted">Memuat data riwayat...</div>
             ) : deposits.length === 0 ? (
-              <div className="text-center py-30 text-muted">Belum ada riwayat top-up.</div>
+              <div className="text-center py-7.5 text-muted">Belum ada riwayat top-up.</div>
             ) : (
               <div className="table-responsive">
-                <table className="table">
+                <table>
                   <thead>
                     <tr>
                       <th>Tanggal</th>
@@ -199,12 +199,12 @@ export default function ResellerDepositPage() {
 
         {/* Right Col: Confirmation Form */}
         <div className="card h-fit" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-          <h3 className="text-lg font-bold mb-16 flex items-center gap-8">
+          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
             <Send style={{ width: '20px', height: '20px', color: 'var(--primary-clr)' }} />
             <span>Konfirmasi Transfer</span>
           </h3>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-16">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="form-group">
               <label className="form-label font-semibold">Nominal Transfer (Rp)</label>
               <input
@@ -255,7 +255,7 @@ export default function ResellerDepositPage() {
 
             <button
               type="submit"
-              className="btn btn-primary w-full mt-12 flex justify-center items-center gap-8"
+              className="btn btn-primary w-full mt-3 flex justify-center items-center gap-2"
               disabled={confirmLoading}
             >
               <Send style={{ width: '16px', height: '16px' }} />

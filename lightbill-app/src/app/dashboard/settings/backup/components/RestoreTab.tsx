@@ -124,16 +124,16 @@ export default function RestoreTab() {
       </div>
 
       <div className="card-body">
-        {error && <div className="alert alert-error mb-16">⚠️ {error}</div>}
-        {success && <div className="alert alert-success mb-16">✅ {success}</div>}
+        {error && <div className="alert alert-error mb-4">⚠️ {error}</div>}
+        {success && <div className="alert alert-success mb-4">✅ {success}</div>}
 
-        <form onSubmit={handleRestore} className="space-y-20">
+        <form onSubmit={handleRestore} className="space-y-5">
           {/* Drag & Drop Zone */}
           <div
             onDragOver={handleDragOver}
             onDrop={handleDrop}
             onClick={triggerFileSelect}
-            className="flex flex-col items-center justify-center p-32 rounded-lg cursor-pointer transition-all text-center"
+            className="flex flex-col items-center justify-center p-8 rounded-lg cursor-pointer transition-all text-center"
             style={{
               border: file ? '2px dashed var(--success)' : '2px dashed var(--border-color)',
               background: 'var(--bg-input)',
@@ -155,25 +155,25 @@ export default function RestoreTab() {
                 <span className="font-semibold text-sm" style={{ color: 'var(--success)' }}>
                   Berkas Siap: {file.name}
                 </span>
-                <span className="text-xs text-muted block mt-4">
+                <span className="text-xs text-muted block mt-1">
                   {(file.size / 1024).toFixed(1)} KB
                 </span>
               </div>
             ) : (
               <div>
                 <span className="font-semibold text-sm block">Tarik &amp; Lepaskan berkas di sini</span>
-                <span className="text-xs text-muted mt-4 block">Atau klik untuk memilih berkas (.zip atau .csv) dari penyimpanan Anda</span>
+                <span className="text-xs text-muted mt-1 block">Atau klik untuk memilih berkas (.zip atau .csv) dari penyimpanan Anda</span>
               </div>
             )}
           </div>
 
           {/* Mode Configuration */}
-          <div className="space-y-12">
+          <div className="space-y-3">
             <span className="font-semibold text-sm block">Resolusi Konflik Data</span>
-            <div className="space-y-10">
+            <div className="space-y-2.5">
               {/* Mode Add */}
               <label
-                className="flex items-start gap-12 p-12 rounded-lg cursor-pointer transition-all border"
+                className="flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-all border"
                 style={{
                   background: mode === 'add' ? 'rgba(var(--primary-rgb), 0.02)' : 'transparent',
                   borderColor: mode === 'add' ? 'var(--primary)' : 'var(--border-color)',
@@ -188,7 +188,7 @@ export default function RestoreTab() {
                 />
                 <div>
                   <span className="font-semibold text-xs block">Tambahkan Data Baru (Add Only)</span>
-                  <span className="text-xs text-muted mt-2 block">
+                  <span className="text-xs text-muted mt-0.5 block">
                     Hanya mengimpor rekaman data yang ID-nya belum ada di database. Rekaman data lama tidak disentuh.
                   </span>
                 </div>
@@ -196,7 +196,7 @@ export default function RestoreTab() {
 
               {/* Mode Overwrite */}
               <label
-                className="flex items-start gap-12 p-12 rounded-lg cursor-pointer transition-all border"
+                className="flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-all border"
                 style={{
                   background: mode === 'overwrite' ? 'rgba(var(--primary-rgb), 0.02)' : 'transparent',
                   borderColor: mode === 'overwrite' ? 'var(--primary)' : 'var(--border-color)',
@@ -211,7 +211,7 @@ export default function RestoreTab() {
                 />
                 <div>
                   <span className="font-semibold text-xs block">Timpa Data Lama (Overwrite/Upsert)</span>
-                  <span className="text-xs text-muted mt-2 block">
+                  <span className="text-xs text-muted mt-0.5 block">
                     Memperbarui nilai rekaman lama jika ID cocok, dan menambahkan rekaman baru jika ID belum ada.
                   </span>
                 </div>
@@ -219,7 +219,7 @@ export default function RestoreTab() {
 
               {/* Mode Reset */}
               <label
-                className="flex items-start gap-12 p-12 rounded-lg cursor-pointer transition-all border"
+                className="flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-all border"
                 style={{
                   background: mode === 'reset' ? 'rgba(var(--danger-rgb), 0.02)' : 'transparent',
                   borderColor: mode === 'reset' ? 'var(--danger)' : 'var(--border-color)',
@@ -233,10 +233,10 @@ export default function RestoreTab() {
                   style={{ marginTop: 3, accentColor: 'var(--danger)' }}
                 />
                 <div>
-                  <span className="font-semibold text-xs block text-danger flex items-center gap-4">
+                  <span className="font-semibold text-xs block text-danger flex items-center gap-1">
                     <AlertTriangle size={12} /> Hapus &amp; Muat Ulang (Reset)
                   </span>
-                  <span className="text-xs text-muted mt-2 block">
+                  <span className="text-xs text-muted mt-0.5 block">
                     Mengosongkan (purge) seluruh baris pada modul yang diunggah terlebih dahulu sebelum memulihkan data baru.
                   </span>
                 </div>
@@ -247,7 +247,7 @@ export default function RestoreTab() {
           <div className="divider" />
 
           {/* Auto-generate Invoices Option */}
-          <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+          <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
             <input
               type="checkbox"
               id="auto-invoice"
@@ -259,14 +259,14 @@ export default function RestoreTab() {
               <label htmlFor="auto-invoice" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
                 Hasilkan Tagihan Bulanan Otomatis untuk Pelanggan Baru
               </label>
-              <span className="text-xs text-muted leading-relaxed mt-4 block">
+              <span className="text-xs text-muted leading-relaxed mt-1 block">
                 Jika diaktifkan, sistem akan otomatis membuat tagihan berstatus **DRAFT** bulan berjalan untuk setiap pelanggan baru yang berhasil diimpor.
               </span>
             </div>
           </div>
 
           {/* Staff password option */}
-          <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+          <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
             <input
               type="checkbox"
               id="restore-staff-passwords"
@@ -278,14 +278,14 @@ export default function RestoreTab() {
               <label htmlFor="restore-staff-passwords" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
                 Pulihkan Password Karyawan dari Backup
               </label>
-              <span className="text-xs text-muted leading-relaxed mt-4 block">
+              <span className="text-xs text-muted leading-relaxed mt-1 block">
                 Hanya untuk file backup yang Anda buat sendiri. Jika tidak dicentang, akun karyawan dari staff.csv dibuat nonaktif dengan password acak dan harus diatur ulang. Akun owner tidak pernah diimpor.
               </span>
             </div>
           </div>
 
           {/* Submit Action */}
-          <div className="flex justify-end pt-8">
+          <div className="flex justify-end pt-2">
             <button
               type="submit"
               className="btn btn-primary"
@@ -309,41 +309,41 @@ export default function RestoreTab() {
 
         {/* Stats Panel */}
         {stats && (
-          <div className="mt-24 p-16 rounded-lg border animate-fade-in" style={{ borderColor: 'var(--success)', background: 'rgba(var(--success-rgb), 0.02)' }}>
-            <div className="flex items-center gap-8 mb-16 text-success">
+          <div className="mt-6 p-4 rounded-lg border animate-fade-in" style={{ borderColor: 'var(--success)', background: 'rgba(var(--success-rgb), 0.02)' }}>
+            <div className="flex items-center gap-2 mb-4 text-success">
               <CheckCircle size={18} />
               <span className="font-semibold text-sm">Laporan Hasil Pemulihan</span>
             </div>
 
-            <div className="grid grid-cols-4 gap-12 text-center mb-16">
-              <div className="p-8 rounded" style={{ background: 'var(--bg-input)' }}>
+            <div className="grid grid-cols-4 gap-3 text-center mb-4">
+              <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
                 <span className="text-xs text-muted block">Dibuat</span>
                 <span className="font-bold text-lg text-primary">{stats.created}</span>
               </div>
-              <div className="p-8 rounded" style={{ background: 'var(--bg-input)' }}>
+              <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
                 <span className="text-xs text-muted block">Diperbarui</span>
                 <span className="font-bold text-lg style-success" style={{ color: 'var(--success)' }}>{stats.updated}</span>
               </div>
-              <div className="p-8 rounded" style={{ background: 'var(--bg-input)' }}>
+              <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
                 <span className="text-xs text-muted block">Dilewati</span>
                 <span className="font-bold text-lg text-muted">{stats.skipped}</span>
               </div>
               {mode === 'reset' && (
-                <div className="p-8 rounded" style={{ background: 'var(--bg-input)' }}>
+                <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
                   <span className="text-xs text-muted block">Dihapus</span>
                   <span className="font-bold text-lg text-danger">{stats.deleted}</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-6 text-xs text-muted">
+            <div className="space-y-1.5 text-xs text-muted">
               <div>
                 <strong>Modul Terproses:</strong> {stats.processedFiles.join(', ') || '-'}
               </div>
               {stats.errors.length > 0 && (
-                <div className="mt-8">
-                  <strong className="text-danger block mb-4">Catatan/Peringatan selama restore:</strong>
-                  <ul className="list-disc pl-16 space-y-2 text-danger">
+                <div className="mt-2">
+                  <strong className="text-danger block mb-1">Catatan/Peringatan selama restore:</strong>
+                  <ul className="list-disc pl-4 space-y-0.5 text-danger">
                     {stats.errors.map((err, idx) => (
                       <li key={idx}>{err}</li>
                     ))}

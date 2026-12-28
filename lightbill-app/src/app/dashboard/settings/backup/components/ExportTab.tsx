@@ -103,13 +103,13 @@ export default function ExportTab() {
       </div>
 
       <div className="card-body">
-        {error && <div className="alert alert-error mb-16">⚠️ {error}</div>}
-        {success && <div className="alert alert-success mb-16">✅ {success}</div>}
+        {error && <div className="alert alert-error mb-4">⚠️ {error}</div>}
+        {success && <div className="alert alert-success mb-4">✅ {success}</div>}
 
-        <form onSubmit={handleExport} className="space-y-20">
+        <form onSubmit={handleExport} className="space-y-5">
           {/* Master Select All Toggle */}
-          <div className="flex items-center justify-between p-12 rounded-lg" style={{ background: 'var(--bg-input)' }}>
-            <div className="flex items-center gap-10">
+          <div className="flex items-center justify-between p-3 rounded-lg" style={{ background: 'var(--bg-input)' }}>
+            <div className="flex items-center gap-2.5">
               <input
                 type="checkbox"
                 id="select-all-modules"
@@ -125,14 +125,14 @@ export default function ExportTab() {
           </div>
 
           {/* Module List Grid */}
-          <div className="grid grid-cols-2 gap-12" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="grid grid-cols-2 gap-3" style={{ gridTemplateColumns: '1fr 1fr' }}>
             {AVAILABLE_MODULES.map(mod => {
               const isChecked = selectedModules.includes(mod.id);
               return (
                 <div
                   key={mod.id}
                   onClick={() => handleToggleModule(mod.id)}
-                  className="flex items-start gap-12 p-16 rounded-lg cursor-pointer transition-all"
+                  className="flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all"
                   style={{
                     border: isChecked ? '1px solid var(--primary)' : '1px solid var(--border-color)',
                     background: isChecked ? 'rgba(var(--primary-rgb), 0.03)' : 'transparent',
@@ -146,7 +146,7 @@ export default function ExportTab() {
                   />
                   <div>
                     <div className="font-semibold text-sm">{mod.label}</div>
-                    <div className="text-xs text-muted mt-2">{mod.desc}</div>
+                    <div className="text-xs text-muted mt-0.5">{mod.desc}</div>
                   </div>
                 </div>
               );
@@ -156,15 +156,15 @@ export default function ExportTab() {
           <div className="divider" />
 
           {/* Date Filter Range */}
-          <div className="space-y-12">
-            <div className="flex items-center gap-6">
+          <div className="space-y-3">
+            <div className="flex items-center gap-1.5">
               <Calendar size={14} style={{ color: 'var(--primary)' }} />
               <span className="font-semibold text-sm">Filter Rentang Waktu (Opsional)</span>
             </div>
             <p className="text-xs text-muted">
               Penyaringan tanggal hanya diterapkan pada modul <strong>Tagihan &amp; Invoice</strong> serta <strong>Log Pengeluaran (Expense)</strong>. Modul lain akan tetap diekspor secara utuh.
             </p>
-            <div className="grid grid-cols-2 gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <div className="grid grid-cols-2 gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
               <div className="form-group mb-0">
                 <label className="form-label">Tanggal Mulai</label>
                 <input
@@ -186,7 +186,7 @@ export default function ExportTab() {
             </div>
           </div>
 
-          <div className="info-panel flex items-start gap-8" style={{ borderLeft: '3px solid var(--warning)' }}>
+          <div className="info-panel flex items-start gap-2" style={{ borderLeft: '3px solid var(--warning)' }}>
             <ShieldAlert size={16} className="text-warning" style={{ flexShrink: 0, marginTop: 1 }} />
             <p className="text-xs text-muted leading-relaxed">
               Arsip cadangan (backup) ini berisi data sensitif seperti detail tagihan, nama pelanggan, hingga kata sandi PPPoE. Mohon simpan berkas ZIP di tempat yang aman dan jangan disebarluaskan.
@@ -194,7 +194,7 @@ export default function ExportTab() {
           </div>
 
           {selectedModules.includes('staff') && (
-            <label className="flex items-start gap-8 text-xs" style={{ cursor: 'pointer' }}>
+            <label className="flex items-start gap-2 text-xs" style={{ cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={includeStaffPasswords}
@@ -208,7 +208,7 @@ export default function ExportTab() {
           )}
 
           {/* Export Action */}
-          <div className="flex justify-end pt-12">
+          <div className="flex justify-end pt-3">
             <button
               type="submit"
               className="btn btn-primary"

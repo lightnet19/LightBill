@@ -418,7 +418,7 @@ export default function RouterSyncPage() {
               {data.categories.onlyInDb.length === 0 ? (
                 <div className="text-center text-muted" style={{ padding: '40px' }}>Semua pelanggan DB sudah sinkron di MikroTik! ✨</div>
               ) : (
-                <table className="table" style={{ width: '100%' }}>
+                <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: 'left' }}>Pelanggan</th>
@@ -476,7 +476,7 @@ export default function RouterSyncPage() {
               {data.categories.mismatched.length === 0 ? (
                 <div className="text-center text-muted" style={{ padding: '40px' }}>Tidak ada ketidakcocokan konfigurasi! 👏</div>
               ) : (
-                <table className="table" style={{ width: '100%' }}>
+                <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: 'left' }}>Pelanggan</th>
@@ -545,7 +545,7 @@ export default function RouterSyncPage() {
               {data.categories.onlyInMikrotik.length === 0 ? (
                 <div className="text-center text-muted" style={{ padding: '40px' }}>Tidak ada akun liar di MikroTik router ini! 🛡️</div>
               ) : (
-                <table className="table" style={{ width: '100%' }}>
+                <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: 'left' }}>Username PPPoE</th>
@@ -601,7 +601,7 @@ export default function RouterSyncPage() {
               {data.categories.match.length === 0 ? (
                 <div className="text-center text-muted" style={{ padding: '40px' }}>Belum ada akun terverifikasi sinkron.</div>
               ) : (
-                <table className="table" style={{ width: '100%' }}>
+                <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: 'left' }}>Nama Pelanggan</th>

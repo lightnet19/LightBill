@@ -328,7 +328,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-400" style={{ gap: 16 }}>
+      <div className="flex flex-col items-center justify-center min-h-100" style={{ gap: 16 }}>
         <div className="spinner spinner-lg" />
         <p className="text-sm text-muted">Memuat konfigurasi ISP...</p>
       </div>
@@ -338,7 +338,7 @@ export default function SettingsPage() {
   const isMidtransSandbox = settings.midtransClientKey && settings.midtransClientKey.toLowerCase().startsWith('sb-');
 
   return (
-    <div className="space-y-24" style={{ maxWidth: 880, margin: '0 auto' }}>
+    <div className="space-y-6" style={{ maxWidth: 880, margin: '0 auto' }}>
 
       {/* Page Header */}
       <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -346,7 +346,7 @@ export default function SettingsPage() {
           <h3><Settings size={20} style={{ color: 'var(--primary)' }} /> Konfigurasi ISP &amp; Payment Gateway</h3>
           <p>Kelola identitas profil usaha ISP Anda, sambungkan payment gateway otomatis, dan atur kunci API untuk OCR kuitansi.</p>
         </div>
-        <Link href="/dashboard/settings/backup" className="btn btn-secondary flex items-center gap-8">
+        <Link href="/dashboard/settings/backup" className="btn btn-secondary flex items-center gap-2">
           <Database size={16} />
           Backup &amp; Restore
         </Link>
@@ -356,12 +356,12 @@ export default function SettingsPage() {
       {error && <div className="alert alert-error animate-fade-in">⚠️ {error}</div>}
       {success && <div className="alert alert-success animate-fade-in">✅ {success}</div>}
 
-      <form onSubmit={handleSave} className="space-y-20">
+      <form onSubmit={handleSave} className="space-y-5">
 
         {/* === ISP Identity Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-primary">
                 <Building size={16} />
               </div>
@@ -373,10 +373,10 @@ export default function SettingsPage() {
           </div>
 
           <div className="card-body">
-            <div className="grid grid-cols-1 gap-16">
+            <div className="grid grid-cols-1 gap-4">
               {/* ISP Name - full width */}
               <div className="form-group mb-0">
-                <label className="form-label flex items-center gap-4">
+                <label className="form-label flex items-center gap-1">
                   Nama Penyedia Layanan ISP / Usaha <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <input
@@ -389,9 +389,9 @@ export default function SettingsPage() {
                 />
               </div>
               {/* Phone + Address in two cols */}
-              <div className="grid-cols-2 grid gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="grid-cols-2 grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div className="form-group mb-0">
-                  <label className="form-label flex items-center gap-4">
+                  <label className="form-label flex items-center gap-1">
                     <Phone size={12} style={{ color: 'var(--primary)' }} /> Nomor Telepon / CS
                   </label>
                   <input
@@ -403,7 +403,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div className="form-group mb-0">
-                  <label className="form-label flex items-center gap-4">
+                  <label className="form-label flex items-center gap-1">
                     <MapPin size={12} style={{ color: 'var(--primary)' }} /> Alamat Operasional Utama
                   </label>
                   <input
@@ -422,7 +422,7 @@ export default function SettingsPage() {
         {/* === Field Technician Registration Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-primary">
                 <Sparkles size={16} />
               </div>
@@ -434,7 +434,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="card-body">
-            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
               <input
                 type="checkbox"
                 id="requireAdminApproval"
@@ -451,7 +451,7 @@ export default function SettingsPage() {
                 </span>
               </div>
             </div>
-            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
+            <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
               <input
                 type="checkbox"
                 id="clientLoginOtp"
@@ -467,7 +467,7 @@ export default function SettingsPage() {
                   Setelah ID dan nomor HP cocok, pelanggan harus memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan: Telegram/email sesuai urutan notifikasi). Aktifkan hanya bila WhatsApp gateway tersambung; tanpa kanal pengiriman, pelanggan tidak dapat masuk.
                 </span>
               </div>
-            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
+            <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
               <input
                 type="checkbox"
                 id="requireAdminTotp"
@@ -491,7 +491,7 @@ export default function SettingsPage() {
         {/* === Payment Gateway Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-success">
                 <CreditCard size={16} />
               </div>
@@ -507,7 +507,7 @@ export default function SettingsPage() {
             )}
           </div>
 
-          <div className="card-body space-y-16">
+          <div className="card-body space-y-4">
             <div className="form-group mb-0">
               <label className="form-label">Pilih Penyedia Gerbang Pembayaran</label>
               <select
@@ -527,14 +527,14 @@ export default function SettingsPage() {
 
             {settings.paymentGateway !== 'none' && (
               <div className="info-panel animate-fade-in">
-                <div className="flex items-center gap-6 mb-8">
+                <div className="flex items-center gap-1.5 mb-2">
                   <LinkIcon size={13} style={{ color: 'var(--info)' }} />
                   <span className="font-semibold text-xs" style={{ color: 'var(--info)' }}>Webhook Notification URL</span>
                 </div>
-                <p className="text-xs text-muted leading-relaxed mb-12">
+                <p className="text-xs text-muted leading-relaxed mb-3">
                   {getWebhookInstruction()}
                 </p>
-                <div className="flex gap-8">
+                <div className="flex gap-2">
                   <input
                     type="text"
                     readOnly
@@ -550,11 +550,11 @@ export default function SettingsPage() {
 
             {/* Midtrans Config */}
             {settings.paymentGateway === 'midtrans' && (
-              <div className="animate-fade-in space-y-16">
+              <div className="animate-fade-in space-y-4">
                 <div className="divider" />
-                <div className="grid gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
-                    <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center justify-between mb-1.5">
                       <label className="form-label mb-0">Midtrans Client Key</label>
                       {settings.midtransClientKey && (
                         <span className={`tag ${isMidtransSandbox ? 'tag-warning' : 'tag-success'}`}>
@@ -571,7 +571,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label flex items-center gap-4">
+                    <label className="form-label flex items-center gap-1">
                       <Lock size={12} style={{ color: 'var(--primary)' }} /> Midtrans Server Key
                     </label>
                     <input
@@ -584,7 +584,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                   <input
                     type="checkbox"
                     id="midtransProduction"
@@ -609,7 +609,7 @@ export default function SettingsPage() {
               <div className="animate-fade-in">
                 <div className="divider" />
                 <div className="form-group mb-0">
-                  <label className="form-label flex items-center gap-4">
+                  <label className="form-label flex items-center gap-1">
                     <Lock size={12} style={{ color: 'var(--primary)' }} /> Xendit Secret API Key
                   </label>
                   <input
@@ -619,12 +619,12 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, xenditApiKey: e.target.value })}
                     placeholder="xnd_development_..."
                   />
-                  <p className="text-xs text-muted mt-6 leading-relaxed">
+                  <p className="text-xs text-muted mt-1.5 leading-relaxed">
                     Pastikan API Key dibuat di dashboard Xendit dengan izin baca-tulis pada menu <strong>Invoices</strong>.
                   </p>
                 </div>
-                <div className="form-group mb-0 mt-12">
-                  <label className="form-label flex items-center gap-4">
+                <div className="form-group mb-0 mt-3">
+                  <label className="form-label flex items-center gap-1">
                     <Lock size={12} style={{ color: 'var(--primary)' }} /> Xendit Callback Verification Token
                   </label>
                   <input
@@ -634,7 +634,7 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, xenditCallbackToken: e.target.value })}
                     placeholder="Token dari Xendit Dashboard → Settings → Webhooks"
                   />
-                  <p className="text-xs text-muted mt-6 leading-relaxed">
+                  <p className="text-xs text-muted mt-1.5 leading-relaxed">
                     Wajib diisi. Webhook Xendit tanpa token yang cocok akan ditolak.
                   </p>
                 </div>
@@ -643,11 +643,11 @@ export default function SettingsPage() {
 
             {/* SumoPod Config */}
             {settings.paymentGateway === 'sumopod' && (
-              <div className="animate-fade-in space-y-16">
+              <div className="animate-fade-in space-y-4">
                 <div className="divider" />
-                <div className="grid gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
-                    <label className="form-label flex items-center gap-4" htmlFor="sumopodApiKey">
+                    <label className="form-label flex items-center gap-1" htmlFor="sumopodApiKey">
                       <Lock size={12} style={{ color: 'var(--primary)' }} /> SumoPod API Key
                     </label>
                     <input
@@ -659,7 +659,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label flex items-center gap-4" htmlFor="sumopodSecret">
+                    <label className="form-label flex items-center gap-1" htmlFor="sumopodSecret">
                       <Lock size={12} style={{ color: 'var(--primary)' }} /> Webhook Signing Secret
                     </label>
                     <input
@@ -676,7 +676,7 @@ export default function SettingsPage() {
                   Hanya QRIS. Tanpa Signing Secret, pembayaran tidak akan pernah tercatat lunas. Bila webhook gagal sampai, kirim ulang dari dashboard SumoPod.
                   Siapa yang menanggung biaya QRIS (0,7% + Rp300) diatur di dashboard SumoPod, bukan di Light.Bill.
                 </p>
-                <label className="flex items-center gap-12 cursor-pointer text-xs">
+                <label className="flex items-center gap-3 cursor-pointer text-xs">
                   <input
                     type="checkbox"
                     checked={settings.sumopodIsProduction}
@@ -689,9 +689,9 @@ export default function SettingsPage() {
 
             {/* Tripay Config */}
             {settings.paymentGateway === 'tripay' && (
-              <div className="animate-fade-in space-y-16">
+              <div className="animate-fade-in space-y-4">
                 <div className="divider" />
-                <div className="grid gap-16" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+                <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
                   <div className="form-group mb-0">
                     <label className="form-label">Tripay Merchant Code</label>
                     <input
@@ -703,7 +703,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label flex items-center gap-4">
+                    <label className="form-label flex items-center gap-1">
                       <Lock size={12} style={{ color: 'var(--primary)' }} /> Tripay API Key
                     </label>
                     <input
@@ -715,7 +715,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label flex items-center gap-4">
+                    <label className="form-label flex items-center gap-1">
                       <Lock size={12} style={{ color: 'var(--primary)' }} /> Tripay Private Key
                     </label>
                     <input
@@ -730,7 +730,7 @@ export default function SettingsPage() {
                 <p className="text-xs text-muted leading-relaxed">
                   Masukkan Merchant Code, API Key, dan Private Key Anda dari tab Merchant Settings di dashboard Tripay.
                 </p>
-                <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                   <input
                     type="checkbox"
                     id="tripayProduction"
@@ -752,9 +752,9 @@ export default function SettingsPage() {
 
             {/* Duitku Config */}
             {settings.paymentGateway === 'duitku' && (
-              <div className="animate-fade-in space-y-16">
+              <div className="animate-fade-in space-y-4">
                 <div className="divider" />
-                <div className="grid gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
                     <label className="form-label">Duitku Merchant Code</label>
                     <input
@@ -766,7 +766,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label flex items-center gap-4">
+                    <label className="form-label flex items-center gap-1">
                       <Lock size={12} style={{ color: 'var(--primary)' }} /> Duitku API Key
                     </label>
                     <input
@@ -781,7 +781,7 @@ export default function SettingsPage() {
                 <p className="text-xs text-muted leading-relaxed">
                   Masukkan Merchant Code dan API Key dari tab Integrasi / API di dashboard Duitku.
                 </p>
-                <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                   <input
                     type="checkbox"
                     id="duitkuProduction"
@@ -803,10 +803,10 @@ export default function SettingsPage() {
 
             {/* Simulator Config */}
             {settings.paymentGateway === 'simulator' && (
-              <div className="animate-fade-in space-y-8">
+              <div className="animate-fade-in space-y-2">
                 <div className="divider" />
                 <div className="info-panel info-panel-success">
-                  <div className="text-xs font-semibold mb-4 text-emerald-500">Mode Simulator Aktif</div>
+                  <div className="text-xs font-semibold mb-1 text-emerald-500">Mode Simulator Aktif</div>
                   <p className="text-xs text-muted leading-relaxed">
                     Mode uji coba internal tidak memerlukan API Key atau konfigurasi pihak ketiga. Transaksi akan menghasilkan Virtual Account lokal (prefix 88888) yang bisa dibayar langsung melalui portal tagihan pelanggan dengan mengklik tombol simulasi.
                   </p>
@@ -819,7 +819,7 @@ export default function SettingsPage() {
         {/* === Multi-Channel Notification Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-primary">
                 <Send size={16} />
               </div>
@@ -830,7 +830,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="card-body space-y-20">
+          <div className="card-body space-y-5">
             {/* Routing Strategy */}
             <div className="form-group">
               <label className="form-label">Strategi Routing Notifikasi</label>
@@ -842,7 +842,7 @@ export default function SettingsPage() {
                 <option value="wa_primary_telegram_fallback">WhatsApp Utama (Fallback ke Telegram, lalu Email jika WA offline)</option>
                 <option value="send_all">Kirim ke Semua (Kirim ke WhatsApp, Telegram, &amp; Email sekaligus)</option>
               </select>
-              <span className="text-xs text-muted mt-4 block">
+              <span className="text-xs text-muted mt-1 block">
                 Sistem akan mendeteksi status WhatsApp Gateway secara real-time untuk melakukan failover otomatis ke channel alternatif.
               </span>
             </div>
@@ -850,11 +850,11 @@ export default function SettingsPage() {
             <div className="divider" />
 
             {/* Telegram Bot Config */}
-            <div className="space-y-12">
-              <h4 className="font-semibold flex items-center gap-8 text-sm" style={{ margin: 0 }}>
+            <div className="space-y-3">
+              <h4 className="font-semibold flex items-center gap-2 text-sm" style={{ margin: 0 }}>
                 <Send size={14} style={{ color: 'var(--primary)' }} /> Integrasi Telegram Bot (Gratis &amp; Instan)
               </h4>
-              <div className="grid grid-cols-2 gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="grid grid-cols-2 gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div className="form-group mb-0">
                   <label className="form-label">Token API Bot Telegram</label>
                   <input
@@ -864,7 +864,7 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, telegramBotToken: e.target.value })}
                     placeholder="Contoh: 123456789:ABCdefGhIJKlmNoPQRsT..."
                   />
-                  <span className="text-xs text-muted mt-4 block">
+                  <span className="text-xs text-muted mt-1 block">
                     Dapatkan token dari <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>@BotFather</a> di Telegram.
                   </span>
                 </div>
@@ -877,7 +877,7 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, telegramBotName: e.target.value })}
                     placeholder="Contoh: LightNetBillBot"
                   />
-                  <span className="text-xs text-muted mt-4 block">
+                  <span className="text-xs text-muted mt-1 block">
                     Nama pengguna bot tanpa awalan @. Digunakan untuk membuat link penautan pelanggan.
                   </span>
                 </div>
@@ -887,8 +887,8 @@ export default function SettingsPage() {
             <div className="divider" />
 
             {/* Email Config */}
-            <div className="space-y-12">
-              <h4 className="font-semibold flex items-center gap-8 text-sm" style={{ margin: 0 }}>
+            <div className="space-y-3">
+              <h4 className="font-semibold flex items-center gap-2 text-sm" style={{ margin: 0 }}>
                 <Mail size={14} style={{ color: 'var(--primary)' }} /> Konfigurasi Pengiriman Email
               </h4>
               <div className="form-group">
@@ -914,7 +914,7 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, emailFromAddress: e.target.value })}
                     placeholder="Contoh: info@lightnetbill.my.id atau tagihan@isp.com"
                   />
-                  <span className="text-xs text-muted mt-4 block">
+                  <span className="text-xs text-muted mt-1 block">
                     Alamat email yang muncul sebagai pengirim bagi pelanggan.
                   </span>
                 </div>
@@ -922,7 +922,7 @@ export default function SettingsPage() {
 
               {/* SMTP Settings */}
               {settings.emailProvider === 'smtp' && (
-                <div className="grid grid-cols-2 gap-16 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group">
                     <label className="form-label">SMTP Host</label>
                     <input
@@ -977,7 +977,7 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, resendApiKey: e.target.value })}
                     placeholder="Contoh: re_123456789..."
                   />
-                  <span className="text-xs text-muted mt-4 block">
+                  <span className="text-xs text-muted mt-1 block">
                     Dapatkan kunci API dari dashboard <a href="https://resend.com" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>resend.com</a>.
                   </span>
                 </div>
@@ -989,7 +989,7 @@ export default function SettingsPage() {
         {/* === Billing & Tax Configuration Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-primary">
                 <Sparkles size={16} />
               </div>
@@ -1000,10 +1000,10 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="card-body space-y-20">
+          <div className="card-body space-y-5">
             {/* PPN Section */}
-            <div className="space-y-16">
-              <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                 <input
                   type="checkbox"
                   id="enablePPN"
@@ -1022,7 +1022,7 @@ export default function SettingsPage() {
               </div>
 
               {settings.enablePPN && (
-                <div className="grid grid-cols-2 gap-16 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
                     <label className="form-label">Persentase PPN (%)</label>
                     <input
@@ -1052,8 +1052,8 @@ export default function SettingsPage() {
             <div className="divider" />
 
             {/* Admin Fee Section */}
-            <div className="space-y-16">
-              <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                 <input
                   type="checkbox"
                   id="enableAdminFee"
@@ -1072,7 +1072,7 @@ export default function SettingsPage() {
               </div>
 
               {settings.enableAdminFee && (
-                <div className="grid grid-cols-2 gap-16 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
                     <label className="form-label">Tipe Biaya Admin</label>
                     <select
@@ -1101,8 +1101,8 @@ export default function SettingsPage() {
             <div className="divider" />
 
             {/* Gateway Fee Assignment */}
-            <div className="space-y-16">
-              <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                 <input
                   type="checkbox"
                   id="chargeFeeToCustomer"
@@ -1126,7 +1126,7 @@ export default function SettingsPage() {
         {/* === OCR Engine Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-info">
                 <Cpu size={16} />
               </div>
@@ -1142,7 +1142,7 @@ export default function SettingsPage() {
             )}
           </div>
 
-          <div className="card-body space-y-16">
+          <div className="card-body space-y-4">
             <div className="form-group mb-0">
               <label className="form-label">OCR.space Cloud API Key</label>
               <input
@@ -1155,12 +1155,12 @@ export default function SettingsPage() {
             </div>
 
             <div className="info-panel">
-              <div className="flex items-center gap-6 mb-10 font-semibold" style={{ fontSize: 13 }}>
+              <div className="flex items-center gap-1.5 mb-2.5 font-semibold" style={{ fontSize: 13 }}>
                 <Sparkles size={14} style={{ color: 'var(--info)' }} />
                 <span>Teknologi Pemrosesan Hibrida Light.Bill:</span>
               </div>
-              <div className="space-y-8">
-                <div className="flex items-start gap-10 text-xs text-muted leading-relaxed">
+              <div className="space-y-2">
+                <div className="flex items-start gap-2.5 text-xs text-muted leading-relaxed">
                   <span style={{ color: 'var(--success)', fontSize: 16, flexShrink: 0 }}>①</span>
                   <div>
                     <strong style={{ color: 'var(--text-primary)' }}>OCR.space API Cloud (Utama):</strong>{' '}
@@ -1169,7 +1169,7 @@ export default function SettingsPage() {
                     agar setiap ISP memiliki jatah limit kuota eksklusif.
                   </div>
                 </div>
-                <div className="flex items-start gap-10 text-xs text-muted leading-relaxed">
+                <div className="flex items-start gap-2.5 text-xs text-muted leading-relaxed">
                   <span style={{ color: 'var(--warning)', fontSize: 16, flexShrink: 0 }}>②</span>
                   <div>
                     <strong style={{ color: 'var(--text-primary)' }}>Tesseract.js (Fallback Otomatis):</strong>{' '}
@@ -1184,7 +1184,7 @@ export default function SettingsPage() {
         {/* === OLT Health Monitoring Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-primary">
                 <Globe size={16} />
               </div>
@@ -1195,9 +1195,9 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="card-body space-y-16">
+          <div className="card-body space-y-4">
             {/* Enable Alert Checkbox */}
-            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
               <input
                 type="checkbox"
                 id="oltAlertEnabled"
@@ -1216,7 +1216,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Threshold & Retention */}
-            <div className="grid grid-cols-3 gap-16" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+            <div className="grid grid-cols-3 gap-4" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
               <div className="form-group mb-0">
                 <label className="form-label">Warning Threshold (dBm)</label>
                 <input
@@ -1256,9 +1256,9 @@ export default function SettingsPage() {
 
             {/* Recipient Phones */}
             {settings.oltAlertEnabled && (
-              <div className="grid grid-cols-2 gap-16 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div className="form-group mb-0">
-                  <label className="form-label flex items-center gap-4">
+                  <label className="form-label flex items-center gap-1">
                     Nomor WhatsApp Penerima Alert (Admin)
                   </label>
                   <input
@@ -1268,12 +1268,12 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, oltAlertAdminPhones: e.target.value })}
                     placeholder="Contoh: 08123456789, 08987654321"
                   />
-                  <p className="text-xs text-muted mt-6 leading-relaxed">
+                  <p className="text-xs text-muted mt-1.5 leading-relaxed">
                     Menerima semua status alert (Warning, Critical, Normal, dan Offline/LOS). Pisahkan dengan koma jika lebih dari satu.
                   </p>
                 </div>
                 <div className="form-group mb-0">
-                  <label className="form-label flex items-center gap-4">
+                  <label className="form-label flex items-center gap-1">
                     Nomor WhatsApp Penerima Alert (Teknisi)
                   </label>
                   <input
@@ -1283,7 +1283,7 @@ export default function SettingsPage() {
                     onChange={e => setSettings({ ...settings, oltAlertTechPhones: e.target.value })}
                     placeholder="Contoh: 08123456789, 08987654321"
                   />
-                  <p className="text-xs text-muted mt-6 leading-relaxed">
+                  <p className="text-xs text-muted mt-1.5 leading-relaxed">
                     Hanya menerima alert penting (Critical dan Offline/LOS). Pisahkan dengan koma jika lebih dari satu.
                   </p>
                 </div>
@@ -1295,7 +1295,7 @@ export default function SettingsPage() {
         {/* === Referral / Affiliation System Card === */}
         <div className="card overflow-hidden" style={{ padding: 0 }}>
           <div className="card-header" style={{ justifyContent: 'space-between' }}>
-            <div className="flex items-center gap-10">
+            <div className="flex items-center gap-2.5">
               <div className="icon-box icon-box-primary">
                 <Gift size={16} />
               </div>
@@ -1306,9 +1306,9 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="card-body space-y-16">
+          <div className="card-body space-y-4">
             {/* Enable Referral System */}
-            <div className="flex items-start gap-12 p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+            <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
               <input
                 type="checkbox"
                 id="referralEnabled"
@@ -1327,13 +1327,13 @@ export default function SettingsPage() {
             </div>
 
             {settings.referralEnabled && (
-              <div className="space-y-16 p-16 rounded-lg border border-dashed animate-fade-in" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="space-y-4 p-4 rounded-lg border border-dashed animate-fade-in" style={{ borderColor: 'var(--border-color)' }}>
                 {/* 1. Referrer Reward Config */}
                 <div>
-                  <h4 className="text-sm font-semibold mb-8 text-primary flex items-center gap-6">
+                  <h4 className="text-sm font-semibold mb-2 text-primary flex items-center gap-1.5">
                     <span>①</span> Reward untuk Pengajak (Referrer)
                   </h4>
-                  <div className="grid grid-cols-2 gap-16" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <div className="grid grid-cols-2 gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                     <div className="form-group mb-0">
                       <label className="form-label">Tipe Potongan</label>
                       <select
@@ -1364,8 +1364,8 @@ export default function SettingsPage() {
                 <hr style={{ borderColor: 'var(--border-color)', margin: '16px 0' }} />
 
                 {/* 2. Referee Reward Config */}
-                <div className="space-y-12">
-                  <div className="flex items-start gap-12 p-12 rounded bg-opacity-10 bg-primary" style={{ background: 'rgba(var(--primary-rgb), 0.05)' }}>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3 p-3 rounded bg-opacity-10 bg-primary" style={{ background: 'rgba(var(--primary-rgb), 0.05)' }}>
                     <input
                       type="checkbox"
                       id="referralRefereeRewardEnabled"
@@ -1384,7 +1384,7 @@ export default function SettingsPage() {
                   </div>
 
                   {settings.referralRefereeRewardEnabled && (
-                    <div className="grid grid-cols-2 gap-16 pl-28 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                    <div className="grid grid-cols-2 gap-4 pl-7 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                       <div className="form-group mb-0">
                         <label className="form-label">Tipe Potongan Pelanggan Baru</label>
                         <select
@@ -1418,7 +1418,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Save Button */}
-        <div className="flex justify-end pt-8">
+        <div className="flex justify-end pt-2">
           <button
             type="submit"
             className="btn btn-primary btn-lg"

@@ -146,9 +146,9 @@ export default function PaymentSuccessPortal() {
         </div>
         <div className="card text-center" style={{ width: '100%', maxWidth: '400px', zIndex: 1, background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
           <AlertTriangle style={{ width: '48px', height: '48px', color: 'var(--danger)', margin: '0 auto 16px' }} />
-          <h2 className="text-lg font-bold mb-8">Pencarian Gagal</h2>
-          <p className="text-xs text-muted mb-20">{error || 'Data kuitansi pembayaran tidak dapat ditemukan.'}</p>
-          <button className="btn btn-primary w-100" onClick={() => router.push(`/bayar/${tenantSlug}`)}>
+          <h2 className="text-lg font-bold mb-2">Pencarian Gagal</h2>
+          <p className="text-xs text-muted mb-5">{error || 'Data kuitansi pembayaran tidak dapat ditemukan.'}</p>
+          <button className="btn btn-primary w-full" onClick={() => router.push(`/bayar/${tenantSlug}`)}>
             Kembali ke Pencarian
           </button>
         </div>
@@ -170,7 +170,7 @@ export default function PaymentSuccessPortal() {
 
       <div className="animate-in" style={{ width: '100%', maxWidth: '560px', zIndex: 1 }}>
         {/* Success Icon Panel */}
-        <div className="text-center mb-24 no-print">
+        <div className="text-center mb-6 no-print">
           <div 
             style={{
               width: '80px',
@@ -189,7 +189,7 @@ export default function PaymentSuccessPortal() {
               : <Clock style={{ width: '48px', height: '48px', color: 'var(--warning)' }} />}
           </div>
           <h1 className="text-2xl font-bold">{isPaid ? 'Pembayaran Diterima' : 'Menunggu Pembayaran'}</h1>
-          <p className="text-xs text-muted mt-4">
+          <p className="text-xs text-muted mt-1">
             {isPaid
               ? 'Terima kasih! Pembayaran Anda telah diproses oleh sistem.'
               : 'Pembayaran belum kami terima. Selesaikan pembayaran sesuai instruksi; halaman ini diperbarui otomatis.'}
@@ -198,7 +198,7 @@ export default function PaymentSuccessPortal() {
 
         {/* E-Receipt Card Container */}
         <div 
-          className="card mb-20 receipt-print-container" 
+          className="card mb-5 receipt-print-container" 
           style={{ 
             background: 'var(--glass-bg)', 
             backdropFilter: 'blur(20px)', 
@@ -207,17 +207,17 @@ export default function PaymentSuccessPortal() {
           }}
         >
           {/* Receipt Header */}
-          <div className="flex justify-between items-start mb-20 pb-16" style={{ borderBottom: '1px solid var(--glass-border)' }}>
+          <div className="flex justify-between items-start mb-5 pb-4" style={{ borderBottom: '1px solid var(--glass-border)' }}>
             <div>
-              <h2 className="text-base font-bold mb-4">{tenant.name}</h2>
+              <h2 className="text-base font-bold mb-1">{tenant.name}</h2>
               {tenant.address && (
-                <p className="text-xxs text-muted flex items-center gap-4 mb-4">
+                <p className="text-xxs text-muted flex items-center gap-1 mb-1">
                   <MapPin style={{ width: '10px', height: '10px' }} />
                   <span>{tenant.address}</span>
                 </p>
               )}
               {tenant.phone && (
-                <p className="text-xxs text-muted flex items-center gap-4">
+                <p className="text-xxs text-muted flex items-center gap-1">
                   <Phone style={{ width: '10px', height: '10px' }} />
                   <span>{tenant.phone}</span>
                 </p>
@@ -225,11 +225,11 @@ export default function PaymentSuccessPortal() {
             </div>
             <div className="text-right">
               {isPaid ? (
-                <span className="badge badge-active mb-6" style={{ backgroundColor: 'rgba(var(--clr-success), 0.1)', color: 'var(--success)' }}>
+                <span className="badge badge-active mb-1.5" style={{ backgroundColor: 'rgba(var(--clr-success), 0.1)', color: 'var(--success)' }}>
                   KUITANSI LUNAS
                 </span>
               ) : (
-                <span className="badge badge-warning mb-6">BELUM LUNAS</span>
+                <span className="badge badge-warning mb-1.5">BELUM LUNAS</span>
               )}
               <p className="text-xxs text-muted font-mono leading-none">
                 TGL: {new Date().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })}
@@ -238,7 +238,7 @@ export default function PaymentSuccessPortal() {
           </div>
 
           {/* Customer Metadata */}
-          <div className="grid-2 mb-20 p-12 rounded-md" style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)' }}>
+          <div className="grid-2 mb-5 p-3 rounded-md" style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)' }}>
             <div>
               <span className="text-xxs text-muted block">{isPaid ? 'DIBAYAR OLEH' : 'PELANGGAN'}</span>
               <span className="font-bold text-xs block">{customer.name}</span>
@@ -252,12 +252,12 @@ export default function PaymentSuccessPortal() {
           </div>
 
           {/* Paid Invoice List Table */}
-          <div className="mb-20">
-            <h3 className="text-xxs text-muted font-bold mb-8 uppercase tracking-wider">Item Pembayaran</h3>
-            <div className="flex flex-col gap-6">
+          <div className="mb-5">
+            <h3 className="text-xxs text-muted font-bold mb-2 uppercase tracking-wider">Item Pembayaran</h3>
+            <div className="flex flex-col gap-1.5">
               {paidInvoices.length > 0 ? (
                 paidInvoices.map(inv => (
-                  <div key={inv.id} className="flex justify-between items-center py-6" style={{ borderBottom: '1px dashed var(--glass-border)' }}>
+                  <div key={inv.id} className="flex justify-between items-center py-1.5" style={{ borderBottom: '1px dashed var(--glass-border)' }}>
                     <div>
                       <span className="text-xs font-semibold">Tagihan Internet</span>
                       <span className="text-xxs text-muted block">Periode {formatPeriodIndonesian(inv.period)}</span>
@@ -267,7 +267,7 @@ export default function PaymentSuccessPortal() {
                 ))
               ) : (
                 paidInvoiceIds.map((id, index) => (
-                  <div key={id} className="flex justify-between items-center py-6" style={{ borderBottom: '1px dashed var(--glass-border)' }}>
+                  <div key={id} className="flex justify-between items-center py-1.5" style={{ borderBottom: '1px dashed var(--glass-border)' }}>
                     <div>
                       <span className="text-xs font-semibold">Tagihan Internet</span>
                       <span className="text-xxs text-muted block">Invoice #{index + 1} ({id})</span>
@@ -280,10 +280,10 @@ export default function PaymentSuccessPortal() {
           </div>
 
           {/* Financial Summary */}
-          <div className="pt-12" style={{ borderTop: '1px solid var(--glass-border)' }}>
+          <div className="pt-3" style={{ borderTop: '1px solid var(--glass-border)' }}>
             <div className="flex justify-between items-center">
               <span className="text-xs font-bold">{isPaid ? 'TOTAL BAYAR' : 'TOTAL TAGIHAN'}</span>
-              <span className="text-base font-bold text-primary-clr">
+              <span className="text-base font-bold text-primary">
                 Rp {totalPaid > 0 ? totalPaid.toLocaleString('id-ID') : 'Memproses...'}
               </span>
             </div>
@@ -292,16 +292,16 @@ export default function PaymentSuccessPortal() {
 
         {/* Next Unpaid Warning Banner */}
         {hasRemaining && (
-          <div className="card mb-20 no-print" style={{ background: 'rgba(var(--clr-warning), 0.05)', border: '1px solid rgba(var(--clr-warning), 0.2)', padding: '16px' }}>
-            <div className="flex items-start gap-12">
-              <AlertTriangle className="text-warning flex-shrink-0" style={{ width: '20px', height: '20px', marginTop: '2px' }} />
+          <div className="card mb-5 no-print" style={{ background: 'rgba(var(--clr-warning), 0.05)', border: '1px solid rgba(var(--clr-warning), 0.2)', padding: '16px' }}>
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="text-warning shrink-0" style={{ width: '20px', height: '20px', marginTop: '2px' }} />
               <div>
-                <h4 className="text-xs font-bold text-warning mb-4">Tagihan Lain Menunggu Pembayaran</h4>
-                <p className="text-xxs text-muted mb-12">
+                <h4 className="text-xs font-bold text-warning mb-1">Tagihan Lain Menunggu Pembayaran</h4>
+                <p className="text-xxs text-muted mb-3">
                   Anda masih memiliki tunggakan/tagihan pada bulan selanjutnya yang harus diselesaikan untuk menjaga status layanan tetap aktif.
                 </p>
                 <button 
-                  className="btn btn-primary btn-sm flex items-center gap-6"
+                  className="btn btn-primary btn-sm flex items-center gap-1.5"
                   onClick={handleBack}
                 >
                   <span>Bayar Tagihan Selanjutnya</span>
@@ -313,12 +313,12 @@ export default function PaymentSuccessPortal() {
         )}
 
         {/* Actions Button Bar */}
-        <div className="flex gap-10 no-print">
+        <div className="flex gap-2.5 no-print">
           <button className="btn btn-ghost flex-1" onClick={handleBack}>
             <ArrowLeft style={{ width: '16px', height: '16px' }} />
             <span>Pencarian Tagihan</span>
           </button>
-          <button className="btn btn-primary flex-1 gap-8" onClick={handlePrint} disabled={!isPaid}>
+          <button className="btn btn-primary flex-1 gap-2" onClick={handlePrint} disabled={!isPaid}>
             <Printer style={{ width: '16px', height: '16px' }} />
             <span>Cetak Kuitansi</span>
           </button>

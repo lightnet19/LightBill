@@ -117,12 +117,12 @@ export default function SetupGuidePage() {
   };
 
   return (
-    <div className="space-y-24" style={{ maxWidth: 1000, margin: '0 auto' }}>
+    <div className="space-y-6" style={{ maxWidth: 1000, margin: '0 auto' }}>
       
       {/* Page Header */}
       <div className="section-header">
         <div>
-          <h3 className="flex items-center gap-8">
+          <h3 className="flex items-center gap-2">
             <Terminal size={20} style={{ color: 'var(--primary)' }} /> 
             MikroTik Setup Guide &amp; Isolir System
           </h3>
@@ -137,7 +137,7 @@ export default function SetupGuidePage() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '24px', alignItems: 'start' }}>
         
         {/* === KARTU PARAMETER & KUSTOMISASI === */}
-        <div className="card space-y-16" style={{ padding: '20px' }}>
+        <div className="card space-y-4" style={{ padding: '20px' }}>
           <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Sliders size={16} style={{ color: 'var(--primary)' }} />
             Parameter Skrip
@@ -166,7 +166,7 @@ export default function SetupGuidePage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label flex items-center gap-4">
+            <label className="form-label flex items-center gap-1">
               2. URL Server LNB
               <span title="Deteksi otomatis server base URL" style={{ display: 'inline-flex', cursor: 'pointer' }}>
                 <HelpCircle size={12} style={{ color: 'var(--text-muted)' }} />
@@ -231,7 +231,7 @@ export default function SetupGuidePage() {
         </div>
 
         {/* === SKRIP & OPERASI SATU-KLIK === */}
-        <div className="space-y-16">
+        <div className="space-y-4">
           <div className="card-header" style={{ padding: '0 0 8px 0', borderBottom: 'none', justifyContent: 'space-between', alignItems: 'center' }}>
             <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
               Skrip Konfigurasi RouterOS
@@ -239,7 +239,7 @@ export default function SetupGuidePage() {
             {scripts.length > 0 && (
               <button 
                 onClick={handleCopyAll}
-                className="btn btn-secondary btn-sm flex items-center gap-6"
+                className="btn btn-secondary btn-sm flex items-center gap-1.5"
               >
                 {copiedId === 'all' ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
                 {copiedId === 'all' ? 'Tersalin!' : 'Salin Semua Skrip'}

@@ -303,9 +303,9 @@ export default function PayrollPage() {
 
   if (loading && !user) {
     return (
-      <div className="flex items-center justify-center p-32">
+      <div className="flex items-center justify-center p-8">
         <div className="text-center">
-          <div className="text-xl font-semibold mb-2">Memuat data...</div>
+          <div className="text-xl font-semibold mb-0.5">Memuat data...</div>
           <div className="text-sm text-muted">Harap tunggu sebentar</div>
         </div>
       </div>
@@ -318,7 +318,7 @@ export default function PayrollPage() {
     <div className="payroll-page container-fluid" style={{ padding: '24px 0', animation: 'fadeIn 0.3s ease' }}>
       
       {/* Upper Filter & Month Selector */}
-      <div className="card mb-24" style={{
+      <div className="card mb-6" style={{
         background: 'var(--glass-bg)',
         backdropFilter: 'blur(8px)',
         border: '1px solid rgba(255, 255, 255, 0.05)',
@@ -381,8 +381,8 @@ export default function PayrollPage() {
             <div className="card" style={{ maxWidth: '600px', margin: '0 auto', background: 'var(--bg-card)', padding: '24px', borderRadius: '12px' }}>
               <h4 style={{ margin: '0 0 16px 0', fontSize: '16px' }}>Pengaturan Kebijakan HR & Gaji</h4>
               <form onSubmit={handleUpdateSettings}>
-                <div className="form-group mb-16">
-                  <label className="label text-sm mb-4 block">Batas SLA Tiket Gangguan (Jam)</label>
+                <div className="form-group mb-4">
+                  <label className="label text-sm mb-1 block">Batas SLA Tiket Gangguan (Jam)</label>
                   <input 
                     type="number"
                     value={hrSettings.payrollTicketSlaHours}
@@ -394,8 +394,8 @@ export default function PayrollPage() {
                   <small className="text-muted text-xs">Tiket gangguan yang diselesaikan dalam rentang jam ini akan mendapatkan insentif.</small>
                 </div>
                 
-                <div className="form-group mb-16">
-                  <label className="label text-sm mb-4 block">Mode Perhitungan Uang Harian / Absensi</label>
+                <div className="form-group mb-4">
+                  <label className="label text-sm mb-1 block">Mode Perhitungan Uang Harian / Absensi</label>
                   <select 
                     value={hrSettings.payrollAttendanceMode}
                     onChange={(e) => setHrSettings({ ...hrSettings, payrollAttendanceMode: e.target.value })}
@@ -407,8 +407,8 @@ export default function PayrollPage() {
                   </select>
                 </div>
 
-                <div className="form-group mb-24">
-                  <label className="label text-sm mb-4 block">Metode Potongan / Pajak Penghasilan</label>
+                <div className="form-group mb-6">
+                  <label className="label text-sm mb-1 block">Metode Potongan / Pajak Penghasilan</label>
                   <select 
                     value={hrSettings.payrollTaxDeduction}
                     onChange={(e) => setHrSettings({ ...hrSettings, payrollTaxDeduction: e.target.value })}
@@ -428,7 +428,7 @@ export default function PayrollPage() {
           {activeTab === 'profiles' && (
             <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
               <div className="table-responsive">
-                <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                       <th style={{ padding: '12px 8px' }}>Karyawan</th>
@@ -504,8 +504,8 @@ export default function PayrollPage() {
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingProfile(null)}>×</button>
                     </div>
                     <form onSubmit={handleSaveProfile}>
-                      <div className="form-group mb-12">
-                        <label className="text-xs mb-4 block">Gaji Pokok (Rp)</label>
+                      <div className="form-group mb-3">
+                        <label className="text-xs mb-1 block">Gaji Pokok (Rp)</label>
                         <input 
                           type="number"
                           value={profileForm.baseSalary}
@@ -515,8 +515,8 @@ export default function PayrollPage() {
                           style={{ width: '100%' }}
                         />
                       </div>
-                      <div className="form-group mb-12">
-                        <label className="text-xs mb-4 block">Uang Harian / Hari Kehadiran (Rp)</label>
+                      <div className="form-group mb-3">
+                        <label className="text-xs mb-1 block">Uang Harian / Hari Kehadiran (Rp)</label>
                         <input 
                           type="number"
                           value={profileForm.dailyAllowance}
@@ -526,8 +526,8 @@ export default function PayrollPage() {
                           style={{ width: '100%' }}
                         />
                       </div>
-                      <div className="form-group mb-12">
-                        <label className="text-xs mb-4 block">Insentif Per Tiket Selesai (SLA) (Rp)</label>
+                      <div className="form-group mb-3">
+                        <label className="text-xs mb-1 block">Insentif Per Tiket Selesai (SLA) (Rp)</label>
                         <input 
                           type="number"
                           value={profileForm.ticketIncentive}
@@ -537,8 +537,8 @@ export default function PayrollPage() {
                           style={{ width: '100%' }}
                         />
                       </div>
-                      <div className="form-group mb-20">
-                        <label className="text-xs mb-4 block">Insentif Per Pelanggan Baru (Instalasi) (Rp)</label>
+                      <div className="form-group mb-5">
+                        <label className="text-xs mb-1 block">Insentif Per Pelanggan Baru (Instalasi) (Rp)</label>
                         <input 
                           type="number"
                           value={profileForm.installIncentive}
@@ -576,7 +576,7 @@ export default function PayrollPage() {
                 </div>
               ) : (
                 <div className="table-responsive">
-                  <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                         <th style={{ padding: '12px 8px' }}>Karyawan</th>
@@ -655,8 +655,8 @@ export default function PayrollPage() {
                       <h4 style={{ margin: 0 }}>Edit Potongan: {editingDeductionPayroll.staff?.name}</h4>
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingDeductionPayroll(null)}>×</button>
                     </div>
-                    <div className="form-group mb-20">
-                      <label className="text-xs mb-4 block">Jumlah Potongan / Pajak (Rp)</label>
+                    <div className="form-group mb-5">
+                      <label className="text-xs mb-1 block">Jumlah Potongan / Pajak (Rp)</label>
                       <input 
                         type="number"
                         value={deductionAmount}
@@ -685,7 +685,7 @@ export default function PayrollPage() {
           ) : (
             <div>
               {/* Printable Payslip Container */}
-              <div id="payslip-printable" className="card mb-24" style={{
+              <div id="payslip-printable" className="card mb-6" style={{
                 background: 'var(--bg-card)',
                 borderRadius: '12px',
                 padding: '24px',
@@ -705,7 +705,7 @@ export default function PayrollPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-16 mb-24" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+                <div className="grid grid-cols-2 gap-4 mb-6" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
                   <div>
                     <span className="text-xs text-muted block">Nama Karyawan</span>
                     <strong className="text-sm block">{user?.name}</strong>
@@ -762,7 +762,7 @@ export default function PayrollPage() {
                   <p className="text-muted text-xs">Belum ada komisi/insentif yang tercatat untuk pekerjaan lapangan bulan ini.</p>
                 ) : (
                   <div className="table-responsive">
-                    <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                       <thead>
                         <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                           <th style={{ padding: '8px' }}>Tanggal</th>

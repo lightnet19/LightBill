@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
+import "./tw.css";
 import { ThemeProvider } from "./theme-provider";
 
 export const metadata: Metadata = {

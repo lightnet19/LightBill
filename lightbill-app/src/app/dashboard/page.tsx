@@ -33,7 +33,7 @@ export default function DashboardPage() {
     <div className="animate-in">
       {/* Outage Warning Banner */}
       {activeOutages.length > 0 && (
-        <div className="card mb-24" style={{ 
+        <div className="card mb-6" style={{ 
           borderLeft: '4px solid var(--danger)', 
           background: 'rgba(239, 68, 68, 0.08)',
           padding: '16px 20px',
@@ -105,7 +105,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Status Cards Row */}
-      <div className="grid-3 mb-24">
+      <div className="grid-3 mb-6">
         <div className="card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '32px', fontWeight: 900, color: 'var(--success)' }}>{kpi.activeCustomers}</div>
           <div className="text-sm text-muted" style={{ marginTop: '4px' }}>Pelanggan Aktif</div>

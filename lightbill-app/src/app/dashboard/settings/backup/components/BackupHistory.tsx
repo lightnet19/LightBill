@@ -67,7 +67,7 @@ export default function BackupHistory() {
 
   if (loading) {
     return (
-      <div className="card flex flex-col items-center justify-center min-h-200" style={{ gap: 16 }}>
+      <div className="card flex flex-col items-center justify-center min-h-50" style={{ gap: 16 }}>
         <div className="spinner spinner-md" />
         <p className="text-xs text-muted">Memuat riwayat backup...</p>
       </div>
@@ -77,7 +77,7 @@ export default function BackupHistory() {
   return (
     <div className="card overflow-hidden" style={{ padding: 0 }}>
       <div className="card-header">
-        <div className="flex items-center gap-10">
+        <div className="flex items-center gap-2.5">
           <div className="icon-box icon-box-primary">
             <History size={16} />
           </div>
@@ -89,21 +89,21 @@ export default function BackupHistory() {
       </div>
 
       <div className="card-body" style={{ padding: 0 }}>
-        {error && <div className="alert alert-error m-16">⚠️ {error}</div>}
+        {error && <div className="alert alert-error m-4">⚠️ {error}</div>}
 
         {logs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-40 text-center" style={{ gap: 12 }}>
+          <div className="flex flex-col items-center justify-center p-10 text-center" style={{ gap: 12 }}>
             <div className="icon-box" style={{ background: 'var(--bg-input)', padding: 12 }}>
               <ShieldCheck size={24} className="text-muted" />
             </div>
             <div>
               <span className="font-semibold text-sm block text-muted">Belum ada riwayat aktivitas</span>
-              <span className="text-xs text-muted block mt-4">Seluruh ekspor dan restorasi berkas cadangan akan tercatat di sini.</span>
+              <span className="text-xs text-muted block mt-1">Seluruh ekspor dan restorasi berkas cadangan akan tercatat di sini.</span>
             </div>
           </div>
         ) : (
           <div className="table-responsive">
-            <table className="table table-hover">
+            <table className="table-hover">
               <thead>
                 <tr>
                   <th style={{ paddingLeft: 20 }}>Waktu Pelaksanaan</th>
@@ -122,11 +122,11 @@ export default function BackupHistory() {
                         <span className="text-muted" style={{ fontSize: 10 }}>ID: {log.id.slice(0, 8)}...</span>
                       </td>
                       <td>
-                        <div className="flex flex-wrap gap-4">
+                        <div className="flex flex-wrap gap-1">
                           {modulesList.map((m, idx) => (
                             <span
                               key={idx}
-                              className="badge badge-active flex items-center gap-4 text-xs font-mono"
+                              className="badge badge-active flex items-center gap-1 text-xs font-mono"
                               style={{ padding: '2px 6px', borderRadius: 4, background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
                             >
                               <FileSpreadsheet size={10} className="text-muted" />

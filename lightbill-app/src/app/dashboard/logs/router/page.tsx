@@ -27,7 +27,7 @@ export default function RouterSyslogPage() {
   const [error, setError] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const logsBoxRef = useRef<HTMLDivElement>(null);
 
   // Fetch routers on mount
   useEffect(() => {
@@ -63,9 +63,9 @@ export default function RouterSyslogPage() {
       setLogs(Array.isArray(data.logs) ? data.logs : []);
       
       // Auto scroll to bottom
-      if (logsEndRef.current) {
-        logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
-      }
+      // Scroll the log box only: scrollIntoView would also move the page.
+      const box = logsBoxRef.current;
+      if (box) requestAnimationFrame(() => box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }));
     } catch (err) {
       console.error(err);
       setError(errorMessage(err));
@@ -112,11 +112,11 @@ export default function RouterSyslogPage() {
   }, [selectedRouter, isPaused]);
 
   return (
-    <div className="space-y-24">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-16">
+    <div className="space-y-6">
+      <div className="flex flex-col max-md:flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="section-header mb-0">
           <div>
-            <h2 className="flex items-center gap-12">
+            <h2 className="flex items-center gap-3">
               <TerminalSquare className="text-[var(--primary)]" />
               Live Syslog Router
             </h2>
@@ -124,13 +124,13 @@ export default function RouterSyslogPage() {
           </div>
         </div>
         
-        <div className="flex flex-wrap items-center gap-12">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
-            <Server size={16} className="absolute left-12 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Server size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <select
               value={selectedRouter}
               onChange={(e) => setSelectedRouter(e.target.value)}
-              className="input pl-36 bg-[var(--bg-card)] border border-[var(--border-color)]"
+              className="input pl-9 bg-[var(--bg-card)] border border-[var(--border-color)]"
             >
               {routers.map(r => (
                 <option key={r.id} value={r.id}>{r.name} ({r.host})</option>
@@ -141,25 +141,25 @@ export default function RouterSyslogPage() {
           
           <button 
             onClick={() => setIsPaused(!isPaused)} 
-            className={`btn btn-sm px-12 ${isPaused ? 'btn-primary' : 'btn-secondary'}`}
+            className={`btn btn-sm px-3 ${isPaused ? 'btn-primary' : 'btn-secondary'}`}
             title={isPaused ? "Resume Live Stream" : "Pause Stream"}
           >
             {isPaused ? <Play size={16} /> : <Pause size={16} />}
-            <span className="hidden sm:inline ml-8">{isPaused ? 'Resume' : 'Pause'}</span>
+            <span className="hidden sm:inline ml-2">{isPaused ? 'Resume' : 'Pause'}</span>
           </button>
           
           <button 
             onClick={() => fetchSyslog(selectedRouter)} 
-            className="btn btn-secondary btn-sm px-12"
+            className="btn btn-secondary btn-sm px-3"
             disabled={!selectedRouter || loading}
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            <span className="hidden sm:inline ml-8">Refresh</span>
+            <span className="hidden sm:inline ml-2">Refresh</span>
           </button>
           
           <button 
             onClick={handleExport} 
-            className="btn btn-secondary btn-sm px-12"
+            className="btn btn-secondary btn-sm px-3"
             disabled={logs.length === 0}
           >
             <Download size={16} />
@@ -168,7 +168,7 @@ export default function RouterSyslogPage() {
       </div>
 
       {error && (
-        <div className="p-16 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-12 text-red-500 mb-16">
+        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 text-red-500 mb-4">
           <AlertCircle size={20} className="shrink-0" />
           <p className="text-sm">{error}</p>
         </div>
@@ -176,26 +176,26 @@ export default function RouterSyslogPage() {
 
       {/* Terminal UI */}
       <div className="rounded-xl overflow-hidden shadow-2xl border border-[var(--border-color)] bg-[#0f172a]">
-        <div className="bg-[#1e293b] px-16 py-12 flex items-center justify-between border-b border-white/10">
-          <div className="flex gap-6">
-            <div className="w-12 h-12 rounded-full bg-red-500/80"></div>
-            <div className="w-12 h-12 rounded-full bg-yellow-500/80"></div>
-            <div className="w-12 h-12 rounded-full bg-green-500/80"></div>
+        <div className="bg-[#1e293b] px-4 py-3 flex items-center justify-between border-b border-white/10">
+          <div className="flex gap-1.5">
+            <div className="w-3 h-3 rounded-full bg-red-500/80"></div>
+            <div className="w-3 h-3 rounded-full bg-yellow-500/80"></div>
+            <div className="w-3 h-3 rounded-full bg-green-500/80"></div>
           </div>
-          <div className="text-xs text-gray-400 font-mono flex items-center gap-8">
+          <div className="text-xs text-gray-400 font-mono flex items-center gap-2">
             bash ~ MikroTik RouterOS
-            {loading && !isPaused && <span className="w-8 h-8 bg-green-500 rounded-full animate-pulse ml-4"></span>}
-            {isPaused && <span className="text-yellow-500 ml-4">(PAUSED)</span>}
+            {loading && !isPaused && <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse ml-1"></span>}
+            {isPaused && <span className="text-yellow-500 ml-1">(PAUSED)</span>}
           </div>
         </div>
         
-        <div className="p-16 h-[600px] overflow-y-auto font-mono text-sm leading-relaxed" style={{ scrollbarWidth: 'thin', scrollbarColor: '#334155 #0f172a' }}>
+        <div ref={logsBoxRef} className="p-4 h-[600px] overflow-y-auto font-mono text-sm leading-relaxed" style={{ scrollbarWidth: 'thin', scrollbarColor: '#334155 #0f172a' }}>
           {logs.length === 0 && !loading && !error && (
-            <div className="text-gray-500 text-center py-48">Tidak ada log untuk ditampilkan.</div>
+            <div className="text-gray-500 text-center py-12">Tidak ada log untuk ditampilkan.</div>
           )}
           
           {logs.map((log) => (
-            <div key={log.id} className="flex gap-12 mb-4 hover:bg-white/5 px-8 rounded transition-colors group">
+            <div key={log.id} className="flex gap-3 mb-1 hover:bg-white/5 px-2 rounded transition-colors group">
               <span className="text-gray-500 shrink-0 w-[140px] hidden sm:block">[{log.time}]</span>
               <span className={`shrink-0 ${getTopicColor(log.topics)} font-semibold w-[160px] truncate`} title={log.topics}>
                 {log.topics}
@@ -203,7 +203,6 @@ export default function RouterSyslogPage() {
               <span className="text-gray-300 break-all">{log.message}</span>
             </div>
           ))}
-          <div ref={logsEndRef} />
         </div>
       </div>
       

@@ -720,7 +720,7 @@ export default function ClientDashboardPage() {
           <ShieldAlert />
           <div>{errorMsg}</div>
         </div>
-        <button className="btn btn-ghost mt-16" onClick={handleLogout}>Kembali Login</button>
+        <button className="btn btn-ghost mt-4" onClick={handleLogout}>Kembali Login</button>
       </div>
     );
   }
@@ -729,7 +729,7 @@ export default function ClientDashboardPage() {
     <div className="flex flex-col min-h-full" style={{ background: 'var(--bg-body)', color: 'var(--text-primary)' }}>
       {/* HEADER SECTION */}
       <header className="main-header" style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--glass-border)', background: 'var(--glass-bg)', backdropFilter: 'blur(16px)' }}>
-        <div className="flex items-center gap-12">
+        <div className="flex items-center gap-3">
           <div className="sidebar-brand-icon" style={{ width: '36px', height: '36px', fontSize: '14px', background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
             LN
           </div>
@@ -738,7 +738,7 @@ export default function ClientDashboardPage() {
             <p className="text-xs text-muted" style={{ marginTop: '-4px' }}>Dashboard Pelanggan Mandiri</p>
           </div>
         </div>
-        <div className="flex items-center gap-12">
+        <div className="flex items-center gap-3">
           <ThemeSwitcher />
           <button className="btn btn-ghost btn-sm" onClick={() => fetchDashboardData(token!)} disabled={refreshing}>
             <RefreshCw className={refreshing ? 'spinner spinner-sm' : ''} />
@@ -752,24 +752,24 @@ export default function ClientDashboardPage() {
       </header>
 
       {/* DASHBOARD HERO / STATUS PANEL */}
-      <section className="p-20 md:p-24" style={{ paddingBottom: '0' }}>
+      <section className="p-5 md:p-6" style={{ paddingBottom: '0' }}>
         <div className="card" style={{ background: 'linear-gradient(135deg, var(--bg-card), rgba(99, 132, 255, 0.04))', borderLeft: '4px solid var(--primary)' }}>
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-16">
+          <div className="flex flex-col max-md:flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <span className="text-xs text-muted" style={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px' }}>Selamat Datang</span>
-              <h2 className="text-2xl font-semibold mb-4" style={{ letterSpacing: '-0.5px' }}>{customer?.name}</h2>
-              <div className="flex flex-wrap items-center gap-8 text-xs text-secondary mt-6">
-                <span className="flex items-center gap-4"><User size={13} /> ID: <strong>{customer?.id}</strong></span>
+              <h2 className="text-2xl font-semibold mb-1" style={{ letterSpacing: '-0.5px' }}>{customer?.name}</h2>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-secondary mt-1.5">
+                <span className="flex items-center gap-1"><User size={13} /> ID: <strong>{customer?.id}</strong></span>
                 <span className="text-muted">•</span>
-                <span className="flex items-center gap-4"><Wifi size={13} /> PPPoE: <strong>{customer?.pppoeUser}</strong></span>
+                <span className="flex items-center gap-1"><Wifi size={13} /> PPPoE: <strong>{customer?.pppoeUser}</strong></span>
                 <span className="text-muted">•</span>
-                <span className="flex items-center gap-4"><Phone size={13} /> WA: <strong>{customer?.phone}</strong></span>
+                <span className="flex items-center gap-1"><Phone size={13} /> WA: <strong>{customer?.phone}</strong></span>
               </div>
             </div>
 
             {/* Connection Status Badge */}
-            <div className="flex flex-col items-start md:items-end gap-6">
-              <div className="flex items-center gap-8">
+            <div className="flex flex-col items-start md:items-end gap-1.5">
+              <div className="flex items-center gap-2">
                 <span className="text-xs text-muted font-bold">STATUS LAYANAN:</span>
                 <span className={`badge ${customer?.status === 'active' ? 'badge-active' : customer?.status === 'isolir' ? 'badge-isolir' : 'badge-nonaktif'}`}>
                   <span className="badge-dot" />
@@ -778,7 +778,7 @@ export default function ClientDashboardPage() {
               </div>
               
               {customer?.status === 'isolir' && (
-                <div className="alert alert-warning py-4 px-8 text-xs" style={{ border: 'none', borderRadius: '4px' }}>
+                <div className="alert alert-warning py-1 px-2 text-xs" style={{ border: 'none', borderRadius: '4px' }}>
                   <AlertTriangle size={13} />
                   <span>Internet diisolir. Selesaikan tagihan untuk aktif otomatis.</span>
                 </div>
@@ -789,7 +789,7 @@ export default function ClientDashboardPage() {
       </section>
 
       {/* METRIC GRID */}
-      <section className="p-20 md:p-24" style={{ paddingTop: '16px', paddingBottom: '0' }}>
+      <section className="p-5 md:p-6" style={{ paddingTop: '16px', paddingBottom: '0' }}>
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
           {/* Active Package Card */}
           <div className="kpi-card" style={{ '--kpi-color': 'var(--primary)' } as React.CSSProperties}>
@@ -799,7 +799,7 @@ export default function ClientDashboardPage() {
             <div className="kpi-info">
               <p className="kpi-label">Paket Layanan Aktif</p>
               <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.package?.name || 'Belum Langganan'}</h3>
-              <p className="text-xs text-muted mt-4">
+              <p className="text-xs text-muted mt-1">
                 Kecepatan: <strong>{customer?.package?.speed || '-'}</strong> | Rp {customer?.package?.price.toLocaleString('id-ID')}/bln
               </p>
             </div>
@@ -816,12 +816,12 @@ export default function ClientDashboardPage() {
                 {usage ? `${usage.totalGiB.toLocaleString('id-ID')} GiB` : '0 GiB'}
               </h3>
               
-              <div className="flex justify-between text-xs text-secondary mt-8" style={{ gap: '12px' }}>
-                <span className="flex items-center gap-4">
+              <div className="flex justify-between text-xs text-secondary mt-2" style={{ gap: '12px' }}>
+                <span className="flex items-center gap-1">
                   <span className="badge-dot" style={{ backgroundColor: 'var(--info)' }} />
                   Dl: <strong>{usage ? usage.downloadGiB.toLocaleString('id-ID') : '0'} GiB</strong>
                 </span>
-                <span className="flex items-center gap-4">
+                <span className="flex items-center gap-1">
                   <span className="badge-dot" style={{ backgroundColor: 'var(--purple)' }} />
                   Ul: <strong>{usage ? usage.uploadGiB.toLocaleString('id-ID') : '0'} GiB</strong>
                 </span>
@@ -843,11 +843,11 @@ export default function ClientDashboardPage() {
                       height: '100%'
                     }} title={`FUP Terpakai: ${Math.round(((usage?.totalGiB || 0) / customer.package.fupLimit) * 100)}%`} />
                   </div>
-                  <div className="flex justify-between text-xs mt-8" style={{ fontSize: '10px', opacity: 0.8, gap: '4px', flexWrap: 'wrap' }}>
+                  <div className="flex justify-between text-xs mt-2" style={{ fontSize: '10px', opacity: 0.8, gap: '4px', flexWrap: 'wrap' }}>
                     <span>FUP Limit: <strong>{customer.package.fupLimit} GiB</strong></span>
                     <span>Sisa: <strong>{Math.max(0, customer.package.fupLimit - (usage?.totalGiB || 0)).toFixed(2)} GiB</strong></span>
                   </div>
-                  <div className="text-xs mt-4" style={{ fontSize: '9px', opacity: 0.6 }}>
+                  <div className="text-xs mt-1" style={{ fontSize: '9px', opacity: 0.6 }}>
                     Reset Kuota: <strong>{(() => {
                       const now = new Date();
                       const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -885,13 +885,13 @@ export default function ClientDashboardPage() {
                       marginTop: '10px'
                     }} />
                   )}
-                  <div className="flex justify-between text-xs mt-8" style={{ fontSize: '10px', opacity: 0.8 }}>
+                  <div className="flex justify-between text-xs mt-2" style={{ fontSize: '10px', opacity: 0.8 }}>
                     <span>FUP: <strong>Unlimited / Tanpa Batas</strong></span>
                   </div>
                 </>
               )}
               
-              <p className="text-xs text-muted mt-8" style={{ fontSize: '10px' }}>
+              <p className="text-xs text-muted mt-2" style={{ fontSize: '10px' }}>
                 Periode: <strong>
                   {usage 
                     ? `${indonesianMonths[usage.month - 1]} ${usage.year}`
@@ -912,7 +912,7 @@ export default function ClientDashboardPage() {
               <h3 className="kpi-value" style={{ fontSize: '20px' }}>
                 {customer?.attenuation !== null ? `${customer?.attenuation} dBm` : '-'}
               </h3>
-              <p className="text-xs text-muted mt-4">
+              <p className="text-xs text-muted mt-1">
                 Kondisi: <strong>
                   {customer?.attenuation === null || customer?.attenuation === undefined ? 'Offline/Tidak Terdeteksi' :
                    (customer.attenuation ?? -99) >= -23 ? 'Sangat Baik (Lancar)' :
@@ -930,7 +930,7 @@ export default function ClientDashboardPage() {
             <div className="kpi-info">
               <p className="kpi-label">Jalur Koneksi Terminal</p>
               <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.odp?.name || 'Direct / LAN'}</h3>
-              <p className="text-xs text-muted mt-4">
+              <p className="text-xs text-muted mt-1">
                 Port ODP: <strong>{customer?.odpPort || '-'}</strong> | {customer?.odp?.location || 'N/A'}
               </p>
             </div>
@@ -939,12 +939,12 @@ export default function ClientDashboardPage() {
       </section>
 
       {/* REAL-TIME BANDWIDTH VISUALIZER */}
-      <section className="p-20 md:p-24" style={{ paddingTop: '16px', paddingBottom: '0' }}>
+      <section className="p-5 md:p-6" style={{ paddingTop: '16px', paddingBottom: '0' }}>
         {token && <BandwidthVisualizer token={token} />}
       </section>
 
       {/* CORE NAVIGATION TABS */}
-      <section className="p-20 md:p-24" style={{ paddingTop: '16px', paddingBottom: '0' }}>
+      <section className="p-5 md:p-6" style={{ paddingTop: '16px', paddingBottom: '0' }}>
         <div className="tabs">
           <button 
             className={`tab-btn ${activeTab === 'billing' ? 'active' : ''}`}
@@ -992,13 +992,13 @@ export default function ClientDashboardPage() {
       </section>
 
       {/* MAIN VIEW CONTENT AREA */}
-      <main className="p-20 md:p-24" style={{ paddingTop: '12px', flex: 1 }}>
+      <main className="p-5 md:p-6" style={{ paddingTop: '12px', flex: 1 }}>
 
         {/* 1. BILLING TAB */}
         {activeTab === 'billing' && (
-          <div className="space-y-16">
+          <div className="space-y-4">
             <div className="card">
-              <div className="flex justify-between items-center mb-16">
+              <div className="flex justify-between items-center mb-4">
                 <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>Semua Tagihan Bulanan</h3>
                 <p className="text-xs text-muted">Klik Bayar pada tagihan belum lunas</p>
               </div>
@@ -1028,7 +1028,7 @@ export default function ClientDashboardPage() {
                           <td className="font-bold">{formatPeriodIndonesian(inv.period)}</td>
                           <td>{new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                           <td>
-                            <div className="font-bold text-primary-clr">Rp {(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}</div>
+                            <div className="font-bold text-primary">Rp {(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}</div>
                             {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                               <div className="text-muted" style={{ fontSize: '10px', marginTop: '2px' }}>
                                 (Dasar: Rp {inv.amount.toLocaleString('id-ID')}
@@ -1068,7 +1068,7 @@ export default function ClientDashboardPage() {
                               inv.status === 'batal' ? null : inv.isSkipped ? (
                                 <span className="text-xs text-muted">Bebas Tagihan</span>
                               ) : (
-                                <div className="flex flex-col items-end gap-4">
+                                <div className="flex flex-col items-end gap-1">
                                   <button 
                                     className="btn btn-primary btn-sm"
                                     disabled={!inv.isPayable}
@@ -1115,7 +1115,7 @@ export default function ClientDashboardPage() {
           <div className="grid grid-7-3" style={{ gap: '20px' }}>
             {/* List Tickets */}
             <div className="card">
-              <div className="flex justify-between items-center mb-16">
+              <div className="flex justify-between items-center mb-4">
                 <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>Tiket Laporan Gangguan</h3>
                 <button className="btn btn-primary btn-sm" onClick={() => setShowNewTicketModal(true)}>
                   Buat Laporan Baru
@@ -1146,13 +1146,13 @@ export default function ClientDashboardPage() {
                         <tr key={t.id} className={selectedTicket?.id === t.id ? 'active' : ''} style={selectedTicket?.id === t.id ? { background: 'rgba(59, 130, 246, 0.06)' } : {}}>
                           <td className="font-bold text-xs">#{t.id}</td>
                           <td>
-                            <div className="flex items-center gap-8">
+                            <div className="flex items-center gap-2">
                               <span className="font-semibold truncate" style={{ maxWidth: '180px' }}>{t.subject}</span>
                               <span className="badge text-xs" style={{ background: 'rgba(99, 132, 255, 0.1)', color: 'var(--primary-clr)', fontSize: '10px', padding: '1px 6px' }}>
                                 {t.category || 'LAINNYA'}
                               </span>
                             </div>
-                            <span className="text-xs text-muted block mt-4">
+                            <span className="text-xs text-muted block mt-1">
                               Pesan terakhir: {t.messages?.[t.messages.length - 1]?.message.slice(0, 30) || ''}...
                             </span>
                           </td>
@@ -1209,7 +1209,7 @@ export default function ClientDashboardPage() {
                   </div>
 
                   {/* Message History */}
-                  <div className="flex-1 overflow-y-auto p-16 space-y-12" style={{ background: 'var(--bg-input)' }}>
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3" style={{ background: 'var(--bg-input)' }}>
                     {selectedTicket.messages.map((m) => {
                       const isCustomer = m.sender === 'customer';
                       return (
@@ -1229,7 +1229,7 @@ export default function ClientDashboardPage() {
                           >
                             <p>{m.message}</p>
                           </div>
-                          <span className="text-xs text-muted mt-4" style={{ fontSize: '10px' }}>
+                          <span className="text-xs text-muted mt-1" style={{ fontSize: '10px' }}>
                             {isCustomer ? 'Anda' : 'CS Light.Bill'} • {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
@@ -1239,7 +1239,7 @@ export default function ClientDashboardPage() {
 
                   {/* Chat Input */}
                   {selectedTicket.status?.toUpperCase() !== 'RESOLVED' && selectedTicket.status?.toUpperCase() !== 'CLOSED' ? (
-                    <form className="p-12 flex gap-8 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--glass-border)' }}>
+                    <form className="p-3 flex gap-2 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--glass-border)' }}>
                       <input 
                         type="text" 
                         className="form-input flex-1" 
@@ -1254,14 +1254,14 @@ export default function ClientDashboardPage() {
                       </button>
                     </form>
                   ) : (
-                    <div className="p-16 text-center text-xs text-muted" style={{ background: 'var(--bg-card-hover)' }}>
+                    <div className="p-4 text-center text-xs text-muted" style={{ background: 'var(--bg-card-hover)' }}>
                       🔒 Tiket ini telah ditutup/diselesaikan. Buat tiket baru jika masalah masih berlanjut.
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center flex-1 text-center p-24 text-muted">
-                  <MessageSquare size={48} className="mb-12" style={{ opacity: 0.3 }} />
+                <div className="flex flex-col items-center justify-center flex-1 text-center p-6 text-muted">
+                  <MessageSquare size={48} className="mb-3" style={{ opacity: 0.3 }} />
                   <h4 className="font-semibold text-secondary">Pilih Tiket</h4>
                   <p className="text-xs max-w-xl mx-auto">Klik &quot;Buka Chat&quot; pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.</p>
                 </div>
@@ -1273,9 +1273,9 @@ export default function ClientDashboardPage() {
         {/* 3. PROFILE TAB */}
         {activeTab === 'profile' && (
           <div className="card max-w-3xl mx-auto">
-            <h3 className="font-semibold text-lg mb-16" style={{ letterSpacing: '-0.3px' }}>Informasi Lengkap Akun</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-24">
-              <div className="space-y-12">
+            <h3 className="font-semibold text-lg mb-4" style={{ letterSpacing: '-0.3px' }}>Informasi Lengkap Akun</h3>
+            <div className="grid grid-cols-1 max-md:grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-3">
                 <div className="data-row">
                   <span className="data-row-label">Nama Pelanggan</span>
                   <span className="data-row-value">{customer?.name}</span>
@@ -1292,10 +1292,10 @@ export default function ClientDashboardPage() {
                   <span className="data-row-label">Alamat Pemasangan</span>
                   <span className="data-row-value text-right" style={{ maxWidth: '180px' }}>{customer?.address}</span>
                 </div>
-                <div className="data-row flex flex-col items-start gap-4">
+                <div className="data-row flex flex-col items-start gap-1">
                   <span className="data-row-label">Alamat Email</span>
                   {isEditingEmail ? (
-                    <form onSubmit={handleSaveEmail} className="flex gap-8 items-center w-full mt-4">
+                    <form onSubmit={handleSaveEmail} className="flex gap-2 items-center w-full mt-1">
                       <input
                         type="email"
                         className="form-input text-xs flex-1"
@@ -1342,7 +1342,7 @@ export default function ClientDashboardPage() {
                 </div>
               </div>
 
-              <div className="space-y-12">
+              <div className="space-y-3">
                 <div className="data-row">
                   <span className="data-row-label">PPPoE Username</span>
                   <span className="data-row-value font-mono">{customer?.pppoeUser}</span>
@@ -1364,24 +1364,24 @@ export default function ClientDashboardPage() {
 
             <div className="divider-lg" />
             
-            <h3 className="font-semibold text-sm mb-12 flex items-center gap-8" style={{ letterSpacing: '-0.3px', margin: 0 }}>
-              <Send size={14} className="text-primary-clr" /> Integrasi Telegram Bot (Fallback Alert)
+            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2" style={{ letterSpacing: '-0.3px', margin: 0 }}>
+              <Send size={14} className="text-primary" /> Integrasi Telegram Bot (Fallback Alert)
             </h3>
-            <p className="text-xs text-muted mb-16 leading-relaxed">
+            <p className="text-xs text-muted mb-4 leading-relaxed">
               Tautkan akun Telegram Anda untuk menerima tagihan bulanan dan pemberitahuan sistem instan secara gratis saat WhatsApp Gateway offline.
             </p>
 
             {loadingTelegramPairing ? (
-              <div className="flex items-center gap-8 text-xs text-muted">
+              <div className="flex items-center gap-2 text-xs text-muted">
                 <RefreshCw size={14} className="animate-spin" /> Memuat status integrasi...
               </div>
             ) : telegramPairing?.linked ? (
-              <div className="p-16 rounded-lg flex items-center justify-between" style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.15)' }}>
-                <div className="flex items-center gap-12">
+              <div className="p-4 rounded-lg flex items-center justify-between" style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.15)' }}>
+                <div className="flex items-center gap-3">
                   <span style={{ fontSize: 24 }}>✅</span>
                   <div>
                     <div className="font-semibold text-sm" style={{ color: '#10b981' }}>Terhubung dengan Telegram</div>
-                    <div className="text-xs text-muted mt-2">Chat ID Anda: <code className="font-mono">{telegramPairing.chatId}</code></div>
+                    <div className="text-xs text-muted mt-0.5">Chat ID Anda: <code className="font-mono">{telegramPairing.chatId}</code></div>
                   </div>
                 </div>
                 <button
@@ -1393,20 +1393,20 @@ export default function ClientDashboardPage() {
                 </button>
               </div>
             ) : telegramPairing?.token ? (
-              <div className="p-16 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
-                <div className="flex flex-col gap-12">
+              <div className="p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <div className="flex flex-col gap-3">
                   <div className="text-xs font-semibold uppercase tracking-wider text-muted">Langkah Penautan:</div>
-                  <ol className="list-decimal list-inside text-xs space-y-6 text-muted" style={{ paddingLeft: 4 }}>
-                    <li>Buka bot Telegram kami: <a href={`https://t.me/${telegramPairing.botName}?start=${telegramPairing.token}`} target="_blank" rel="noopener noreferrer" className="font-bold text-primary-clr">@{telegramPairing.botName}</a>.</li>
-                    <li>Kirim perintah start yang terisi otomatis atau ketik <code className="font-mono bg-dark p-2 rounded">/start {telegramPairing.token}</code> di chat.</li>
+                  <ol className="list-decimal list-inside text-xs space-y-1.5 text-muted" style={{ paddingLeft: 4 }}>
+                    <li>Buka bot Telegram kami: <a href={`https://t.me/${telegramPairing.botName}?start=${telegramPairing.token}`} target="_blank" rel="noopener noreferrer" className="font-bold text-primary">@{telegramPairing.botName}</a>.</li>
+                    <li>Kirim perintah start yang terisi otomatis atau ketik <code className="font-mono bg-dark p-0.5 rounded">/start {telegramPairing.token}</code> di chat.</li>
                     <li>Akun Anda akan otomatis terhubung seketika!</li>
                   </ol>
-                  <div className="flex items-center gap-12 mt-8">
+                  <div className="flex items-center gap-3 mt-2">
                     <a
                       href={`https://t.me/${telegramPairing.botName}?start=${telegramPairing.token}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-primary text-xs flex items-center gap-6"
+                      className="btn btn-primary text-xs flex items-center gap-1.5"
                       style={{ padding: '8px 16px', textDecoration: 'none' }}
                     >
                       <Send size={14} /> Hubungkan ke @{telegramPairing.botName}
@@ -1422,11 +1422,11 @@ export default function ClientDashboardPage() {
             )}
 
             <div className="divider-lg" />
-            <div className="info-panel flex gap-12 items-start" style={{ background: 'rgba(99, 132, 255, 0.03)' }}>
-              <Signal size={20} className="text-primary-clr" style={{ marginTop: '2px' }} />
+            <div className="info-panel flex gap-3 items-start" style={{ background: 'rgba(99, 132, 255, 0.03)' }}>
+              <Signal size={20} className="text-primary" style={{ marginTop: '2px' }} />
               <div>
                 <h5 className="font-semibold text-secondary" style={{ fontSize: '13px' }}>Butuh Bantuan Administrasi / Perubahan Layanan?</h5>
-                <p className="text-xs text-muted mt-4">Apabila Anda ingin mengganti paket bandwidth internet, memindahkan posisi terminal ODP fiber, atau melakukan perbaikan biodata terdaftar, silakan ajukan melalui tab <strong>Tiket Support</strong> atau hubungi WhatsApp Admin di <strong>{customer?.tenant?.phone || '08123456789'}</strong>.</p>
+                <p className="text-xs text-muted mt-1">Apabila Anda ingin mengganti paket bandwidth internet, memindahkan posisi terminal ODP fiber, atau melakukan perbaikan biodata terdaftar, silakan ajukan melalui tab <strong>Tiket Support</strong> atau hubungi WhatsApp Admin di <strong>{customer?.tenant?.phone || '08123456789'}</strong>.</p>
               </div>
             </div>
           </div>
@@ -1435,14 +1435,14 @@ export default function ClientDashboardPage() {
         {/* 4. SESSIONS TAB */}
         {activeTab === 'sessions' && (
           <div className="card max-w-4xl mx-auto">
-            <div className="flex justify-between items-center mb-16 flex-wrap gap-8">
+            <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
               <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>Riwayat Koneksi Sesi PPPoE (10 Terakhir)</h3>
               <span className="text-xs text-muted font-semibold">Total Sesi: {sessions.length}</span>
             </div>
 
             {sessions.length === 0 ? (
               <div className="empty-state">
-                <Activity size={48} className="mb-12 text-muted" style={{ opacity: 0.3 }} />
+                <Activity size={48} className="mb-3 text-muted" style={{ opacity: 0.3 }} />
                 <h3>Belum Ada Riwayat Koneksi</h3>
                 <p>Belum ada data sesi PPPoE yang tercatat untuk akun Anda.</p>
               </div>
@@ -1538,7 +1538,7 @@ export default function ClientDashboardPage() {
 
         {/* 5. REFERRAL TAB */}
         {activeTab === 'referral' && (
-          <div className="space-y-24 max-w-4xl mx-auto">
+          <div className="space-y-6 max-w-4xl mx-auto">
             {/* Banner Promo */}
             <div className="card" style={{
               background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.08), rgba(99, 132, 255, 0.08))',
@@ -1549,7 +1549,7 @@ export default function ClientDashboardPage() {
               overflow: 'hidden'
             }}>
               <div style={{ position: 'relative', zIndex: 1 }}>
-                <h3 className="text-xl font-bold flex items-center gap-8 mb-8" style={{ color: 'var(--primary-clr)', margin: 0 }}>
+                <h3 className="text-xl font-bold flex items-center gap-2 mb-2" style={{ color: 'var(--primary-clr)', margin: 0 }}>
                   <Gift style={{ color: '#f59e0b' }} /> Bagikan Internet, Dapatkan Diskon Tagihan!
                 </h3>
                 <p className="text-sm text-muted leading-relaxed" style={{ maxWidth: '600px', margin: '8px 0 0 0' }}>
@@ -1583,19 +1583,19 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* Sharing Tools */}
-            <div className="grid md:grid-cols-2 gap-16">
+            <div className="grid max-md:grid-cols-1 md:grid-cols-2 gap-4">
               {/* Code Card */}
               <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-                <h4 className="text-sm font-semibold text-secondary mb-12 flex items-center gap-6" style={{ margin: '0 0 12px 0' }}>
+                <h4 className="text-sm font-semibold text-secondary mb-3 flex items-center gap-1.5" style={{ margin: '0 0 12px 0' }}>
                   <span>Kode Referral Anda</span>
                 </h4>
-                <p className="text-xs text-muted mb-16" style={{ margin: '0 0 16px 0' }}>Teman Anda dapat memasukkan kode ini secara manual saat mendaftar di form pendaftaran.</p>
-                <div className="flex items-center gap-8">
-                  <div className="font-mono text-lg font-bold px-16 py-8 rounded bg-input border flex-1 text-center" style={{ letterSpacing: '2px', background: 'var(--bg-input)', borderColor: 'var(--border-color)', padding: '8px 16px' }}>
+                <p className="text-xs text-muted mb-4" style={{ margin: '0 0 16px 0' }}>Teman Anda dapat memasukkan kode ini secara manual saat mendaftar di form pendaftaran.</p>
+                <div className="flex items-center gap-2">
+                  <div className="font-mono text-lg font-bold px-4 py-2 rounded bg-input border flex-1 text-center" style={{ letterSpacing: '2px', background: 'var(--bg-input)', borderColor: 'var(--border-color)', padding: '8px 16px' }}>
                     {referralCode || 'Membuat kode...'}
                   </div>
                   <button 
-                    className="btn btn-secondary flex items-center gap-6"
+                    className="btn btn-secondary flex items-center gap-1.5"
                     onClick={handleCopyReferralCode}
                     disabled={!referralCode}
                     style={{ height: '42px', display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -1617,11 +1617,11 @@ export default function ClientDashboardPage() {
 
               {/* Link Card */}
               <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-                <h4 className="text-sm font-semibold text-secondary mb-12 flex items-center gap-6" style={{ margin: '0 0 12px 0' }}>
+                <h4 className="text-sm font-semibold text-secondary mb-3 flex items-center gap-1.5" style={{ margin: '0 0 12px 0' }}>
                   <span>Link Pendaftaran Langsung</span>
                 </h4>
-                <p className="text-xs text-muted mb-16" style={{ margin: '0 0 16px 0' }}>Bagikan link ini. Kode referral akan terisi secara otomatis saat mereka membuka halaman pendaftaran.</p>
-                <div className="flex items-center gap-8">
+                <p className="text-xs text-muted mb-4" style={{ margin: '0 0 16px 0' }}>Bagikan link ini. Kode referral akan terisi secara otomatis saat mereka membuka halaman pendaftaran.</p>
+                <div className="flex items-center gap-2">
                   <input
                     type="text"
                     readOnly
@@ -1630,7 +1630,7 @@ export default function ClientDashboardPage() {
                     style={{ height: '42px', background: 'var(--bg-input)', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '0 12px' }}
                   />
                   <button 
-                    className="btn btn-primary flex items-center gap-6"
+                    className="btn btn-primary flex items-center gap-1.5"
                     onClick={handleCopyReferralLink}
                     disabled={!referralCode || !tenantSlug}
                     style={{ height: '42px', display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -1652,34 +1652,34 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* KPI Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-16" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
-              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Total Teman Diundang</span>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+              <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Total Teman Diundang</span>
                 <h3 className="text-xl font-bold" style={{ margin: 0, fontSize: '20px' }}>{referralStats?.totalReferralsCount || 0} orang</h3>
               </div>
-              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Menunggu (Pending)</span>
+              <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Menunggu (Pending)</span>
                 <h3 className="text-xl font-bold text-warning" style={{ margin: 0, fontSize: '20px', color: '#f59e0b' }}>Rp {(referralStats?.pendingAmount || 0).toLocaleString('id-ID')}</h3>
               </div>
-              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Siap Digunakan (Rewarded)</span>
+              <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Siap Digunakan (Rewarded)</span>
                 <h3 className="text-xl font-bold text-success" style={{ margin: 0, fontSize: '20px', color: '#10b981' }}>Rp {(referralStats?.activeAmount || 0).toLocaleString('id-ID')}</h3>
               </div>
-              <div className="card text-center p-16" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-4" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Sudah Diklaim (Redeemed)</span>
+              <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Sudah Diklaim (Redeemed)</span>
                 <h3 className="text-xl font-bold text-info" style={{ margin: 0, fontSize: '20px', color: '#3b82f6' }}>Rp {(referralStats?.redeemedAmount || 0).toLocaleString('id-ID')}</h3>
               </div>
             </div>
 
             {/* Referral History */}
             <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-              <div className="flex justify-between items-center mb-16 pb-12" style={{ borderBottom: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px' }}>
+              <div className="flex justify-between items-center mb-4 pb-3" style={{ borderBottom: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px' }}>
                 <h3 className="font-semibold text-base" style={{ margin: 0 }}>Riwayat Referral & Reward Anda</h3>
                 <span className="text-xs text-muted">Diskon otomatis terpotong saat tagihan baru terbit</span>
               </div>
 
               {referralRewards.length === 0 ? (
-                <div className="text-center py-32 text-muted" style={{ textAlign: 'center', padding: '32px 0' }}>
+                <div className="text-center py-8 text-muted" style={{ textAlign: 'center', padding: '32px 0' }}>
                   <p className="mb-0 text-sm" style={{ margin: 0 }}>Belum ada riwayat referral.</p>
                 </div>
               ) : (
@@ -1725,7 +1725,7 @@ export default function ClientDashboardPage() {
                               <span className="text-xs text-muted">{relationText}</span>
                             </td>
                             <td style={{ padding: '8px 12px' }}>
-                              <span className="font-mono font-bold text-primary-clr" style={{ color: 'var(--primary-clr)' }}>Rp {reward.amount.toLocaleString('id-ID')}</span>
+                              <span className="font-mono font-bold text-primary" style={{ color: 'var(--primary-clr)' }}>Rp {reward.amount.toLocaleString('id-ID')}</span>
                             </td>
                             <td style={{ padding: '8px 12px' }}>
                               {reward.status === 'PENDING' && (
@@ -1770,18 +1770,18 @@ export default function ClientDashboardPage() {
                 setReceiptPreview(null);
               }}>✕</button>
             </div>
-            <div className="modal-body space-y-16">
-               <div className="bg-input p-12 rounded space-y-6" style={{ background: 'var(--bg-input)' }}>
+            <div className="modal-body space-y-4">
+               <div className="bg-input p-3 rounded space-y-1.5" style={{ background: 'var(--bg-input)' }}>
                  <div className="flex justify-between items-center">
                    <div>
                      <span className="text-xs text-muted">Tagihan Periode {selectedInvoice.period}</span>
-                     <div className="font-bold text-primary-clr text-lg">Rp {(selectedInvoice.totalAmount ?? selectedInvoice.amount).toLocaleString('id-ID')}</div>
+                     <div className="font-bold text-primary text-lg">Rp {(selectedInvoice.totalAmount ?? selectedInvoice.amount).toLocaleString('id-ID')}</div>
                    </div>
                    <span className="badge badge-isolir">Belum Bayar</span>
                  </div>
                  
                  {((selectedInvoice.totalAmount && selectedInvoice.totalAmount !== selectedInvoice.amount) || (selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1)) && (
-                   <div className="border-t border-dashed border-gray-700 pt-6 mt-6 space-y-4 text-xs text-muted" style={{ borderColor: 'var(--glass-border)' }}>
+                   <div className="border-t border-dashed border-gray-700 pt-1.5 mt-1.5 space-y-1 text-xs text-muted" style={{ borderColor: 'var(--glass-border)' }}>
                      <div className="flex justify-between">
                        <span>Harga Paket Dasar:</span>
                        <span>Rp {selectedInvoice.amount.toLocaleString('id-ID')}</span>
@@ -1809,12 +1809,12 @@ export default function ClientDashboardPage() {
                </div>
 
               {paymentMethod === null ? (
-                <div className="space-y-12">
+                <div className="space-y-3">
                   <p className="text-xs text-muted">Silakan pilih metode penyelesaian tagihan internet Anda:</p>
                   
-                  <div className="bg-dark p-12 rounded" style={{ marginBottom: '16px', background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
-                    <label className="text-xs text-muted mb-4 block" style={{ fontWeight: 600 }}>Pembayaran Di Muka (Advance Payment)</label>
-                    <div className="flex gap-8">
+                  <div className="bg-dark p-3 rounded" style={{ marginBottom: '16px', background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                    <label className="text-xs text-muted mb-1 block" style={{ fontWeight: 600 }}>Pembayaran Di Muka (Advance Payment)</label>
+                    <div className="flex gap-2">
                       <select 
                         className="form-input flex-1" 
                         value={advanceMonths} 
@@ -1830,7 +1830,7 @@ export default function ClientDashboardPage() {
                       </select>
                     </div>
                     {advanceMonths > 0 && (
-                      <div className="mt-8 text-xs font-bold flex justify-between items-center p-8 rounded" style={{ background: 'rgba(59, 130, 246, 0.1)', color: 'var(--info)' }}>
+                      <div className="mt-2 text-xs font-bold flex justify-between items-center p-2 rounded" style={{ background: 'rgba(59, 130, 246, 0.1)', color: 'var(--info)' }}>
                         <span>Total Tagihan Baru:</span>
                         <span className="text-sm">Rp {((selectedInvoice.totalAmount ?? selectedInvoice.amount) + (monthlyTotal * advanceMonths)).toLocaleString('id-ID')}</span>
                       </div>
@@ -1840,35 +1840,35 @@ export default function ClientDashboardPage() {
                   {/* Online payment Gateway Option */}
                   {customer?.tenant?.paymentGateway !== 'none' && (
                     <button 
-                      className="btn btn-primary w-full py-16 flex justify-between items-center px-20"
+                      className="btn btn-primary w-full py-4 flex justify-between items-center px-5"
                       onClick={() => handleOnlineCheckout(selectedInvoice)}
                       disabled={checkoutLoading}
                     >
-                      <span className="flex items-center gap-8"><CreditCard size={18} /> <strong>Bayar Instan QRIS / VA</strong></span>
-                      <span className="text-xs bg-white text-black px-8 py-2 rounded-full font-bold">OTOMATIS</span>
+                      <span className="flex items-center gap-2"><CreditCard size={18} /> <strong>Bayar Instan QRIS / VA</strong></span>
+                      <span className="text-xs bg-white text-black px-2 py-0.5 rounded-full font-bold">OTOMATIS</span>
                     </button>
                   )}
 
                   {/* Manual Transfer Option */}
                   <button 
-                    className="btn btn-ghost w-full py-16 flex justify-between items-center px-20"
+                    className="btn btn-ghost w-full py-4 flex justify-between items-center px-5"
                     onClick={() => setPaymentMethod('manual')}
                   >
-                    <span className="flex items-center gap-8"><Upload size={18} /> <strong>Konfirmasi Transfer Manual</strong></span>
-                    <span className="text-xs bg-purple-bg text-purple px-8 py-2 rounded-full font-bold">UPLOAD BUKTI</span>
+                    <span className="flex items-center gap-2"><Upload size={18} /> <strong>Konfirmasi Transfer Manual</strong></span>
+                    <span className="text-xs bg-purple-bg text-purple px-2 py-0.5 rounded-full font-bold">UPLOAD BUKTI</span>
                   </button>
                 </div>
               ) : (
                 // Manual Upload View
-                <form onSubmit={handleManualPaymentSubmit} className="space-y-16">
+                <form onSubmit={handleManualPaymentSubmit} className="space-y-4">
                   {uploadError && <div className="login-error">{uploadError}</div>}
                   {uploadSuccess && <div className="alert alert-success">{uploadSuccess}</div>}
 
-                  <div className="note-panel text-xs text-muted space-y-4">
+                  <div className="note-panel text-xs text-muted space-y-1">
                     <p className="font-bold text-secondary">🏠 Transfer Bank Mandiri:</p>
                     <p>No. Rekening: <strong>143-00-9988112</strong></p>
                     <p>Atas Nama: <strong>{customer?.tenant?.name || 'Light.Bill ISP'}</strong></p>
-                    <p className="mt-8 text-primary-clr">_Setelah transfer, unggah foto/screenshot bukti transaksi di bawah ini. Sistem OCR kami akan membaca nominal transfer Anda untuk mempercepat peninjauan manual._</p>
+                    <p className="mt-2 text-primary">_Setelah transfer, unggah foto/screenshot bukti transaksi di bawah ini. Sistem OCR kami akan membaca nominal transfer Anda untuk mempercepat peninjauan manual._</p>
                   </div>
 
                   <div className="form-group">
@@ -1896,7 +1896,7 @@ export default function ClientDashboardPage() {
                     </div>
                   )}
 
-                  <div className="flex gap-8">
+                  <div className="flex gap-2">
                     <button 
                       className="btn btn-ghost flex-1" 
                       type="button" 
@@ -1933,7 +1933,7 @@ export default function ClientDashboardPage() {
               <button className="modal-close" onClick={() => setShowNewTicketModal(false)}>✕</button>
             </div>
             <form onSubmit={handleCreateTicket}>
-              <div className="modal-body space-y-16">
+              <div className="modal-body space-y-4">
                 <div className="form-group">
                   <label className="form-label">Subjek Masalah</label>
                   <input 
@@ -1997,8 +1997,8 @@ export default function ClientDashboardPage() {
               <h3>E-Receipt Pembayaran</h3>
               <button className="modal-close" onClick={() => setViewingReceipt(null)}>✕</button>
             </div>
-            <div className="modal-body p-24 space-y-16" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
-              <div className="text-center space-y-4">
+            <div className="modal-body p-6 space-y-4" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
+              <div className="text-center space-y-1">
                 <h4 className="font-bold text-lg" style={{ fontFamily: 'inherit' }}>{customer?.tenant?.name || 'LIGHT.BILL ISP'}</h4>
                 <p className="text-muted">{customer?.tenant?.address || 'Koneksi Internet Fiber'}</p>
                 <p>Telp: {customer?.tenant?.phone || '08123456789'}</p>
@@ -2006,7 +2006,7 @@ export default function ClientDashboardPage() {
               
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
-              <div className="space-y-4">
+              <div className="space-y-1">
                 <div className="flex justify-between"><span>Tanda Bukti:</span><span>RECEIPT-{viewingReceipt.id.slice(0, 8).toUpperCase()}</span></div>
                 <div className="flex justify-between"><span>Tanggal Bayar:</span><span>{viewingReceipt.paidDate ? new Date(viewingReceipt.paidDate).toLocaleString('id-ID') : '-'}</span></div>
                 <div className="flex justify-between"><span>Metode Bayar:</span><span style={{ textTransform: 'uppercase' }}>{viewingReceipt.method || 'TRANSFER'}</span></div>
@@ -2014,7 +2014,7 @@ export default function ClientDashboardPage() {
               
               <div className="divider" style={{ borderStyle: 'dashed' }} />
 
-              <div className="space-y-4">
+              <div className="space-y-1">
                 <div className="flex justify-between"><span>Pelanggan:</span><span>{customer?.name}</span></div>
                 <div className="flex justify-between"><span>ID Pelanggan:</span><span>{customer?.id}</span></div>
                 <div className="flex justify-between"><span>PPPoE User:</span><span>{customer?.pppoeUser}</span></div>
@@ -2024,7 +2024,7 @@ export default function ClientDashboardPage() {
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
-              <div className="space-y-4">
+              <div className="space-y-1">
                 <div className="flex justify-between"><span>Harga Paket:</span><span>Rp {viewingReceipt.amount.toLocaleString('id-ID')}</span></div>
                 {viewingReceipt.prorataFactor && viewingReceipt.prorataFactor < 1 && (
                   <div className="flex justify-between">
@@ -2050,12 +2050,12 @@ export default function ClientDashboardPage() {
 
               <div className="flex justify-between font-bold text-lg" style={{ fontFamily: 'inherit' }}>
                 <span>TOTAL LUNAS:</span>
-                <span className="text-primary-clr">Rp {(viewingReceipt.totalAmount ?? viewingReceipt.paidAmount ?? viewingReceipt.amount).toLocaleString('id-ID')}</span>
+                <span className="text-primary">Rp {(viewingReceipt.totalAmount ?? viewingReceipt.paidAmount ?? viewingReceipt.amount).toLocaleString('id-ID')}</span>
               </div>
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
 
-              <div className="text-center space-y-4 text-muted" style={{ fontSize: '10px' }}>
+              <div className="text-center space-y-1 text-muted" style={{ fontSize: '10px' }}>
                 <p>✅ TRANSAKSI SAH & BERHASIL DIVERIFIKASI</p>
                 <p>Terima kasih telah berlangganan internet Light.Bill!</p>
               </div>

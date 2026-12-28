@@ -274,8 +274,8 @@ export default function PublicBillingPortal() {
 
       <div style={{ width: '100%', maxWidth: '640px', zIndex: 1, marginBottom: '80px' }}>
         {/* Portal Header Card */}
-        <div className="card mb-20" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
-          <div className="flex items-center gap-12 mb-16">
+        <div className="card mb-5" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+          <div className="flex items-center gap-3 mb-4">
             <div className="sidebar-brand-icon" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
               ⚡
             </div>
@@ -285,7 +285,7 @@ export default function PublicBillingPortal() {
             </div>
           </div>
 
-          <form onSubmit={handleSearch} className="flex gap-8">
+          <form onSubmit={handleSearch} className="flex gap-2">
             <div style={{ flex: 1, position: 'relative' }}>
               <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '16px', height: '16px', color: 'var(--text-muted)' }} />
               <input
@@ -315,19 +315,19 @@ export default function PublicBillingPortal() {
             </button>
           </form>
 
-          <div className="mt-16 text-center" style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '12px' }}>
+          <div className="mt-4 text-center" style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '12px' }}>
             <span className="text-xs text-muted">Pelanggan Baru? </span>
             <a 
               href={`/daftar/${tenantSlug}`} 
-              className="text-xs font-semibold text-primary-clr hover:underline"
+              className="text-xs font-semibold text-primary hover:underline"
             >
               Daftar Pasang Baru Internet Disini &rarr;
             </a>
           </div>
 
           {error && (
-            <div className="login-error mt-12 mb-0 flex items-start gap-8" style={{ margin: '12px 0 0 0' }}>
-              <AlertCircle className="flex-shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
+            <div className="login-error mt-3 mb-0 flex items-start gap-2" style={{ margin: '12px 0 0 0' }}>
+              <AlertCircle className="shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
               <span>{error}</span>
             </div>
           )}
@@ -337,10 +337,10 @@ export default function PublicBillingPortal() {
         {customer && (
           <div className="animate-in">
             {/* Customer Profile Card */}
-            <div className="card mb-16" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
-              <div className="flex justify-between items-start mb-16">
+            <div className="card mb-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
+              <div className="flex justify-between items-start mb-4">
                 <div>
-                  <span className={`badge ${getStatusBadgeClass(customer.status, customer.suspendType)} mb-6`}>
+                  <span className={`badge ${getStatusBadgeClass(customer.status, customer.suspendType)} mb-1.5`}>
                     <span className="badge-dot" />
                     {getStatusLabel(customer.status, customer.suspendType)}
                   </span>
@@ -349,17 +349,17 @@ export default function PublicBillingPortal() {
                 </div>
                 <div className="text-right">
                   <span className="text-xs text-muted block">Paket Layanan</span>
-                  <span className="font-bold text-primary-clr">{customer.packageName}</span>
+                  <span className="font-bold text-primary">{customer.packageName}</span>
                   <span className="text-xs text-muted block">{customer.packageSpeed}</span>
                 </div>
               </div>
 
-              <div className="grid-2 mt-12 pt-12" style={{ borderTop: '1px solid var(--glass-border)' }}>
-                <div className="flex items-center gap-8 text-xs text-muted">
+              <div className="grid-2 mt-3 pt-3" style={{ borderTop: '1px solid var(--glass-border)' }}>
+                <div className="flex items-center gap-2 text-xs text-muted">
                   <Wifi style={{ width: '14px', height: '14px' }} />
                   <span>Koneksi PPPoE Aktif</span>
                 </div>
-                <div className="flex items-center gap-8 text-xs text-muted justify-end">
+                <div className="flex items-center gap-2 text-xs text-muted justify-end">
                   <User style={{ width: '14px', height: '14px' }} />
                   <span>ISP Partner Terverifikasi</span>
                 </div>
@@ -368,19 +368,19 @@ export default function PublicBillingPortal() {
 
             {/* Invoices Card */}
             <div className="card" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', padding: '16px' }}>
-              <h3 className="text-sm font-bold mb-12 flex items-center gap-6">
+              <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5">
                 <CreditCard style={{ width: '16px', height: '16px', color: 'var(--primary)' }} />
                 <span>Rincian Tagihan Belum Terbayar</span>
               </h3>
 
               {invoices.filter(inv => inv.status !== 'lunas').length === 0 ? (
-                <div className="text-center py-24 text-muted">
+                <div className="text-center py-6 text-muted">
                   <CheckCircle style={{ width: '48px', height: '48px', color: 'var(--success)', margin: '0 auto 12px', opacity: 0.8 }} />
                   <p className="font-semibold text-success">Layanan Bersih dari Tunggakan</p>
                   <p className="text-xs">Semua tagihan Anda telah terbayar lunas. Terima kasih!</p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-10">
+                <div className="flex flex-col gap-2.5">
                   {invoices.map((inv) => {
                     const isLunas = inv.status === 'lunas';
                     const isSelected = selectedInvoiceIds.includes(inv.id);
@@ -391,7 +391,7 @@ export default function PublicBillingPortal() {
                       <div
                         key={inv.id}
                         onClick={() => canSelect && handleToggleInvoice(inv.id)}
-                        className={`flex items-start gap-12 p-12 rounded-md transition-all ${
+                        className={`flex items-start gap-3 p-3 rounded-md transition-all ${
                           isLunas
                             ? 'bg-opacity-10 bg-success border border-success border-opacity-20'
                             : inv.isSkipped
@@ -416,11 +416,11 @@ export default function PublicBillingPortal() {
                         }}
                       >
                         {/* Checkbox / Icon */}
-                        <div className="pt-2 flex-shrink-0">
+                        <div className="pt-0.5 shrink-0">
                           {isLunas ? (
                             <CheckCircle style={{ width: '18px', height: '18px', color: 'var(--success)' }} />
                           ) : inv.isSkipped ? (
-                            <div className="w-18 h-18 rounded bg-warning-bg flex items-center justify-center" style={{ width: '18px', height: '18px' }}>
+                            <div className="w-4.5 h-4.5 rounded bg-warning-bg flex items-center justify-center" style={{ width: '18px', height: '18px' }}>
                               <span style={{ fontSize: '10px', color: 'var(--warning)', fontWeight: 'bold' }}>S</span>
                             </div>
                           ) : (
@@ -439,7 +439,7 @@ export default function PublicBillingPortal() {
                         <div className="flex-1 min-width-0">
                           <div className="flex justify-between items-start">
                             <div>
-                              <p className="font-semibold text-xs leading-none mb-4">
+                              <p className="font-semibold text-xs leading-none mb-1">
                                 Periode {formatPeriodIndonesian(inv.period)}
                               </p>
                               <span className="text-xxs text-muted block">
@@ -455,14 +455,14 @@ export default function PublicBillingPortal() {
 
                           {/* Extra Status / Warnings */}
                           {inv.isSkipped && (
-                            <div className="mt-6 text-xxs text-warning flex items-center gap-4">
+                            <div className="mt-1.5 text-xxs text-warning flex items-center gap-1">
                               <AlertCircle style={{ width: '10px', height: '10px' }} />
                               <span>Ditangguhkan (Berhenti Sementara) — Tidak ditagihkan</span>
                             </div>
                           )}
 
                           {!inv.isPayable && canSelect && !isSelected && (
-                            <div className="mt-6 text-xxs text-muted flex items-center gap-4">
+                            <div className="mt-1.5 text-xxs text-muted flex items-center gap-1">
                               <AlertCircle style={{ width: '10px', height: '10px' }} />
                               <span>Bulan sebelumnya ikut dibayar bila bulan ini dipilih</span>
                             </div>
@@ -496,17 +496,17 @@ export default function PublicBillingPortal() {
             boxShadow: '0 -10px 30px rgba(0,0,0,0.3)',
           }}
         >
-          <div className="flex justify-between items-center w-100" style={{ width: '100%', maxWidth: '640px' }}>
+          <div className="flex justify-between items-center w-full" style={{ width: '100%', maxWidth: '640px' }}>
             <div>
-              <p className="text-xxs text-muted leading-none mb-4">
+              <p className="text-xxs text-muted leading-none mb-1">
                 Total ({selectedInvoiceIds.length} Tagihan) Terpilih
               </p>
-              <p className="text-lg font-bold text-primary-clr leading-none">
+              <p className="text-lg font-bold text-primary leading-none">
                 Rp {calculateTotal().toLocaleString('id-ID')}
               </p>
             </div>
             <button
-              className="btn btn-primary flex items-center gap-8"
+              className="btn btn-primary flex items-center gap-2"
               onClick={handleCheckout}
               disabled={checkoutLoading}
               style={{ padding: '10px 24px' }}

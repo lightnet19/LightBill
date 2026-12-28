@@ -55,12 +55,12 @@ export default function ActivityLogsPage() {
   };
 
   const getActionColor = (action: string) => {
-    if (/fail|reject|down|duplicate/i.test(action)) return 'text-red-500 bg-red-500/10 border border-red-500/20';
-    if (/delete|isolir|suspend|kick/i.test(action)) return 'text-orange-500 bg-orange-500/10 border border-orange-500/20';
-    if (/^security\.backup/i.test(action)) return 'text-purple-500 bg-purple-500/10 border border-purple-500/20';
-    if (/login|settled|approve|recovery|reactivate/i.test(action)) return 'text-green-500 bg-green-500/10 border border-green-500/20';
-    if (/create|generate|register/i.test(action)) return 'text-blue-500 bg-blue-500/10 border border-blue-500/20';
-    return 'text-gray-400 bg-gray-500/10 border border-gray-500/20';
+    if (/fail|reject|down|duplicate/i.test(action)) return 'text-red-700 dark:text-red-400 bg-red-500/10 border border-red-500/20';
+    if (/delete|isolir|suspend|kick/i.test(action)) return 'text-orange-700 dark:text-orange-400 bg-orange-500/10 border border-orange-500/20';
+    if (/^security\.backup/i.test(action)) return 'text-purple-700 dark:text-purple-400 bg-purple-500/10 border border-purple-500/20';
+    if (/login|settled|approve|recovery|reactivate/i.test(action)) return 'text-green-700 dark:text-green-400 bg-green-500/10 border border-green-500/20';
+    if (/create|generate|register/i.test(action)) return 'text-blue-700 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20';
+    return 'text-muted-foreground bg-gray-500/10 border border-gray-500/20';
   };
 
   const reloadOnFetchLogsPage = useEffectEvent(() => {
@@ -69,19 +69,19 @@ export default function ActivityLogsPage() {
   useEffect(() => afterEffect(reloadOnFetchLogsPage), [fetchLogs, page]);
 
   return (
-    <div className="space-y-24">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="section-header">
+      <div className="section-header flex-wrap gap-3">
         <div>
-          <h2 className="flex items-center gap-12">
+          <h2 className="flex items-center gap-3">
             <Activity className="text-[var(--primary)]" />
             Activity Logs
           </h2>
           <p>Catatan riwayat aktivitas pengguna, sistem, dan notifikasi.</p>
         </div>
-        <div className="flex gap-12">
+        <div className="flex gap-3 shrink-0">
           <Link href="/dashboard/logs/router" className="btn btn-secondary">
-            <TerminalSquare size={16} className="mr-8" />
+            <TerminalSquare size={16} className="mr-2" />
             Syslog Router Live
           </Link>
           <button onClick={() => fetchLogs(page)} className="btn btn-secondary">
@@ -92,27 +92,27 @@ export default function ActivityLogsPage() {
 
       <div className="card">
         {/* Filters */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-16 mb-20">
+        <div className="flex flex-col max-md:flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5">
           <form onSubmit={handleSearch} className="relative flex-1 max-w-md">
-            <Search size={16} className="absolute left-12 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
               placeholder="Cari berdasarkan detail aktivitas..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="input pl-36 w-full"
+              className="form-input pl-9 w-full"
             />
           </form>
-          <div className="flex items-center gap-12 w-full md:w-auto">
+          <div className="flex items-center gap-3 w-full md:w-auto">
             <div className="relative flex-1 md:w-48">
-              <Filter size={14} className="absolute left-12 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <select
                 value={actionFilter}
                 onChange={(e) => {
                   setActionFilter(e.target.value);
                   setPage(1);
                 }}
-                className="input pl-36 w-full text-sm"
+                className="form-input pl-9 w-full text-sm"
               >
                 <option value="ALL">Semua Aktivitas</option>
                 {actions.map((action) => (
@@ -128,48 +128,48 @@ export default function ActivityLogsPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-color)]">
-                <th className="py-12 px-16 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">Waktu</th>
-                <th className="py-12 px-16 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">Aktor</th>
-                <th className="py-12 px-16 text-sm font-semibold text-[var(--text-secondary)]">Aktivitas</th>
-                <th className="py-12 px-16 text-sm font-semibold text-[var(--text-secondary)]">Detail</th>
-                <th className="py-12 px-16 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">IP Address</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">Waktu</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">Aktor</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)]">Aktivitas</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)]">Detail</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">IP Address</th>
               </tr>
             </thead>
             <tbody>
               {loading && logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-48 text-center text-[var(--text-secondary)]">
-                    <RefreshCw size={24} className="animate-spin mx-auto mb-12 opacity-50" />
+                  <td colSpan={5} className="py-12 text-center text-[var(--text-secondary)]">
+                    <RefreshCw size={24} className="animate-spin mx-auto mb-3 opacity-50" />
                     Memuat log aktivitas...
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-48 text-center text-[var(--text-secondary)]">
+                  <td colSpan={5} className="py-12 text-center text-[var(--text-secondary)]">
                     Tidak ada aktivitas yang ditemukan
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => (
                   <tr key={log.id} className="border-b border-[var(--border-color)] last:border-0 hover:bg-[var(--bg-secondary)] transition-colors">
-                    <td className="py-12 px-16 text-sm text-[var(--text-secondary)] whitespace-nowrap">
+                    <td className="py-3 px-4 text-sm text-[var(--text-secondary)] whitespace-nowrap">
                       {new Date(log.createdAt).toLocaleString('id-ID', {
                         day: '2-digit', month: 'short', year: 'numeric',
                         hour: '2-digit', minute: '2-digit', second: '2-digit'
                       })}
                     </td>
-                    <td className="py-12 px-16 text-sm whitespace-nowrap font-medium">
+                    <td className="py-3 px-4 text-sm whitespace-nowrap font-medium">
                       {log.staff ? log.staff.name : 'Sistem'}
                     </td>
-                    <td className="py-12 px-16 text-sm whitespace-nowrap">
-                      <span className={`px-8 py-2 rounded-full text-xs font-medium ${getActionColor(log.action)}`}>
+                    <td className="py-3 px-4 text-sm whitespace-nowrap">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.action)}`}>
                         {log.action.replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td className="py-12 px-16 text-sm">
+                    <td className="py-3 px-4 text-sm">
                       {log.detail}
                     </td>
-                    <td className="py-12 px-16 text-sm text-[var(--text-secondary)] whitespace-nowrap font-mono">
+                    <td className="py-3 px-4 text-sm text-[var(--text-secondary)] whitespace-nowrap font-mono">
                       {log.ip || '-'}
                     </td>
                   </tr>
@@ -181,23 +181,23 @@ export default function ActivityLogsPage() {
 
         {/* Pagination */}
         {!loading && logs.length > 0 && (
-          <div className="flex items-center justify-between mt-20 pt-16 border-t border-[var(--border-color)]">
+          <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-color)]">
             <span className="text-sm text-[var(--text-secondary)]">
               Menampilkan {((page - 1) * pagination.limit) + 1} - {Math.min(page * pagination.limit, pagination.total)} dari {pagination.total} entri
             </span>
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-2">
               <button
                 disabled={page === 1}
                 onClick={() => setPage(page - 1)}
-                className="btn btn-secondary btn-sm px-8"
+                className="btn btn-secondary btn-sm px-2"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="text-sm px-8">Halaman {page} / {pagination.totalPages || 1}</span>
+              <span className="text-sm px-2">Halaman {page} / {pagination.totalPages || 1}</span>
               <button
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(page + 1)}
-                className="btn btn-secondary btn-sm px-8"
+                className="btn btn-secondary btn-sm px-2"
               >
                 <ChevronRight size={16} />
               </button>
