@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Portal pelanggan:** membuka portal tidak lagi memindahkan percakapan WhatsApp ke web (balasan staf sebelumnya bisa tidak sampai ke ponsel), tidak membuat percakapan kosong, dan tidak menghapus tanda belum dibaca sebelum chat dibuka.
+- **Riwayat tiket** di portal tidak lagi menampilkan nominal insentif teknisi, termasuk pada riwayat lama.
+- Balasan pada tiket yang sudah selesai atau ditutup kini ditolak.
+- **Tampilan:** kartu dashboard reseller tidak lagi berdempetan; kartu di halaman Top-Up dan Referral selebar layar di ponsel; nama ISP tidak terpotong di header portal pelanggan; badge, tombol, dan peringatan yang tanpa gaya kini berwarna.
+
 ## [5.17.2] - 2026-12-28
 
 ### Fixed

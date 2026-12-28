@@ -115,7 +115,11 @@ export async function GET(req: NextRequest) {
       // What one month paid in advance costs, tax and fee included.
       advanceMonthlyTotal: fullMonthBreakdown(customer.package.price, customer.tenant).totalAmount,
       invoices: computeInvoicePriority(customer.invoices).reverse(),
-      tickets: customer.tickets,
+      // Older history lines also carry the technician's incentive amount.
+      tickets: customer.tickets.map((t) => ({
+        ...t,
+        messages: t.messages.map((m) => ({ ...m, message: m.sender === 'Sistem' ? m.message.replace(/ Insentif SLA Rp[\d.,]+ ditambahkan\./, '') : m.message })),
+      })),
       sessions: serializedSessions
     });
 

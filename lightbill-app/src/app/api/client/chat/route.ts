@@ -3,18 +3,17 @@ import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
-import { resolvedConversation } from '@/lib/chat-conversation';
+import { openConversationKey, resolvedConversation } from '@/lib/chat-conversation';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
   if (!client) return unauthorizedClient();
 
   try {
-    const conversation = await getOrCreateConversation(client.tenantId, client.id, 'web');
-    
-    // Fetch with full message list
+    // The portal polls this even with the chat closed, so looking changes
+    // nothing: no new conversation, no channel switch away from WhatsApp.
     const fullConversation = await prisma.chatConversation.findUnique({
-      where: { id: conversation.id },
+      where: { openKey: openConversationKey(client.tenantId, client.id) },
       include: {
         messages: {
           orderBy: {
@@ -24,10 +23,12 @@ export async function GET(req: NextRequest) {
       }
     });
 
-    // Mark as read by customer
-    await markAsRead(conversation.id, 'customer');
+    // `read=1` is sent while the chat window is open
+    if (fullConversation && req.nextUrl.searchParams.get('read') === '1') {
+      await markAsRead(fullConversation.id, 'customer');
+    }
 
-    return NextResponse.json({ success: true, conversation: fullConversation });
+    return NextResponse.json({ success: true, conversation: fullConversation ?? { messages: [], unreadByCustomer: 0 } });
   } catch (err) {
     console.error('Error fetching client conversation:', err);
     return NextResponse.json({ error: 'Gagal memuat percakapan.' }, { status: 500 });

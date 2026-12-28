@@ -199,7 +199,7 @@ export default function TemplatesPage() {
           </p>
         </div>
         {canEdit ? (
-          <button onClick={handleOpenCreate} className="btn btn-primary btn-md flex items-center gap-2 shadow-lg shadow-primary/10">
+          <button onClick={handleOpenCreate} className="btn btn-primary flex items-center gap-2 shadow-lg shadow-primary/10">
             <Plus size={16} /> Tambah Template Baru
           </button>
         ) : (

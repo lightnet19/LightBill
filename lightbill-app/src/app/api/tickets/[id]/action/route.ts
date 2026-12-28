@@ -39,6 +39,7 @@ export async function POST(
     let updatedStaffId = ticket.staffId;
     let updatedResolvedAt = ticket.resolvedAt;
     let logDetail = '';
+    let incentiveNote = '';
     let notificationText = '';
     let notificationSubject = '';
 
@@ -121,7 +122,8 @@ export async function POST(
                 referenceId: ticket.id
               }
             });
-            logDetail += ` Insentif SLA Rp${profile.ticketIncentive.toLocaleString()} ditambahkan.`;
+            // Kept out of logDetail: the customer reads that in the ticket history.
+            incentiveNote = ` Insentif SLA Rp${profile.ticketIncentive.toLocaleString('id-ID')} ditambahkan.`;
           }
         }
       }
@@ -178,7 +180,7 @@ export async function POST(
         tenantId: user.tenantId,
         staffId: user.id,
         action: `ticket_${action.toLowerCase()}`,
-        detail: `Tiket #${ticket.id} (${ticket.subject}) diubah lewat aksi ${action}. Detail: ${logDetail}`
+        detail: `Tiket #${ticket.id} (${ticket.subject}) diubah lewat aksi ${action}. Detail: ${logDetail}${incentiveNote}`
       }
     });
 

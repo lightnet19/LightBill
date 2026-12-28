@@ -199,8 +199,8 @@ export default function ResellerDashboard() {
         </div>
 
         <div className="card flex flex-col justify-between" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-          <div className="flex justify-between items-start mb-4">
-            <div>
+          <div className="flex justify-between items-start gap-2 mb-4">
+            <div style={{ minWidth: 0, flex: 1 }}>
               <span className="text-xs text-muted uppercase tracking-wider block mb-1">Referral Link Anda</span>
               <div className="flex items-center gap-2 mt-1">
                 <input
@@ -208,7 +208,7 @@ export default function ResellerDashboard() {
                   readOnly
                   value={referralLink}
                   className="form-input text-xs font-mono py-1"
-                  style={{ width: '120px', textOverflow: 'ellipsis' }}
+                  style={{ flex: 1, minWidth: 0, textOverflow: 'ellipsis' }}
                 />
                 <button className="btn btn-secondary py-1 px-2 flex items-center gap-1" onClick={handleCopyLink} title="Salin Link">
                   {copied ? <CheckCircle style={{ width: '12px', height: '12px', color: 'var(--success)' }} /> : <Copy style={{ width: '12px', height: '12px' }} />}
