@@ -286,9 +286,8 @@ export async function POST(request: Request) {
         id: string;
         name: string | null;
         phone: string | null;
-        package?: { name: string } | null;
+        package?: { name: string; speed: string | null } | null;
         invoices?: BlastInvoice[];
-        matchedInvoice?: BlastInvoice;
       }> = [];
       if (cohort === 'all') {
         customers = await prisma.customer.findMany({
@@ -317,7 +316,6 @@ export async function POST(request: Request) {
 
         const invs = await prisma.invoice.findMany({
           where: invoiceWhere,
-          orderBy: { period: 'asc' }, // the first per customer is the oldest
           include: {
             customer: {
               include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
@@ -327,8 +325,9 @@ export async function POST(request: Request) {
         const seen = new Set<string>();
         for (const inv of invs) {
           if (!seen.has(inv.customer.id) && inv.customer.phone) {
-            const cust = { ...inv.customer, matchedInvoice: inv };
-            customers.push(cust);
+            // The date range only picks who; the message is about the oldest
+            // unpaid bill, which is the one that has to be paid first.
+            customers.push(inv.customer);
             seen.add(inv.customer.id);
           }
         }
@@ -360,6 +359,10 @@ export async function POST(request: Request) {
         select: { name: true, phone: true, waPhoneNumber: true, lnbServerUrl: true },
       });
       const baseUrl = getServerBaseUrl(request, tenant);
+      const usesLink = /\{\s*link_(bayar|portal)\s*\}/i.test(String(customText));
+      if (usesLink && process.env.NODE_ENV === 'production' && /\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)\b/i.test(baseUrl)) {
+        return NextResponse.json({ success: false, error: 'Tautan akan memakai localhost sehingga tidak bisa dibuka pelanggan. Isi URL server ISP di Pengaturan atau NEXTAUTH_URL.' }, { status: 400 });
+      }
 
       // Build queue with personalised messages using actual database values
       const queue: BlastQueueItem[] = customers.map((c) => {
@@ -367,7 +370,8 @@ export async function POST(request: Request) {
           customerName: c.name,
           customerId: c.id,
           packageName: c.package?.name,
-          invoice: c.matchedInvoice || (c.invoices && c.invoices[0]) || null,
+          packageSpeed: c.package?.speed,
+          invoice: c.invoices?.[0] ?? null,
           ispName: tenant?.name ?? 'ISP Anda',
           ispPhone: tenant?.phone || tenant?.waPhoneNumber,
           baseUrl,

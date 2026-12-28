@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Server multi-ISP: tiap ISP kini punya gateway WhatsApp sendiri.** Sebelumnya hanya ada satu gateway per server, sehingga admin ISP mana pun bisa melihat API key, kode QR, dan log bersama, menggantinya, atau mengeluarkan sesinya, dan pesan semua ISP keluar lewat satu nomor. Kini nomor, login, antrean blast, batas anti-banned, log, dan bot terpisah; pesan masuk hanya dicocokkan dengan pelanggan ISP pemilik nomor.
 - Nama atau teks berisi tanda `<` tidak lagi menjadi HTML di email notifikasi.
 
+### Diperbaiki (variabel pesan blast)
+- Template yang menulis "Rp {tagihan}" tidak lagi mengirim "Rp Rp 160.000".
+- `{speed}` (dipakai template bawaan "Aktivasi Layanan") kini terisi kecepatan paket, tidak lagi terkirim mentah.
+- `{Nama}`, `{ nama }`, dan `{{nama}}` terisi sama seperti `{nama}`.
+- Target "belum bayar" dengan filter jatuh tempo: filter hanya memilih penerima; nominal, periode, dan tautan memakai tagihan tertua yang belum lunas, yaitu yang harus dibayar lebih dulu.
+- Di produksi, blast berisi `{link_bayar}` atau `{link_portal}` ditolak bila alamat server masih `localhost`.
+
 ## [5.13.2] - 2026-12-28
 
 Rilis perbaikan **keamanan API live chat dan tautan pembayaran**. Ada migrasi database `0015` (hanya membersihkan tautan bayar yang salah). Upgrade: backup database, `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart. Pastikan URL server ISP atau `NEXTAUTH_URL` berisi domain asli, bukan `localhost`.
