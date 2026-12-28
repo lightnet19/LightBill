@@ -20,6 +20,10 @@ export function accountState(status: string, profileName?: string | null): { pro
   };
 }
 
+/** True when no session of this user is left running (also when there was none). */
+const dropSession = (client: ReturnType<typeof getRouterClient>, username: string) =>
+  client.removePPPoEActiveConnection(username).catch(() => false);
+
 /** Customers without an account on the router: no username, or voucher buyers. */
 const hasNoAccount = (c: RouterCustomer) => !c.pppoeUser || !c.router || c.pppoeUser.startsWith(HOTSPOT_USER_PREFIX);
 
@@ -109,7 +113,11 @@ async function applyAccount(c: RouterCustomer, opts: { create?: boolean }): Prom
       }
       if (!ok) return { ok: false, error: failure };
     }
-    await client.removePPPoEActiveConnection(username).catch(() => {});
+    // A running session keeps its old speed and access until it is dropped, so
+    // a failed disconnect is a change not yet applied (and is retried).
+    if (!(await dropSession(client, username))) {
+      return { ok: false, error: 'Sesi pelanggan yang sedang tersambung belum terputus.' };
+    }
     return { ok: true };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
@@ -124,7 +132,9 @@ export async function removeAccount(c: RouterCustomer): Promise<PushResult> {
     if (c.router!.authMode !== 'radius' && !(await client.deletePPPoESecret(c.pppoeUser!))) {
       return { ok: false, error: 'Router menolak penghapusan akun PPPoE.' };
     }
-    await client.removePPPoEActiveConnection(c.pppoeUser!).catch(() => {});
+    if (!(await dropSession(client, c.pppoeUser!))) {
+      return { ok: false, error: 'Akun dihapus, tetapi sesi yang sedang tersambung belum terputus. Putus manual di router.' };
+    }
     return { ok: true };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
