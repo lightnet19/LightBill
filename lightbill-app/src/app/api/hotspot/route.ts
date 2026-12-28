@@ -115,7 +115,8 @@ export async function POST(request: Request) {
     if (packageId && !pkg) {
       return NextResponse.json({ success: false, error: 'Paket tidak ditemukan.' }, { status: 404 });
     }
-    if (mitraId && !(await prisma.mitra.findFirst({ where: { id: mitraId, tenantId }, select: { id: true } }))) {
+    const mitra = mitraId ? await prisma.mitra.findFirst({ where: { id: mitraId, tenantId } }) : null;
+    if (mitraId && !mitra) {
       return NextResponse.json({ success: false, error: 'Mitra tidak ditemukan.' }, { status: 404 });
     }
     // A negative price would add to the mitra's balance instead of charging it.
@@ -127,41 +128,60 @@ export async function POST(request: Request) {
 
     const isMacLocked = pkg?.macLock ?? false;
 
-    // 1. Create the VoucherBatch in db
-    const batch = await prisma.voucherBatch.create({
-      data: {
-        tenantId,
-        routerId,
-        packageId: packageId || null,
-        name,
-        profileName,
-        price: unitPrice,
-        qty,
-        comment,
-        mitraId: mitraId || null,
-      },
-    });
+    // What the mitra pays: the batch price less their commission.
+    const netPrice = mitra ? Math.max(0, Math.round(unitPrice * qty * (1 - mitra.commissionRate))) : 0;
 
-    // 2. Generate the unique vouchers list
-    const vouchersData = [];
-    for (const username of codes) {
-      const password = userMode === 'vc' ? username : randomVoucherString(userLength, charType);
-
-      vouchersData.push({
-        tenantId,
-        batchId: batch.id,
-        username,
-        password,
-        status: 'active',
+    // 1. Charge the mitra and write the batch together. The conditional debit
+    // keeps simultaneous batches from overdrawing the balance.
+    const vouchersData: { tenantId: string; batchId: string; username: string; password: string; status: string }[] = [];
+    const batch = await prisma.$transaction(async (tx) => {
+      if (mitra && netPrice > 0) {
+        const debit = await tx.mitra.updateMany({
+          where: { id: mitra.id, balance: { gte: netPrice } },
+          data: { balance: { decrement: netPrice } },
+        });
+        if (debit.count !== 1) return null;
+      }
+      const created = await tx.voucherBatch.create({
+        data: {
+          tenantId,
+          routerId,
+          packageId: packageId || null,
+          name,
+          profileName,
+          price: unitPrice,
+          qty,
+          comment,
+          mitraId: mitra?.id ?? null,
+        },
       });
+      for (const username of codes) {
+        const password = userMode === 'vc' ? username : randomVoucherString(userLength, charType);
+        vouchersData.push({ tenantId, batchId: created.id, username, password, status: 'active' });
+      }
+      await tx.voucher.createMany({ data: vouchersData });
+      if (mitra) {
+        await tx.mitraTransaction.create({
+          data: {
+            tenantId,
+            mitraId: mitra.id,
+            type: 'purchase',
+            amount: -netPrice,
+            description: `Pembelian voucher batch: ${name} (${qty} lbr)`,
+          },
+        });
+      }
+      return created;
+    });
+    if (!batch) {
+      const now = await prisma.mitra.findUnique({ where: { id: mitra!.id }, select: { balance: true } });
+      return NextResponse.json({
+        success: false,
+        error: `Saldo ${mitra!.name} tidak mencukupi. Saldo saat ini: Rp ${(now?.balance ?? 0).toLocaleString('id-ID')}, dibutuhkan: Rp ${netPrice.toLocaleString('id-ID')}. Tambah deposit mitra terlebih dahulu.`,
+      }, { status: 400 });
     }
 
-    // 3. Batch insert vouchers to DB
-    await prisma.voucher.createMany({
-      data: vouchersData,
-    });
-
-    // 3.5 Provision vouchers to MikroTik Hotspot Users
+    // 2. Provision vouchers to MikroTik Hotspot Users
     let onRouter = 0;
     try {
       const client = getRouterClient(router);
@@ -184,35 +204,7 @@ export async function POST(request: Request) {
       console.error('⚠️ [MikroTik] Gagal push hotspot users ke router:', err);
     }
 
-    // 4. If a Mitra is associated, deduct their balance if applicable, or just log
-    if (mitraId) {
-      const totalPrice = unitPrice * qty;
-      const mitra = await prisma.mitra.findFirst({ where: { id: mitraId, tenantId } });
-      
-      if (mitra) {
-        // Calculate commission / discount
-        const discount = totalPrice * mitra.commissionRate;
-        const netPrice = Math.max(0, totalPrice - discount);
-
-        await prisma.mitra.update({
-          where: { id: mitraId },
-          data: { balance: { decrement: Math.round(netPrice) } },
-        });
-
-        // Add transaction history for the Mitra
-        await prisma.mitraTransaction.create({
-          data: {
-            tenantId,
-            mitraId,
-            type: 'purchase',
-            amount: -Math.round(netPrice),
-            description: `Pembelian voucher batch: ${name} (${qty} lbr)`,
-          },
-        });
-      }
-    }
-
-    // 5. Create ActivityLog
+    // 3. Create ActivityLog
     await prisma.activityLog.create({
       data: {
         tenantId,
