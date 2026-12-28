@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Upgrade memerlukan migrasi database `0011` dan `0012` (`npx prisma migrate deploy`): hanya kolom baru, data lama tidak diubah.
+## [5.12.0] - 2026-12-28
+
+Rilis perbaikan alur **tagihan, pembayaran, isolir, dan WhatsApp**, serta aturan baru untuk pelanggan **berhenti sementara**. Ada migrasi database `0011` dan `0012`: hanya kolom baru, data lama tidak diubah. Upgrade: `npm ci`, `npx prisma migrate deploy`, `npm run build`, lalu restart.
 
 ### Changed
 - **Pelanggan "berhenti sementara" tidak lagi ditagih selama berhenti.** Sebelumnya tagihan bulanan tetap terbit. Tanggal berhenti dan aktif kembali kini dicatat (hari berhenti dan hari kembali dihitung aktif):
