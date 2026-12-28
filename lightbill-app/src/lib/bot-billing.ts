@@ -7,14 +7,15 @@
  * computeInvoicePriority). Drafts and cancelled invoices are never shown.
  */
 import { prisma } from '@/lib/prisma';
+import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { formatDateIndonesian } from '@/lib/time';
 
-/** Prisma args selecting a customer's unpaid invoices, oldest first. */
+/** Prisma args selecting a customer's unpaid bills (no voucher orders), oldest first. */
 export const unpaidInvoicesArgs = () => ({
-  where: { status: { in: [...PAYABLE_STATUSES] } },
+  where: { status: { in: [...PAYABLE_STATUSES] }, ...notVoucherOrderWhere },
   orderBy: { period: 'asc' as const },
 });
 

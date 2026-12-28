@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { sendNotification } from '@/lib/notification-service';
+import { parseInvoiceIds } from '@/lib/payment/orders';
 import { invoiceTotal, settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
@@ -94,18 +95,24 @@ export async function POST(request: Request) {
       const customer = verification.customer;
       let mikrotikReactivationStatus: ReactivationStatus = 'skipped_not_isolir';
       if (verification.invoiceId && verification.invoice) {
+        // The receipt lists the invoices it pays. Receipts from before that
+        // list existed fall back to the invoice's advance-payment group.
+        let invoiceIds = parseInvoiceIds(verification.invoiceIds);
         const bulkId = verification.invoice.bulkTransactionId;
-        const invoiceIds = bulkId
-          ? (await prisma.invoice.findMany({ where: { bulkTransactionId: bulkId, tenantId: user.tenantId }, select: { id: true } })).map((i: { id: string }) => i.id)
-          : [verification.invoiceId];
+        if (invoiceIds.length === 0) {
+          invoiceIds = bulkId
+            ? (await prisma.invoice.findMany({ where: { bulkTransactionId: bulkId, tenantId: user.tenantId }, select: { id: true } })).map((i) => i.id)
+            : [verification.invoiceId];
+        }
+        const isBulk = invoiceIds.length > 1;
         const result = await settleInvoices({
           tenantId: user.tenantId,
           invoiceIds,
           source: 'verification',
           method: 'transfer',
           // Single invoice: record the amount read from the receipt; bulk or unreadable: the invoice total.
-          paidAmounts: bulkId || !verification.amount ? undefined : { [verification.invoiceId]: verification.amount },
-          notes: notes || `Disetujui secara manual${bulkId ? ' (Bulk Advance)' : ''} oleh ${user.name} (${user.role})`,
+          paidAmounts: isBulk || !verification.amount ? undefined : { [verification.invoiceId]: verification.amount },
+          notes: notes || `Disetujui secara manual${isBulk ? ' (Bulk Advance)' : ''} oleh ${user.name} (${user.role})`,
           actor: { staffId: user.id, label: user.name },
         });
         mikrotikReactivationStatus = result.reactivation[customer.id] ?? 'skipped_not_isolir';

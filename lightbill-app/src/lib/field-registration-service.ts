@@ -3,9 +3,9 @@ import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { sendNotification } from '@/lib/notification-service';
-import { processReferral, redeemReferralRewards } from '@/lib/referral-service';
+import { discountedInvoiceData, processReferral, redeemReferralRewards } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
-import { periodOf, zonedParts } from '@/lib/time';
+import { addDays, endOfZonedDay, periodOf, zonedParts } from '@/lib/time';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { formatDateIndonesian } from '@/lib/time';
 
@@ -137,9 +137,8 @@ export async function approveRegistration(
       finalTotalAmount = Math.max(0, breakdown.totalAmount - discountAmount);
     }
 
-    // Due date: 5 days from now
-    const dueDate = new Date();
-    dueDate.setDate(dueDate.getDate() + 5);
+    // Due at the end of the local day, 5 days from now (like the monthly billing job)
+    const dueDate = endOfZonedDay(addDays(zonedParts(new Date()), 5));
 
     const newInvoice = await tx.invoice.create({
       data: {
@@ -153,12 +152,13 @@ export async function approveRegistration(
         taxAmount: breakdown.taxAmount,
         taxType: breakdown.taxType,
         adminFee: breakdown.adminFee,
-        totalAmount: finalTotalAmount,
-        discountAmount: discountAmount,
         prorataFactor: breakdown.prorataFactor,
         prorataNote: breakdown.prorataNote,
         status: 'terbit',
         dueDate,
+        ...(discountAmount > 0
+          ? discountedInvoiceData({ discountAmount, finalAmount: finalTotalAmount })
+          : { totalAmount: finalTotalAmount, discountAmount }),
       }
     });
 

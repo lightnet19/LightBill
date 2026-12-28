@@ -623,6 +623,7 @@ model ManualPaymentVerification {
   tenantId      String
   customerId    String
   invoiceId     String?
+  invoiceIds String? // JSON array: every invoice this receipt pays (advance payment)
   imageUrl      String
   senderPhone   String
   extractedText String?
@@ -900,7 +901,8 @@ model PaymentTransaction {
   id             String    @id @default(cuid())
   tenantId       String
   invoiceId      String
-  gateway        String // tripay | duitku | simulator
+  invoiceIds     String? // JSON array: every invoice this order pays (advance payment)
+  gateway        String // tripay | duitku | simulator | midtrans | xendit
   externalRef    String    @unique // Reference ID
   paymentChannel String? // BRIVA | BNI_VA | BCA_VA | MANDIRI_VA | QRIS, dll
   vaNumber       String? // Nomor Virtual Account

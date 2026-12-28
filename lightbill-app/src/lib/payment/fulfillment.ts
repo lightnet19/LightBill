@@ -4,6 +4,7 @@ import { getRouterClient } from '../mikrotik';
 import { sendNotification, sendDirectNotification } from '../notification-service';
 import { settleInvoices, reactivationNote, SettlementError, invoiceTotal } from './settle-invoice';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { parseInvoiceIds } from './orders';
 
 const VOUCHER_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -41,20 +42,18 @@ export interface FulfillPaymentResult {
 export async function fulfillPayment(params: FulfillPaymentParams): Promise<FulfillPaymentResult> {
   const { externalId, gateway, paymentType, receivedAmount } = params;
 
+  // The order's own record says which invoices it pays, even after the invoice
+  // got a newer order. Orders from before that list existed are found by the
+  // invoice's externalId, or by the one invoice on the transaction.
+  const include = { customer: true, tenant: true } as const;
+  const order = await prisma.paymentTransaction.findUnique({ where: { externalRef: externalId }, select: { invoiceId: true, invoiceIds: true } });
+  const orderInvoiceIds = parseInvoiceIds(order?.invoiceIds);
   let invoices = await prisma.invoice.findMany({
-    where: { externalId },
-    include: { customer: true, tenant: true },
+    where: orderInvoiceIds.length > 0 ? { id: { in: orderInvoiceIds } } : { externalId },
+    include,
   });
-  // Tripay, Duitku and the simulator identify a payment by the reference of
-  // its PaymentTransaction, which points at the invoice it pays.
-  if (invoices.length === 0) {
-    const tx = await prisma.paymentTransaction.findUnique({ where: { externalRef: externalId }, select: { invoiceId: true } });
-    if (tx) {
-      invoices = await prisma.invoice.findMany({
-        where: { id: tx.invoiceId },
-        include: { customer: true, tenant: true },
-      });
-    }
+  if (invoices.length === 0 && order) {
+    invoices = await prisma.invoice.findMany({ where: { id: order.invoiceId }, include });
   }
   if (invoices.length === 0) {
     console.warn(`[Payment Fulfillment Warn] Tagihan dengan external ID "${externalId}" tidak ditemukan.`);
@@ -89,12 +88,25 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
   }
 
   // Mark the gateway transaction paid once the invoices are settled.
-  await prisma.paymentTransaction.updateMany({
+  const marked = await prisma.paymentTransaction.updateMany({
     where: { externalRef: externalId, status: { not: 'paid' } },
     data: { status: 'paid', paidAt: new Date() },
   });
 
   if (settled.length === 0) {
+    // A different order for bills that were already paid: the customer paid
+    // twice and the ISP owes money back. (A repeated callback arrives within
+    // moments of the settlement and is not one.)
+    const paidEarlier = invoices.every((inv) => inv.paidDate && Date.now() - inv.paidDate.getTime() > 60_000);
+    if (marked.count === 1 && paidEarlier) {
+      await prisma.activityLog.create({
+        data: {
+          tenantId: tenant.id,
+          action: 'payment_duplicate',
+          detail: `PEMBAYARAN GANDA: ${invoice.customer.name} membayar lagi lewat ${gateway.toUpperCase()} (ref ${externalId}${receivedAmount ? `, Rp ${receivedAmount.toLocaleString('id-ID')}` : ''}) untuk tagihan yang sudah lunas. Periksa dan kembalikan dananya.`,
+        },
+      });
+    }
     return { success: true, message: 'Tagihan sudah berstatus lunas sebelumnya.' };
   }
 

@@ -8,7 +8,9 @@ import { isUniqueViolation } from '@/lib/prisma-errors';
 import { serverError } from '@/lib/http';
 import { getRouterClient } from '@/lib/mikrotik';
 import { buildInvoiceBreakdown } from '@/lib/billing';
-import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
+import { subscriberWhere } from '@/lib/hotspot-customer';
+import { parseDeadline } from '@/lib/time';
+import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
 import { errorMessage } from '@/lib/errors';
 
 export async function GET(req: NextRequest) {
@@ -86,11 +88,17 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Periode dan Tanggal Jatuh Tempo wajib diisi.' }, { status: 400 });
       }
 
+      const parsedDueDate = parseDeadline(dueDate);
+      if (!parsedDueDate) {
+        return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
+      }
+
       // Fetch all active or isolir customers
       const customers = await prisma.customer.findMany({
         where: {
           tenantId: user.tenantId,
           status: { in: ['active', 'isolir'] },
+          ...subscriberWhere,
         },
         include: {
           package: true,
@@ -98,7 +106,6 @@ export async function POST(req: NextRequest) {
       });
 
       let generatedCount = 0;
-      const parsedDueDate = new Date(dueDate);
 
       const isTaxEnabled = enableTax !== undefined ? enableTax : tenant.enablePPN;
       const options = {
@@ -162,10 +169,7 @@ export async function POST(req: NextRequest) {
             if (refResult.discountAmount > 0) {
               await tx.invoice.update({
                 where: { id: newInvoice.id },
-                data: {
-                  totalAmount: refResult.finalAmount,
-                  discountAmount: refResult.discountAmount,
-                }
+                data: discountedInvoiceData(refResult),
               });
             }
           });
@@ -204,6 +208,7 @@ export async function POST(req: NextRequest) {
           dueDate: { lt: now },
           customer: {
             status: 'active',
+            AND: [subscriberWhere],
             OR: [
               { gracePeriodUntil: null },
               { gracePeriodUntil: { lt: now } }
@@ -276,6 +281,11 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Data tagihan tidak lengkap.' }, { status: 400 });
     }
 
+    const parsedDueDate = parseDeadline(dueDate);
+    if (!parsedDueDate) {
+      return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
+    }
+
     const customer = await prisma.customer.findUnique({
       where: { id: customerId, tenantId: user.tenantId }
     });
@@ -317,7 +327,7 @@ export async function POST(req: NextRequest) {
           prorataFactor: breakdown.prorataFactor,
           prorataNote: breakdown.prorataNote,
           status: status || 'draft',
-          dueDate: new Date(dueDate),
+          dueDate: parsedDueDate,
         },
       });
 
@@ -332,10 +342,7 @@ export async function POST(req: NextRequest) {
       if (refResult.discountAmount > 0) {
         invoice = await tx.invoice.update({
           where: { id: newInvoice.id },
-          data: {
-            totalAmount: refResult.finalAmount,
-            discountAmount: refResult.discountAmount,
-          },
+          data: discountedInvoiceData(refResult, newInvoice.status),
           include: {
             customer: { select: { name: true } },
           },

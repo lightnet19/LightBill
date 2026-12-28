@@ -141,8 +141,10 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
 }
 
 /**
- * Restore an isolated customer when nothing remains unpaid and the customer
- * is not on a voluntary temporary suspension.
+ * Restore an isolated customer when nothing overdue remains and the customer
+ * is not on a voluntary temporary suspension. Bills that are not due yet (the
+ * new month, or months opened for an advance payment) do not isolate anyone,
+ * so they must not keep a customer isolated either.
  */
 export async function reactivateIfClear(customerId: string): Promise<ReactivationStatus> {
   const customer = await prisma.customer.findUnique({
@@ -152,10 +154,10 @@ export async function reactivateIfClear(customerId: string): Promise<Reactivatio
   if (!customer || customer.status !== 'isolir') return 'skipped_not_isolir';
   if (customer.suspendType === 'sementara') return 'skipped_suspended_temporarily';
 
-  const remainingUnpaid = await prisma.invoice.count({
-    where: { customerId, status: { in: ['terbit', 'jatuh_tempo'] } },
+  const remainingOverdue = await prisma.invoice.count({
+    where: { customerId, OR: [{ status: 'jatuh_tempo' }, { status: 'terbit', dueDate: { lt: new Date() } }] },
   });
-  if (remainingUnpaid > 0) return 'skipped_has_remaining_tunggakan';
+  if (remainingOverdue > 0) return 'skipped_has_remaining_tunggakan';
 
   await prisma.customer.update({ where: { id: customerId }, data: { status: 'active' } });
 

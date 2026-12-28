@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { getRouterClient } from '@/lib/mikrotik';
-import { applyAccumulatedReferralDiscounts } from '@/lib/referral-service';
+import { subscriberWhere } from '@/lib/hotspot-customer';
+import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { isUniqueViolation } from '@/lib/prisma-errors';
@@ -43,6 +44,7 @@ async function runJob(req: NextRequest) {
         where: {
           tenantId: tenant.id,
           status: { in: ['active', 'isolir'] },
+          ...subscriberWhere,
         },
         include: {
           package: true,
@@ -141,10 +143,7 @@ async function runJob(req: NextRequest) {
               if (refResult.discountAmount > 0) {
                 await tx.invoice.update({
                   where: { id: newInvoice.id },
-                  data: {
-                    totalAmount: refResult.finalAmount,
-                    discountAmount: refResult.discountAmount,
-                  }
+                  data: discountedInvoiceData(refResult),
                 });
               }
             });
@@ -168,6 +167,7 @@ async function runJob(req: NextRequest) {
           dueDate: { lt: now },
           customer: {
             status: 'active',
+            AND: [subscriberWhere],
             OR: [
               { gracePeriodUntil: null },
               { gracePeriodUntil: { lt: now } }

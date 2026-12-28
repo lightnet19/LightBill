@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { formatDateIndonesian, parseDeadline, periodOf, zonedParts } from '@/lib/time';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
@@ -126,12 +127,16 @@ export async function POST(req: NextRequest) {
   if (body.action === 'set_grace_period') {
     const { customerId, gracePeriodUntil, gracePeriodReason } = body;
     
-    // Validasi otorisasi
+    // The promised date itself still counts: grace ends when that day ends.
+    const graceUntil = gracePeriodUntil ? parseDeadline(gracePeriodUntil) : null;
+    if (gracePeriodUntil && !graceUntil) {
+      return Response.json({ error: 'Tanggal penangguhan tidak valid.' }, { status: 400 });
+    }
 
     const customer = await prisma.customer.update({
       where: { id: customerId, tenantId: user.tenantId },
       data: {
-        gracePeriodUntil: gracePeriodUntil ? new Date(gracePeriodUntil) : null,
+        gracePeriodUntil: graceUntil,
         gracePeriodReason: gracePeriodReason || null,
         gracePeriodCreatedAt: gracePeriodUntil ? new Date() : null,
       }
@@ -143,8 +148,8 @@ export async function POST(req: NextRequest) {
         tenantId: user.tenantId,
         staffId: user.id,
         action: 'customer_grace_period',
-        detail: gracePeriodUntil
-          ? `Memberikan penangguhan pembayaran s/d ${new Date(gracePeriodUntil).toLocaleDateString('id-ID')} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
+        detail: graceUntil
+          ? `Memberikan penangguhan pembayaran s/d ${formatDateIndonesian(graceUntil)} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
           : `Menghapus penangguhan pembayaran untuk ${customer.name}`
       }
     });
@@ -172,7 +177,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    const currentPeriod = new Date().toISOString().slice(0, 7);
+    const currentPeriod = periodOf(zonedParts(new Date()));
     const invoice = await prisma.invoice.findFirst({
       where: {
         customerId,

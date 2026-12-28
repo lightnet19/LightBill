@@ -27,7 +27,9 @@ import { errorMessage } from '@/lib/errors';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
-import { appTimezone, endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
+import { appTimezone, endOfZonedDay, periodOf, startOfZonedDay, zonedParts } from '@/lib/time';
+import { findCustomerByPhone } from '@/lib/customer-by-phone';
+import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
 import { billReply, unpaidInvoicesArgs } from '@/lib/bot-billing';
 import { renderTemplate, templateValues } from '@/lib/message-template';
 
@@ -300,7 +302,8 @@ export async function POST(request: Request) {
         const { dueDateStart, dueDateEnd } = body;
         const invoiceWhere: Prisma.InvoiceWhereInput = {
           tenantId: user.tenantId,
-          status: { in: ['terbit', 'jatuh_tempo'] }
+          status: { in: ['terbit', 'jatuh_tempo'] },
+          ...notVoucherOrderWhere,
         };
         
         if (dueDateStart || dueDateEnd) {
@@ -486,10 +489,7 @@ export async function POST(request: Request) {
       const senderNum = incomingSender ?? '08123456789';
       const msgText = (incomingMessage as string).trim().toLowerCase();
 
-      let matchedCust = await prisma.customer.findFirst({
-        where: { tenantId: user.tenantId, phone: { contains: senderNum.slice(-8) } },
-        include: { package: true }
-      });
+      let matchedCust = await findCustomerByPhone(senderNum, user.tenantId) as Prisma.CustomerGetPayload<{ include: { package: true } }> | null;
       if (!matchedCust) {
         matchedCust = await prisma.customer.findFirst({ where: { tenantId: user.tenantId }, include: { package: true } });
       }
@@ -593,7 +593,7 @@ export async function POST(request: Request) {
                 });
               }
 
-              const currentMonth = new Date().toISOString().slice(0, 7);
+              const currentMonth = periodOf(zonedParts(new Date()));
               const uniqueOrderId = `HOT-${randomUUID()}`;
 
               const invoice = await prisma.invoice.create({

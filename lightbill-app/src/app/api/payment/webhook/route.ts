@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
 }
 
 async function findTenantForExternalId(externalId: string) {
+  const order = await prisma.paymentTransaction.findUnique({ where: { externalRef: externalId }, include: { tenant: true } });
+  if (order) return order.tenant;
   const invoice = await prisma.invoice.findFirst({ where: { externalId }, include: { tenant: true } });
   return invoice?.tenant ?? null;
 }

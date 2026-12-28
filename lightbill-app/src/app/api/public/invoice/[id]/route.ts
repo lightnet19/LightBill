@@ -9,6 +9,10 @@ import { buildPaymentInstructions } from '@/lib/payment/instructions';
 import QRCode from 'qrcode';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { recordGatewayOrder } from '@/lib/payment/orders';
+
+/** Gateways whose payment code or QR is shown on this page (the others redirect). */
+const CHANNEL_GATEWAYS = ['tripay', 'duitku', 'simulator'];
 
 export async function GET(
   req: NextRequest,
@@ -50,11 +54,11 @@ export async function GET(
     let transaction = null;
     if (ref) {
       transaction = await prisma.paymentTransaction.findFirst({
-        where: { invoiceId: id, externalRef: ref }
+        where: { invoiceId: id, externalRef: ref, gateway: { in: CHANNEL_GATEWAYS } }
       });
     } else {
       transaction = await prisma.paymentTransaction.findFirst({
-        where: { invoiceId: id },
+        where: { invoiceId: id, gateway: { in: CHANNEL_GATEWAYS } },
         orderBy: { createdAt: 'desc' }
       });
     }
@@ -308,6 +312,13 @@ export async function POST(
 
       paymentUrl = data.invoice_url;
       paymentToken = data.id;
+    }
+
+    if (tenant.paymentGateway === 'midtrans' || tenant.paymentGateway === 'xendit') {
+      await recordGatewayOrder({
+        tenantId: tenant.id, gateway: tenant.paymentGateway, externalRef: uniqueOrderId,
+        invoiceIds: [invoice.id], amount: invoice.totalAmount ?? invoice.amount,
+      });
     }
 
     await prisma.invoice.update({

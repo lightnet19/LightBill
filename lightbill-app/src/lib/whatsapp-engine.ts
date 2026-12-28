@@ -18,7 +18,8 @@ import { randomUUID } from 'crypto';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
-import { appTimezone, zonedParts } from '@/lib/time';
+import { appTimezone, periodOf, zonedParts } from '@/lib/time';
+import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
@@ -155,7 +156,23 @@ function addBlastLog(message: string) {
 }
 
 function extractNumber(jid: string): string {
-  return jid.split('@')[0];
+  return jid.split('@')[0].split(':')[0];
+}
+
+/**
+ * The phone-number address of a direct message. WhatsApp increasingly delivers
+ * them under an anonymous "...@lid" address; the number then comes along in
+ * remoteJidAlt or is known from an earlier message. Null for groups, status
+ * and channels. Replies still go to the original address.
+ */
+async function senderPhoneJid(sock: WASocket, key: proto.IMessageKey & { remoteJidAlt?: string }): Promise<string | null> {
+  const jid = key.remoteJid;
+  if (jid?.endsWith('@s.whatsapp.net')) return jid;
+  if (!jid?.endsWith('@lid')) return null;
+  if (key.remoteJidAlt?.endsWith('@s.whatsapp.net')) return key.remoteJidAlt;
+  const known = await sock.signalRepository?.lidMapping?.getPNForLID(jid).catch(() => null);
+  if (!known) addEngineLog('[WARNING] Pesan masuk dilewati: WhatsApp tidak menyertakan nomor pengirimnya.');
+  return known ?? null;
 }
 
 /** Random integer between min and max (inclusive) */
@@ -392,16 +409,14 @@ export async function startWhatsAppEngine() {
       for (const msg of m.messages) {
         if (msg.key.fromMe || !msg.message) continue;
         const jid = msg.key.remoteJid;
-        if (!jid?.endsWith('@s.whatsapp.net')) continue;
-        
-        const senderNum = extractNumber(jid);
+        const phoneJid = await senderPhoneJid(sock, msg.key);
+        if (!jid || !phoneJid) continue;
+
+        const senderNum = extractNumber(phoneJid);
         const imageMessage = msg.message.imageMessage;
         
         // Find if this number belongs to a customer
-        const matchedCust = await prisma.customer.findFirst({
-          where: { phone: { contains: senderNum.slice(-8) } },
-          include: { package: true, tenant: true }
-        });
+        const matchedCust = await findCustomerByPhone(senderNum);
 
         if (matchedCust) {
           // Get or create conversation in DB on whatsapp channel
@@ -823,10 +838,7 @@ async function handleBotReply(
   try {
     let matchedCust = preMatchedCust;
     if (!matchedCust) {
-      matchedCust = await prisma.customer.findFirst({
-        where: { phone: { contains: senderNum.slice(-8) } },
-        include: { package: true }
-      });
+      matchedCust = await findCustomerByPhone(senderNum);
     }
 
     if (!matchedCust) {
@@ -912,7 +924,7 @@ async function handleBotReply(
     } else if (msgText === '7' || msgText.includes('!voucher') || msgText === 'voucher') {
       try {
         const pkgs = await prisma.package.findMany({
-          where: { type: 'hotspot', isActive: true },
+          where: { tenantId: matchedCust.tenantId, type: 'hotspot', isActive: true },
           orderBy: { price: 'asc' }
         });
         
@@ -936,7 +948,7 @@ async function handleBotReply(
       
       try {
         const pkgs = await prisma.package.findMany({
-          where: { type: 'hotspot', isActive: true },
+          where: { tenantId: matchedCust.tenantId, type: 'hotspot', isActive: true },
           orderBy: { price: 'asc' }
         });
         
@@ -944,7 +956,7 @@ async function handleBotReply(
           reply = `❌ Nomor paket tidak valid. Ketik *!voucher* untuk melihat daftar paket hotspot yang tersedia.`;
         } else {
           const chosenPkg = pkgs[idx];
-          const tenant = await prisma.tenant.findFirst();
+          const tenant = await prisma.tenant.findUnique({ where: { id: matchedCust.tenantId } });
           const router = await prisma.router.findFirst({ where: { tenantId: tenant?.id } });
           
           if (!tenant || !router) {
@@ -970,7 +982,7 @@ async function handleBotReply(
               });
             }
 
-            const currentMonth = new Date().toISOString().slice(0, 7);
+            const currentMonth = periodOf(zonedParts(new Date()));
             const uniqueOrderId = `HOT-${randomUUID()}`;
 
             const invoice = await prisma.invoice.create({
@@ -1115,10 +1127,7 @@ async function handleImageMessage(
     addEngineLog(`[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
 
     // 3. Query Customer first to retrieve Tenant specific OCR API Key
-    const matchedCust = await prisma.customer.findFirst({
-      where: { phone: { contains: senderNum.slice(-8) } },
-      include: { tenant: true }
-    });
+    const matchedCust = await findCustomerByPhone(senderNum);
 
     if (conversationId && matchedCust) {
       // Save image message to DB with actual relativeUrl
@@ -1166,6 +1175,7 @@ async function handleImageMessage(
         tenantId: tenantId,
         customerId: matchedCust.id,
         invoiceId: unpaidInvoice?.id || null,
+        invoiceIds: unpaidInvoice ? JSON.stringify([unpaidInvoice.id]) : null,
         imageUrl: relativeUrl,
         senderPhone: senderNum,
         extractedText: ocrText,

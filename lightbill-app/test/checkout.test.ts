@@ -47,7 +47,10 @@ async function invoice(over: Record<string, unknown> = {}) {
 async function setGateway(paymentGateway: string) {
   await prisma.tenant.update({
     where: { id: FX.tenantId },
-    data: { paymentGateway, midtransServerKey: 'SB-Mid-server-test', xenditApiKey: 'xnd_test' },
+    data: {
+      paymentGateway, midtransServerKey: 'SB-Mid-server-test', xenditApiKey: 'xnd_test',
+      enablePPN: true, ppnRate: 11, ppnType: 'exclusive', enableAdminFee: true, adminFeeType: 'flat', adminFeeValue: 2000,
+    },
   });
 }
 
@@ -66,7 +69,7 @@ afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => {
   await prisma.invoice.deleteMany({ where: { customerId: C } });
   await prisma.customer.deleteMany({ where: { id: C } });
-  await prisma.tenant.update({ where: { id: FX.tenantId }, data: { paymentGateway: 'none', midtransServerKey: null, xenditApiKey: null } });
+  await prisma.tenant.update({ where: { id: FX.tenantId }, data: { paymentGateway: 'none', midtransServerKey: null, xenditApiKey: null, enablePPN: false, enableAdminFee: false } });
 });
 
 const payAsClient = async (body: Record<string, unknown>) =>

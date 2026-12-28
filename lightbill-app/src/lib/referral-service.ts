@@ -289,6 +289,21 @@ export async function applyAccumulatedReferralDiscounts(
   return { discountAmount: discountApplied, finalAmount };
 }
 
+/**
+ * Invoice fields after a referral discount. A bill the discount covers in full
+ * is paid: left open at Rp 0 it cannot be paid (gateways refuse Rp 0) and the
+ * customer would be isolated for it. Drafts stay drafts.
+ */
+export function discountedInvoiceData(ref: { discountAmount: number; finalAmount: number }, status = 'terbit') {
+  return {
+    totalAmount: ref.finalAmount,
+    discountAmount: ref.discountAmount,
+    ...(ref.finalAmount === 0 && status !== 'draft'
+      ? { status: 'lunas', paidDate: new Date(), paidAmount: 0, method: 'referral', notes: 'Lunas dengan diskon referral' }
+      : {}),
+  };
+}
+
 type RewardRow = { id: string; tenantId: string; referrerId: string; refereeId: string; beneficiaryId: string; amount: number };
 
 /**
