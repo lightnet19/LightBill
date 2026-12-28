@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Tagihan lunas** tidak lagi bisa dihapus lewat API, dan penghapusan tagihan lain kini tercatat di log aktivitas.
+- **Menghapus karyawan** tidak lagi ikut menghapus riwayat gaji, absensi, insentif, dan inventarisnya; akun seperti itu dinonaktifkan saja.
+
 ## [5.17.3] - 2026-12-28
 
 ### Fixed

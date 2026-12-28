@@ -265,6 +265,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Owner aktif terakhir tidak dapat dihapus.' }, { status: 400 });
       }
 
+      // These records go with the account: salaries paid and who took which device.
+      const history = await Promise.all([
+        prisma.payroll.count({ where: { staffId: target.id } }),
+        prisma.attendance.count({ where: { staffId: target.id } }),
+        prisma.incentiveLog.count({ where: { staffId: target.id } }),
+        prisma.inventoryLog.count({ where: { actorId: target.id } }),
+      ]);
+      if (history.some((n) => n > 0)) {
+        return NextResponse.json({ success: false, error: 'Karyawan ini punya riwayat gaji, absensi, insentif, atau inventaris yang akan ikut terhapus. Nonaktifkan akunnya saja.' }, { status: 409 });
+      }
+
       const deleted = await prisma.staff.delete({
         where: { id: target.id },
       });
