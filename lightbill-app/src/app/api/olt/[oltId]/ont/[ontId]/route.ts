@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import { redactCustomer } from '@/lib/redact';
 import { errorMessage } from '@/lib/errors';
 
 export async function GET(
@@ -53,14 +54,16 @@ export async function GET(
       },
     });
 
-    return Response.json(updatedOnt);
+    return Response.json({ ...updatedOnt, customer: redactCustomer(updatedOnt.customer, user) });
   } catch (error) {
     try {
       await client.disconnect();
     } catch {}
     // If physical fetch fails, return cached database info
+    const { olt: _olt, ...cached } = ont; // the OLT record holds its credentials
     return Response.json({
-      ...ont,
+      ...cached,
+      customer: redactCustomer(ont.customer, user),
       error: `Gagal memperbarui status live: ${errorMessage(error) || 'koneksi error'}`
     });
   }

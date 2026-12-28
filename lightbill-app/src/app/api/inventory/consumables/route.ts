@@ -35,7 +35,12 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { category, name, quantity, unit, minStockLevel } = body;
 
-  if (!category || !name || unit === undefined) {
+  const initialQuantity = Number(quantity || 0);
+  const minimum = Number(minStockLevel || 0);
+  if (!Number.isFinite(initialQuantity) || initialQuantity < 0 || !Number.isFinite(minimum) || minimum < 0) {
+    return Response.json({ error: 'Jumlah stok harus angka 0 atau lebih.' }, { status: 400 });
+  }
+  if (!category || typeof name !== 'string' || !name.trim() || unit === undefined) {
     return Response.json({ error: 'Missing required fields' }, { status: 400 });
   }
 
@@ -48,8 +53,6 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Consumable with this name and category already exists' }, { status: 400 });
   }
 
-  const initialQuantity = parseFloat(quantity || 0);
-
   const consumable = await prisma.consumableStock.create({
     data: {
       tenantId: user.tenantId,
@@ -57,7 +60,7 @@ export async function POST(req: NextRequest) {
       name: name.trim(),
       quantity: initialQuantity,
       unit,
-      minStockLevel: parseFloat(minStockLevel || 0),
+      minStockLevel: minimum,
     },
   });
 

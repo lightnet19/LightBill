@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { sendNotification } from '@/lib/notification-service';
 import { parseInvoiceIds } from '@/lib/payment/orders';
-import { invoiceTotal, settleInvoices, reactivateIfClear, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
+import { oldestUnpaidInvoice } from '@/lib/bot-billing';
+import { invoiceTotal, settleInvoices, reactivationNote, type ReactivationStatus } from '@/lib/payment/settle-invoice';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
@@ -77,6 +78,13 @@ export async function POST(request: Request) {
     }
 
     if (action === 'approve') {
+      // A receipt that names no bill pays the oldest open one. Without any
+      // open bill there is nothing to approve: "sah & lunas" would be untrue.
+      const target = verification.invoice ?? (await oldestUnpaidInvoice(verification.customerId));
+      if (!target) {
+        return NextResponse.json({ success: false, error: 'Pelanggan ini tidak punya tagihan yang belum lunas. Buat tagihannya dahulu, atau tolak bukti ini.' }, { status: 409 });
+      }
+
       // Claim the verification atomically so concurrent approvals cannot
       // process it twice.
       const claim = await prisma.manualPaymentVerification.updateMany({
@@ -94,15 +102,19 @@ export async function POST(request: Request) {
       // Settle the invoice (or every invoice of a bulk advance payment).
       const customer = verification.customer;
       let mikrotikReactivationStatus: ReactivationStatus = 'skipped_not_isolir';
-      if (verification.invoiceId && verification.invoice) {
+      // Back in the queue when nothing was settled, so the receipt is not lost.
+      const reopen = () => prisma.manualPaymentVerification.updateMany({
+        where: { id: verificationId, status: 'approved' },
+        data: { status: 'pending', verifiedById: null, notes: verification.notes },
+      });
+      try {
         // The receipt lists the invoices it pays. Receipts from before that
         // list existed fall back to the invoice's advance-payment group.
         let invoiceIds = parseInvoiceIds(verification.invoiceIds);
-        const bulkId = verification.invoice.bulkTransactionId;
         if (invoiceIds.length === 0) {
-          invoiceIds = bulkId
-            ? (await prisma.invoice.findMany({ where: { bulkTransactionId: bulkId, tenantId: user.tenantId }, select: { id: true } })).map((i) => i.id)
-            : [verification.invoiceId];
+          invoiceIds = target.bulkTransactionId
+            ? (await prisma.invoice.findMany({ where: { bulkTransactionId: target.bulkTransactionId, tenantId: user.tenantId }, select: { id: true } })).map((i) => i.id)
+            : [target.id];
         }
         const isBulk = invoiceIds.length > 1;
         const result = await settleInvoices({
@@ -111,20 +123,28 @@ export async function POST(request: Request) {
           source: 'verification',
           method: 'transfer',
           // Single invoice: record the amount read from the receipt; bulk or unreadable: the invoice total.
-          paidAmounts: isBulk || !verification.amount ? undefined : { [verification.invoiceId]: verification.amount },
+          paidAmounts: isBulk || !verification.amount ? undefined : { [target.id]: Math.round(verification.amount) },
           notes: notes || `Disetujui secara manual${isBulk ? ' (Bulk Advance)' : ''} oleh ${user.name} (${user.role})`,
           actor: { staffId: user.id, label: user.name },
         });
+        if (result.settledIds.length === 0) {
+          await reopen();
+          return NextResponse.json({ success: false, error: 'Tagihan untuk bukti ini sudah lunas sebelumnya. Periksa kemungkinan pembayaran ganda, lalu tolak bukti ini.' }, { status: 409 });
+        }
         mikrotikReactivationStatus = result.reactivation[customer.id] ?? 'skipped_not_isolir';
-      } else {
-        mikrotikReactivationStatus = await reactivateIfClear(customer.id);
+      } catch (err) {
+        await reopen();
+        throw err;
+      }
+      if (!verification.invoiceId) {
+        await prisma.manualPaymentVerification.update({ where: { id: verificationId }, data: { invoiceId: target.id } });
       }
 
       // 4. Send approval WhatsApp notification to customer
       if (customer.phone) {
         const statusNotes = reactivationNote(mikrotikReactivationStatus);
 
-        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Jumlah Transfer:* Rp ${(verification.amount || (verification.invoice ? invoiceTotal(verification.invoice) : 0)).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
+        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Jumlah Transfer:* Rp ${(verification.amount || invoiceTotal(target)).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
 
         sendNotification(customer.id, {
           subject: 'PEMBAYARAN VERIFIKASI SUKSES',
@@ -144,7 +164,7 @@ export async function POST(request: Request) {
         }
       });
 
-      await auditSecurity(request, 'payment.verify', { tenantId: user.tenantId, staffId: user.id }, `approve verifikasi ${verification.id} (invoice ${verification.invoiceId ?? '-'})`);
+      await auditSecurity(request, 'payment.verify', { tenantId: user.tenantId, staffId: user.id }, `approve verifikasi ${verification.id} (invoice ${target.id})`);
       return NextResponse.json({
         success: true,
         message: 'Pembayaran manual berhasil disahkan dan layanan diaktifkan!',

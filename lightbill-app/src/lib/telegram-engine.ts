@@ -1,6 +1,8 @@
 import { randomBytes } from 'crypto';
 import prisma from './prisma';
 
+const TIMEOUT_MS = 15_000;
+
 /**
  * Mengirim pesan teks ke Telegram Chat ID spesifik menggunakan Bot Token tenant.
  */
@@ -20,17 +22,17 @@ export async function sendTelegramMessage(
       return false;
     }
 
-    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    const send = (markdown: boolean) => fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: 'Markdown',
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, ...(markdown ? { parse_mode: 'Markdown' } : {}) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+
+    let response = await send(true);
+    // Telegram refuses text with an unpaired _ or * (a username, for one).
+    // Unformatted text is better than no message.
+    if (response.status === 400) response = await send(false);
 
     const data = await response.json();
     if (!response.ok || !data.ok) {

@@ -17,7 +17,7 @@ export async function GET(
 
     const { id } = await params;
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '100', 10);
+    const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get('limit') || '100', 10) || 100));
 
     const router = await prisma.router.findUnique({
       where: {

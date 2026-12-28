@@ -121,7 +121,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Router tidak ditemukan.' }, { status: 404 });
     }
 
-    if (!pkg || pkg.tenantId !== mitra.tenantId || pkg.type !== 'hotspot') {
+    if (!pkg || pkg.tenantId !== mitra.tenantId || pkg.type !== 'hotspot' || !pkg.isActive) {
       return NextResponse.json({ success: false, error: 'Paket Hotspot tidak valid.' }, { status: 404 });
     }
 

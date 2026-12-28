@@ -86,6 +86,11 @@ export async function POST(req: NextRequest) {
     }
     const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
     if (invalid) return invalid;
+    const billingDay = Number(billingDayFixed || 1);
+    if (!['FIXED_DATE', 'CYCLE'].includes(billingMode || 'FIXED_DATE') || !['prabayar', 'pascabayar'].includes(paymentType || 'pascabayar') ||
+        !Number.isInteger(billingDay) || billingDay < 1 || billingDay > 31) {
+      return Response.json({ error: 'Jenis pembayaran atau tanggal tagihan tidak valid.' }, { status: 400 });
+    }
 
     // Verify tenant exists
     const tenant = await prisma.tenant.findUnique({
@@ -97,7 +102,7 @@ export async function POST(req: NextRequest) {
 
     // Verify package and router exist
     const selectedPackage = await prisma.package.findFirst({
-      where: { id: packageId, tenantId: user.tenantId },
+      where: { id: packageId, tenantId: user.tenantId, isActive: true, type: { not: 'hotspot' } },
     });
     if (!selectedPackage) {
       return Response.json({ error: 'Paket layanan tidak ditemukan.' }, { status: 404 });

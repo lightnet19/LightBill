@@ -6,6 +6,7 @@ import { hashSync } from 'bcryptjs';
 import { Action, isRole, ROLE_RANK, type Role } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
+import { isStillReferenced } from '@/lib/prisma-errors';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -288,6 +289,9 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   } catch (error) {
+    if (isStillReferenced(error)) {
+      return NextResponse.json({ success: false, error: 'Karyawan ini masih punya catatan pekerjaan, sehingga tidak dapat dihapus. Nonaktifkan akunnya saja.' }, { status: 409 });
+    }
     console.error('Error modifying staff:', error);
     return serverError(error, 'api/staff', 'Gagal memproses data karyawan.');
   }

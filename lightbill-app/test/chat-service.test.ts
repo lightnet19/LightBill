@@ -150,7 +150,7 @@ describe('web chat bot', () => {
   it('reports a fault as a ticket in the right ISP', async () => {
     const reply = await ask('4');
     const t = await prisma.ticket.findFirst({ where: { customerId: C } });
-    expect(t).toMatchObject({ tenantId: FX.tenantId, status: 'open' });
+    expect(t).toMatchObject({ tenantId: FX.tenantId, status: 'OPEN', category: 'GANGGUAN' });
     expect(reply).toContain(t!.id);
   });
 

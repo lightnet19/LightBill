@@ -20,7 +20,9 @@ export async function GET(req: NextRequest) {
       where: {
         OR: [
           { externalId: token },
-          { paymentToken: token }
+          { paymentToken: token },
+          // The invoice page may have opened a newer order for this invoice.
+          { paymentTransactions: { some: { externalRef: token } } },
         ]
       }
     });

@@ -49,13 +49,15 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
-    const updated = await prisma.deviceAsset.update({
-      where: { id, tenantId: user.tenantId },
-      data: {
-        status: targetStatus,
-        staffId: staffId,
-      },
+    const taken = await prisma.deviceAsset.updateMany({
+      where: { id, tenantId: user.tenantId, status: 'AVAILABLE' },
+      data: { status: targetStatus, staffId },
     });
+    if (taken.count === 0) {
+      errors.push(`Device ${device.brand} ${device.model} (SN: ${device.sn}) was just taken.`);
+      continue;
+    }
+    const updated = await prisma.deviceAsset.findUniqueOrThrow({ where: { id } });
 
     await prisma.inventoryLog.create({
       data: {

@@ -16,8 +16,11 @@ export async function POST(
   const { quantityChange, action, reason } = body;
 
   const change = parseFloat(quantityChange);
-  if (isNaN(change)) {
+  if (!Number.isFinite(change) || change === 0) {
     return Response.json({ error: 'Invalid quantity change' }, { status: 400 });
+  }
+  if (action !== undefined && !/^[A-Z_]{1,30}$/.test(String(action))) {
+    return Response.json({ error: 'Invalid action' }, { status: 400 });
   }
 
   const consumable = await prisma.consumableStock.findFirst({
@@ -28,17 +31,16 @@ export async function POST(
     return Response.json({ error: 'Consumable item not found' }, { status: 404 });
   }
 
-  const newQuantity = consumable.quantity + change;
-  if (newQuantity < 0) {
+  // Conditional, so two adjustments at once both count and never go below 0.
+  const changed = await prisma.consumableStock.updateMany({
+    where: { id, tenantId: user.tenantId, ...(change < 0 ? { quantity: { gte: -change } } : {}) },
+    data: { quantity: { increment: change } },
+  });
+  if (changed.count === 0) {
     return Response.json({ error: 'Cannot reduce stock below 0' }, { status: 400 });
   }
-
-  const updated = await prisma.consumableStock.update({
-    where: { id, tenantId: user.tenantId },
-    data: {
-      quantity: newQuantity,
-    },
-  });
+  const updated = await prisma.consumableStock.findUniqueOrThrow({ where: { id } });
+  const newQuantity = updated.quantity;
 
   await prisma.inventoryLog.create({
     data: {

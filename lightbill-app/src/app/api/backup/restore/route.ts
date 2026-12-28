@@ -11,6 +11,11 @@ import { isRole } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
 import { errorMessage } from '@/lib/errors';
+import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
+import { buildInvoiceBreakdown } from '@/lib/billing';
+import { billingOptions } from '@/lib/monthly-invoice';
+import { HOTSPOT_USER_PREFIX } from '@/lib/hotspot-customer';
+import { addDays, endOfZonedDay, periodOf, zonedParts } from '@/lib/time';
 
 // Files a backup may contain, in dependency (restore) order.
 const KNOWN_FILES = ['routers.csv', 'packages.csv', 'staff.csv', 'customers.csv', 'invoices.csv', 'expenses.csv'];
@@ -28,9 +33,15 @@ type CsvRow = Record<string, string>;
 /** A row mapped to model fields; every mapper returns the CSV id as a string. */
 type MappedRow = Record<string, unknown> & { id?: string; packageId?: string };
 
+/** A reason to stop the restore, safe to show to the owner. Nothing is saved. */
+class RestoreError extends Error {}
+
+/** `fields` when the backup has that column. Older backups lack some: their rows keep the current (or default) value. */
+const when = <T extends object>(row: CsvRow, column: string, fields: () => T): Partial<T> => (row[column] === undefined ? {} : fields());
+
 /** The few model methods the generic import loop needs. */
 interface ImportDelegate {
-  findUnique(args: { where: { id: string } }): Promise<unknown>;
+  findUnique(args: { where: { id: string }; select: { tenantId: true } }): Promise<{ tenantId: string } | null>;
   create(args: { data: MappedRow }): Promise<unknown>;
   update(args: { where: { id: string }; data: MappedRow }): Promise<unknown>;
 }
@@ -177,10 +188,12 @@ export async function POST(request: Request) {
       errors: [] as string[],
     };
 
+    const newSubscribers: { id: string; packageId: string }[] = [];
+
     // Run the entire import within a single transaction
     await prisma.$transaction(async (tx) => {
       // 1. If mode is RESET, delete old records in reverse order
-      if (mode === 'reset') {
+      if (mode === 'reset') try {
         const reverseOrder = [...orderOfExecution].reverse();
         for (const fileName of reverseOrder) {
           const matchingFile = filesToProcess.find(f => f.name.toLowerCase() === fileName);
@@ -223,6 +236,11 @@ export async function POST(request: Request) {
               break;
           }
         }
+      } catch (err) {
+        // Tickets, vouchers and the like are not in a backup: deleting them to
+        // make room would lose them for good.
+        if (!isStillReferenced(err)) throw err;
+        throw new RestoreError('Mode reset tidak dapat dipakai: data lama masih dirujuk catatan yang tidak ada di backup (misalnya tiket, tagihan, atau voucher). Gunakan mode Timpa. Tidak ada data yang diubah.');
       }
 
       // Helper mappings
@@ -244,6 +262,11 @@ export async function POST(request: Request) {
         tunnelUrl: row.tunnelUrl || null,
         connectionMode: row.connectionMode || 'auto',
         location: row.location || null,
+        ...when(row, 'syncToken', () => ({ syncToken: row.syncToken || null })),
+        ...when(row, 'authMode', () => ({ authMode: row.authMode || 'local' })),
+        ...when(row, 'radiusSecret', () => ({ radiusSecret: row.radiusSecret || null })),
+        ...when(row, 'nasIpAddress', () => ({ nasIpAddress: row.nasIpAddress || null })),
+        ...when(row, 'coaPort', () => ({ coaPort: parseInt(row.coaPort) || 3799 })),
         notes: row.notes || null,
         isOnline: row.isOnline === 'true',
         lastCheck: row.lastCheck ? new Date(row.lastCheck) : null,
@@ -262,6 +285,8 @@ export async function POST(request: Request) {
         validDays: parseInt(row.validDays) || 30,
         sharedUsers: parseInt(row.sharedUsers) || 1,
         fupLimit: row.fupLimit ? parseInt(row.fupLimit) : null,
+        ...when(row, 'fupRateLimit', () => ({ fupRateLimit: row.fupRateLimit || null })),
+        ...when(row, 'macLock', () => ({ macLock: row.macLock === 'true' })),
         description: row.description || null,
         isActive: row.isActive !== 'false',
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
@@ -306,7 +331,16 @@ export async function POST(request: Request) {
         odpId: row.odpId || null,
         odpPort: row.odpPort ? parseInt(row.odpPort) : null,
         attenuation: row.attenuation ? parseFloat(row.attenuation) : null,
-        portalPassword: row.portalPassword || null,
+        // Never exported, so an overwrite must not erase it.
+        ...(row.portalPassword ? { portalPassword: row.portalPassword } : {}),
+        ...when(row, 'email', () => ({ email: row.email || null })),
+        ...when(row, 'telegramChatId', () => ({ telegramChatId: row.telegramChatId || null })),
+        ...when(row, 'idType', () => ({ idType: row.idType || null })),
+        ...when(row, 'idNumber', () => ({ idNumber: row.idNumber || null })),
+        ...when(row, 'billingMode', () => ({ billingMode: row.billingMode || 'FIXED_DATE' })),
+        ...when(row, 'billingDayFixed', () => ({ billingDayFixed: parseInt(row.billingDayFixed) || 1 })),
+        ...when(row, 'activatedAt', () => ({ activatedAt: row.activatedAt ? new Date(row.activatedAt) : null })),
+        ...when(row, 'referralCode', () => ({ referralCode: row.referralCode || null })),
         gracePeriodUntil: row.gracePeriodUntil ? new Date(row.gracePeriodUntil) : null,
         gracePeriodReason: row.gracePeriodReason || null,
         gracePeriodCreatedAt: row.gracePeriodCreatedAt ? new Date(row.gracePeriodCreatedAt) : null,
@@ -339,6 +373,8 @@ export async function POST(request: Request) {
         paymentUrl: row.paymentUrl || null,
         paymentToken: row.paymentToken || null,
         externalId: row.externalId || null,
+        ...when(row, 'bulkTransactionId', () => ({ bulkTransactionId: row.bulkTransactionId || null })),
+        ...when(row, 'discountAmount', () => ({ discountAmount: parseInt(row.discountAmount) || 0 })),
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
@@ -353,6 +389,18 @@ export async function POST(request: Request) {
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,
       });
+
+      // Links must stay inside this ISP: ids in a file prove nothing.
+      const owned = {
+        router: new Set<string>(), package: new Set<string>(), customer: new Set<string>(), odp: new Set<string>(),
+      };
+      const isOwn = async (model: keyof typeof owned, id: unknown): Promise<boolean> => {
+        if (typeof id !== 'string' || !id) return false;
+        if (owned[model].has(id)) return true;
+        const found = (await delegate(tx, model).findUnique({ where: { id }, select: { tenantId: true } }))?.tenantId === user.tenantId;
+        if (found) owned[model].add(id);
+        return found;
+      };
 
       // 2. Process records file by file
       for (const fileItem of filesToProcess) {
@@ -392,74 +440,75 @@ export async function POST(request: Request) {
           }
 
           try {
-            if (mode === 'add') {
-              const exists = await delegate(tx, modelName).findUnique({
-                where: { id: mapped.id },
-              });
-              if (!exists) {
-                await delegate(tx, modelName).create({ data: mapped });
-                results.created++;
-              } else {
-                results.skipped++;
+            const existing = await delegate(tx, modelName).findUnique({ where: { id: mapped.id }, select: { tenantId: true } });
+            if (existing && existing.tenantId !== user.tenantId) {
+              throw new RestoreError('ID ini milik ISP lain di server yang sama.');
+            }
+            const skip = !!existing && mode === 'add';
+            if (modelName === 'customer' && !skip) {
+              if (!(await isOwn('router', mapped.routerId))) throw new RestoreError('router pelanggan ini tidak ada. Sertakan routers.csv.');
+              if (!(await isOwn('package', mapped.packageId))) throw new RestoreError('paket pelanggan ini tidak ada. Sertakan packages.csv.');
+              if (mapped.odpId && !(await isOwn('odp', mapped.odpId))) { mapped.odpId = null; mapped.odpPort = null; }
+              if (mapped.referralCode) {
+                const holder = await tx.customer.findUnique({ where: { referralCode: String(mapped.referralCode) }, select: { id: true } });
+                if (holder && holder.id !== mapped.id) delete mapped.referralCode;
               }
-            } else if (mode === 'overwrite') {
-              const exists = await delegate(tx, modelName).findUnique({
-                where: { id: mapped.id },
-              });
-              if (exists) {
-                await delegate(tx, modelName).update({
-                  where: { id: mapped.id },
-                  data: mapped,
-                });
-                results.updated++;
-              } else {
-                await delegate(tx, modelName).create({ data: mapped });
-                results.created++;
-              }
-            } else if (mode === 'reset') {
+            }
+            if (modelName === 'invoice' && !skip && !(await isOwn('customer', mapped.customerId))) {
+              throw new RestoreError('pelanggan tagihan ini tidak ada. Sertakan customers.csv.');
+            }
+
+            let created = false;
+            if (!existing) {
               await delegate(tx, modelName).create({ data: mapped });
               results.created++;
+              created = true;
+            } else if (skip) {
+              results.skipped++;
+            } else {
+              await delegate(tx, modelName).update({ where: { id: mapped.id }, data: mapped });
+              results.updated++;
             }
 
             // Customer specific post-processing
-            if (modelName === 'customer' && autoInvoice) {
-              const currentPeriod = new Date().toISOString().slice(0, 7); // e.g. "2026-06"
-              const invoiceExist = await tx.invoice.findFirst({
-                where: {
-                  tenantId: user.tenantId,
-                  customerId: mapped.id,
-                  period: currentPeriod,
-                },
-              });
-
-              if (!invoiceExist) {
-                const pkg = await tx.package.findUnique({
-                  where: { id: mapped.packageId },
-                });
-                if (pkg) {
-                  const dueDate = new Date();
-                  dueDate.setDate(dueDate.getDate() + 7);
-                  await tx.invoice.create({
-                    data: {
-                      tenantId: user.tenantId,
-                      customerId: mapped.id,
-                      period: currentPeriod,
-                      amount: pkg.price,
-                      totalAmount: pkg.price,
-                      status: 'draft',
-                      dueDate,
-                    },
-                  });
-                  results.created++; // count as created record
-                }
-              }
+            // New active subscribers only; suspended and voucher customers owe nothing.
+            if (created && autoInvoice && modelName === 'customer' && mapped.status === 'active' && !String(mapped.pppoeUser ?? '').startsWith(HOTSPOT_USER_PREFIX)) {
+              newSubscribers.push({ id: mapped.id, packageId: String(mapped.packageId) });
             }
           } catch (err) {
-            throw new Error(`Gagal memproses baris ID ${mapped.id} di ${fileItem.name}: ${errorMessage(err)}`);
+            const where = `Baris ${mapped.id} di ${fileItem.name}`;
+            if (isUniqueViolation(err)) throw new RestoreError(`${where} bentrok dengan data yang sudah ada (username, kode referral, atau periode tagihan yang sama). Tidak ada data yang diubah.`);
+            if (err instanceof RestoreError) throw new RestoreError(`${where}: ${err.message} Tidak ada data yang diubah.`);
+            throw new Error(`${where}: ${errorMessage(err)}`);
+          }
+        }
+
+        // After all customers: a referrer may come later in the file.
+        if (modelName === 'customer') {
+          for (const row of records as CsvRow[]) {
+            if (!row.id || !row.referredById || !(await isOwn('customer', row.id)) || !(await isOwn('customer', row.referredById))) continue;
+            await tx.customer.updateMany({ where: { id: row.id, ...(mode === 'add' ? { referredById: null } : {}) }, data: { referredById: row.referredById } });
           }
         }
       }
-    });
+
+      // Drafts for the running month. Last, so that a bill in the backup wins.
+      if (newSubscribers.length > 0) {
+        const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
+        const today = zonedParts(new Date());
+        const period = periodOf(today);
+        const dueDate = endOfZonedDay(addDays(today, 7));
+        for (const c of newSubscribers) {
+          if (await tx.invoice.findFirst({ where: { customerId: c.id, period }, select: { id: true } })) continue;
+          const pkg = await tx.package.findUniqueOrThrow({ where: { id: c.packageId } });
+          const bill = buildInvoiceBreakdown(pkg.price, new Date(), period, billingOptions(tenant));
+          await tx.invoice.create({
+            data: { tenantId: user.tenantId, customerId: c.id, period, periodKey: period, ...bill, status: 'draft', dueDate },
+          });
+          results.created++;
+        }
+      }
+    }, { timeout: 10 * 60_000, maxWait: 10_000 }); // thousands of rows take longer than the default 5 s
 
     // Create BackupLog for restore activity
     await prisma.backupLog.create({
@@ -475,6 +524,7 @@ export async function POST(request: Request) {
       `berkas: ${results.processedFiles.join(', ')}`);
     return NextResponse.json(results);
   } catch (error) {
+    if (error instanceof RestoreError) return NextResponse.json({ error: error.message }, { status: 409 });
     console.error('Restore error:', error);
     return serverError(error, 'api/backup/restore', 'Restore process failed');
   }

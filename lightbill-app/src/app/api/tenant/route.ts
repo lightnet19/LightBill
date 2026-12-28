@@ -155,6 +155,26 @@ export async function PUT(req: NextRequest) {
       referralRefereeRewardValue
     } = body;
 
+    // Refuse amounts that would produce negative or absurd bills.
+    const limits: [unknown, string, number][] = [
+      [ppnRate, 'Tarif PPN', 100],
+      [adminFeeValue, 'Biaya admin', adminFeeType === 'percent' ? 100 : 100_000_000],
+      [referralRewardValue, 'Bonus referral', 100_000_000],
+      [referralRefereeRewardValue, 'Bonus pelanggan baru', 100_000_000],
+    ];
+    for (const [value, label, max] of limits) {
+      if (value === undefined || value === null || value === '') continue;
+      if (!(Number(value) >= 0 && Number(value) <= max)) {
+        return Response.json({ error: `${label} harus berupa angka antara 0 dan ${max.toLocaleString('id-ID')}.` }, { status: 400 });
+      }
+    }
+    if (oltHistoryRetentionDays !== undefined && !(parseInt(oltHistoryRetentionDays) >= 1)) {
+      return Response.json({ error: 'Lama penyimpanan riwayat ONT minimal 1 hari.' }, { status: 400 });
+    }
+    if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
+      return Response.json({ error: 'Nama ISP wajib diisi.' }, { status: 400 });
+    }
+
     // Build update object dynamically to avoid wiping keys if not provided / unchanged
     const updateData: Prisma.TenantUpdateInput & Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
@@ -250,11 +270,11 @@ export async function PUT(req: NextRequest) {
     }
 
     if (oltAlertAdminPhones !== undefined) {
-      const arr = oltAlertAdminPhones.split(',').map((p: string) => p.trim()).filter(Boolean);
+      const arr = String(oltAlertAdminPhones ?? '').split(',').map((p: string) => p.trim()).filter(Boolean);
       updateData.oltAlertAdminPhones = JSON.stringify(arr);
     }
     if (oltAlertTechPhones !== undefined) {
-      const arr = oltAlertTechPhones.split(',').map((p: string) => p.trim()).filter(Boolean);
+      const arr = String(oltAlertTechPhones ?? '').split(',').map((p: string) => p.trim()).filter(Boolean);
       updateData.oltAlertTechPhones = JSON.stringify(arr);
     }
 

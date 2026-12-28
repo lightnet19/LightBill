@@ -96,34 +96,23 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    let verification;
-    if (existingPending) {
-      verification = await prisma.manualPaymentVerification.update({
-        where: { id: existingPending.id },
-        data: {
-          invoiceIds,
-          imageUrl: relativeUrl,
-          senderPhone: client.phone || '',
-          extractedText: ocrText,
-          amount: ocrAmount || totalGrossAmount,
-          status: 'pending'
-        }
-      });
-    } else {
-      verification = await prisma.manualPaymentVerification.create({
-        data: {
-          tenantId: client.tenantId,
-          customerId: client.id,
-          invoiceId: invoice.id,
-          invoiceIds,
-          imageUrl: relativeUrl,
-          senderPhone: client.phone || '',
-          extractedText: ocrText,
-          amount: ocrAmount || totalGrossAmount,
-          status: 'pending'
-        }
-      });
-    }
+    const receipt = {
+      invoiceIds,
+      imageUrl: relativeUrl,
+      senderPhone: client.phone || '',
+      extractedText: ocrText,
+      amount: ocrAmount || totalGrossAmount,
+      status: 'pending',
+    };
+    // Staff may decide on the earlier receipt meanwhile: replace it only while it waits.
+    const replaced = existingPending
+      ? (await prisma.manualPaymentVerification.updateMany({ where: { id: existingPending.id, status: 'pending' }, data: receipt })).count === 1
+      : false;
+    const verification = replaced && existingPending
+      ? existingPending
+      : await prisma.manualPaymentVerification.create({
+          data: { tenantId: client.tenantId, customerId: client.id, invoiceId: invoice.id, ...receipt },
+        });
 
     // Log Activity
     try {

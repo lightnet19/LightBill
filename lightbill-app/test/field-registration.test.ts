@@ -20,6 +20,8 @@ vi.mock('@/lib/mikrotik', async (importOriginal) => {
   return {
     ...actual,
     getRouterClient: () => ({
+      updatePPPoESecret: async () => false, // no such account yet
+      removePPPoEActiveConnection: async () => true,
       createPPPoESecret: async (s: { name: string; profile: string }) => {
         if (routerSim.mode === 'throw') throw new actual.RouterUnavailableError('Router "R" tidak dapat dihubungi: timeout');
         if (routerSim.mode === 'false') return false;

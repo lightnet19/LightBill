@@ -45,6 +45,7 @@ export async function POST(
     // Action Workflow Logic
     if (action === 'CLAIM') {
       updatedStatus = 'IN_PROGRESS';
+      updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = user.id;
       logDetail = `Teknisi ${user.name} mengklaim tiket ini secara mandiri.`;
       notificationSubject = 'Laporan Anda Sedang Diproses';
@@ -64,6 +65,7 @@ export async function POST(
       }
 
       updatedStatus = 'IN_PROGRESS';
+      updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = staffId;
       logDetail = `Admin ${user.name} menugaskan tiket ini kepada teknisi ${targetStaff.name}.`;
       notificationSubject = 'Laporan Anda Sedang Diproses';
@@ -126,10 +128,12 @@ export async function POST(
     } 
     else if (action === 'PENDING') {
       updatedStatus = 'PENDING';
+      updatedResolvedAt = null;
       logDetail = `Tiket diubah ke status PENDING oleh ${user.name}. Alasan: ${note || '-'}`;
     } 
     else if (action === 'CLOSE') {
       updatedStatus = 'CLOSED';
+      updatedResolvedAt = ticket.resolvedAt ?? new Date();
       logDetail = `Tiket ditutup (CLOSED) oleh ${user.name}.`;
     }
     else {

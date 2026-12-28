@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
           }
         },
         invoices: {
+          where: { status: { not: 'draft' } }, // not issued yet; may hold internal notes
           orderBy: {
             period: 'desc'
           }

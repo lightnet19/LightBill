@@ -1,6 +1,7 @@
 import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { randomVoucherString } from '@/lib/voucher-codes';
 
 /**
  * Generates a unique, URL-friendly referral code for a customer.
@@ -20,7 +21,7 @@ export async function generateReferralCode(customerName: string): Promise<string
   
   let attempts = 0;
   while (attempts < 10) {
-    const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const randomStr = randomVoucherString(4, 'mix1');
     const code = `LNB-${cleanName}-${randomStr}`;
     const exists = await prisma.customer.findUnique({
       where: { referralCode: code }
@@ -58,6 +59,7 @@ export async function processReferral(
   if (customer.referredById) return null;
 
   const tenant = customer.tenant;
+  if (!tenant.referralEnabled) return null;
   const packagePrice = customer.package.price;
 
   // 2. Find the referrer customer (case-insensitive by comparing uppercased code)
@@ -80,7 +82,7 @@ export async function processReferral(
   let refereeDiscountAmount = 0;
 
   // 4. Create ReferralReward for the Referrer (Pemberi Kode)
-  if (tenant.referralEnabled) {
+  {
     let referrerRewardAmount = 0;
     if (tenant.referralRewardType === 'percentage') {
       referrerRewardAmount = Math.round((tenant.referralRewardValue / 100) * packagePrice);
@@ -157,10 +159,11 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
   if (pendingRewards.length > 0) {
     for (const reward of pendingRewards) {
       // Update status to REWARDED (unlocked for next billing cycle)
-      await prisma.referralReward.update({
-        where: { id: reward.id },
+      const unlocked = await prisma.referralReward.updateMany({
+        where: { id: reward.id, status: 'PENDING' },
         data: { status: 'REWARDED' }
       });
+      if (unlocked.count === 0) continue; // by a payment processed at the same time
 
       // Notify Referrer via WA
       if (reward.referrer.phone) {

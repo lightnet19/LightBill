@@ -146,7 +146,9 @@ async function runJob(req: NextRequest) {
 
             // Step C: Provision PPPoE Secret on MikroTik Router
             const routerClient = getRouterClient(profile.router);
-            const routerSuccess = await routerClient.createPPPoESecret({
+            // RADIUS routers check the database; they hold no accounts.
+            const usesRadius = profile.router.authMode === 'radius';
+            const routerSuccess = usesRadius || await routerClient.createPPPoESecret({
               name: pppoeUser,
               password: pppoePass,
               service: 'pppoe',
@@ -158,7 +160,7 @@ async function runJob(req: NextRequest) {
             if (!routerSuccess) {
               throw new Error(`Failed to create PPPoE secret on router ${profile.router.name}`);
             }
-            createdMikrotikSecret = true;
+            createdMikrotikSecret = !usesRadius;
 
             // Step D: Register and configure physical ONT on the OLT. Mark the
             // attempt first: a registration that fails halfway can leave the

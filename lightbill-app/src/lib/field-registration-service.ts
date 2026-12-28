@@ -1,10 +1,10 @@
 import type { Customer, CustomerRegistration, Invoice } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { getRouterClient } from '@/lib/mikrotik';
+import { pushAccount } from '@/lib/router-account';
+import { getServerBaseUrl } from '@/lib/server-url';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { sendNotification } from '@/lib/notification-service';
 import { discountedInvoiceData, processReferral, redeemReferralRewards } from '@/lib/referral-service';
-import { errorMessage } from '@/lib/errors';
 import { addDays, endOfZonedDay, periodOf, zonedParts } from '@/lib/time';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { formatDateIndonesian } from '@/lib/time';
@@ -221,22 +221,9 @@ export async function approveRegistration(
 
   // 4. Provision MikroTik Router (outside the transaction: the customer stays
   // approved; a failure is reported so the admin can sync the router).
-  let routerProvisioned = false;
-  let routerError: string | undefined;
-  try {
-    const client = getRouterClient(reg.router);
-    routerProvisioned = await client.createPPPoESecret({
-      name: reg.pppoeUser,
-      password: reg.pppoePass,
-      service: 'pppoe',
-      profile: reg.package.profileName || 'default',
-      disabled: false,
-      comment: `TechReg: ${reg.nameKtp}`
-    });
-    if (!routerProvisioned) routerError = 'Router menolak pembuatan akun PPPoE.';
-  } catch (err) {
-    routerError = errorMessage(err);
-  }
+  const push = await pushAccount({ ...result.customer, pppoePass: reg.pppoePass, router: reg.router, package: reg.package }, { create: true });
+  const routerProvisioned = push.ok;
+  const routerError = push.error;
   if (routerError) {
     console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${routerError}`);
   }
@@ -244,8 +231,7 @@ export async function approveRegistration(
   // 5. Tell the customer, but only once the account exists on the router:
   // credentials that do not work yet would only generate complaints.
   if (routerProvisioned && result.customer.phone) {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const loginLink = `${appUrl}/client/login`;
+    const loginLink = `${getServerBaseUrl(null, reg.tenant)}/client/login`;
     const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate)})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
 
     sendNotification(result.customer.id, {

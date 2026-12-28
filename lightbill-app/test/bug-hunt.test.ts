@@ -127,6 +127,19 @@ describe('reseller', () => {
     for (const leak of ['sync-hunt', 'radius-hunt', 'root-hunt', '8415', '137-00']) expect(seen).not.toContain(leak);
   });
 
+  it('staff cannot generate vouchers beyond the mitra balance, even at the same time', async () => {
+    const gen = (over = {}) => call(hotspot.POST, '/x', { token: admin, body: { routerId: R, name: 'B', profileName: 'hs', qty: 1, price: 10000, mitraId: 'mitra-hunt', ...over } });
+    await prisma.mitra.update({ where: { id: 'mitra-hunt' }, data: { balance: 27000, commissionRate: 0.1 } }); // 9.000 each
+    const counts = async () => [await prisma.voucherBatch.count({ where: { tenantId: T } }), await prisma.voucher.count({ where: { tenantId: T } }), await prisma.mitraTransaction.count({ where: { mitraId: 'mitra-hunt' } })];
+    const results = await Promise.all(Array.from({ length: 6 }, () => gen()));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    expect(results.filter((r) => r.status === 400)).toHaveLength(3);
+    expect((await prisma.mitra.findUniqueOrThrow({ where: { id: 'mitra-hunt' } })).balance).toBe(0);
+    expect(await counts()).toEqual([3, 3, 3]);
+    expect((await gen({ price: 0 })).status).toBe(200); // free vouchers need no balance
+    expect((await gen({ mitraId: undefined })).status).toBe(200);
+  });
+
   it('voucher codes never repeat an existing voucher', async () => {
     const { uniqueVoucherCodes } = await import('@/lib/voucher-codes');
     const batch = await prisma.voucherBatch.create({ data: { tenantId: T, routerId: R, name: 'Old', profileName: 'hs', price: 1, qty: 1 } });

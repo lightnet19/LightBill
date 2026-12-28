@@ -53,6 +53,8 @@ export async function PUT(
       sn: sn ? sn.trim() : existingDevice.sn,
       macAddress: macAddress !== undefined ? (macAddress ? macAddress.trim() : null) : existingDevice.macAddress,
       status: status ?? existingDevice.status,
+      // In the warehouse nobody holds it.
+      ...(status === 'AVAILABLE' ? { customerId: null, staffId: null } : {}),
       supplier: supplier !== undefined ? supplier : existingDevice.supplier,
       purchaseDate: purchaseDate ? new Date(purchaseDate) : existingDevice.purchaseDate,
       warrantyExpiry: warrantyExpiry !== undefined ? (warrantyExpiry ? new Date(warrantyExpiry) : null) : existingDevice.warrantyExpiry,

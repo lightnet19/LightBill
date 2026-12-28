@@ -28,6 +28,6 @@ export async function withCronLock<T>(name: string, ttlMs: number, fn: () => Pro
   try {
     return { ran: true, result: await fn() };
   } finally {
-    await prisma.cronLock.deleteMany({ where: { name } });
+    await prisma.cronLock.deleteMany({ where: { name, lockedUntil } }) /* not a lock another run took over */;
   }
 }

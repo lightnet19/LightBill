@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { period } = body; // format YYYY-MM
 
-    if (!period || !/^\d{4}-\d{2}$/.test(period)) {
+    if (!period || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
       return NextResponse.json({ error: 'Invalid or missing period (YYYY-MM)' }, { status: 400 });
     }
 
