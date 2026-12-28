@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Isolating, reactivating or removing a customer reported success even when their running session could not be disconnected. On RADIUS routers this meant an unreachable router left an isolated customer online with nothing to retry it. The change now stays pending and is retried.
+
 ## [5.15.2] - 2026-12-28
 
 ### Fixed
