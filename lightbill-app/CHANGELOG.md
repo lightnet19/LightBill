@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.12.1] - 2026-12-28
+
+Rilis perbaikan **keamanan akun reseller, akun router, tagihan, voucher, dan RADIUS**. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. Setelah itu ganti token sinkronisasi dan secret RADIUS bila ada akun reseller, dan jalankan Sinkronisasi di setiap router.
+
 ### Keamanan
 - Reseller tidak lagi menerima data router lengkap (alamat, username, token sinkronisasi, secret RADIUS) dari halaman voucher. **Ganti token sinkronisasi dan secret RADIUS** bila ISP Anda punya akun reseller.
 - Halaman deposit reseller menampilkan nomor rekening contoh seolah milik ISP. Kini reseller diarahkan menghubungi admin ISP.
