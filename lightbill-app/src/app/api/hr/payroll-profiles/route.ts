@@ -33,10 +33,19 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { staffId, baseSalary, dailyAllowance, ticketIncentive, installIncentive } = body;
+    const { staffId } = body;
 
     if (!staffId) {
       return NextResponse.json({ error: 'Staff ID is required' }, { status: 400 });
+    }
+
+    const amounts = { baseSalary: 0, dailyAllowance: 0, ticketIncentive: 0, installIncentive: 0 };
+    for (const key of Object.keys(amounts) as (keyof typeof amounts)[]) {
+      const value = Number(body[key] ?? 0);
+      if (!Number.isInteger(value) || value < 0 || value > 1_000_000_000) {
+        return NextResponse.json({ error: 'Nominal gaji harus berupa angka bulat 0 atau lebih.' }, { status: 400 });
+      }
+      amounts[key] = value;
     }
 
     // Verify staff belongs to tenant
@@ -50,20 +59,8 @@ export async function POST(req: NextRequest) {
 
     const profile = await prisma.payrollProfile.upsert({
       where: { staffId },
-      update: {
-        baseSalary: typeof baseSalary === 'number' ? baseSalary : 0,
-        dailyAllowance: typeof dailyAllowance === 'number' ? dailyAllowance : 0,
-        ticketIncentive: typeof ticketIncentive === 'number' ? ticketIncentive : 0,
-        installIncentive: typeof installIncentive === 'number' ? installIncentive : 0,
-      },
-      create: {
-        tenantId: user.tenantId,
-        staffId,
-        baseSalary: typeof baseSalary === 'number' ? baseSalary : 0,
-        dailyAllowance: typeof dailyAllowance === 'number' ? dailyAllowance : 0,
-        ticketIncentive: typeof ticketIncentive === 'number' ? ticketIncentive : 0,
-        installIncentive: typeof installIncentive === 'number' ? installIncentive : 0,
-      },
+      update: amounts,
+      create: { tenantId: user.tenantId, staffId, ...amounts },
     });
 
     return NextResponse.json(profile);

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 interface InvoiceDetails {
   id: string;
@@ -66,6 +67,11 @@ export default function InvoicePaymentPage() {
   
   const invoiceId = params.id as string;
   const initialRef = searchParams.get('ref') || '';
+  // Months paid in advance, chosen in the customer portal.
+  const advanceMonths = Number(searchParams.get('advance')) || 0;
+  // Several unpaid months chosen on the pay page.
+  const billCount = Number(searchParams.get('bills')) || 1;
+  const selection = advanceMonths > 0 ? `advance=${advanceMonths}` : billCount > 1 ? `bills=${billCount}` : '';
 
   const [loading, setLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
@@ -75,6 +81,7 @@ export default function InvoicePaymentPage() {
   const [invoice, setInvoice] = useState<InvoiceDetails | null>(null);
   const [customer, setCustomer] = useState<CustomerDetails | null>(null);
   const [tenant, setTenant] = useState<TenantDetails | null>(null);
+  const [combined, setCombined] = useState<{ count: number; total: number } | null>(null);
   const [transaction, setTransaction] = useState<TransactionDetails | null>(null);
   
   const [selectedChannel, setSelectedChannel] = useState('');
@@ -107,8 +114,9 @@ export default function InvoicePaymentPage() {
 
   const loadData = async (refVal = initialRef) => {
     try {
-      const url = `/api/public/invoice/${invoiceId}${refVal ? `?ref=${refVal}` : ''}`;
-      const res = await fetch(url);
+      const query = new URLSearchParams(selection);
+      if (refVal) query.set('ref', refVal);
+      const res = await fetch(`/api/public/invoice/${invoiceId}?${query}`);
       const data = await res.json();
 
       if (!res.ok) {
@@ -120,7 +128,9 @@ export default function InvoicePaymentPage() {
       setInvoice(data.invoice);
       setCustomer(data.customer);
       setTenant(data.tenant);
-      setTransaction(data.transaction);
+      setCombined(data.combined);
+      // An older code for this bill alone must not stand in for the months just chosen.
+      setTransaction(selection && !refVal ? null : data.transaction);
       
       // If the invoice is already paid or the transaction is paid, clear polling
       if (data.invoice.status === 'lunas' || (data.transaction && data.transaction.status === 'paid')) {
@@ -181,11 +191,18 @@ export default function InvoicePaymentPage() {
     setCheckoutLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/public/invoice/${invoiceId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentChannel: channel })
-      });
+      // Paying ahead creates bills for coming months, so it needs the portal login.
+      const res = advanceMonths > 0
+        ? await fetch('/api/client/payment/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('lnb_client_token') || ''}` },
+            body: JSON.stringify({ invoiceId, paymentChannel: channel, advanceMonths })
+          })
+        : await fetch(`/api/public/invoice/${invoiceId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ paymentChannel: channel, bills: billCount })
+          });
       const data = await res.json();
       
       if (!res.ok) {
@@ -200,7 +217,7 @@ export default function InvoicePaymentPage() {
         if (tenant?.paymentGateway === 'midtrans' || tenant?.paymentGateway === 'xendit') {
           window.location.href = data.paymentUrl;
         } else {
-          router.replace(`/invoice/${invoiceId}?ref=${data.token}`);
+          router.replace(`/invoice/${invoiceId}?ref=${data.token}${selection ? `&${selection}` : ''}`);
           loadData(data.token);
         }
       }
@@ -213,7 +230,7 @@ export default function InvoicePaymentPage() {
   };
 
   const handleCancelPayment = () => {
-    router.replace(`/invoice/${invoiceId}`);
+    router.replace(`/invoice/${invoiceId}${selection ? `?${selection}` : ''}`);
     setTransaction(null);
   };
 
@@ -340,11 +357,11 @@ export default function InvoicePaymentPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Periode:</span>
-                <span className="font-bold">{invoice?.period}</span>
+                <span className="font-bold">{invoice ? formatPeriodIndonesian(invoice.period) : '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Total Bayar:</span>
-                <span className="font-bold text-success">Rp {(invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
+                <span className="font-bold text-success">Rp {(transaction?.status === 'paid' ? transaction.netAmount : invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
               </div>
             </div>
 
@@ -372,7 +389,7 @@ export default function InvoicePaymentPage() {
                 <div>
                   <span className="text-xs text-muted block">Total Pembayaran</span>
                   <h2 className="text-2xl font-black text-primary-clr">
-                    Rp {transaction.amount.toLocaleString('id-ID')}
+                    Rp {transaction.netAmount.toLocaleString('id-ID')}
                   </h2>
                 </div>
                 <div className="text-right">
@@ -484,7 +501,7 @@ export default function InvoicePaymentPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted">Periode:</span>
-                  <span className="font-bold">{invoice?.period}</span>
+                  <span className="font-bold">{invoice ? formatPeriodIndonesian(invoice.period) : '-'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted">Jatuh Tempo:</span>
@@ -513,9 +530,15 @@ export default function InvoicePaymentPage() {
                     <span className="font-semibold">+Rp {invoice.adminFee.toLocaleString('id-ID')}</span>
                   </div>
                 ) : null}
+                {combined && combined.count > 1 ? (
+                  <div className="flex justify-between">
+                    <span className="text-muted">Bulan lain ({combined.count - 1} bulan):</span>
+                    <span className="font-semibold">+Rp {(combined.total - (invoice?.totalAmount ?? 0)).toLocaleString('id-ID')}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between border-t pt-8 font-bold text-sm text-secondary">
                   <span>Total Tagihan:</span>
-                  <span className="text-primary-clr">Rp {(invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
+                  <span className="text-primary-clr">Rp {(combined?.total ?? invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
                 </div>
               </div>
             </div>

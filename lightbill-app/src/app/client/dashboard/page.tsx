@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { 
   Wifi, 
@@ -514,7 +515,8 @@ export default function ClientDashboardPage() {
   const handleOnlineCheckout = async (invoice: Invoice) => {
     const gateway = customer?.tenant?.paymentGateway;
     if (gateway === 'simulator' || gateway === 'tripay' || gateway === 'duitku') {
-      window.open(`/invoice/${invoice.id}`, '_blank');
+      // Not opened after a request, so the browser does not block it.
+      window.open(`/invoice/${invoice.id}${advanceMonths > 0 ? `?advance=${advanceMonths}` : ''}`, '_blank');
       setSelectedInvoice(null);
       setPaymentMethod(null);
       return;
@@ -539,7 +541,11 @@ export default function ClientDashboardPage() {
 
       if (data.paymentUrl) {
         // Open payment gate redirect
-        window.open(data.paymentUrl, '_blank');
+        // (phones block a new tab opened after a request; use this one then)
+        if (!window.open(data.paymentUrl, '_blank')) {
+          window.location.href = data.paymentUrl;
+          return;
+        }
         // Refresh to check if pending details updated
         fetchDashboardData(token!);
         setSelectedInvoice(null);
@@ -1019,7 +1025,7 @@ export default function ClientDashboardPage() {
                     <tbody>
                       {invoices.map((inv) => (
                         <tr key={inv.id}>
-                          <td className="font-bold">{inv.period}</td>
+                          <td className="font-bold">{formatPeriodIndonesian(inv.period)}</td>
                           <td>{new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                           <td>
                             <div className="font-bold text-primary-clr">Rp {(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}</div>
@@ -1037,6 +1043,8 @@ export default function ClientDashboardPage() {
                               <span className="badge badge-lunas">LUNAS</span>
                             ) : inv.isSkipped ? (
                               <span className="badge badge-nonaktif" style={{ background: '#4b5563', color: '#f3f4f6' }}>DIBEBASKAN</span>
+                            ) : inv.status === 'batal' ? (
+                              <span className="badge badge-nonaktif">DIBATALKAN</span>
                             ) : !inv.isPayable ? (
                               <span className="badge badge-isolir" style={{ background: 'var(--danger)', color: '#fff' }}>DIKUNCI</span>
                             ) : inv.status === 'jatuh_tempo' ? (
@@ -1057,7 +1065,7 @@ export default function ClientDashboardPage() {
                           </td>
                           <td className="text-right">
                             {inv.status !== 'lunas' ? (
-                              inv.isSkipped ? (
+                              inv.status === 'batal' ? null : inv.isSkipped ? (
                                 <span className="text-xs text-muted">Bebas Tagihan</span>
                               ) : (
                                 <div className="flex flex-col items-end gap-4">
@@ -1067,6 +1075,7 @@ export default function ClientDashboardPage() {
                                     onClick={() => {
                                       if (inv.isPayable) {
                                         setSelectedInvoice(inv);
+                                        setAdvanceMonths(0);
                                         setPaymentMethod(null);
                                       }
                                     }}

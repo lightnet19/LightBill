@@ -4,6 +4,8 @@ import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
+import { waNumber } from '@/lib/phone';
 import {
   ResponsiveContainer,
   LineChart,
@@ -263,7 +265,7 @@ export default function AnalyticsPage() {
     );
   }
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = can(user, Action.MANAGE_SETTINGS);
 
   return (
     <div className="analytics-page container-fluid" style={{ padding: '24px 0', animation: 'fadeIn 0.3s ease' }}>
@@ -425,7 +427,7 @@ export default function AnalyticsPage() {
                         <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                           {item.customer.phone ? (
                             <a 
-                              href={`https://wa.me/${item.customer.phone.replace(/[^0-9]/g, '')}?text=Halo%20kak%20${encodeURIComponent(item.customer.name)},%20kami%20dari%20tim%20ISP%20ingin%20menanyakan%20apakah%20layanan%20internet%20kakak%20berjalan%20lancar?`}
+                              href={`https://wa.me/${waNumber(item.customer.phone)}?text=Halo%20kak%20${encodeURIComponent(item.customer.name)},%20kami%20dari%20tim%20ISP%20ingin%20menanyakan%20apakah%20layanan%20internet%20kakak%20berjalan%20lancar?`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="btn btn-outline btn-xs"

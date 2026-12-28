@@ -36,6 +36,11 @@ export async function PUT(req: NextRequest) {
     const body = await req.json();
     const { payrollTicketSlaHours, payrollAttendanceMode, payrollTaxDeduction } = body;
 
+    const invalid = (payrollTicketSlaHours !== undefined && !(Number.isInteger(payrollTicketSlaHours) && payrollTicketSlaHours > 0 && payrollTicketSlaHours <= 8760))
+      || (payrollAttendanceMode !== undefined && !['IN_ONLY', 'IN_AND_OUT'].includes(payrollAttendanceMode))
+      || (payrollTaxDeduction !== undefined && !['NONE', 'PERCENTAGE'].includes(payrollTaxDeduction));
+    if (invalid) return NextResponse.json({ error: 'Pengaturan penggajian tidak valid.' }, { status: 400 });
+
     const updated = await prisma.tenant.update({
       where: { id: user.tenantId },
       data: {

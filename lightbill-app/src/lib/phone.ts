@@ -15,6 +15,11 @@ export function normalizeIdPhone(raw: unknown): string | null {
   return digits;
 }
 
+/** Digits for a wa.me link, which only accepts the international form (62…). */
+export function waNumber(raw: string | null | undefined): string {
+  return normalizeIdPhone(raw) ?? (raw || '').replace(/\D/g, '');
+}
+
 /** Constant-time comparison of two normalized phone numbers. */
 export function phonesMatch(input: unknown, stored: unknown): boolean {
   const a = normalizeIdPhone(input);

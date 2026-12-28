@@ -88,6 +88,12 @@ export function formatDate(date: string | Date): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date));
 }
 
+/** Value for <input type="date"> on the user's own calendar (toISOString gives the UTC day). */
+export function dateInputValue(date: string | Date = new Date()): string {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function formatDateTime(date: string | Date): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(date));
 }

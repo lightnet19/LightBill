@@ -32,13 +32,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         tenantId: user.tenantId,
       },
       orderBy: [
-        { year: 'asc' },
-        { month: 'asc' },
+        { year: 'desc' },
+        { month: 'desc' },
       ],
       take: 12,
     });
 
-    const usage = records.map((r) => {
+    const usage = records.reverse().map((r) => {
       const dGiB = Number(r.totalBytesIn) / (1024 * 1024 * 1024);
       const uGiB = Number(r.totalBytesOut) / (1024 * 1024 * 1024);
       return {

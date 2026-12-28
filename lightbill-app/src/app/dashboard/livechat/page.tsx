@@ -79,11 +79,13 @@ export default function LiveChatPage() {
   }, [statusFilter]);
 
   // Load selected conversation detail
+  const openChat = useRef<string | null>(null);
   const loadChatDetails = useCallback(async (id: string) => {
     try {
       const res = await apiFetch(`/api/chat/${id}`);
       if (res.ok) {
         const data = await res.json();
+        if (openChat.current !== id) return; // another chat was opened meanwhile
         setSelectedChat(data);
         // If unread, reload conversation list to update badges
         if (data.unreadByStaff > 0) {
@@ -120,6 +122,8 @@ export default function LiveChatPage() {
 
   const handleSelectChat = (id: string) => {
     setSelectedId(id);
+    if (openChat.current !== id) setReplyText(''); // never send a draft to the wrong customer
+    openChat.current = id;
     loadChatDetails(id);
   };
 

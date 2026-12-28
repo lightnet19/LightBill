@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatRupiah, formatDate, getUser } from '@/lib/api';
+import { apiFetch, dateInputValue, formatRupiah, formatDate, getUser } from '@/lib/api';
+import { Action, can } from '@/lib/permissions';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { errorMessage } from '@/lib/errors';
 
@@ -196,7 +197,7 @@ export default function PelangganPage() {
     setActiveProfileTab('profile');
     setPingResult({ active: false, output: null, loading: false });
     setShowGraceForm(false);
-    setGraceDate(c.gracePeriodUntil ? new Date(c.gracePeriodUntil).toISOString().split('T')[0] : '');
+    setGraceDate(c.gracePeriodUntil ? dateInputValue(c.gracePeriodUntil) : '');
     setGraceReason(c.gracePeriodReason || '');
 
     // Fetch monthly bandwidth usage history
@@ -464,7 +465,7 @@ export default function PelangganPage() {
       idType: c.idType || 'KTP',
       idNumber: c.idNumber || '',
       billingDayFixed: String(c.billingDayFixed || 1),
-      activatedAt: c.activatedAt ? c.activatedAt.split('T')[0] : '',
+      activatedAt: c.activatedAt ? dateInputValue(c.activatedAt) : '',
       notes: c.notes || '',
       lat: c.lat ? String(c.lat) : '',
       lng: c.lng ? String(c.lng) : ''
@@ -604,33 +605,20 @@ export default function PelangganPage() {
     }
   };
 
-  // Run ping test simulation
-  const runPingDiagnostics = (ip: string | null) => {
-    if (!ip) return;
+  // Ask the router whether the customer's PPPoE session is up.
+  const checkConnection = async (id: string) => {
     setPingResult({ active: true, output: null, loading: true });
-    
-    let count = 0;
-    const interval = setInterval(() => {
-      count++;
-      setPingResult(prev => {
-        const prevOutput = prev.output || '';
-        const latency = Math.floor(Math.random() * 20) + 5;
-        const line = `64 bytes from ${ip}: icmp_seq=${count} ttl=64 time=${latency} ms\n`;
-        return {
-          ...prev,
-          output: prevOutput + line
-        };
-      });
-
-      if (count >= 4) {
-        clearInterval(interval);
-        setPingResult(prev => ({
-          ...prev,
-          loading: false,
-          output: (prev.output || '') + `\n--- ${ip} ping statistics ---\n4 packets transmitted, 4 received, 0% packet loss, time 3004ms\nrtt min/avg/max/mdev = 5.2/12.8/23.4/4.1 ms`
-        }));
-      }
-    }, 800);
+    let output: string;
+    try {
+      const res = await apiFetch(`/api/customers/${id}/connection`);
+      const data = await res.json();
+      if (!res.ok) output = `Tidak bisa diperiksa: ${data.error || 'terjadi kesalahan'}`;
+      else if (data.connected) output = `TERSAMBUNG\nIP       : ${data.address || '-'}\nMAC      : ${data.mac || '-'}\nLama sesi: ${data.uptime || '-'}`;
+      else output = 'TIDAK TERSAMBUNG\nTidak ada sesi PPPoE aktif untuk akun ini di router.';
+    } catch (err) {
+      output = `Tidak bisa diperiksa: ${errorMessage(err)}`;
+    }
+    setPingResult({ active: true, output, loading: false });
   };
 
   const statusCounts = {
@@ -1318,7 +1306,7 @@ export default function PelangganPage() {
                       <h4 style={{ margin: 0, fontSize: '13px', color: '#f59e0b', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span>⏱️</span> Keringanan & Tangguhan Pembayaran (Promise to Pay)
                       </h4>
-                      {user && (user.role === 'admin' || user.role === 'kasir') && (
+                      {can(user, Action.MANAGE_CUSTOMERS) && (
                         <button
                           className="btn btn-ghost btn-sm"
                           style={{ fontSize: '12px', padding: '4px 10px', color: 'var(--primary)' }}
@@ -1406,7 +1394,7 @@ export default function PelangganPage() {
                   </div>
 
                   {/* Berhenti Sementara Section */}
-                  {user && (user.role === 'admin' || user.role === 'kasir') && (
+                  {can(user, Action.MANAGE_CUSTOMERS) && (
                     <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                       <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--danger)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span>⏸️</span> Status Administratif (Berhenti Sementara)
@@ -1487,17 +1475,17 @@ export default function PelangganPage() {
                   </div>
 
                   {/* Network Live Diagnostics */}
-                  {detailCustomer.ipAddress && (
+                  {detailCustomer.pppoeUser && (
                     <div className="card" style={{ padding: '14px 16px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.05)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                         <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Diagnostik Jaringan</h4>
                         <button
                           className="btn btn-primary btn-sm"
                           style={{ fontSize: '11px', padding: '4px 10px' }}
-                          onClick={() => runPingDiagnostics(detailCustomer.ipAddress)}
+                          onClick={() => checkConnection(detailCustomer.id)}
                           disabled={pingResult.loading}
                         >
-                          ⚡ Ping ONT Pelanggan
+                          ⚡ Cek Koneksi
                         </button>
                       </div>
                       {pingResult.active ? (
@@ -1513,12 +1501,12 @@ export default function PelangganPage() {
                           maxHeight: '160px',
                           whiteSpace: 'pre-wrap'
                         }}>
-                          {pingResult.output || 'Melakukan inisialisasi ping...'}
+                          {pingResult.output || 'Memeriksa sesi di router...'}
                           {pingResult.loading && <span className="animate-pulse">_</span>}
                         </pre>
                       ) : (
                         <p className="text-xs text-muted" style={{ margin: 0 }}>
-                          Gunakan fitur ping langsung dari dashboard ini untuk memverifikasi apakah router/ONT pelanggan terhubung aktif ke jaringan internal gateway.
+                          Periksa langsung ke router apakah akun PPPoE pelanggan sedang tersambung.
                         </p>
                       )}
                     </div>

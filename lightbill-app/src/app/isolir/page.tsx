@@ -2,6 +2,7 @@
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { waNumber } from '@/lib/phone';
 
 interface CustomerData {
   id: string;
@@ -103,12 +104,11 @@ export default function IsolirPage() {
 
   const getWaLink = () => {
     if (!tenant) return '#';
-    const waNumber = tenant.phone || '';
     const message = customer 
       ? `Halo Admin ${tenant.name || ''}, saya ingin konfirmasi pembayaran internet untuk pelanggan atas nama ${customer.name} (ID: ${customer.id}).`
       : `Halo Admin ${tenant.name || ''}, saya ingin bertanya tentang status isolir internet saya.`;
     
-    return `https://wa.me/${waNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/${waNumber(tenant.phone)}?text=${encodeURIComponent(message)}`;
   };
 
   const loadOnMount = useEffectEvent(() => {

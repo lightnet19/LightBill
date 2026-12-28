@@ -39,13 +39,15 @@ export async function GET(req: NextRequest) {
     }
 
     const routerClient = getRouterClient(router);
-    const traffic = await routerClient.getInterfaceTraffic(customer.pppoeUser);
+    // RouterOS names a PPPoE client's dynamic interface "<pppoe-USERNAME>".
+    const traffic = await routerClient.getInterfaceTraffic(`<pppoe-${customer.pppoeUser}>`);
 
     return NextResponse.json({
       success: true,
       interface: customer.pppoeUser,
-      rx: traffic.rx,
-      tx: traffic.tx,
+      // The router's rx is what the customer uploads; the portal shows rx as download.
+      rx: traffic.tx,
+      tx: traffic.rx,
     });
   } catch (err) {
     console.error('[Client Traffic API Error]', err);

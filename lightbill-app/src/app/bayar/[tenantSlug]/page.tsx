@@ -184,7 +184,9 @@ export default function PublicBillingPortal() {
     if (selectedInvoiceIds.length === 0 || !customer || !tenant) return;
 
     if (tenant.paymentGateway === 'simulator' || tenant.paymentGateway === 'tripay' || tenant.paymentGateway === 'duitku') {
-      router.push(`/invoice/${selectedInvoiceIds[0]}`);
+      // The invoice page charges the oldest N bills; open it on the oldest.
+      const oldest = invoices.filter(inv => selectedInvoiceIds.includes(inv.id)).sort((a, b) => a.period.localeCompare(b.period))[0];
+      router.push(`/invoice/${oldest.id}${selectedInvoiceIds.length > 1 ? `?bills=${selectedInvoiceIds.length}` : ''}`);
       return;
     }
 
@@ -382,7 +384,8 @@ export default function PublicBillingPortal() {
                   {invoices.map((inv) => {
                     const isLunas = inv.status === 'lunas';
                     const isSelected = selectedInvoiceIds.includes(inv.id);
-                    const canSelect = inv.isPayable && !isLunas;
+                    // Choosing a month also chooses the older ones, so none is locked.
+                    const canSelect = !isLunas && !inv.isSkipped;
 
                     return (
                       <div
@@ -393,7 +396,7 @@ export default function PublicBillingPortal() {
                             ? 'bg-opacity-10 bg-success border border-success border-opacity-20'
                             : inv.isSkipped
                             ? 'bg-opacity-5 bg-warning border border-dashed border-warning border-opacity-30 opacity-70'
-                            : !inv.isPayable
+                            : !canSelect
                             ? 'bg-opacity-5 bg-danger border border-dashed border-danger border-opacity-20 opacity-60'
                             : isSelected
                             ? 'bg-opacity-20 bg-primary border border-primary'
@@ -405,7 +408,7 @@ export default function PublicBillingPortal() {
                             ? 'rgba(var(--clr-success), 0.05)' 
                             : inv.isSkipped
                             ? 'rgba(var(--clr-warning), 0.05)'
-                            : !inv.isPayable
+                            : !canSelect
                             ? 'rgba(var(--clr-danger), 0.02)'
                             : isSelected
                             ? 'rgba(var(--clr-primary), 0.1)'
@@ -419,10 +422,6 @@ export default function PublicBillingPortal() {
                           ) : inv.isSkipped ? (
                             <div className="w-18 h-18 rounded bg-warning-bg flex items-center justify-center" style={{ width: '18px', height: '18px' }}>
                               <span style={{ fontSize: '10px', color: 'var(--warning)', fontWeight: 'bold' }}>S</span>
-                            </div>
-                          ) : !inv.isPayable ? (
-                            <div className="w-18 h-18 rounded bg-danger-bg flex items-center justify-center" style={{ width: '18px', height: '18px' }}>
-                              <span style={{ fontSize: '10px', color: 'var(--danger)', fontWeight: 'bold' }}>L</span>
                             </div>
                           ) : (
                             <input
@@ -462,10 +461,10 @@ export default function PublicBillingPortal() {
                             </div>
                           )}
 
-                          {!inv.isPayable && !inv.isSkipped && !isLunas && (
-                            <div className="mt-6 text-xxs text-danger flex items-center gap-4">
+                          {!inv.isPayable && canSelect && !isSelected && (
+                            <div className="mt-6 text-xxs text-muted flex items-center gap-4">
                               <AlertCircle style={{ width: '10px', height: '10px' }} />
-                              <span>{inv.lockedReason || 'Selesaikan tagihan sebelumnya'}</span>
+                              <span>Bulan sebelumnya ikut dibayar bila bulan ini dipilih</span>
                             </div>
                           )}
                         </div>

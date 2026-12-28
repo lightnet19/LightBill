@@ -11,8 +11,10 @@ export interface CreateMockTransactionParams {
   externalRefOverride?: string;
 }
 
+const isQris = (channel: string) => channel.toUpperCase().includes('QRIS');
+
 export function calculateMockFee(channel: string): number {
-  if (channel === 'QRIS') {
+  if (isQris(channel)) {
     return 1000; // Flat fee IDR 1,000 for QRIS
   }
   return 4000; // Flat fee IDR 4,000 for Virtual Account
@@ -30,7 +32,7 @@ export async function createMockTransaction(params: CreateMockTransactionParams)
   let vaNumber: string | null = null;
   let qrString: string | null = null;
   
-  if (paymentChannel === 'QRIS') {
+  if (isQris(paymentChannel)) {
     qrString = `00020101021226380010ID.CO.QRIS.WWW01189360000201111111135204581153033605802ID5916Light.Bill Simulator6007Jakarta61051234562070703A016304`;
   } else {
     // Generate VA: e.g. 88888 + phone number (take last 8 digits of phone)

@@ -389,7 +389,7 @@ export default function RegistrasiPage() {
         >
           ✍️ Form Registrasi
         </button>
-        {user.role === 'admin' && (
+        {can(user, Action.APPROVE_REGISTRATION) && (
           <button
             className={`tab-btn ${activeTab === 'config' ? 'active' : ''}`}
             onClick={() => setActiveTab('config')}
@@ -457,7 +457,7 @@ export default function RegistrasiPage() {
                     <th>Paket / Router</th>
                     <th>Staf Pengaju</th>
                     <th>Tanggal Input</th>
-                    {user.role === 'admin' && <th style={{ width: '180px' }}>Aksi</th>}
+                    {can(user, Action.APPROVE_REGISTRATION) && <th style={{ width: '180px' }}>Aksi</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -493,7 +493,7 @@ export default function RegistrasiPage() {
                         <td className="text-xs text-muted">
                           {formatDateTime(reg.createdAt)}
                         </td>
-                        {user.role === 'admin' && (
+                        {can(user, Action.APPROVE_REGISTRATION) && (
                           <td>
                             <div style={{ display: 'flex', gap: '8px' }}>
                               <button
@@ -877,7 +877,7 @@ export default function RegistrasiPage() {
       )}
 
       {/* 4. TAB: CONFIG (Admin Settings Toggle) */}
-      {activeTab === 'config' && user.role === 'admin' && (
+      {activeTab === 'config' && can(user, Action.MANAGE_SETTINGS) && (
         <div style={{ maxWidth: '600px', margin: '0 auto', width: '100%' }}>
           <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Konfigurasi Alur Registrasi</h3>

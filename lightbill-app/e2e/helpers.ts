@@ -7,6 +7,8 @@ export const IDS = JSON.parse(fs.readFileSync(path.join(__dirname, '.tmp', 'ids.
   tenantSlug: string;
   unpaidInvoiceId: string;
   routerId: string;
+  debts: string[];
+  debtorId: string;
   customer: { identifier: string; phone: string };
 };
 

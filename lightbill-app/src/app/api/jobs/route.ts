@@ -5,6 +5,12 @@ import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 
+/** A coordinate typed into the form, or null when it is not a number. */
+const coordinate = (v: unknown) => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? ''));
+  return Number.isFinite(n) ? n : null;
+};
+
 export async function GET(request: Request) {
   try {
     const guard = await requireStaff(request, Action.VIEW_JOBS);
@@ -80,8 +86,8 @@ export async function POST(request: Request) {
           description,
           type,
           status: 'pending',
-          lat: lat ? parseFloat(lat) : null,
-          lng: lng ? parseFloat(lng) : null,
+          lat: coordinate(lat),
+          lng: coordinate(lng),
           address: address || null,
         },
       });
@@ -119,6 +125,8 @@ export async function POST(request: Request) {
         updateData.completedAt = new Date();
         if (notes) updateData.notes = notes;
         if (photoUrl) updateData.photoUrl = photoUrl;
+      } else {
+        updateData.completedAt = null; // a reopened job is not finished
       }
 
       const existingJob = await prisma.technicianJob.findFirst({ where: { id, tenantId: user.tenantId } });

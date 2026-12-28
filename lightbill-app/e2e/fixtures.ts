@@ -22,10 +22,26 @@ async function main() {
   const unpaid = await prisma.invoice.findFirstOrThrow({ where: { status: { not: 'lunas' } } });
   const router = await prisma.router.findFirstOrThrow();
   const customer = await prisma.customer.findFirstOrThrow({ where: { phone: { not: '' } }, orderBy: { id: 'asc' } });
+  // Pays two months at once.
+  await prisma.staff.create({
+    data: { tenantId: tenant.id, name: 'Owner E2E', username: 'ownere2e', role: 'owner', passwordHash: hashSync('owner-e2e-pass', 4) },
+  });
+  const pkg = await prisma.package.findFirstOrThrow({ where: { tenantId: tenant.id } });
+  const debtor = await prisma.customer.create({
+    data: { tenantId: tenant.id, routerId: router.id, packageId: pkg.id, name: 'Penunggak E2E', phone: '081288880042', pppoeUser: 'debtor-e2e' },
+  });
+  const debts: string[] = [];
+  for (const period of ['2025-01', '2025-02', '2025-03']) {
+    debts.push((await prisma.invoice.create({
+      data: { tenantId: tenant.id, customerId: debtor.id, period, amount: 100000, totalAmount: 100000, status: 'jatuh_tempo', dueDate: new Date(`${period}-20`) },
+    })).id);
+  }
   fs.writeFileSync(path.join(__dirname, '.tmp', 'ids.json'), JSON.stringify({
     tenantSlug: tenant.slug,
     unpaidInvoiceId: unpaid.id,
     routerId: router.id,
+    debts,
+    debtorId: debtor.id,
     customer: { identifier: customer.pppoeUser, phone: customer.phone },
   }, null, 2));
 }

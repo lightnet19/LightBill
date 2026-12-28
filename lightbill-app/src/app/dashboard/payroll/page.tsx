@@ -5,6 +5,7 @@ import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { Action, can } from '@/lib/permissions';
 
 interface PayrollProfile {
   id: string;
@@ -93,7 +94,7 @@ export default function PayrollPage() {
     if (!hasSession()) return;
 
     try {
-      if (user?.role === 'admin') {
+      if (can(user, Action.MANAGE_PAYROLL)) {
         // Load Settings
         const settingsRes = await fetch('/api/hr/settings', {
           credentials: 'same-origin'
@@ -311,7 +312,7 @@ export default function PayrollPage() {
     );
   }
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = can(user, Action.MANAGE_PAYROLL);
 
   return (
     <div className="payroll-page container-fluid" style={{ padding: '24px 0', animation: 'fadeIn 0.3s ease' }}>

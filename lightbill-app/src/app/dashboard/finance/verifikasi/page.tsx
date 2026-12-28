@@ -3,6 +3,7 @@
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDateTime, timeAgo, getUser } from '@/lib/api';
+import { waNumber } from '@/lib/phone';
 import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
 import { errorMessage } from '@/lib/errors';
 
@@ -388,7 +389,7 @@ export default function VerificationPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span className="text-muted">Nomor WhatsApp:</span>
                         <a 
-                          href={`https://wa.me/${selectedItem.senderPhone.replace(/[^0-9]/g, '')}`} 
+                          href={`https://wa.me/${waNumber(selectedItem.senderPhone)}`} 
                           target="_blank" 
                           rel="noopener noreferrer"
                           style={{ fontWeight: 'bold', color: 'var(--success)', textDecoration: 'underline' }}

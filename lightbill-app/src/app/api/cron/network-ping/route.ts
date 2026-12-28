@@ -4,6 +4,7 @@ import { getRouterClient } from '@/lib/mikrotik';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 
+import { checkAndNotifySlaBreaches } from '@/lib/sla-monitor';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
@@ -192,6 +193,9 @@ async function runJob(req: NextRequest) {
         notifiedRecovery: isRecovery,
       });
     }
+
+    // Overdue tickets must raise an alert even when nobody opens the ticket board.
+    await checkAndNotifySlaBreaches();
 
     // This job runs every few minutes and is the only writer of ping logs, so
     // it also clears what nothing reads any more.

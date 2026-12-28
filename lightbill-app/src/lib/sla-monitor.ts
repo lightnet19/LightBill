@@ -1,12 +1,19 @@
 import prisma from './prisma';
 import { appTimezone } from './time';
 import { sendDirectNotification } from './notification-service';
+import { withCronLock } from './cron-lock';
 
 /**
  * Memeriksa seluruh tiket kategori GANGGUAN yang melanggar SLA 24 jam
  * dan mengirimkan notifikasi peringatan WhatsApp ke nomor Admin/Tenant.
  */
 export async function checkAndNotifySlaBreaches() {
+  // Started by every opening of the ticket board and by the network-ping cron:
+  // two runs at once would each send the same alert.
+  await withCronLock('sla-check', 5 * 60 * 1000, notifySlaBreaches);
+}
+
+async function notifySlaBreaches() {
   try {
     const now = new Date();
     const SLA_LIMIT_MS = 24 * 60 * 60 * 1000; // 24 jam

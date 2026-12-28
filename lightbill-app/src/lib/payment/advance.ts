@@ -73,3 +73,22 @@ export async function invoicesWithAdvance(invoice: Invoice, months: number, pric
   }
   return { invoices, total: invoices.reduce((sum, inv) => sum + invoiceTotal(inv), 0) };
 }
+
+/** What `invoicesWithAdvance` would charge, without creating any invoice. */
+export async function quoteAdvance(invoice: Invoice, months: number, price: number, tenant: BillingSettings) {
+  const [year, month] = invoice.period.split('-').map(Number);
+  const periods = Array.from({ length: months }, (_, i) => periodOf(addMonths({ year, month }, i + 1)));
+  const existing = await prisma.invoice.findMany({
+    where: { tenantId: invoice.tenantId, customerId: invoice.customerId, period: { in: periods } },
+  });
+  const full = fullMonthBreakdown(price, tenant).totalAmount;
+  let total = invoiceTotal(invoice);
+  let count = 1;
+  for (const period of periods) {
+    const inv = existing.find((e) => e.period === period);
+    if (inv && !PAYABLE_STATUSES.includes(inv.status)) continue; // already paid or cancelled
+    total += inv ? invoiceTotal(inv) : full;
+    count++;
+  }
+  return { count, total };
+}

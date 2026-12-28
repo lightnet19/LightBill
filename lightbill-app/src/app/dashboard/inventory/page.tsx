@@ -192,7 +192,7 @@ export default function InventoryPage() {
     try {
       const res = await apiFetch('/api/staff');
       if (res.ok) {
-        setStaffList(await res.json());
+        setStaffList((await res.json()).staff || []);
       }
     } catch (err) {
       console.error('Gagal memuat staf:', err);

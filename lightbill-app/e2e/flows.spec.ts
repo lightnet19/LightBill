@@ -2,7 +2,7 @@ import { createHmac } from 'crypto';
 import { test, expect } from '@playwright/test';
 import { hotp, currentStep } from '../src/lib/totp';
 import { BASE_URL, SERVER_ENV } from './env';
-import { newContext, staffLogin } from './helpers';
+import { IDS, newContext, staffLogin } from './helpers';
 
 // Flows that touch shared state run on one viewport only.
 test.beforeEach(({}, info) => {
@@ -90,4 +90,52 @@ test('staff 2FA: enable with the authenticator, then sign in with a code', async
   await p2.fill('#totp-code', hotp(secret, currentStep() + 1));
   await Promise.all([p2.waitForURL(/\/dashboard$/), p2.getByRole('button', { name: 'Verifikasi & Masuk' }).click()]);
   await ctx2.close();
+});
+
+test('paying two unpaid months at once: one code for both, then a receipt', async ({ browser }, info) => {
+  const ctx = await newContext(browser, info);
+  const page = await ctx.newPage();
+  const receipt = `/bayar/${IDS.tenantSlug}/sukses?customerId=${IDS.debtorId}&invoiceIds=${IDS.debts.slice(0, 2).join(',')}`;
+  await page.goto(receipt);
+  await expect(page.getByRole('heading', { name: 'Menunggu Pembayaran', exact: true })).toBeVisible();
+  await expect(page.getByText('KUITANSI LUNAS')).toHaveCount(0);
+
+  await page.goto(`/invoice/${IDS.debts[0]}?bills=2`);
+  await expect(page.getByText('Bulan lain (1 bulan):')).toBeVisible();
+  await page.goto(`/bayar/${IDS.tenantSlug}`);
+  await page.locator('form input').first().fill('debtor-e2e');
+  await page.locator('form input').nth(1).fill('0042');
+  await page.locator('form button[type="submit"]').click();
+  await page.getByText('Periode Februari 2025').click();
+  await page.getByRole('button', { name: /Bayar/ }).click();
+  await page.waitForURL(/bills=2/);
+  await page.getByText('Simulator BNI Virtual Account').click();
+  await page.getByText('Lanjutkan Pembayaran').click();
+  await page.waitForURL(/ref=SIM-/);
+  await expect(page.getByText('Rp 200.000').first()).toBeVisible();
+
+  const body = JSON.stringify({ externalRef: new URL(page.url()).searchParams.get('ref'), status: 'paid' });
+  const signature = createHmac('sha256', SERVER_ENV.SIMULATOR_SECRET).update(body).digest('hex');
+  const webhook = await fetch(`${BASE_URL}/api/payment/simulator/webhook`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-simulator-signature': signature }, body,
+  });
+  expect(webhook.status).toBe(200);
+  await page.goto(receipt);
+  await expect(page.getByText('KUITANSI LUNAS')).toBeVisible();
+  await ctx.close();
+});
+
+test('the owner can open payroll, and the dashboard polls at its interval', async ({ browser }, info) => {
+  const ctx = await newContext(browser, info);
+  const page = await ctx.newPage();
+  await staffLogin(page, 'ownere2e', 'owner-e2e-pass');
+  await page.goto('/dashboard/payroll');
+  await expect(page.getByText('Batas SLA Tiket Gangguan').or(page.getByRole('button', { name: /Pengaturan/ })).first()).toBeVisible();
+  let polls = 0;
+  page.on('request', (r) => { if (r.url().includes('/api/finance/verifikasi')) polls++; });
+  await page.goto('/dashboard');
+  await page.waitForTimeout(6000);
+  expect(polls).toBeGreaterThan(0);
+  expect(polls).toBeLessThanOrEqual(4);
+  await ctx.close();
 });
