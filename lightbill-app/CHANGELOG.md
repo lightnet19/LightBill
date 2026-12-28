@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Generate Tagihan Bulanan** menerima periode apa pun: salah ketik seperti `2027-1` menagih semua pelanggan, dan generate yang benar menagih mereka lagi. Periode kini harus `YYYY-MM`, dan kolomnya memakai pemilih bulan.
+- Prorata dari tombol Generate dan Tagihan Manual dihitung dari tanggal aktivasi, sama dengan tagihan otomatis.
+- Nilai yang tidak masuk akal kini ditolak: tanggal tagih di luar 1–31, status atau tipe pelanggan tak dikenal, tanggal rusak, masa aktif/shared users/FUP paket negatif, dan kapasitas ODC/ODP di bawah 1.
+
 ## [5.17.1] - 2026-12-28
 
 ### Fixed

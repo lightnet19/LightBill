@@ -5,7 +5,12 @@ import { Action } from '@/lib/permissions';
 import { isStillReferenced } from '@/lib/prisma-errors';
 import { toMikrotikRate } from '@/lib/rate-limit-format';
 
-function invalidPackage(body: { price?: unknown; fupRateLimit?: string }) {
+function invalidPackage(body: { price?: unknown; validDays?: unknown; sharedUsers?: unknown; fupLimit?: unknown; fupRateLimit?: string }) {
+  for (const [value, label] of [[body.validDays, 'Masa aktif'], [body.sharedUsers, 'Shared users'], [body.fupLimit, 'Batas FUP']]) {
+    if (value !== undefined && value !== null && value !== '' && !(Number(value) >= 0)) {
+      return Response.json({ error: `${label} tidak boleh negatif.` }, { status: 400 });
+    }
+  }
   if (body.price !== undefined && (!Number.isInteger(body.price) || Number(body.price) < 0)) {
     return Response.json({ error: 'Harga paket harus bilangan bulat 0 atau lebih.' }, { status: 400 });
   }

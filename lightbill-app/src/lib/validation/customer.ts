@@ -29,6 +29,13 @@ const FIELD_RULES: Record<string, (v: unknown) => string | null> = {
   macAddress: (v) => (/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(v)) ? null : 'MAC address tidak valid.'),
   pppoeUser: (v) => (/^[A-Za-z0-9._@-]{1,64}$/.test(String(v)) ? null : 'Username PPPoE hanya boleh huruf, angka, ".", "_", "@", "-".'),
   pppoePass: (v) => (/^[\x21-\x7E]{1,64}$/.test(String(v)) ? null : 'Password PPPoE tidak boleh berisi spasi atau karakter khusus tak terlihat.'),
+  // 29-31 still work: billing uses the last day of shorter months.
+  billingDayFixed: (v) => (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 31 ? null : 'Tanggal tagih harus 1–31.'),
+  status: (v) => oneOf(v, ['active', 'isolir', 'nonaktif']),
+  billingMode: (v) => oneOf(v, ['FIXED_DATE', 'CYCLE']),
+  paymentType: (v) => oneOf(v, ['pascabayar', 'prabayar']),
+  installDate: date,
+  activatedAt: date,
   email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v)) ? null : 'Format email tidak valid.'),
 };
 
@@ -38,6 +45,14 @@ function text(v: unknown, min: number, max: number): string | null {
   const len = v.trim().length;
   if (len < min || len > max) return `Panjang harus ${min}–${max} karakter.`;
   return null;
+}
+
+function oneOf(v: unknown, allowed: string[]): string | null {
+  return allowed.includes(String(v)) ? null : `Pilihan tidak dikenal (${allowed.join(', ')}).`;
+}
+
+function date(v: unknown): string | null {
+  return Number.isNaN(new Date(v as string).getTime()) ? 'Tanggal tidak valid.' : null;
 }
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === '';
@@ -71,7 +86,8 @@ export function customerInputError(errors: FieldErrors): Response | null {
   const LABELS: Record<string, string> = {
     name: 'Nama', nameKtp: 'Nama KTP', nickname: 'Nama panggilan', address: 'Alamat', notes: 'Catatan',
     phone: 'No. HP', idNumber: 'NIK', ipAddress: 'IP', macAddress: 'MAC', pppoeUser: 'Username PPPoE',
-    pppoePass: 'Password PPPoE', email: 'Email',
+    pppoePass: 'Password PPPoE', email: 'Email', billingDayFixed: 'Tanggal tagih', status: 'Status',
+    billingMode: 'Mode tagihan', paymentType: 'Tipe pembayaran', installDate: 'Tanggal pasang', activatedAt: 'Tanggal aktivasi',
   };
   const summary = Object.entries(errors).map(([f, m]) => `${LABELS[f] ?? f}: ${m}`).join(' ');
   return Response.json({ error: `Data tidak valid. ${summary}`, fields: errors }, { status: 400 });
