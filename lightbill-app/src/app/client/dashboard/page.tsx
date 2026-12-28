@@ -201,6 +201,8 @@ export default function ClientDashboardPage() {
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [advanceMonths, setAdvanceMonths] = useState<number>(0);
+  // Price of one month paid in advance, tax and fee included
+  const [monthlyTotal, setMonthlyTotal] = useState<number>(0);
 
   // E-Receipt states
   const [viewingReceipt, setViewingReceipt] = useState<Invoice | null>(null);
@@ -348,6 +350,7 @@ export default function ClientDashboardPage() {
       setCustomer(data.customer);
       setEmailInput(data.customer?.email || '');
       setInvoices(data.invoices);
+      setMonthlyTotal(data.advanceMonthlyTotal);
       setTickets(data.tickets);
       setSessions(data.sessions || []);
       
@@ -1810,17 +1813,17 @@ export default function ClientDashboardPage() {
                         disabled={checkoutLoading}
                       >
                         <option value={0}>Hanya Tagihan Ini (Normal)</option>
-                        <option value={1}>Bayar 1 Bulan Tambahan (+Rp {selectedInvoice.amount.toLocaleString('id-ID')})</option>
-                        <option value={2}>Bayar 2 Bulan Tambahan (+Rp {(selectedInvoice.amount * 2).toLocaleString('id-ID')})</option>
-                        <option value={3}>Bayar 3 Bulan Tambahan (+Rp {(selectedInvoice.amount * 3).toLocaleString('id-ID')})</option>
-                        <option value={6}>Bayar 6 Bulan Tambahan (+Rp {(selectedInvoice.amount * 6).toLocaleString('id-ID')})</option>
-                        <option value={12}>Bayar 1 Tahun Penuh (+Rp {(selectedInvoice.amount * 12).toLocaleString('id-ID')})</option>
+                        <option value={1}>Bayar 1 Bulan Tambahan (+Rp {monthlyTotal.toLocaleString('id-ID')})</option>
+                        <option value={2}>Bayar 2 Bulan Tambahan (+Rp {(monthlyTotal * 2).toLocaleString('id-ID')})</option>
+                        <option value={3}>Bayar 3 Bulan Tambahan (+Rp {(monthlyTotal * 3).toLocaleString('id-ID')})</option>
+                        <option value={6}>Bayar 6 Bulan Tambahan (+Rp {(monthlyTotal * 6).toLocaleString('id-ID')})</option>
+                        <option value={12}>Bayar 1 Tahun Penuh (+Rp {(monthlyTotal * 12).toLocaleString('id-ID')})</option>
                       </select>
                     </div>
                     {advanceMonths > 0 && (
                       <div className="mt-8 text-xs font-bold flex justify-between items-center p-8 rounded" style={{ background: 'rgba(59, 130, 246, 0.1)', color: 'var(--info)' }}>
                         <span>Total Tagihan Baru:</span>
-                        <span className="text-sm">Rp {((selectedInvoice.totalAmount ?? selectedInvoice.amount) + (selectedInvoice.amount * advanceMonths)).toLocaleString('id-ID')}</span>
+                        <span className="text-sm">Rp {((selectedInvoice.totalAmount ?? selectedInvoice.amount) + (monthlyTotal * advanceMonths)).toLocaleString('id-ID')}</span>
                       </div>
                     )}
                   </div>

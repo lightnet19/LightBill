@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Upgrade memerlukan migrasi database `0011` dan `0012` (`npx prisma migrate deploy`): hanya kolom baru, data lama tidak diubah.
+
+### Changed
+- **Pelanggan "berhenti sementara" tidak lagi ditagih selama berhenti.** Sebelumnya tagihan bulanan tetap terbit. Tanggal berhenti dan aktif kembali kini dicatat (hari berhenti dan hari kembali dihitung aktif):
+  - Bulan yang seluruhnya berhenti tidak ditagih; bulan yang sebagian berhenti ditagih sesuai jumlah hari aktif.
+  - Pascabayar: pemakaian sebelum tanggal berhenti tetap ditagih pada siklus berikutnya. Prabayar: saat kembali, sisa bulan berjalan langsung ditagih bila tanggal tagihannya sudah lewat.
+  - Saat pelanggan kembali, tagihan yang belum dibayar untuk bulan yang seluruhnya berhenti dilewati. Tagihan yang sudah dibayar tidak dikembalikan.
+  - Pelanggan yang sudah berhenti sebelum upgrade memakai tanggal dari log aktivitas.
+
+### Fixed
+- **Bukti transfer satu bulan melunasi banyak bulan.** Bila pelanggan pernah membuka pembayaran online di muka tanpa membayarnya, persetujuan bukti transfer berikutnya ikut melunasi semua bulan itu. Setiap bukti kini mencatat tagihan mana yang dibayarnya.
+- **Pembayaran lewat tautan lama tidak tercatat (Midtrans, Xendit).** Membuka checkout dua kali membuat pembayaran dari tautan pertama ditolak sebagai "tagihan tidak ditemukan". Setiap order kini disimpan beserta daftar tagihannya. Pembayaran ganda untuk tagihan yang sudah lunas dicatat di log aktivitas sebagai `payment_duplicate`.
+- **Bayar di muka memakai harga yang salah.** Bulan tambahan menyalin nominal tagihan yang sedang dibayar, termasuk prorata dan diskonnya. Kini selalu harga penuh paket saat ini beserta pajak dan biaya admin, dan portal menampilkan nominal yang sama dengan yang ditagihkan. Jatuh tempo tanggal 29-31 tidak lagi meloncat ke bulan berikutnya, dan gambar yang ditolak tidak lagi meninggalkan tagihan bulan depan.
+- **Pembeli voucher hotspot ikut ditagih bulanan** lalu diisolir, dan pesanan voucher yang tidak jadi dibayar ikut dalam blast "belum bayar".
+- **Pelanggan tetap terisolir setelah melunasi tunggakan** bila tagihan bulan baru sudah terbit tetapi belum jatuh tempo. Kini hanya tagihan yang lewat jatuh tempo yang menahan layanan.
+- **Tagihan Rp 0 mengisolir pelanggan.** Tagihan yang tertutup penuh oleh diskon referral kini langsung lunas.
+- **Jatuh tempo dan janji bayar berakhir pukul 07.00 WIB** pada tanggal yang diisi staf. Kini berlaku sampai akhir hari itu.
+- **Pesan WhatsApp dari alamat `@lid` diabaikan.** WhatsApp dapat menyembunyikan nomor pengirim; pelanggan seperti itu tidak pernah dijawab bot maupun masuk live chat.
+- **Pelanggan WhatsApp dicocokkan dari 8 digit terakhir**, sehingga nomor lain dengan akhiran sama dapat melihat tagihan orang lain, sedangkan nomor yang disimpan dengan spasi atau tanda hubung tidak dikenali. Kini seluruh nomor harus cocok.
+- Mengaktifkan pelanggan lewat form edit kini juga mengakhiri status berhenti sementara, dan mengaktifkan kembali memutus sesi terisolir agar kecepatan penuh langsung berlaku.
+- Menu voucher di bot WhatsApp menampilkan paket milik ISP lain dalam satu server.
+
 ## [5.11.0] - 2026-12-28
 
 Rilis fitur: **scan QR WhatsApp cukup sekali**, serta perbaikan **pemilihan tagihan** di semua pesan ke pelanggan. Tanpa migrasi database. Upgrade: `npm ci`, `npm run build`, lalu restart. Untuk memanfaatkannya penuh, atur `WHATSAPP_SESSION_DIR` (lihat di bawah).

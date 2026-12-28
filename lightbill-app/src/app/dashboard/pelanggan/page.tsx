@@ -1396,7 +1396,7 @@ export default function PelangganPage() {
                         <div style={{ fontSize: '13px', flex: 1, minWidth: '200px' }}>
                           {detailCustomer.suspendType === 'sementara' ? (
                             <p style={{ margin: 0, color: 'var(--warning-text)' }}>
-                              <strong>Pelanggan Berhenti Sementara.</strong> Tagihan bulan berjalan dibebaskan (diisolir) dan internet dinonaktifkan di MikroTik.
+                              <strong>Pelanggan Berhenti Sementara.</strong> Internet dinonaktifkan dan pelanggan tidak ditagih selama berhenti. Bulan yang hanya sebagian aktif ditagih sesuai jumlah hari aktif.
                             </p>
                           ) : (
                             <p style={{ margin: 0, color: 'var(--text-muted)' }}>

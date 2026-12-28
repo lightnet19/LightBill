@@ -1,3 +1,4 @@
+import { periodOf, zonedParts } from '@/lib/time';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const currentMonth = periodOf(zonedParts(new Date()));
     // Random, unguessable order id: it is also the key the buyer uses to
     // poll /api/payment/hotspot/status for the voucher.
     const uniqueOrderId = `HOT-${randomUUID()}`;

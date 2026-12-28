@@ -299,6 +299,7 @@ export async function POST(request: Request) {
         macAddress: row.macAddress || null,
         status: row.status || 'active',
         suspendType: row.suspendType || null,
+        suspensions: row.suspensions || null,
         paymentType: row.paymentType || 'pascabayar',
         installDate: row.installDate ? new Date(row.installDate) : undefined,
         notes: row.notes || null,

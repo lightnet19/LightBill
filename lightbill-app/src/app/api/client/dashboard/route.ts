@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
+import { fullMonthBreakdown } from '@/lib/payment/advance';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +38,13 @@ export async function GET(req: NextRequest) {
             address: true,
             paymentGateway: true,
             midtransClientKey: true,
-            referralEnabled: true
+            referralEnabled: true,
+            enablePPN: true,
+            ppnRate: true,
+            ppnType: true,
+            enableAdminFee: true,
+            adminFeeType: true,
+            adminFeeValue: true
           }
         },
         invoices: {
@@ -104,6 +111,8 @@ export async function GET(req: NextRequest) {
         email: customer.email,
         telegramChatId: customer.telegramChatId
       },
+      // What one month paid in advance costs, tax and fee included.
+      advanceMonthlyTotal: fullMonthBreakdown(customer.package.price, customer.tenant).totalAmount,
       invoices: computeInvoicePriority(customer.invoices).reverse(),
       tickets: customer.tickets,
       sessions: serializedSessions

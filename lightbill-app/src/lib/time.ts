@@ -89,3 +89,18 @@ export function addMonths(p: Pick<DateParts, 'year' | 'month'>, months: number):
 export function periodOf(p: Pick<DateParts, 'year' | 'month'>): string {
   return `${p.year}-${String(p.month).padStart(2, '0')}`;
 }
+
+/**
+ * A deadline typed as a date ("2026-12-10") lasts until the end of that day in
+ * the ISP's timezone; `new Date()` would end it at 07:00 WIB. Null if invalid.
+ */
+export function parseDeadline(raw: unknown, tz = appTimezone()): Date | null {
+  const m = typeof raw === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim()) : null;
+  if (m) {
+    const p = { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+    if (p.month < 1 || p.month > 12 || p.day < 1 || p.day > daysInMonth(p.year, p.month)) return null;
+    return endOfZonedDay(p, tz);
+  }
+  const d = new Date(raw as string);
+  return raw && !Number.isNaN(d.getTime()) ? d : null;
+}

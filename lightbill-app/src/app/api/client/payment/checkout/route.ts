@@ -5,9 +5,10 @@ import { createMockTransaction } from '@/lib/payment/simulator-engine';
 import { createTripayTransaction } from '@/lib/payment/tripay-engine';
 import { createDuitkuTransaction } from '@/lib/payment/duitku-engine';
 import { getServerBaseUrl } from '@/lib/server-url';
-import { isUniqueViolation } from '@/lib/prisma-errors';
+import { invoicesWithAdvance, parseAdvanceMonths } from '@/lib/payment/advance';
+import { recordGatewayOrder, setOrderInvoices } from '@/lib/payment/orders';
 import { serverError } from '@/lib/http';
-import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(req: NextRequest) {
@@ -21,13 +22,13 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'ID tagihan (invoiceId) diperlukan.' }, { status: 400 });
     }
 
-    const monthsToAdvance = Math.min(Math.max(Number(advanceMonths) || 0, 0), 12);
+    const monthsToAdvance = parseAdvanceMonths(advanceMonths);
 
     // Fetch invoice with customer and tenant details, ensuring it belongs to the logged-in client
     const invoice = await prisma.invoice.findFirst({
       where: { id: invoiceId, customerId: client.id, tenantId: client.tenantId },
       include: {
-        customer: true,
+        customer: { include: { package: true } },
         tenant: true
       }
     });
@@ -47,82 +48,10 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Fitur pembayaran online belum diaktifkan oleh admin ISP.' }, { status: 400 });
     }
 
-    // --- LOGIKA ADVANCE PAYMENT (MULTI-BULAN) ---
-    const invoicesToPay: { id: string, amount: number }[] = [invoice];
-    let totalGrossAmount = invoiceTotal(invoice);
-    let baseDate = new Date(invoice.dueDate);
-    
-    if (monthsToAdvance > 0) {
-      const [yearStr, monthStr] = invoice.period.split('-');
-      let currentYear = parseInt(yearStr);
-      let currentMonth = parseInt(monthStr);
-
-      for (let i = 1; i <= monthsToAdvance; i++) {
-        currentMonth++;
-        if (currentMonth > 12) {
-          currentMonth = 1;
-          currentYear++;
-        }
-        const nextPeriod = `${currentYear}-${currentMonth.toString().padStart(2, '0')}`;
-        
-        const nextDueDate = new Date(baseDate);
-        nextDueDate.setMonth(nextDueDate.getMonth() + 1);
-        baseDate = nextDueDate;
-
-        // Cek apakah invoice bulan depan sudah ada
-        let nextInvoice = await prisma.invoice.findFirst({
-           where: { tenantId: client.tenantId, customerId: client.id, period: nextPeriod }
-        });
-
-        // Jika belum ada, buat baru dengan harga yang dikunci (price lock)
-        if (!nextInvoice) {
-           try {
-             nextInvoice = await prisma.invoice.create({
-                data: {
-                   tenantId: client.tenantId,
-                   customerId: client.id,
-                   period: nextPeriod,
-                   periodKey: nextPeriod,
-                   amount: invoice.amount,
-                   baseAmount: invoice.baseAmount,
-                   taxRate: invoice.taxRate,
-                   taxAmount: invoice.taxAmount,
-                   taxType: invoice.taxType,
-                   adminFee: invoice.adminFee,
-                   totalAmount: invoice.totalAmount,
-                   prorataFactor: invoice.prorataFactor,
-                   prorataNote: invoice.prorataNote,
-                   status: 'terbit',
-                   dueDate: baseDate
-                }
-             });
-           } catch (err) {
-             // Created concurrently by another request: use that invoice.
-             if (!isUniqueViolation(err)) throw err;
-             nextInvoice = await prisma.invoice.findFirst({
-               where: { tenantId: client.tenantId, customerId: client.id, periodKey: nextPeriod }
-             });
-           }
-        }
-
-        // Hanya tambahkan bulan yang masih bisa dibayar (bukan lunas/batal/draft)
-        if (nextInvoice && PAYABLE_STATUSES.includes(nextInvoice.status)) {
-           invoicesToPay.push(nextInvoice);
-           totalGrossAmount += invoiceTotal(nextInvoice);
-        }
-      }
-    }
-
-    // Generate Single Bulk Transaction ID for grouping
+    const { invoices: invoicesToPay, total: totalGrossAmount } =
+      await invoicesWithAdvance(invoice, monthsToAdvance, invoice.customer.package.price, tenant);
     const uniqueOrderId = `INV-${invoice.id}-BLK-${Date.now()}`;
-
-    // Tag semua invoice dengan bulkTransactionId yang sama
     const invoiceIdsToPay = invoicesToPay.map(inv => inv.id);
-    await prisma.invoice.updateMany({
-      where: { id: { in: invoiceIdsToPay } },
-      data: { bulkTransactionId: uniqueOrderId }
-    });
-    // --- SELESAI LOGIKA ADVANCE ---
 
     const description = invoicesToPay.length > 1 
       ? `Tagihan Internet (Advance ${invoicesToPay.length} Bulan)`
@@ -177,6 +106,7 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Gagal menghubungi server Midtrans.' }, { status: 500 });
       }
 
+      await recordGatewayOrder({ tenantId: tenant.id, gateway: 'midtrans', externalRef: uniqueOrderId, invoiceIds: invoiceIdsToPay, amount: totalGrossAmount });
       await prisma.invoice.updateMany({
         where: { id: { in: invoiceIdsToPay } },
         data: {
@@ -229,6 +159,7 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Gagal menghubungi server Xendit.' }, { status: 500 });
       }
 
+      await recordGatewayOrder({ tenantId: tenant.id, gateway: 'xendit', externalRef: uniqueOrderId, invoiceIds: invoiceIdsToPay, amount: totalGrossAmount });
       await prisma.invoice.updateMany({
         where: { id: { in: invoiceIdsToPay } },
         data: {
@@ -264,6 +195,7 @@ export async function POST(req: NextRequest) {
         externalRefOverride: uniqueOrderId
       });
 
+      await setOrderInvoices(tx.externalRef, invoiceIdsToPay);
       await prisma.invoice.updateMany({
         where: { id: { in: invoiceIdsToPay } },
         data: {
@@ -313,6 +245,7 @@ export async function POST(req: NextRequest) {
           descriptionOverride: description
         });
 
+        await setOrderInvoices(tx.externalRef, invoiceIdsToPay);
         await prisma.invoice.updateMany({
           where: { id: { in: invoiceIdsToPay } },
           data: {
@@ -367,6 +300,7 @@ export async function POST(req: NextRequest) {
           descriptionOverride: description
         });
 
+        await setOrderInvoices(tx.externalRef, invoiceIdsToPay);
         await prisma.invoice.updateMany({
           where: { id: { in: invoiceIdsToPay } },
           data: {

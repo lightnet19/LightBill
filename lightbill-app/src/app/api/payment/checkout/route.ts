@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { limitByIp } from '@/lib/rate-limit';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { recordGatewayOrder } from '@/lib/payment/orders';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(req: NextRequest) {
@@ -92,6 +93,7 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Gagal menghubungi server Midtrans.' }, { status: 500 });
       }
 
+      await recordGatewayOrder({ tenantId: tenant.id, gateway: 'midtrans', externalRef: uniqueOrderId, invoiceIds: [invoice.id], amount: invoiceTotal(invoice) });
       // Save token & URL to database
       await prisma.invoice.update({
         where: { id: invoice.id },
@@ -142,6 +144,7 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Gagal menghubungi server Xendit.' }, { status: 500 });
       }
 
+      await recordGatewayOrder({ tenantId: tenant.id, gateway: 'xendit', externalRef: uniqueOrderId, invoiceIds: [invoice.id], amount: invoiceTotal(invoice) });
       // Save Invoice ID & URL to database
       await prisma.invoice.update({
         where: { id: invoice.id },

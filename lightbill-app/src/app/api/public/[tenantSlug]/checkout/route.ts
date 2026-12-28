@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
+import { recordGatewayOrder } from '@/lib/payment/orders';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(
@@ -189,6 +190,13 @@ export async function POST(
       return Response.json({ error: 'Konfigurasi gerbang pembayaran tidak dikenal.' }, { status: 400 });
     }
 
+    await recordGatewayOrder({
+      tenantId: tenant.id,
+      gateway: tenant.paymentGateway as 'midtrans' | 'xendit',
+      externalRef: uniqueOrderId,
+      invoiceIds: selectedInvoices.map((inv) => inv.id),
+      amount: totalAmount,
+    });
     // Save token & URL to all selected invoices
     await prisma.invoice.updateMany({
       where: {

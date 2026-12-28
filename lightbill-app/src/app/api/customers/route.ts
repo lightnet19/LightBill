@@ -1,11 +1,13 @@
 import { NextRequest } from 'next/server';
 import { isUniqueViolation } from '@/lib/prisma-errors';
+import { formatDateIndonesian, parseDeadline, periodOf, zonedParts } from '@/lib/time';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { getRouterClient } from '@/lib/mikrotik';
+import { endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 import { errorMessage } from '@/lib/errors';
 
@@ -126,12 +128,16 @@ export async function POST(req: NextRequest) {
   if (body.action === 'set_grace_period') {
     const { customerId, gracePeriodUntil, gracePeriodReason } = body;
     
-    // Validasi otorisasi
+    // The promised date itself still counts: grace ends when that day ends.
+    const graceUntil = gracePeriodUntil ? parseDeadline(gracePeriodUntil) : null;
+    if (gracePeriodUntil && !graceUntil) {
+      return Response.json({ error: 'Tanggal penangguhan tidak valid.' }, { status: 400 });
+    }
 
     const customer = await prisma.customer.update({
       where: { id: customerId, tenantId: user.tenantId },
       data: {
-        gracePeriodUntil: gracePeriodUntil ? new Date(gracePeriodUntil) : null,
+        gracePeriodUntil: graceUntil,
         gracePeriodReason: gracePeriodReason || null,
         gracePeriodCreatedAt: gracePeriodUntil ? new Date() : null,
       }
@@ -143,8 +149,8 @@ export async function POST(req: NextRequest) {
         tenantId: user.tenantId,
         staffId: user.id,
         action: 'customer_grace_period',
-        detail: gracePeriodUntil
-          ? `Memberikan penangguhan pembayaran s/d ${new Date(gracePeriodUntil).toLocaleDateString('id-ID')} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
+        detail: graceUntil
+          ? `Memberikan penangguhan pembayaran s/d ${formatDateIndonesian(graceUntil)} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
           : `Menghapus penangguhan pembayaran untuk ${customer.name}`
       }
     });
@@ -166,13 +172,10 @@ export async function POST(req: NextRequest) {
 
     const updatedCustomer = await prisma.customer.update({
       where: { id: customerId },
-      data: {
-        status: 'isolir',
-        suspendType: 'sementara'
-      }
+      data: startSuspension(customer)
     });
 
-    const currentPeriod = new Date().toISOString().slice(0, 7);
+    const currentPeriod = periodOf(zonedParts(new Date()));
     const invoice = await prisma.invoice.findFirst({
       where: {
         customerId,
@@ -226,13 +229,12 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
     }
 
+    const wasSuspended = isSuspended(customer);
     const updatedCustomer = await prisma.customer.update({
       where: { id: customerId },
-      data: {
-        status: 'active',
-        suspendType: null
-      }
+      data: { status: 'active', ...(await endSuspension(customer)) }
     });
+    if (wasSuspended) await settleBillsAfterReturn(customerId);
 
     if (customer.pppoeUser && customer.router) {
       try {
@@ -241,6 +243,8 @@ export async function POST(req: NextRequest) {
           profile: customer.package?.profileName || 'default',
           disabled: false,
         });
+        // Drop the isolated session so the customer redials with the full profile.
+        await client.removePPPoEActiveConnection(customer.pppoeUser).catch(() => {});
       } catch (err) {
         console.warn(`[Reactivate Customer] Gagal mengupdate MikroTik untuk ${customer.name}: ${errorMessage(err)}`);
       }
@@ -347,6 +351,10 @@ export async function PUT(req: NextRequest) {
     activatedAt = new Date();
   }
 
+  // The edit form can also end a temporary stop, by setting another status.
+  const endsSuspension = isSuspended(existingCustomer) && body.status !== undefined && body.status !== 'isolir';
+  const suspensionEnd = endsSuspension ? await endSuspension(existingCustomer) : {};
+
   let customer;
   try {
     customer = await prisma.customer.update({
@@ -361,6 +369,7 @@ export async function PUT(req: NextRequest) {
         billingMode: body.billingMode,
         billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
         activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
+        ...suspensionEnd,
         ...(revokePortalSessions ? { clientTokenVersion: { increment: 1 } } : {}),
       },
       include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
@@ -369,6 +378,7 @@ export async function PUT(req: NextRequest) {
     if (isUniqueViolation(err)) return duplicatePppoe();
     throw err;
   }
+  if (endsSuspension && body.status === 'active') await settleBillsAfterReturn(customer.id);
   return Response.json(redactCustomer(customer, user));
 }
 
