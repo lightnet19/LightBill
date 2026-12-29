@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.11] - 2026-12-29
+
 ### Fixed
 - **Tagihan manual sesudah tanggal 20** tidak lagi disarankan jatuh tempo tanggal 20 bulan berjalan (sudah lewat, sehingga langsung menunggak); sarannya tujuh hari ke depan.
 - **Kapasitas ODP** tidak bisa diturunkan di bawah port yang masih dipakai, dan port di luar kapasitas ditolak.
