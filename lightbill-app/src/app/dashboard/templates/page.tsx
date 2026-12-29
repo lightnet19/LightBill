@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useEffectEvent } from 'react';
+import { useEffect, useState, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
@@ -140,6 +140,8 @@ export default function TemplatesPage() {
     }
   };
 
+  const saving = useRef(false);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -149,6 +151,9 @@ export default function TemplatesPage() {
       return;
     }
 
+    // A second click before the answer would create the record twice.
+    if (saving.current) return;
+    saving.current = true;
     try {
       const method = modalMode === 'create' ? 'POST' : 'PUT';
       const res = await apiFetch('/api/templates', {
@@ -166,6 +171,8 @@ export default function TemplatesPage() {
       }
     } catch {
       setError('Terjadi kesalahan sistem saat menyimpan.');
+    } finally {
+      saving.current = false;
     }
   };
 

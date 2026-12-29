@@ -620,8 +620,13 @@ export default function NetworkDashboard() {
   };
 
   // CRUD actions: ODC
+  const saving = useRef(false);
+
   const handleOdcSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // A second click before the answer would create the record twice.
+    if (saving.current) return;
+    saving.current = true;
     try {
       const isEdit = odcModalMode === 'edit';
       const res = await apiFetch('/api/network/odc', {
@@ -649,6 +654,8 @@ export default function NetworkDashboard() {
       }
     } catch (err) {
       setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -689,6 +696,9 @@ export default function NetworkDashboard() {
   // CRUD actions: ODP
   const handleOdpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // A second click before the answer would create the record twice.
+    if (saving.current) return;
+    saving.current = true;
     try {
       const isEdit = odpModalMode === 'edit';
       const res = await apiFetch('/api/network/odp', {
@@ -717,6 +727,8 @@ export default function NetworkDashboard() {
       }
     } catch (err) {
       setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+    } finally {
+      saving.current = false;
     }
   };
 
