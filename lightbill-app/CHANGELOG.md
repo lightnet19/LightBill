@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.19.1] - 2026-12-30
+
 ### Fixed
 
 - **Halaman undangan mitra** tidak lagi menjanjikan "100% serat optik", "tanpa FUP", dan "dukungan 24/7" atas nama setiap ISP.
