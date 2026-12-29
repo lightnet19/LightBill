@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Auto-isolir tidak lagi membatalkan pembayaran yang baru masuk.** Daftar penunggak dibaca sekali lalu diproses satu per satu sambil menunggu router; pelanggan yang membayar di tengah proses dikembalikan menjadi menunggak dan diisolir. Penangguhan yang diberikan saat proses berjalan juga kini dihormati.
+- **Klik ganda "Buat Tagihan"** tidak lagi menagih pelanggan dua kali, dan **klik ganda "Simpan"** tidak lagi membuat pelanggan kembar.
+
 ## [5.17.12] - 2026-12-29
 
 ### Fixed

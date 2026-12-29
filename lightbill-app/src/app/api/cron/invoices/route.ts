@@ -1,7 +1,7 @@
+import { cutOffOverdue, isolateOnRouter } from '@/lib/isolir-overdue';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { billingDay, billingOptions, createMonthlyInvoice } from '@/lib/monthly-invoice';
-import { pushAccount } from '@/lib/router-account';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 
 import { verifyCronRequest } from '@/lib/cron-auth';
@@ -122,28 +122,13 @@ async function runJob(req: NextRequest) {
         },
       });
 
-      const isolated = new Set<string>();
       for (const inv of overdueInvoices) {
         const customer = inv.customer;
-        
-        // Update Invoice Status to jatuh_tempo
-        await prisma.invoice.update({
-          where: { id: inv.id },
-          data: { status: 'jatuh_tempo' },
-        });
 
-        // Update Customer Status to isolir in DB
-        await prisma.customer.update({
-          where: { id: customer.id },
-          data: { status: 'isolir' },
-        });
-
-        // Isolate on the router once per customer, however many bills are overdue
-        if (isolated.has(customer.id)) continue;
-        isolated.add(customer.id);
-        // One entry per customer: the daily report counts them.
+        // Marks the bill; true only for the customer's first overdue one, so the router is told once.
+        if (!(await cutOffOverdue(inv.id, customer.id, now))) continue;
         await prisma.activityLog.create({ data: { tenantId: tenant.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: tagihan jatuh tempo` } });
-        const push = await pushAccount({ ...customer, status: 'isolir' });
+        const push = await isolateOnRouter(customer.id);
         if (!push.ok) {
           routerFailed++;
           console.warn(`[Cron-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${push.error}`);

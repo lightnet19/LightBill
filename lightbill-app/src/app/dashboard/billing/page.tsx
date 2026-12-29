@@ -299,7 +299,11 @@ export default function BillingPage() {
   };
 
   // Create Single manual Invoice
+  // A second click would bill the customer twice.
+  const [creating, setCreating] = useState(false);
   const submitAddInvoice = async () => {
+    if (creating) return;
+    setCreating(true);
     try {
       const res = await apiFetch('/api/invoices', {
         method: 'POST',
@@ -315,6 +319,8 @@ export default function BillingPage() {
       }
     } catch (err) {
       alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -892,7 +898,7 @@ export default function BillingPage() {
             </div>
             <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button className="btn btn-ghost" onClick={() => setShowAddModal(false)}>Batal</button>
-              <button className="btn btn-primary" onClick={submitAddInvoice} disabled={!addForm.customerId || !addForm.period || !addForm.amount || !addForm.dueDate}>
+              <button className="btn btn-primary" onClick={submitAddInvoice} disabled={creating || !addForm.customerId || !addForm.period || !addForm.amount || !addForm.dueDate}>
                 Buat Tagihan
               </button>
             </div>
