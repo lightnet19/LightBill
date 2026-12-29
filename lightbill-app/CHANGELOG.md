@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.18.0] - 2026-12-29
+
 ### Added
 
 - **Tagihan akhir otomatis.** Pelanggan yang dinonaktifkan langsung ditagih untuk hari yang sudah dipakai, termasuk bulan sebelumnya yang belum sempat ditagih. Bila kembali di bulan yang sama, hanya hari yang belum tertagih yang ditambahkan. Masa nonaktif tidak ditagih.
