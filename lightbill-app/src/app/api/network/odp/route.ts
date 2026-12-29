@@ -100,6 +100,13 @@ export async function POST(request: Request) {
       if (!(await prisma.odp.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } }))) {
         return NextResponse.json({ success: false, error: 'ODP tidak ditemukan.' }, { status: 404 });
       }
+      // A port above the new capacity would disappear from the port map.
+      const highest = await prisma.customer.aggregate({ where: { tenantId: user.tenantId, odpId: id }, _max: { odpPort: true } });
+      const inUse = highest._max.odpPort ?? 0;
+      if (inUse > (capacity ? parseInt(capacity) : 8)) {
+        return NextResponse.json({ success: false, error: `Port ${inUse} masih dipakai pelanggan. Pindahkan dulu, atau isi kapasitas minimal ${inUse}.` }, { status: 400 });
+      }
+
       const updated = await prisma.odp.update({
         where: { id, tenantId: user.tenantId },
         data: {

@@ -94,6 +94,12 @@ export function dateInputValue(date: string | Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Due date suggested for a manual bill: the 20th, or a week ahead once that has come. */
+export function manualDueDate(now: Date = new Date()): string {
+  if (now.getDate() < 20) return dateInputValue(new Date(now.getFullYear(), now.getMonth(), 20));
+  return dateInputValue(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+}
+
 export function formatDateTime(date: string | Date): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(date));
 }

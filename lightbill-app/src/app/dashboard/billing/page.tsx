@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatRupiah, formatDate } from '@/lib/api';
+import { apiFetch, formatRupiah, formatDate, manualDueDate } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
@@ -367,7 +367,7 @@ export default function BillingPage() {
     setAddForm(prev => ({
       ...prev,
       period: current,
-      dueDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-20`,
+      dueDate: manualDueDate(now),
     }));
   });
   useEffect(() => afterEffect(reloadOnLoadCustomers), [loadCustomers]);
