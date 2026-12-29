@@ -389,6 +389,9 @@ export async function PUT(req: NextRequest) {
     throw err;
   }
   if (endsSuspension && body.status === 'active') await settleBillsAfterReturn(customer.id);
+  if (customer.status === 'isolir' && existingCustomer.status !== 'isolir') {
+    await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: diubah lewat data pelanggan` } });
+  }
 
   // Bring the router in line when something it holds has changed.
   const after = await prisma.customer.findUniqueOrThrow({ where: { id: customer.id }, include: { router: true, package: true } });

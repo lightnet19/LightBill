@@ -141,6 +141,8 @@ async function runJob(req: NextRequest) {
         // Isolate on the router once per customer, however many bills are overdue
         if (isolated.has(customer.id)) continue;
         isolated.add(customer.id);
+        // One entry per customer: the daily report counts them.
+        await prisma.activityLog.create({ data: { tenantId: tenant.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: tagihan jatuh tempo` } });
         const push = await pushAccount({ ...customer, status: 'isolir' });
         if (!push.ok) {
           routerFailed++;
