@@ -196,6 +196,34 @@ export async function POST(request: Request) {
 
     // Run the entire import within a single transaction
     await prisma.$transaction(async (tx) => {
+      // Records a backup does not hold go with what a reset deletes, without
+      // the database objecting: refuse instead of losing them.
+      if (mode === 'reset') {
+        const resets = (file: string) => filesToProcess.some(f => f.name === file);
+        const mine = { tenantId: user.tenantId };
+        if (resets('invoices.csv') || resets('customers.csv')) {
+          const [payments, proofs] = await Promise.all([
+            tx.paymentTransaction.count({ where: { ...mine, status: 'paid' } }),
+            tx.manualPaymentVerification.count({ where: mine }),
+          ]);
+          if (payments + proofs > 0) {
+            throw new RestoreError('Mode reset tidak dapat dipakai: riwayat pembayaran gateway atau bukti transfer akan ikut terhapus dan tidak ada di backup. Gunakan mode Timpa. Tidak ada data yang diubah.');
+          }
+        }
+        if (resets('staff.csv')) {
+          const theirs = { ...mine, staff: { id: { not: user.id }, role: { not: 'owner' } } };
+          const [payrolls, attendance, incentives, inventory] = await Promise.all([
+            tx.payroll.count({ where: theirs }),
+            tx.attendance.count({ where: theirs }),
+            tx.incentiveLog.count({ where: theirs }),
+            tx.inventoryLog.count({ where: { ...mine, actor: { id: { not: user.id }, role: { not: 'owner' } } } }),
+          ]);
+          if (payrolls + attendance + incentives + inventory > 0) {
+            throw new RestoreError('Mode reset tidak dapat dipakai: riwayat gaji, absensi, insentif, atau inventaris karyawan akan ikut terhapus dan tidak ada di backup. Gunakan mode Timpa. Tidak ada data yang diubah.');
+          }
+        }
+      }
+
       // 1. If mode is RESET, delete old records in reverse order
       if (mode === 'reset') try {
         const reverseOrder = [...orderOfExecution].reverse();
