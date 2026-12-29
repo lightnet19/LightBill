@@ -31,13 +31,22 @@ function clearLocalSession() {
   } catch { /* ignore */ }
 }
 
+/** The renewal currently on its way, if any. Its answer sets the cookie again. */
+let refreshing: Promise<unknown> | null = null;
+
+/** Note who just signed in: a fresh session needs no renewal for an hour. */
+export function rememberSession(user: unknown) {
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
+}
+
 /** Slide the 12-hour session forward at most once an hour while the dashboard is used. */
 function maybeRefreshSession() {
   try {
     const last = Number(localStorage.getItem(LAST_REFRESH_KEY) || 0);
     if (Date.now() - last < REFRESH_EVERY_MS) return;
     localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
-    fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    refreshing = fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
   } catch { /* ignore */ }
 }
 
@@ -67,6 +76,8 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
 
 /** End the staff session: clears the HttpOnly cookie server-side and local state. */
 export async function logout(options: { everywhere?: boolean } = {}): Promise<void> {
+  // A renewal answered after the logout would sign the browser back in.
+  await refreshing;
   try {
     await fetch('/api/auth/logout', {
       method: 'POST',
@@ -123,7 +134,6 @@ export async function login(username: string, password: string, tenantSlug?: str
   if (!res.ok) {
     throw new Error(data.error || 'Login gagal');
   }
-  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-  localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
+  rememberSession(data.user);
   return data;
 }

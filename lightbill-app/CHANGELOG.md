@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Dua teknisi tidak bisa lagi mengklaim tiket yang sama.** Klaim kedua sebelumnya menimpa yang pertama tanpa pemberitahuan; tiket yang sudah ditutup juga tidak bisa dibuka lewat klaim.
 - **Menolak registrasi tidak bisa lagi menimpa persetujuan** yang masuk bersamaan (registrasi tercatat ditolak padahal pelanggan dan tagihannya sudah dibuat).
+- **Logout tidak bisa lagi dibatalkan oleh perpanjangan sesi.** Setiap login langsung memicu perpanjangan di latar belakang; bila jawabannya tiba sesudah logout, cookie terpasang lagi dan browser tetap masuk. Kini login tidak memperpanjang sesi yang baru dibuat, dan logout menunggu perpanjangan yang sedang berjalan.
 
 ## [5.17.15] - 2026-12-29
 
