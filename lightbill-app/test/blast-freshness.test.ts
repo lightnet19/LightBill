@@ -14,6 +14,7 @@ import prisma from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
 import { getWaEngine } from '@/lib/whatsapp-engine';
 import * as waApi from '@/app/api/whatsapp/route';
+import * as incidentApi from '@/app/api/network/incidents/route';
 import { call } from './helpers/request';
 
 const T = 'tenant-blast-fresh';
@@ -23,6 +24,7 @@ const customers = [['a', '081200000001'], ['b', '081200000002']] as const;
 
 async function wipe() {
   await prisma.activityLog.deleteMany({ where: { tenantId: T } });
+  await prisma.networkIncident.deleteMany({ where: { tenantId: T } });
   await prisma.invoice.deleteMany({ where: { tenantId: T } });
   await prisma.customer.deleteMany({ where: { tenantId: T } });
   await prisma.tenant.deleteMany({ where: { id: T } });
@@ -88,5 +90,30 @@ describe('a blast that is still sending', () => {
     const r = await blast({ cohort: 'all', customText: 'Halo {nama}, ada pemeliharaan' }, pay);
     expect(sent).toHaveLength(2);
     expect(r.job.skippedCount).toBe(0);
+  });
+});
+
+/** An outage notice to both customers; `change` runs after the first message. */
+async function outageNotice(change: (incidentId: string) => Promise<unknown>) {
+  await prisma.customer.updateMany({ where: { tenantId: T }, data: { status: 'active' } });
+  const incident = await prisma.networkIncident.create({ data: { tenantId: T, scope: 'router', routerId: `${T}-r`, title: 'Kabel putus', createdBy: `${T}-owner` } });
+  hooks.betweenMessages = async () => { await change(incident.id); };
+  const token = await signToken({ id: `${T}-owner`, tenantId: T, role: 'owner', type: 'staff', ver: 0 });
+  const res = await call(incidentApi.POST, '/api/network/incidents', { token, body: { action: 'notice_send', kind: 'start', id: incident.id } });
+  expect(res.status).toBe(200);
+  await vi.waitFor(() => expect(engine().blastJob!.status).toBe('done'));
+  return engine().blastJob!;
+}
+
+describe('an outage notice that is still sending', () => {
+  it('stops announcing an outage that is already over', async () => {
+    const job = await outageNotice((id) => prisma.networkIncident.update({ where: { id }, data: { status: 'resolved', resolvedAt: new Date() } }));
+    expect(sent).toHaveLength(1);
+    expect(job.skippedCount).toBe(1);
+  });
+
+  it('gives the latest estimate', async () => {
+    await outageNotice((id) => prisma.networkIncident.update({ where: { id }, data: { title: 'Tiang roboh' } }));
+    expect(sent.map((m) => m.text.includes('Tiang roboh'))).toEqual([false, true]);
   });
 });
