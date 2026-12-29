@@ -1,15 +1,45 @@
+import type { Prisma, Router } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRouterClient } from "@/lib/mikrotik";
 import { toMikrotikRate } from "@/lib/rate-limit-format";
-import { monthlyRadiusUsage } from "@/lib/radius-usage";
+import { bookRadiusUsage, monthlyUsage } from "@/lib/radius-usage";
+import { periodOf, zonedParts } from "@/lib/time";
 import { radiusAttr, verifyRadiusRequest } from "@/lib/radius-guard";
-import { errorMessage, errorProp } from '@/lib/errors';
+import { errorMessage } from '@/lib/errors';
 
 /** Accounting octet counters must be non-negative integers. */
 function counter(value: string | undefined): bigint | null {
   if (value === undefined || value === "") return BigInt(0);
   return /^\d{1,20}$/.test(value) ? BigInt(value) : null;
+}
+
+/** Bytes since the last report; a lower count means that the counter restarted. */
+const since = (now: bigint, before: bigint) => (now >= before ? now - before : now);
+
+/**
+ * Give the running session another speed. RouterOS does not let the dynamic
+ * queue of a PPPoE session be changed; then the session is dropped, and the
+ * next login gets the speed that applies. False when the router did neither.
+ */
+async function applySpeed(router: Router, username: string, speed: string): Promise<boolean> {
+  try {
+    const client = getRouterClient(router);
+    if (await client.changeSimpleQueueSpeed(username, toMikrotikRate(speed) ?? speed)) return true;
+    const pppoe = await client.removePPPoEActiveConnection(username);
+    const hotspot = await client.removeHotspotActiveConnection(username);
+    return pppoe || hotspot;
+  } catch (err) {
+    console.error(`[RADIUS FUP] Router did not change the speed of ${username}:`, errorMessage(err) || err);
+    return false;
+  }
+}
+
+/** Close sessions whose Stop never came; they ended at their last report. */
+async function closeStale(where: Prisma.RadiusSessionWhereInput) {
+  for (const s of await prisma.radiusSession.findMany({ where: { ...where, status: "active" }, select: { id: true, updatedAt: true } })) {
+    await prisma.radiusSession.updateMany({ where: { id: s.id, status: "active" }, data: { status: "closed", stopTime: s.updatedAt } });
+  }
 }
 
 // Handler for FreeRADIUS Accounting-Request
@@ -34,6 +64,14 @@ export async function POST(req: NextRequest) {
     const bOut = total(counter(radiusAttr(body, "Acct-Output-Octets", "bytesOut")), counter(radiusAttr(body, "Acct-Output-Gigawords", "gigawordsOut")));
     if (bIn === null || bOut === null) {
       return NextResponse.json({ message: "Invalid octet counters" }, { status: 400 });
+    }
+
+    // The router restarted: every session on it is over, and no Stop will come.
+    if (acctStatusType === "Accounting-On" || acctStatusType === "Accounting-Off") {
+      const restarted = nasIpAddress ? await prisma.router.findFirst({ where: { nasIpAddress, authMode: "radius" } }) : null;
+      if (!restarted) return NextResponse.json({ message: "Unknown NAS-IP-Address" }, { status: 403 });
+      await closeStale({ routerId: restarted.id });
+      return NextResponse.json({ message: "Accounting recorded" }, { status: 200 });
     }
 
     if (!sessionId || !username) {
@@ -73,12 +111,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // An existing session may only be updated for the customer it belongs to.
     let existing = await prisma.radiusSession.findUnique({ where: { sessionId } });
     // RouterOS numbers sessions per router and starts over after a reboot, so
     // a new session can carry the id of one that ended, or of one on another
-    // router. The old record keeps its usage under an archived id.
-    if (existing && acctStatusType === "Start" && (existing.status === "closed" || existing.routerId !== router.id)) {
+    // router. The old record keeps its usage under an archived id. One that
+    // is still open but has traffic ended without a Stop (a repeated Start has none).
+    if (existing && acctStatusType === "Start"
+      && (existing.status === "closed" || existing.routerId !== router.id || existing.bytesIn + existing.bytesOut > BigInt(0))) {
       await prisma.radiusSession.update({
         where: { id: existing.id },
         data: {
@@ -89,110 +128,78 @@ export async function POST(req: NextRequest) {
       });
       existing = null;
     }
+    // An existing session may only be updated for the customer it belongs to.
     if (existing && existing.customerId !== customer.id) {
       return NextResponse.json({ message: "Session belongs to another customer" }, { status: 409 });
     }
 
-    // 2. Handle Accounting Status Types
-    if (acctStatusType === "Start") {
-      // Create new session
-      await prisma.radiusSession.upsert({
-        where: { sessionId: sessionId },
-        update: {
-          status: "active",
-          framedIp: framedIp || null,
-          macAddress: macAddress || null,
-          bytesIn: bIn,
-          bytesOut: bOut,
-          updatedAt: new Date(),
-        },
-        create: {
-          sessionId: sessionId,
-          tenantId: customer.tenantId,
-          customerId: customer.id,
-          routerId: router.id,
-          framedIp: framedIp || null,
-          macAddress: macAddress || null,
-          bytesIn: bIn,
-          bytesOut: bOut,
-          status: "active",
-          startTime: new Date(),
-        },
+    const pkg = customer.package;
+    const fup = pkg?.fupLimit && pkg.fupRateLimit
+      ? { limit: BigInt(pkg.fupLimit) * BigInt(1024 * 1024 * 1024), rate: pkg.fupRateLimit }
+      : null;
+
+    // 3. Handle Accounting Status Types
+    if (acctStatusType === "Start" || acctStatusType === "Interim-Update") {
+      if (acctStatusType === "Start" && macAddress) {
+        await closeStale({ customerId: customer.id, macAddress, sessionId: { not: sessionId } });
+      }
+
+      if (!existing) {
+        // Also for an Interim-Update whose Start was lost. Already over the
+        // limit: the login gave this session the reduced speed.
+        const throttled = fup !== null && (await monthlyUsage(customer.id)).total >= fup.limit;
+        existing = await prisma.radiusSession.upsert({
+          where: { sessionId },
+          update: {},
+          create: {
+            sessionId,
+            tenantId: customer.tenantId,
+            customerId: customer.id,
+            routerId: router.id,
+            framedIp: framedIp || null,
+            macAddress: macAddress || null,
+            status: "active",
+            startTime: new Date(),
+            isFupEnforced: throttled,
+          },
+        });
+      }
+      const newMonth = periodOf(zonedParts(existing.updatedAt)) !== periodOf(zonedParts(new Date()));
+      await prisma.radiusSession.update({
+        where: { id: existing.id },
+        data: { bytesIn: bIn, bytesOut: bOut, ...(framedIp ? { framedIp } : {}), updatedAt: new Date() },
       });
-    } else if (acctStatusType === "Interim-Update") {
-      // Update the session; if its Start was lost, begin recording it now.
-      const session = await prisma.radiusSession.upsert({
-        where: { sessionId: sessionId },
-        create: {
-          sessionId,
-          tenantId: customer.tenantId,
-          customerId: customer.id,
-          routerId: router.id,
-          framedIp: framedIp || null,
-          macAddress: macAddress || null,
-          bytesIn: bIn,
-          bytesOut: bOut,
-          status: "active",
-          startTime: new Date(),
-        },
-        update: {
-          bytesIn: bIn,
-          bytesOut: bOut,
-          updatedAt: new Date(),
-        },
-      });
+      await bookRadiusUsage(customer, since(bIn, existing.bytesIn), since(bOut, existing.bytesOut));
 
-      // --- FUP Logic Integration ---
-      if (customer.package?.fupLimit && customer.package?.fupRateLimit && !session.isFupEnforced) {
-        // The limit is per month, over all sessions, like the check at login.
-        const totalBytes = await monthlyRadiusUsage(customer.id);
-        const fupLimitBytes = BigInt(customer.package.fupLimit) * BigInt(1024 * 1024 * 1024);
-
-        if (totalBytes >= fupLimitBytes) {
-          console.log(`🚨 [RADIUS FUP] Customer ${customer.name} exceeded FUP limit (${customer.package.fupLimit} GB). Enforcing fupRateLimit (${customer.package.fupRateLimit})`);
-
-          // Update session to marked enforced
-          await prisma.radiusSession.update({
-            where: { sessionId: sessionId },
-            data: { isFupEnforced: true },
-          });
-
-          // Call MikroTik to change queue speed or disconnect/re-auth
-          try {
-            const routerClient = getRouterClient(router);
-            const changed = await routerClient.changeSimpleQueueSpeed(username, toMikrotikRate(customer.package.fupRateLimit) ?? customer.package.fupRateLimit);
-            if (!changed) {
-              console.log(`📡 [RADIUS FUP] Direct queue change failed for ${username}. Disconnecting session to force FUP re-auth.`);
-              await routerClient.removePPPoEActiveConnection(username);
-              await routerClient.removeHotspotActiveConnection(username);
-            }
-          } catch (err) {
-            console.error(`⚠️ [RADIUS FUP] Failed to enforce FUP on MikroTik:`, errorMessage(err) || err);
-          }
+      // The limit is per month, over all sessions, like the check at login.
+      const over = fup !== null && (await monthlyUsage(customer.id)).total >= fup.limit;
+      if (existing.isFupEnforced && newMonth && !over) {
+        // A new month: back to the normal speed. Someone isolated keeps the
+        // isolation speed; their next login decides.
+        const restored = customer.status !== "active" || !pkg?.speed || (await applySpeed(router, username, pkg.speed));
+        await prisma.radiusSession.update({
+          where: { id: existing.id },
+          // Not restored: still last month's, so that the next report tries again.
+          data: restored ? { isFupEnforced: false } : { updatedAt: existing.updatedAt },
+        });
+      } else if (fup && over && !existing.isFupEnforced && customer.status === "active") {
+        console.log(`[RADIUS FUP] Customer ${customer.id} exceeded ${pkg.fupLimit} GB. Applying ${fup.rate}.`);
+        if (await applySpeed(router, username, fup.rate)) {
+          await prisma.radiusSession.update({ where: { id: existing.id }, data: { isFupEnforced: true } });
         }
       }
-    } else if (acctStatusType === "Stop") {
-      // Close session
+    } else if (acctStatusType === "Stop" && existing) {
       await prisma.radiusSession.update({
-        where: { sessionId: sessionId },
-        data: {
-          bytesIn: bIn,
-          bytesOut: bOut,
-          status: "closed",
-          stopTime: new Date(),
-          updatedAt: new Date(),
-        },
+        where: { id: existing.id },
+        data: { bytesIn: bIn, bytesOut: bOut, status: "closed", stopTime: new Date(), updatedAt: new Date() },
       });
+      await bookRadiusUsage(customer, since(bIn, existing.bytesIn), since(bOut, existing.bytesOut));
     }
 
     // Always respond 200 OK for accounting
     return NextResponse.json({ message: "Accounting recorded" }, { status: 200 });
   } catch (error) {
     console.error("RADIUS Acct Error:", error);
-    // Ignore P2025 (Record to update not found) on Interim-Update or Stop if Start was missed
-    if (errorProp(error, 'code') === 'P2025') {
-       return NextResponse.json({ message: "Session not found, ignored" }, { status: 200 });
-    }
     return NextResponse.json(
       { message: "Internal Server Error" },
       { status: 500 }

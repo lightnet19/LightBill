@@ -64,7 +64,11 @@ export async function approveRegistration(
       throw new RegistrationError('Registrasi tidak ditemukan atau sudah diproses sebelumnya.');
     }
 
-    // The port may have been given to someone else while this waited.
+    // The ODP may have been removed while this waited, or the port given to someone else.
+    if (reg.odpId && !(await tx.odp.findFirst({ where: { id: reg.odpId, tenantId }, select: { id: true } }))) {
+      reg.odpId = null;
+      reg.odpPort = null;
+    }
     const portTaken = !!reg.odpId && reg.odpPort !== null &&
       (await tx.customer.count({ where: { tenantId, odpId: reg.odpId, odpPort: reg.odpPort } })) > 0;
     const portNote = portTaken ? ` (Port ${reg.odpPort} sudah terpakai saat disetujui; tentukan port lain.)` : '';

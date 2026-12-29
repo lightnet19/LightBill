@@ -3,6 +3,9 @@ import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import prisma from '@/lib/prisma';
 import * as invoices from '@/app/api/invoices/route';
 import * as staffApi from '@/app/api/staff/route';
+import * as customersApi from '@/app/api/customers/route';
+import * as odpApi from '@/app/api/network/odp/route';
+import { approveRegistration } from '@/lib/field-registration-service';
 import { call } from './helpers/request';
 import { signToken } from '@/lib/jwt';
 
@@ -10,6 +13,8 @@ const T = 'tenant-delete';
 let token: string;
 
 async function wipe() {
+  await prisma.customerRegistration.deleteMany({ where: { tenantId: T } });
+  await prisma.deviceAsset.deleteMany({ where: { tenantId: T } });
   await prisma.invoice.deleteMany({ where: { tenantId: T } });
   await prisma.customer.deleteMany({ where: { tenantId: T } });
   await prisma.staff.deleteMany({ where: { tenantId: T } });
@@ -68,5 +73,41 @@ describe('deleting a staff account', () => {
 
   it('works for an account with no history', async () => {
     expect((await removeStaff()).status).toBe(200);
+  });
+});
+
+describe('company devices', () => {
+  const device = (over: object) => prisma.deviceAsset.create({ data: { id: 'dev-delete', tenantId: T, category: 'ONT', brand: 'B', model: 'M', sn: 'SN-DEL', ...over } });
+  const removeCustomer = () => call(customersApi.DELETE, '/x', { method: 'DELETE', token, body: { id: 'cust-delete' } });
+
+  it('are not lost with the customer who has one installed', async () => {
+    await device({ status: 'INSTALLED', customerId: 'cust-delete' });
+    expect((await removeCustomer()).status).toBe(409);
+    await prisma.deviceAsset.update({ where: { id: 'dev-delete' }, data: { status: 'AVAILABLE', customerId: null } });
+    expect((await removeCustomer()).status).toBe(200);
+  });
+
+  it('are not lost with the technician who borrowed one', async () => {
+    await device({ status: 'BORROWED', staffId: 'del-tech' });
+    expect((await removeStaff()).status).toBe(409);
+  });
+});
+
+describe('deleting an ODP', () => {
+  const registration = () => prisma.customerRegistration.create({ data: { id: 'reg-delete', tenantId: T, status: 'pending', nameKtp: 'Ani', nickname: 'ani', phone: '0812', address: 'x', idNumber: '3509000000000009', packageId: 'pkg-delete', routerId: 'router-delete', pppoeUser: 'ani-del', pppoePass: 'x', odpId: 'odp-delete', odpPort: 2 } });
+  beforeEach(() => prisma.odp.create({ data: { id: 'odp-delete', tenantId: T, name: 'ODP', capacity: 8 } }));
+
+  it('frees its ports, and waiting registrations can still be approved', async () => {
+    await prisma.customer.update({ where: { id: 'cust-delete' }, data: { odpId: 'odp-delete', odpPort: 3 } });
+    await registration();
+    expect((await call(odpApi.POST, '/x', { token, body: { action: 'delete', id: 'odp-delete' } })).status).toBe(200);
+    expect(await prisma.customer.findUnique({ where: { id: 'cust-delete' } })).toMatchObject({ odpId: null, odpPort: null });
+    expect((await approveRegistration('reg-delete', 'del-owner', T)).customer).toMatchObject({ odpId: null, odpPort: null });
+  });
+
+  it('also when the ODP was deleted before this was handled', async () => {
+    await registration();
+    await prisma.odp.delete({ where: { id: 'odp-delete' } });
+    expect((await approveRegistration('reg-delete', 'del-owner', T)).customer.odpId).toBeNull();
   });
 });

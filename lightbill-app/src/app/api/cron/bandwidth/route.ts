@@ -40,7 +40,8 @@ async function runJob(req: NextRequest) {
           },
         });
 
-        if (routerOnline) {
+        // RADIUS routers report usage themselves (api/radius/acct).
+        if (routerOnline && router.authMode !== 'radius') {
           // Fetch active connections
           const activeConnections = await routerClient.getPPPoEActiveConnections();
           activeSessionsCount = activeConnections.length;

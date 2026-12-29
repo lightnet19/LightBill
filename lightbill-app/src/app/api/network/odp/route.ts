@@ -148,9 +148,13 @@ export async function POST(request: Request) {
       if (!(await prisma.odp.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } }))) {
         return NextResponse.json({ success: false, error: 'ODP tidak ditemukan.' }, { status: 404 });
       }
-      const deleted = await prisma.odp.delete({
-        where: { id, tenantId: user.tenantId },
-      });
+      const where = { odpId: id, tenantId: user.tenantId };
+      const [, , deleted] = await prisma.$transaction([
+        // A port number means nothing without its ODP.
+        prisma.customer.updateMany({ where, data: { odpId: null, odpPort: null, attenuation: null } }),
+        prisma.customerRegistration.updateMany({ where: { ...where, status: 'pending' }, data: { odpId: null, odpPort: null } }),
+        prisma.odp.delete({ where: { id, tenantId: user.tenantId } }),
+      ]);
 
       await prisma.activityLog.create({
         data: {
