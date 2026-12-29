@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.19.2] - 2026-12-30
+
 ### Fixed
 
 - **Voucher hotspot yang gagal masuk router kini dikirim ulang otomatis** setiap router menjawab ping, termasuk voucher yang dibeli online. Sebelumnya kode yang sudah dibayar tidak pernah bisa dipakai. Jumlah yang masih tertunda tampil di daftar batch staf dan mitra. Memerlukan migrasi `0019`.
