@@ -66,12 +66,13 @@ export async function PUT(
   if (body.password) {
     dataToUpdate.password = encrypt(body.password);
   }
-  // null/undefined = keep current value (callers without credential access never see it)
-  if (typeof body.enablePass === 'string') {
+  // Staff without credential access never see these and their form sends them
+  // empty, so only staff who see them can clear one. null/undefined keeps it.
+  const canClear = can(user, Action.VIEW_DEVICE_CREDENTIALS);
+  if (typeof body.enablePass === 'string' && (body.enablePass || canClear)) {
     dataToUpdate.enablePass = body.enablePass ? encrypt(body.enablePass) : null;
   }
-  // null/undefined = keep current value (callers without credential access never see it)
-  if (typeof body.agentToken === 'string') {
+  if (typeof body.agentToken === 'string' && (body.agentToken || canClear)) {
     dataToUpdate.agentToken = body.agentToken ? encrypt(body.agentToken) : null;
   }
 
