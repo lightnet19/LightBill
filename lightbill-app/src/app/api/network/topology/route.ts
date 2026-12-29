@@ -54,13 +54,32 @@ export async function GET(request: Request) {
       orderBy: { name: 'asc' }
     });
 
-    // Build hierarchical tree
+    const odpNode = (odp: (typeof odps)[number]) => ({
+      id: odp.id,
+      name: odp.name,
+      type: 'odp',
+      location: odp.location,
+      capacity: odp.capacity,
+      children: odp.customers.map((cust) => ({
+        id: cust.id,
+        name: cust.name,
+        type: 'customer',
+        status: cust.status,
+        port: cust.odpPort,
+        attenuation: cust.attenuation,
+        pppoeUser: cust.pppoeUser,
+        packageName: cust.package?.name
+      })).sort((a, b) => (a.port || 0) - (b.port || 0))
+    });
+
+    // Build hierarchical tree. Small networks run without an ODC: their ODPs
+    // hang straight off the NOC.
     // Root = Server / NOC
     const topologyTree = {
       name: "Light.Bill NOC Central",
       type: "noc",
       id: "noc-root",
-      children: odcs.map((odc) => {
+      children: [...odcs.map((odc) => {
         const odcOdps = odps.filter((o) => o.odcId === odc.id);
         return {
           id: odc.id,
@@ -68,27 +87,9 @@ export async function GET(request: Request) {
           type: "odc",
           location: odc.location,
           capacity: odc.capacity,
-          children: odcOdps.map((odp) => {
-            return {
-              id: odp.id,
-              name: odp.name,
-              type: "odp",
-              location: odp.location,
-              capacity: odp.capacity,
-              children: odp.customers.map((cust) => ({
-                id: cust.id,
-                name: cust.name,
-                type: "customer",
-                status: cust.status,
-                port: cust.odpPort,
-                attenuation: cust.attenuation,
-                pppoeUser: cust.pppoeUser,
-                packageName: cust.package?.name
-              })).sort((a, b) => (a.port || 0) - (b.port || 0))
-            };
-          })
+          children: odcOdps.map(odpNode)
         };
-      })
+      }), ...odps.filter((o) => !o.odcId).map(odpNode)]
     };
 
     return NextResponse.json({

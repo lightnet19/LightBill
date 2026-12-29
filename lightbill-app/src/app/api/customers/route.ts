@@ -110,31 +110,24 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: `Port ODP harus 1 sampai ${odp!.capacity}.` }, { status: 400 });
       }
     }
-    // If assigning to a port, first free up this port from any other customer to avoid duplicate occupancy
-    if (body.odpId && body.odpPort) {
-      await prisma.customer.updateMany({
-        where: {
-          tenantId: user.tenantId,
+    const target = { id: String(body.customerId ?? ''), tenantId: user.tenantId };
+    if (!(await prisma.customer.findFirst({ where: target, select: { id: true } }))) {
+      return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+    }
+    // One drop cable per port: whoever held it is taken off, together with the assignment.
+    const occupied = { tenantId: user.tenantId, odpId: body.odpId, odpPort: body.odpPort, id: { not: target.id } };
+    const { customer, replaced } = await prisma.$transaction(async (tx) => {
+      const replaced = body.odpId && body.odpPort ? await tx.customer.findMany({ where: occupied, select: { name: true } }) : [];
+      if (replaced.length > 0) await tx.customer.updateMany({ where: occupied, data: { odpId: null, odpPort: null, attenuation: null } });
+      const customer = await tx.customer.update({
+        where: target,
+        data: {
           odpId: body.odpId,
           odpPort: body.odpPort,
-          id: { not: body.customerId }
+          attenuation: body.attenuation ? parseFloat(body.attenuation) : null,
         },
-        data: {
-          odpId: null,
-          odpPort: null,
-          attenuation: null
-        }
       });
-    }
-
-    // Now update the target customer
-    const customer = await prisma.customer.update({
-      where: { id: body.customerId, tenantId: user.tenantId },
-      data: {
-        odpId: body.odpId,
-        odpPort: body.odpPort,
-        attenuation: body.attenuation ? parseFloat(body.attenuation) : null,
-      }
+      return { customer, replaced };
     });
 
     await prisma.activityLog.create({
@@ -143,7 +136,7 @@ export async function POST(req: NextRequest) {
         staffId: user.id,
         action: 'customer_assign_port',
         detail: body.odpId 
-          ? `Menghubungkan pelanggan ${customer.name} ke ODP Port ${body.odpPort} (Redaman: ${body.attenuation} dBm)`
+          ? `Menghubungkan pelanggan ${customer.name} ke ODP Port ${body.odpPort} (Redaman: ${body.attenuation ?? '-'} dBm)${replaced.length > 0 ? `. Dilepas dari port itu: ${replaced.map((c) => c.name).join(', ')}` : ''}`
           : `Memutuskan koneksi ODP pelanggan ${customer.name}`
       }
     });

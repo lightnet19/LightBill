@@ -105,6 +105,9 @@ function extractAmount(text: string): number | null {
         // Strip dots and commas to parse as clean number
         const cleanNumberStr = match[1].replace(/[\.,]/g, '');
         const amountVal = parseInt(cleanNumberStr, 10);
+        // "Transfer 1234567890" is an account or reference number, not money.
+        const looksLikeMoney = /[.,]/.test(match[1]) || /^rp/i.test(match[0]) || amountVal < 2_000_000;
+        if (!looksLikeMoney || amountVal >= 100_000_000) continue;
         
         if (!isNaN(amountVal) && amountVal >= 1000) { // ISP bills are usually >= 1,000 IDR
           // We prefer amounts that end in double/triple zeros or represent normal ISP bill sizes (e.g. 50k to 500k)
