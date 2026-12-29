@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.12] - 2026-12-29
+
 ### Fixed
 - **Klik ganda saat membuat voucher** tidak lagi membuat dua batch (dan memotong saldo mitra dua kali). Tombol terkunci dan bertuliskan "Membuat voucher…" sampai router selesai.
 - **Klik ganda saat menyimpan ODC, ODP, atau template pesan** tidak lagi membuat data kembar.
