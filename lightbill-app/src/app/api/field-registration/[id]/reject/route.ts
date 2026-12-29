@@ -36,8 +36,9 @@ export async function POST(
       );
     }
 
-    const updatedReg = await prisma.customerRegistration.update({
-      where: { id },
+    // Only a still pending one: an approval may have landed since it was read.
+    const rejected = await prisma.customerRegistration.updateMany({
+      where: { id, tenantId: user.tenantId, status: 'pending' },
       data: {
         status: 'rejected',
         reviewedBy: user.id,
@@ -45,6 +46,13 @@ export async function POST(
         rejectionReason: reason
       }
     });
+    if (rejected.count === 0) {
+      return Response.json(
+        { error: 'Registrasi tidak ditemukan atau sudah diproses sebelumnya.' },
+        { status: 404 }
+      );
+    }
+    const updatedReg = await prisma.customerRegistration.findUniqueOrThrow({ where: { id } });
 
     await prisma.activityLog.create({
       data: {
