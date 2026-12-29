@@ -355,8 +355,8 @@ export default function RadiusSessionsMonitorPage() {
 
                       <td className="px-5 py-4 font-semibold text-foreground">
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-xs">⬇️ {formatBytes(bytesInVal)}</span>
-                          <span className="text-xxs text-muted-foreground">⬆️ {formatBytes(bytesOutVal)}</span>
+                          <span className="text-xs">⬇️ {formatBytes(bytesOutVal)}</span>
+                          <span className="text-xxs text-muted-foreground">⬆️ {formatBytes(bytesInVal)}</span>
                         </div>
                       </td>
 

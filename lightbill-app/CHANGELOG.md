@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kuota FUP di router RADIUS dihitung per bulan, juga untuk sesi yang menyala lewat pergantian bulan.** Dahulu pemakaian sesi yang dimulai bulan lalu tidak dihitung sama sekali.
+- **Kecepatan kembali normal saat bulan berganti.** Pelanggan yang dibatasi FUP dahulu tetap lambat sampai sesinya putus.
+- **Pelanggan yang melewati FUP tidak lagi diputus berulang** bila router tidak dapat mengubah kecepatan sesi yang sedang berjalan. Pembatasan yang gagal karena router tidak terjangkau dicoba lagi.
+- **Sesi RADIUS yang berakhir tanpa laporan** (listrik padam, router dimulai ulang) ditutup saat perangkat masuk lagi atau router melapor aktif kembali.
+- **Pemakaian di portal pelanggan RADIUS** diambil dari laporan RADIUS, dan unggah serta unduh di halaman RADIUS Session tidak lagi tertukar.
+- **Perangkat inventaris tidak lagi kehilangan pemegang** saat pelanggan atau karyawan yang memegangnya dihapus; penghapusan ditolak sampai perangkatnya dikembalikan.
+- **Menghapus ODP** mengosongkan nomor port pelanggannya, dan registrasi yang menunggu di ODP itu tetap bisa disetujui.
+- Skor risiko churn tidak lagi menganggap tagihan yang ditahan atau draft sebagai tunggakan.
+
 ## [5.18.2] - 2026-12-29
 
 ### Fixed

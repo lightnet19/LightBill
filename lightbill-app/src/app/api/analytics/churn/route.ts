@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
@@ -273,7 +274,7 @@ export async function POST(req: NextRequest) {
       ).length;
 
       // 2. Overdue unpaid invoice
-      const hasUnpaidOverdueInvoice = cust.invoices.some((inv) => inv.status !== 'lunas' && inv.status !== 'batal' && new Date(inv.dueDate) < now
+      const hasUnpaidOverdueInvoice = cust.invoices.some((inv) => PAYABLE_STATUSES.includes(inv.status) && new Date(inv.dueDate) < now
       );
 
       // 3. Disconnect count & downtime in last 7 days

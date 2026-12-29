@@ -446,6 +446,10 @@ export async function DELETE(req: NextRequest) {
   if (typeof id !== 'string' || !id) return Response.json({ error: 'ID pelanggan wajib diisi.' }, { status: 400 });
   const customer = await prisma.customer.findFirst({ where: { id, tenantId: user.tenantId }, include: { router: true, package: true } });
   if (!customer) return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+  const devices = await prisma.deviceAsset.count({ where: { customerId: customer.id, status: 'INSTALLED' } });
+  if (devices > 0) {
+    return Response.json({ error: `${customer.name} masih memegang ${devices} perangkat inventaris. Catat pengembaliannya dulu, atau ubah statusnya menjadi Nonaktif.` }, { status: 409 });
+  }
   try {
     await prisma.customer.delete({ where: { id: customer.id } });
   } catch (err) {

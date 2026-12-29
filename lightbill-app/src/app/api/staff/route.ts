@@ -276,6 +276,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Karyawan ini punya riwayat gaji, absensi, insentif, atau inventaris yang akan ikut terhapus. Nonaktifkan akunnya saja.' }, { status: 409 });
       }
 
+      const holding = await prisma.deviceAsset.count({ where: { staffId: target.id, status: { in: ['BORROWED', 'PENDING_HANDOVER'] } } });
+      if (holding > 0) {
+        return NextResponse.json({ success: false, error: `Karyawan ini masih memegang ${holding} perangkat inventaris. Catat pengembaliannya dulu.` }, { status: 409 });
+      }
+
       const deleted = await prisma.staff.delete({
         where: { id: target.id },
       });

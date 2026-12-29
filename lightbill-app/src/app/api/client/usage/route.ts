@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
+import { monthlyUsage } from '@/lib/radius-usage';
 import { zonedParts } from '@/lib/time';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 
@@ -11,18 +11,9 @@ export async function GET(req: NextRequest) {
     // Same month as the bandwidth cron books usage to (APP_TIMEZONE, default WIB).
     const { month, year } = zonedParts(new Date());
 
-    const usage = await prisma.monthlyUsage.findUnique({
-      where: {
-        customerId_month_year: {
-          customerId: client.id,
-          month: month,
-          year: year,
-        },
-      },
-    });
-
-    const bytesIn = usage ? Number(usage.totalBytesIn) : 0;
-    const bytesOut = usage ? Number(usage.totalBytesOut) : 0;
+    const usage = await monthlyUsage(client.id);
+    const bytesIn = Number(usage.download);
+    const bytesOut = Number(usage.upload);
 
     const downloadGiB = parseFloat((bytesIn / (1024 * 1024 * 1024)).toFixed(2));
     const uploadGiB = parseFloat((bytesOut / (1024 * 1024 * 1024)).toFixed(2));

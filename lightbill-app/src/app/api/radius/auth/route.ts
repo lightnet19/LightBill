@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { safeEqual } from "@/lib/payment/verify";
 import { toMikrotikRate } from "@/lib/rate-limit-format";
-import { monthlyRadiusUsage } from "@/lib/radius-usage";
+import { monthlyUsage } from "@/lib/radius-usage";
 import { radiusAttr, verifyRadiusRequest } from "@/lib/radius-guard";
 
 /** One response for unknown users and wrong passwords (no enumeration). */
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     if (customer.package?.fupLimit && customer.package?.fupRateLimit) {
       const fupLimitBytes = BigInt(customer.package.fupLimit) * BigInt(1024 * 1024 * 1024);
 
-      if ((await monthlyRadiusUsage(customer.id)) >= fupLimitBytes) {
+      if ((await monthlyUsage(customer.id)).total >= fupLimitBytes) {
         console.log(`[RADIUS Auth] Customer ${customer.id} is over FUP limit. Assigning fupRateLimit.`);
         speedLimit = customer.package.fupRateLimit;
       }
