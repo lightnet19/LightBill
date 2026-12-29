@@ -5,7 +5,7 @@ import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
 import { INCIDENT_SCOPES, type IncidentScope, affectedWhere, ownsTarget, suggestIncidents, targetName, targetWhere } from '@/lib/network-incidents';
 import { MAX_NOTICE_RECIPIENTS, noticeMessage, noticeRecipients, type NoticeKind } from '@/lib/incident-notices';
-import { BlastBusyError, addEngineLog, createBlastJob, ensureWhatsAppSettings, isWhatsAppReady, runBlastJob, getWaEngine } from '@/lib/whatsapp-engine';
+import { BlastBusyError, addEngineLog, createBlastJob, ensureWhatsAppSettings, isWhatsAppReady, runBlastJob, remainingDailyQuota } from '@/lib/whatsapp-engine';
 
 const bad = (error: string, status = 400) => NextResponse.json({ success: false, error }, { status });
 
@@ -129,7 +129,8 @@ export async function POST(request: Request) {
 
       await ensureWhatsAppSettings(user.tenantId);
       const { recipients, skippedNoPhone, skippedInactive } = await noticeRecipients(user.tenantId, incident);
-      const cap = Math.min(MAX_NOTICE_RECIPIENTS, getWaEngine(user.tenantId).defaultBlastConfig.dailyLimit);
+      // What is left of today's limit: a notice must not stop half way.
+      const cap = Math.min(MAX_NOTICE_RECIPIENTS, remainingDailyQuota(user.tenantId));
       const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
       const make = (customerName: string) => noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', customerName, title: incident.title, estimatedEnd: incident.estimatedEnd });
 
@@ -151,7 +152,7 @@ export async function POST(request: Request) {
       if (sentAt) return bad('Kabar ini sudah pernah dikirim untuk gangguan ini.', 409);
       if (!isWhatsAppReady(user.tenantId)) return bad('WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.', 409);
       if (recipients.length === 0) return bad('Tidak ada pelanggan aktif dengan nomor WhatsApp di area ini.');
-      if (recipients.length > cap) return bad(`Penerima (${recipients.length}) melebihi batas ${cap} per pengiriman. Gangguan tetap dicatat dan dijawab oleh agen; persempit ke ODP bila ingin mengirim kabar.`);
+      if (recipients.length > cap) return bad(`Penerima (${recipients.length}) melebihi batas ${cap} (sisa kuota WhatsApp hari ini, maksimal ${MAX_NOTICE_RECIPIENTS} per pengiriman). Gangguan tetap dicatat dan dijawab oleh agen; persempit ke ODP bila ingin mengirim kabar.`);
 
       // Claim the send first: of two simultaneous requests only one can win.
       const markers = kind === 'start' ? { noticeAt: new Date(), noticeCount: recipients.length } : { resolvedNoticeAt: new Date(), resolvedNoticeCount: recipients.length };

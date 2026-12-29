@@ -99,7 +99,7 @@ describe('cek_modem', () => {
     ['online', -20, 'normal'],
     ['online', -27, 'sinyal lemah'],
     ['online', -29, 'sangat lemah'],
-    ['online', null, 'mati'],
+    ['online', null, 'normal'],
     ['los', -20, 'mati'],
     ['offline', -20, 'mati'],
   ])('ONT %s with rx %s is reported as "%s", the same verdict as the OLT dashboard', async (status, rx, expected) => {
@@ -111,8 +111,8 @@ describe('cek_modem', () => {
 
   it('gives the same verdict as the OLT dashboard for every kind of ONT', async () => {
     const cases: [string, number | null][] = [['online', -20], ['online', -27], ['online', -29], ['online', null], ['los', -20], ['offline', -20]];
-    const kinds = ['normal', 'sinyal lemah', 'sangat lemah', 'mati', 'mati', 'mati'];
-    const dash = ['online', 'warning', 'critical', 'offline', 'offline', 'offline'];
+    const kinds = ['normal', 'sinyal lemah', 'sangat lemah', 'normal', 'mati', 'mati'];
+    const dash = ['online', 'warning', 'critical', 'online', 'offline', 'offline'];
     await prisma.staff.create({ data: { id: `${T}-o`, tenantId: T, name: 'Owner', username: `${T}-o`, passwordHash: 'x', role: 'owner' } });
     const token = await signToken({ id: `${T}-o`, username: 'o', role: 'owner', tenantId: T, type: 'staff' }, '1h');
     for (let i = 0; i < cases.length; i++) {

@@ -217,7 +217,7 @@ export default function GangguanPage() {
             <pre className="text-xs border rounded-lg p-2 whitespace-pre-wrap">{notice.preview.sample}</pre>
           </div>
           {!notice.preview.whatsappReady && <p className="text-xs text-danger">WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.</p>}
-          {notice.preview.tooMany && <p className="text-xs text-danger">Penerima melebihi batas {notice.preview.max} pesan per hari. Persempit gangguan ke ODP yang terdampak saja.</p>}
+          {notice.preview.tooMany && <p className="text-xs text-danger">Penerima melebihi sisa kuota WhatsApp hari ini ({notice.preview.max} pesan). Persempit gangguan ke ODP yang terdampak saja.</p>}
           <p className="text-[10px] text-muted">Pesan dikirim bertahap dengan jeda acak, jadi butuh beberapa menit. Setiap jenis pesan hanya bisa dikirim sekali untuk satu gangguan.</p>
           <div className="flex gap-2">
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setNotice(null)}>Batal</button>

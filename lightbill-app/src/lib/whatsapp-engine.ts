@@ -211,6 +211,13 @@ function checkDailyReset(waEngine: GlobalWhatsAppState) {
   }
 }
 
+/** Messages the anti-ban daily limit still allows today. */
+export function remainingDailyQuota(tenantId: string): number {
+  const waEngine = getWaEngine(tenantId);
+  checkDailyReset(waEngine);
+  return Math.max(0, waEngine.defaultBlastConfig.dailyLimit - waEngine.dailySentCount);
+}
+
 /** Format phone to WA JID */
 function toJid(phone: string): string {
   // Numbers from abroad are used as they are.
