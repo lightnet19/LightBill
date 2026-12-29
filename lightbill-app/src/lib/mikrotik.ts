@@ -200,6 +200,9 @@ export function findCustomerQueue<T extends { name?: string }>(queues: T[], user
 /** The router could not be reached on any configured channel. */
 export class RouterUnavailableError extends Error {}
 
+/** RouterOS refuses a second user of the same name: an earlier call did arrive, though its answer was lost. */
+const accountExists = (answer: string) => /already have user/i.test(answer);
+
 // Resilient fetch helper with timeout support
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 10000) {
   const controller = new AbortController();
@@ -517,7 +520,7 @@ export class RouterOSv7Client implements RouterClient {
         headers: this.getHeaders(),
         body: JSON.stringify(payload),
       }, 5000);
-      return res.ok || res.status === 201;
+      return res.ok || accountExists(await res.text());
     } catch {
       return false;
     }
@@ -805,8 +808,8 @@ export class RouterOSv6BridgeClient implements RouterClient {
         ...(user.limitBytesTotal ? { 'limit-bytes-total': String(user.limitBytesTotal) } : {}),
       });
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      return accountExists(errorMessage(err));
     }
   }
 
@@ -1075,8 +1078,8 @@ export class RouterOSApiNativeClient implements RouterClient {
         await api.write('/ip/hotspot/user/add', params);
       });
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      return accountExists(errorMessage(err));
     }
   }
 
@@ -1432,7 +1435,7 @@ export class RouterSimulationClient implements RouterClient {
     await this.ensureInitialized();
     const users = mockStorage.hotspotUsers.get(this.routerId) || [];
     if (users.some(u => u.name.toLowerCase() === user.name.toLowerCase())) {
-      return false;
+      return true; // as the real clients answer, see accountExists
     }
     users.push({
       id: `hotspot-user-${Date.now()}`,

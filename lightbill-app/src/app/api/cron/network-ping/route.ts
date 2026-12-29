@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
 import { retryPendingAccounts } from '@/lib/router-account';
+import { retryPendingVouchers } from '@/lib/voucher-push';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 
@@ -197,7 +198,10 @@ async function runJob(req: NextRequest) {
       });
 
       // Isolations and reactivations it missed while it was unreachable.
-      if (routerOnline) await retryPendingAccounts(router.id);
+      if (routerOnline) {
+        await retryPendingAccounts(router.id);
+        await retryPendingVouchers(router);
+      }
       } catch (err) {
         console.error(`[Network Ping Cron] Router ${router.name}:`, err);
         summary.push({ routerId: router.id, routerName: router.name, error: errorMessage(err) });

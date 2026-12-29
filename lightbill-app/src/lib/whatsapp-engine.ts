@@ -1,4 +1,6 @@
 import type { Customer, Package } from '@prisma/client';
+import { restartSession } from '@/lib/router-account';
+import { outageReply, reportOutage, statusNote } from '@/lib/outage-ticket';
 import { ispName } from '@/lib/isp-name';
 import { speedLabel } from '@/lib/rate-limit-format';
 import makeWASocket, {
@@ -19,7 +21,6 @@ import { performOcr } from './ocr';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { createHotspotOrder } from '@/lib/payment/hotspot-order';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
-import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
 import { appTimezone, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
@@ -964,7 +965,7 @@ async function handleBotReply(
 
     if (msgText === '1' || msgText.includes('!status') || msgText.includes('status') || msgText.includes('koneksi')) {
       const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
-      reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* atau *!bayar* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
+      reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${statusNote(matchedCust.status)}`;
 
     } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
       reply = await billReply(matchedCust);
@@ -973,23 +974,7 @@ async function handleBotReply(
       reply = await payReply(matchedCust, 'Catatan: Jika membayar via transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke nomor WhatsApp ini agar diverifikasi.');
 
     } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
-      const ticket = await prisma.ticket.create({
-        data: {
-          tenantId: matchedCust.tenantId,
-          customerId: matchedCust.id,
-          subject: `Laporan Gangguan via WA Bot: "${incomingText.slice(0, 50)}"`,
-          category: 'GANGGUAN',
-          status: 'OPEN',
-          priority: 'NORMAL',
-          messages: { create: { sender: 'customer', message: incomingText } },
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }
-      });
-      reply = `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${custName}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* #${ticket.id}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`;
-      try {
-        await prisma.activityLog.create({ data: { tenantId: matchedCust.tenantId, action: 'ticket_create', detail: `Tiket #${ticket.id} via WA Bot` } });
-      } catch { /* ignore */ }
+      reply = outageReply(custName, await reportOutage(matchedCust, incomingText, 'WA Bot'));
 
     } else if (msgText === '5' || msgText.includes('!chat') || msgText === 'chat') {
       if (conversationId) {
@@ -1004,23 +989,7 @@ async function handleBotReply(
       reply = `🔄 *RESTART KONEKSI PPPOE*\n\nHalo Kak *${custName}*,\n\nSedang memproses restart koneksi PPPoE Anda...`;
       await sendBotMessageWithPresence(sock, senderJid, reply);
       
-      let restartSuccess = false;
-      if (matchedCust.pppoeUser) {
-        try {
-          const custWithRouter = await prisma.customer.findUnique({
-            where: { id: matchedCust.id },
-            include: { router: true }
-          });
-          
-          if (custWithRouter && custWithRouter.router && custWithRouter.pppoeUser) {
-            const client = getRouterClient(custWithRouter.router);
-            await client.removePPPoEActiveConnection(custWithRouter.pppoeUser);
-            restartSuccess = true;
-          }
-        } catch (err) {
-          console.error('[BOT RESTART ERROR]', err);
-        }
-      }
+      const restartSuccess = await restartSession(matchedCust.id);
 
       if (restartSuccess) {
         reply = `✅ *RESTART KONEKSI SUKSES*\n\nHalo Kak *${custName}*,\n\nSesi koneksi PPPoE *${pppoeUser}* berhasil di-restart di router MikroTik.\n\nONU/Modem Anda akan otomatis dial-in ulang dalam 10-30 detik. Silakan coba berselancar kembali.`;

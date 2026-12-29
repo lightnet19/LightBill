@@ -40,6 +40,8 @@ interface VoucherBatch {
   _count: {
     vouchers: number;
   };
+  /** Vouchers the router has not received yet. */
+  routerPending?: number;
 }
 
 interface HotspotPackage {
@@ -335,7 +337,10 @@ export default function ResellerVouchersPage() {
                         {batch.package?.name || batch.profileName}
                       </span>
                     </td>
-                    <td><strong className="text-sm">{batch.qty} pcs</strong></td>
+                    <td>
+                      <strong className="text-sm">{batch.qty} pcs</strong>
+                      {!!batch.routerPending && <div className="text-xs text-warning">{batch.routerPending} belum masuk router</div>}
+                    </td>
                     <td>Rp {batch.price.toLocaleString('id-ID')}</td>
                     <td className="text-xs text-muted">
                       {new Date(batch.createdAt).toLocaleDateString('id-ID', {

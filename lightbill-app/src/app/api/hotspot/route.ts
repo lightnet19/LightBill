@@ -4,8 +4,8 @@ import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 
 const MAX_VOUCHER_QTY = 1000;
-import { getRouterClient, parseDataQuota } from '@/lib/mikrotik';
-import { pushHotspotUsers } from '@/lib/voucher-push';
+import { parseDataQuota } from '@/lib/mikrotik';
+import { pendingFor, pendingPerBatch, pushNewBatch } from '@/lib/voucher-push';
 import { randomVoucherString, uniqueVoucherCodes, validateVoucherOptions, VoucherSpaceError } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
 
@@ -41,9 +41,10 @@ export async function GET(request: Request) {
       }),
     ]);
 
+    const pending = await pendingPerBatch(batches.map((b) => b.id));
     return NextResponse.json({
       success: true,
-      batches,
+      batches: batches.map((b) => ({ ...b, routerPending: pending.get(b.id) ?? 0 })),
       hotspotPackages,
       routers,
       mitras,
@@ -134,7 +135,12 @@ export async function POST(request: Request) {
 
     // 1. Charge the mitra and write the batch together. The conditional debit
     // keeps simultaneous batches from overdrawing the balance.
-    const vouchersData: { tenantId: string; batchId: string; username: string; password: string; status: string }[] = [];
+    const vouchersData: { tenantId: string; batchId: string; username: string; password: string; status: string; routerPending: string | null }[] = [];
+    const userComment = isMacLocked
+      ? (comment ? `macLock: true, ${comment}` : 'macLock: true')
+      : (comment || undefined);
+    const account = { profile: profileName, comment: userComment, limitUptime: timeLimit || undefined, limitBytesTotal };
+    const routerPending = pendingFor(router, account);
     const batch = await prisma.$transaction(async (tx) => {
       if (mitra && netPrice > 0) {
         const debit = await tx.mitra.updateMany({
@@ -158,7 +164,7 @@ export async function POST(request: Request) {
       });
       for (const username of codes) {
         const password = userMode === 'vc' ? username : randomVoucherString(userLength, charType);
-        vouchersData.push({ tenantId, batchId: created.id, username, password, status: 'active' });
+        vouchersData.push({ tenantId, batchId: created.id, username, password, status: 'active', routerPending });
       }
       await tx.voucher.createMany({ data: vouchersData });
       if (mitra) {
@@ -183,24 +189,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Provision vouchers to MikroTik Hotspot Users
-    let onRouter = 0;
-    try {
-      const client = getRouterClient(router);
-      const userComment = isMacLocked
-        ? (comment ? `macLock: true, ${comment}` : 'macLock: true')
-        : (comment || undefined);
-
-      onRouter = await pushHotspotUsers(client, vouchersData.map((v) => ({
-        name: v.username,
-        password: v.password,
-        profile: profileName,
-        comment: userComment,
-        limitUptime: timeLimit || undefined,
-        limitBytesTotal,
-      })));
-    } catch (err) {
-      console.error('⚠️ [MikroTik] Gagal push hotspot users ke router:', err);
-    }
+    const waiting = await pushNewBatch(router, batch.id, account, vouchersData);
 
     // 3. Create ActivityLog
     await prisma.activityLog.create({
@@ -214,7 +203,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Sukses membuat ${qty} voucher untuk batch "${name}".${router.authMode !== 'radius' && onRouter < qty ? ` PERHATIAN: ${qty - onRouter} voucher gagal dibuat di router dan belum bisa dipakai.` : ''}`,
+      message: `Sukses membuat ${qty} voucher untuk batch "${name}".${waiting > 0 ? ` PERHATIAN: ${waiting} voucher belum masuk ke router dan belum bisa dipakai. Pengirimannya diulang otomatis; jangan membuat batch pengganti.` : ''}`,
       batchId: batch.id,
     });
   } catch (error) {

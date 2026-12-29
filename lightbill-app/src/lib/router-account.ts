@@ -24,6 +24,17 @@ export function accountState(status: string, profileName?: string | null): { pro
 const dropSession = (client: ReturnType<typeof getRouterClient>, username: string) =>
   client.removePPPoEActiveConnection(username).catch(() => false);
 
+/** Drop the customer's session so the modem dials in again. False when the router did not do it. */
+export async function restartSession(customerId: string): Promise<boolean> {
+  const c = await prisma.customer.findUnique({ where: { id: customerId }, include: { router: true } });
+  if (!c?.router || !c.pppoeUser) return false;
+  try {
+    return await dropSession(getRouterClient(c.router), c.pppoeUser);
+  } catch {
+    return false;
+  }
+}
+
 /** Customers without an account on the router: no username, or voucher buyers. */
 const hasNoAccount = (c: RouterCustomer) => !c.pppoeUser || !c.router || c.pppoeUser.startsWith(HOTSPOT_USER_PREFIX);
 

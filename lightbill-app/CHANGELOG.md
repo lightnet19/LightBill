@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Voucher hotspot yang gagal masuk router kini dikirim ulang otomatis** setiap router menjawab ping, termasuk voucher yang dibeli online. Sebelumnya kode yang sudah dibayar tidak pernah bisa dipakai. Jumlah yang masih tertunda tampil di daftar batch staf dan mitra. Memerlukan migrasi `0019`.
+- Bila jawaban router hilang padahal akunnya sudah dibuat, voucher itu tidak lagi dilaporkan gagal.
+- **Bot restart koneksi** tidak lagi menjawab "sukses" bila router menolak atau tidak terjangkau.
+- **Balasan live chat yang tidak terkirim ke WhatsApp** kini diberitahukan ke staf di percakapan itu.
+- Laporan gangguan berulang lewat bot ditambahkan ke tiket yang masih berjalan, tidak lagi membuat tiket baru setiap pesan.
+- Bot tidak lagi menyatakan koneksi "terpantau normal" tanpa memeriksanya, juga kepada pelanggan yang layanannya nonaktif.
+
 ## [5.19.1] - 2026-12-30
 
 ### Fixed
