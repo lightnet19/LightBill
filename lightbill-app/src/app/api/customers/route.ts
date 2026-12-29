@@ -419,6 +419,8 @@ export async function DELETE(req: NextRequest) {
   const user = guard.user;
 
   const { id } = await req.json();
+  // Without an id the lookup below would match, and delete, any customer.
+  if (typeof id !== 'string' || !id) return Response.json({ error: 'ID pelanggan wajib diisi.' }, { status: 400 });
   const customer = await prisma.customer.findFirst({ where: { id, tenantId: user.tenantId }, include: { router: true, package: true } });
   if (!customer) return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
   try {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Permintaan hapus pelanggan tanpa ID tidak lagi menghapus pelanggan pertama yang ditemukan.** Halaman dashboard selalu mengirim ID, jadi ini hanya bisa terjadi lewat klien API atau permintaan yang cacat.
+- Log aktivitas menjawab 400, bukan error server, untuk tanggal filter yang tidak valid.
+
 ### Changed
 - **Halaman Backup & Restore kini menyatakan bahwa berkasnya bukan backup penuh**, beserta apa yang tidak ikut dan cara mencadangkan server.
 
