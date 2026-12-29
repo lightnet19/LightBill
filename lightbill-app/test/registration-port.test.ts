@@ -60,7 +60,8 @@ describe('ODP port of a field registration', () => {
   it('does not put two customers on one port when it was taken before approval', async () => {
     const res = await submit({ odpPort: '3' });
     expect([res.status, res.json.error]).toEqual([201, undefined]);
-    await prisma.customer.update({ where: { id: `${T}-old` }, data: { odpPort: 3 } });
+    // Someone else gets the port meanwhile (a new customer: the others' data stays put).
+    await prisma.customer.create({ data: { id: `${T}-late`, tenantId: T, routerId: `${T}-r`, packageId: `${T}-p`, name: 'Menyusul', odpId: `${T}-odp`, odpPort: 3 } });
     const approved = await approveRegistration(res.json.registration.id, `${T}-t`, T);
     expect(approved.customer).toMatchObject({ odpId: `${T}-odp`, odpPort: null });
     expect(approved.customer.notes).toMatch(/Port 3/);
