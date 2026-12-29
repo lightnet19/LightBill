@@ -1,4 +1,5 @@
 import prisma from '../prisma';
+import { ispName } from '@/lib/isp-name';
 import { getRouterClient } from '../mikrotik';
 import { sendNotification, sendDirectNotification } from '../notification-service';
 import { settleInvoices, reactivationNote, SettlementError, invoiceTotal } from './settle-invoice';
@@ -139,8 +140,8 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
     const paidInvoices = invoices.filter((inv: { id: string }) => settled.includes(inv.id));
     const periodNames = paidInvoices.map((inv: { period: string }) => formatPeriodIndonesian(inv.period)).join(', ');
     const totalAmountPaid = paidInvoices.reduce((sum: number, inv: { totalAmount: number | null; amount: number }) => sum + invoiceTotal(inv), 0);
-    const waMessage = `📢 *TANDA TERIMA PEMBAYARAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nTerima kasih! Pembayaran online Anda telah terverifikasi sukses secara otomatis.\n\nBerikut adalah rincian kwitansi pembayaran Anda:\n\n• *Periode:* ${periodNames}\n• *Jumlah Bayar:* Rp ${totalAmountPaid.toLocaleString('id-ID')}\n• *Metode:* ${gateway.toUpperCase()} (${paymentType})\n• *Status:* *LUNAS*\n\n${reactivationNote(mikrotik as never)}\n\nTerima kasih telah menjadi pelanggan setia kami!\n*Light.Bill*`;
-    sendNotification(customer.id, { subject: 'TANDA TERIMA PEMBAYARAN LIGHT.BILL', text: waMessage })
+    const waMessage = `📢 *TANDA TERIMA PEMBAYARAN ${tenant.name.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nTerima kasih! Pembayaran online Anda telah terverifikasi sukses secara otomatis.\n\nBerikut adalah rincian kwitansi pembayaran Anda:\n\n• *Periode:* ${periodNames}\n• *Jumlah Bayar:* Rp ${totalAmountPaid.toLocaleString('id-ID')}\n• *Metode:* ${gateway.toUpperCase()} (${paymentType})\n• *Status:* *LUNAS*\n\n${reactivationNote(mikrotik as never)}\n\nTerima kasih telah menjadi pelanggan setia kami!\n*${tenant.name}*`;
+    sendNotification(customer.id, { subject: `Tanda terima pembayaran ${tenant.name}`, text: waMessage })
       .catch((err: unknown) => console.error('[Fulfillment Auto-Notification Receipt Error]', err));
   }
 
@@ -234,8 +235,9 @@ async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase
     }
   }
 
-  const waMessage = `🎟️ *KODE VOUCHER HOTSPOT LIGHT.BILL*\n\nHalo Kak,\n\nTerima kasih! Pembayaran online Anda sebesar *Rp ${pkg.price.toLocaleString('id-ID')}* telah berhasil kami terima.\n\nBerikut rincian voucher internet Anda:\n\n• *KODE VOUCHER:* *${username}*\n• *Masa Aktif:* ${pkg.validDays || 1} Hari\n• *Kecepatan:* ${pkg.speed || 'Up to 10 Mbps'}\n• *Paket:* ${pkg.name}\n\n_Masukkan kode voucher di atas ke dalam halaman portal masuk hotspot Anda._\n\nSelamat menikmati koneksi internet super cepat!\n*Light.Bill*`;
-  sendDirectNotification(tenantId, { phone }, { subject: 'KODE VOUCHER HOTSPOT LIGHT.BILL', text: waMessage })
+  const isp = await ispName(tenantId);
+  const waMessage = `🎟️ *KODE VOUCHER HOTSPOT ${isp.toUpperCase()}*\n\nHalo Kak,\n\nTerima kasih! Pembayaran online Anda sebesar *Rp ${pkg.price.toLocaleString('id-ID')}* telah berhasil kami terima.\n\nBerikut rincian voucher internet Anda:\n\n• *KODE VOUCHER:* *${username}*\n• *Masa Aktif:* ${pkg.validDays || 1} Hari\n• *Kecepatan:* ${pkg.speed || 'Up to 10 Mbps'}\n• *Paket:* ${pkg.name}\n\n_Masukkan kode voucher di atas ke dalam halaman portal masuk hotspot Anda._\n\nSelamat menikmati koneksi internet super cepat!\n*${isp}*`;
+  sendDirectNotification(tenantId, { phone }, { subject: `Kode voucher hotspot ${isp}`, text: waMessage })
     .catch((err: unknown) => console.error('[Fulfillment Hotspot Notification Receipt Error]', err));
 
   await prisma.activityLog.create({

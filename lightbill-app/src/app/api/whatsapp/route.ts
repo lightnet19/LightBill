@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { ispName } from '@/lib/isp-name';
 import { NextResponse } from 'next/server';
 import { createHotspotOrder } from '@/lib/payment/hotspot-order';
 import { prisma } from '@/lib/prisma';
@@ -459,7 +460,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Pelanggan tidak ditemukan atau tidak memiliki nomor WhatsApp.' }, { status: 400 });
       }
 
-      const msg = `📢 *DETAIL KONEKSI LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih,\n*Light.Bill ISP*`;
+      const isp = await ispName(user.tenantId);
+      const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih,\n*${isp}*`;
 
       const sent = await sendWhatsAppMessage(user.tenantId, customer.phone, msg);
       if (sent) {
@@ -514,6 +516,7 @@ export async function POST(request: Request) {
         matchedCust = await prisma.customer.findFirst({ where: { tenantId: user.tenantId }, include: { package: true } });
       }
 
+      const isp = (await ispName(user.tenantId)).toUpperCase();
       const custName = matchedCust?.name ?? 'Pelanggan';
       const pppoeUser = matchedCust?.pppoeUser ?? '-';
       let reply = '';
@@ -568,7 +571,7 @@ export async function POST(request: Request) {
               listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
             });
             
-            reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
+            reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
           }
         } catch (err) {
           reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
@@ -607,7 +610,7 @@ export async function POST(request: Request) {
           reply = `❌ Terjadi kesalahan: ${errorMessage(err)}`;
         }
       } else {
-        reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nKetik perintah berikut:\n• *!tagihan* — Info tagihan\n• *!status* — Status koneksi\n• *!gangguan* — Laporan gangguan\n• *!voucher* — Beli voucher hotspot otomatis via QRIS/VA\n\n_Bot aktif 24 jam._`;
+        reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak *${custName}*,\n\nKetik perintah berikut:\n• *!tagihan* — Info tagihan\n• *!status* — Status koneksi\n• *!gangguan* — Laporan gangguan\n• *!voucher* — Beli voucher hotspot otomatis via QRIS/VA\n\n_Bot aktif 24 jam._`;
       }
 
       await prisma.activityLog.create({

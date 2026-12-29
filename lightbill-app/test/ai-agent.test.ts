@@ -327,7 +327,7 @@ describe('WhatsApp engine wiring', () => {
     setAiProviderFactoryForTests(() => scripted([new AiProviderError('down')]).provider);
     await answerWithBot(sock, 'x@s.whatsapp.net', '6281200000', 'halo', cust, conversationId);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain('ASISTEN LIGHT.BILL'); // the number-menu bot answered
+    expect(sent[0]).toContain('🤖 *ASISTEN '); // the number-menu bot answered
     expect(sent[0]).toContain('Budi');
   });
 });

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 
-const ros = vi.hoisted(() => ({ secrets: [] as { name: string; password: string }[], deleted: [] as string[] }));
+const ros = vi.hoisted(() => ({ secrets: [] as { name: string; password: string; disabled?: boolean; profile?: string }[], deleted: [] as string[] }));
 vi.mock('@/lib/mikrotik', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mikrotik')>()),
   getRouterClient: () => ({
@@ -53,6 +53,13 @@ describe('import from router', () => {
     const res = await act('import', { username: 'budi-rumah', name: 'Budi', packageId: `${T}-p` });
     expect(res.status).toBe(200);
     expect((await prisma.customer.findFirst({ where: { tenantId: T } }))!.pppoePass).toBe('RahasiaAsli9');
+  });
+
+  it('takes over whether the account is switched off or isolated on the router', async () => {
+    ros.secrets = [{ name: 'mati', password: 'x1', disabled: true }, { name: 'terisolir', password: 'x2', profile: 'isolir' }];
+    for (const name of ['mati', 'terisolir']) expect((await act('import', { username: name, password: 'x', name, packageId: `${T}-p` })).status).toBe(200);
+    const rows = await prisma.customer.findMany({ where: { tenantId: T }, select: { name: true, status: true }, orderBy: { name: 'asc' } });
+    expect(rows).toEqual([{ name: 'mati', status: 'nonaktif' }, { name: 'terisolir', status: 'isolir' }]);
   });
 
   it('refuses an account the router does not have', async () => {

@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           external_id: uniqueOrderId,
           amount: totalGrossAmount,
-          description: `Light.Bill: ${description}`,
+          description: description,
           customer: {
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined

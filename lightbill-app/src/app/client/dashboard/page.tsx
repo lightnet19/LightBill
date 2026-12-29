@@ -54,6 +54,7 @@ interface Odp {
 }
 
 interface Tenant {
+  manualTransferInfo: string | null;
   name: string;
   phone: string;
   address: string;
@@ -1435,7 +1436,7 @@ export default function ClientDashboardPage() {
               <Signal size={20} className="text-primary" style={{ marginTop: '2px' }} />
               <div>
                 <h5 className="font-semibold text-secondary" style={{ fontSize: '13px' }}>Butuh Bantuan Administrasi / Perubahan Layanan?</h5>
-                <p className="text-xs text-muted mt-1">Apabila Anda ingin mengganti paket bandwidth internet, memindahkan posisi terminal ODP fiber, atau melakukan perbaikan biodata terdaftar, silakan ajukan melalui tab <strong>Tiket Support</strong> atau hubungi WhatsApp Admin di <strong>{customer?.tenant?.phone || '08123456789'}</strong>.</p>
+                <p className="text-xs text-muted mt-1">Apabila Anda ingin mengganti paket bandwidth internet, memindahkan posisi terminal ODP fiber, atau melakukan perbaikan biodata terdaftar, silakan ajukan melalui tab <strong>Tiket Support</strong> atau hubungi WhatsApp Admin di <strong>{customer?.tenant?.phone || 'ISP Anda'}</strong>.</p>
               </div>
             </div>
           </div>
@@ -1879,10 +1880,18 @@ export default function ClientDashboardPage() {
                   {uploadSuccess && <div className="alert alert-success">{uploadSuccess}</div>}
 
                   <div className="note-panel text-xs text-muted space-y-1">
-                    <p className="font-bold text-secondary">🏠 Transfer Bank Mandiri:</p>
-                    <p>No. Rekening: <strong>143-00-9988112</strong></p>
-                    <p>Atas Nama: <strong>{customer?.tenant?.name || 'Light.Bill ISP'}</strong></p>
-                    <p className="mt-2 text-primary">_Setelah transfer, unggah foto/screenshot bukti transaksi di bawah ini. Sistem OCR kami akan membaca nominal transfer Anda untuk mempercepat peninjauan manual._</p>
+                    {customer?.tenant?.manualTransferInfo ? (
+                      <>
+                        <p className="font-bold text-secondary">🏠 Transfer ke rekening:</p>
+                        <p style={{ whiteSpace: 'pre-line' }}><strong>{customer.tenant.manualTransferInfo}</strong></p>
+                      </>
+                    ) : (
+                      <p>
+                        Tanyakan nomor rekening tujuan ke <strong>{customer?.tenant?.name || 'admin ISP Anda'}</strong>
+                        {customer?.tenant?.phone ? <> (WhatsApp {customer.tenant.phone})</> : null}. Jangan transfer ke rekening yang tidak dikonfirmasi admin.
+                      </p>
+                    )}
+                    <p className="mt-2 text-primary">Setelah transfer, unggah foto/screenshot bukti transaksi di bawah ini. Sistem OCR kami akan membaca nominal transfer Anda untuk mempercepat peninjauan manual.</p>
                   </div>
 
                   <div className="form-group">
@@ -2015,7 +2024,7 @@ export default function ClientDashboardPage() {
               <div className="text-center space-y-1">
                 <h4 className="font-bold text-lg" style={{ fontFamily: 'inherit' }}>{customer?.tenant?.name || 'LIGHT.BILL ISP'}</h4>
                 <p className="text-muted">{customer?.tenant?.address || 'Koneksi Internet Fiber'}</p>
-                <p>Telp: {customer?.tenant?.phone || '08123456789'}</p>
+                {customer?.tenant?.phone && <p>Telp: {customer.tenant.phone}</p>}
               </div>
               
               <div className="divider" style={{ borderStyle: 'dashed' }} />

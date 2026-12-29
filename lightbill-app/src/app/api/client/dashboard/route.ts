@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
             phone: true,
             address: true,
             paymentGateway: true,
+            manualTransferInfo: true,
             midtransClientKey: true,
             referralEnabled: true,
             enablePPN: true,

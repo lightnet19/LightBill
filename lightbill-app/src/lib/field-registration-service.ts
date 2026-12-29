@@ -241,7 +241,7 @@ export async function approveRegistration(
   // credentials that do not work yet would only generate complaints.
   if (routerProvisioned && result.customer.phone) {
     const loginLink = `${getServerBaseUrl(null, reg.tenant)}/client/login`;
-    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate)})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
+    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate)})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`;
 
     sendNotification(result.customer.id, {
       subject: 'AKUN INTERNET AKTIF',

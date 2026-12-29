@@ -59,6 +59,7 @@ export async function GET(req: NextRequest) {
       sumopodIsProduction: tenant.sumopodIsProduction,
       slug: tenant.slug,
       chargeFeeToCustomer: tenant.chargeFeeToCustomer,
+      manualTransferInfo: tenant.manualTransferInfo || '',
       ocrSpaceApiKey: tenant.ocrSpaceApiKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
       enablePPN: tenant.enablePPN,
       ppnRate: tenant.ppnRate,
@@ -129,6 +130,7 @@ export async function PUT(req: NextRequest) {
       sumopodWebhookSecret,
       sumopodIsProduction,
       chargeFeeToCustomer,
+      manualTransferInfo,
       ocrSpaceApiKey,
       enablePPN,
       ppnRate,
@@ -182,6 +184,9 @@ export async function PUT(req: NextRequest) {
     if (oltHistoryRetentionDays !== undefined && !(parseInt(oltHistoryRetentionDays) >= 1)) {
       return Response.json({ error: 'Lama penyimpanan riwayat ONT minimal 1 hari.' }, { status: 400 });
     }
+    if (typeof manualTransferInfo === 'string' && manualTransferInfo.length > 500) {
+      return Response.json({ error: 'Rekening transfer manual maksimal 500 karakter.' }, { status: 400 });
+    }
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
       return Response.json({ error: 'Nama ISP wajib diisi.' }, { status: 400 });
     }
@@ -200,6 +205,7 @@ export async function PUT(req: NextRequest) {
     if (tripayMerchantCode !== undefined) updateData.tripayMerchantCode = tripayMerchantCode;
     if (duitkuMerchantCode !== undefined) updateData.duitkuMerchantCode = duitkuMerchantCode;
     if (chargeFeeToCustomer !== undefined) updateData.chargeFeeToCustomer = chargeFeeToCustomer;
+    if (typeof manualTransferInfo === 'string') updateData.manualTransferInfo = manualTransferInfo.trim() || null;
     if (enablePPN !== undefined) updateData.enablePPN = enablePPN;
     if (ppnRate !== undefined) updateData.ppnRate = parseFloat(ppnRate) || 0;
     if (ppnType !== undefined) updateData.ppnType = ppnType;
@@ -335,7 +341,7 @@ export async function PUT(req: NextRequest) {
     // (or admin while no owner account exists).
     const PAYMENT_FIELDS = ['paymentGateway', 'midtransClientKey', 'midtransServerKey', 'midtransIsProduction',
       'xenditApiKey', 'xenditCallbackToken', 'tripayApiKey', 'tripayPrivateKey', 'tripayMerchantCode', 'tripayIsProduction',
-      'duitkuMerchantCode', 'duitkuApiKey', 'duitkuIsProduction', 'chargeFeeToCustomer',
+      'duitkuMerchantCode', 'duitkuApiKey', 'duitkuIsProduction', 'chargeFeeToCustomer', 'manualTransferInfo',
       'sumopodApiKey', 'sumopodWebhookSecret', 'sumopodIsProduction'];
     const before = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
     // The form sends an empty string for a field that was never filled in.
@@ -343,7 +349,7 @@ export async function PUT(req: NextRequest) {
     );
     if (paymentChanged && !(await canOwnerAction(user, Action.MANAGE_PAYMENT_SETTINGS))) {
       return Response.json(
-        { error: 'Hanya owner yang dapat mengubah pengaturan payment gateway.' },
+        { error: 'Hanya owner yang dapat mengubah pengaturan payment gateway dan rekening transfer.' },
         { status: 403 }
       );
     }

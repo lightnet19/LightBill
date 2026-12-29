@@ -157,7 +157,7 @@ export async function POST(
         body: JSON.stringify({
           external_id: uniqueOrderId,
           amount: totalAmount,
-          description: `Tagihan Internet Light.Bill - ${customer.name}`,
+          description: `Tagihan Internet ${tenant.name} - ${customer.name}`,
           customer: {
             given_names: customer.name,
             mobile_number: customer.phone || undefined

@@ -119,14 +119,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // Store the account's real password: take it from the router when the
         // form did not send one (it used to fall back to "12345", which a later
         // "fix" would then push to the router).
-        let pppoePass: string | undefined = password || undefined;
-        if (!pppoePass) {
-          const secret = (await client.getPPPoESecrets()).find((s) => s.name === username);
-          if (!secret) {
-            return Response.json({ error: 'Secret PPPoE tidak ditemukan di router.' }, { status: 404 });
-          }
-          pppoePass = secret.password;
+        const secret = (await client.getPPPoESecrets()).find((s) => s.name === username);
+        if (!secret) {
+          return Response.json({ error: 'Secret PPPoE tidak ditemukan di router.' }, { status: 404 });
         }
+        const pppoePass: string | undefined = password || secret.password || undefined;
+        // An account that is switched off on the router is not a paying customer yet.
+        const status = secret.disabled ? 'nonaktif' : secret.profile === 'isolir' ? 'isolir' : 'active';
         if (!pppoePass) {
           return Response.json({ error: 'Password PPPoE di router kosong; isi password saat impor.' }, { status: 400 });
         }
@@ -141,7 +140,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             name,
             pppoeUser: username,
             pppoePass,
-            status: 'active',
+            status,
             paymentType: 'pascabayar',
             notes: 'Diimpor langsung dari MikroTik',
           },
@@ -162,7 +161,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           },
         });
 
-        return Response.json({ success: true, customer, message: 'Pelanggan berhasil diimpor ke database.' });
+        return Response.json({ success: true, customer, message: `Pelanggan berhasil diimpor ke database${status === 'active' ? '' : ` dengan status ${status === 'isolir' ? 'Isolir' : 'Nonaktif'}, sesuai akunnya di router`}.` });
       }
 
       case 'delete_mk': {

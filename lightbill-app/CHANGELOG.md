@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Rekening Transfer Manual** di Pengaturan ISP: tampil di portal pelanggan dan bot tagihan. Hanya owner yang dapat mengubahnya. Memerlukan migrasi `0018`.
+
+### Fixed
+
+- **Portal pelanggan menampilkan nomor rekening contoh** (Bank Mandiri) sebagai tujuan transfer manual, sama untuk semua ISP. Kini yang tampil hanya rekening dari Pengaturan ISP; bila belum diisi, pelanggan diminta menanyakannya ke admin.
+- **Pesan ke pelanggan memakai nama ISP**, bukan "Light.Bill": bot, tanda terima, kode voucher, detail akun, verifikasi transfer, dan bonus referral.
+- **Pembeli voucher hotspot tidak lagi dihitung sebagai pelanggan** di dashboard, laporan harian, proyeksi, dan analisis churn; pesanan voucher yang batal dibayar tidak lagi masuk tunggakan.
+- **Proyeksi pendapatan** tidak lagi memakai bulan yang dibayar di muka atau membaca bulan berjalan sebagai penurunan.
+- **Impor dari router** mengikuti status akun di router: akun yang dimatikan menjadi Nonaktif dan yang terisolir menjadi Isolir, bukan langsung aktif dan ditagih.
+- Paket Start RADIUS yang dikirim ulang router tidak lagi membuat pemakaian terhitung dua kali.
+
 ## [5.18.3] - 2026-12-29
 
 ### Fixed

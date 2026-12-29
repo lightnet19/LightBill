@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { subscriberWhere } from '@/lib/hotspot-customer';
 import prisma from '@/lib/prisma';
 import { periodOf, zonedParts } from '@/lib/time';
 import { requireStaff } from '@/lib/auth';
@@ -179,7 +180,7 @@ export async function GET(req: NextRequest) {
 
     // 2. Fetch Customer activation growth
     const customers = await prisma.customer.findMany({
-      where: { tenantId: user.tenantId },
+      where: { ...subscriberWhere, tenantId: user.tenantId },
       select: {
         createdAt: true,
         installDate: true,
@@ -209,8 +210,9 @@ export async function GET(req: NextRequest) {
       monthlyActuals[key].revenue += inv.paidAmount ?? inv.totalAmount ?? inv.amount;
     });
 
-    // Sort actual periods
-    const sortedPeriods = Object.keys(monthlyActuals).sort();
+    // Bills paid in advance belong to months that have not happened yet.
+    const thisMonth = periodOf(zonedParts(new Date()));
+    const sortedPeriods = Object.keys(monthlyActuals).filter((p) => p <= thisMonth).sort();
     
     // Convert customer counts from monthly registration delta to cumulative count
     let cumulativeCustomers = 0;
@@ -234,12 +236,15 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 3. Extrapolate Next 12 Months using Linear Regression
-    const revRegressionData = historyData.map((d, index) => ({ x: index, y: d.revenue }));
-    const custRegressionData = historyData.map((d, index) => ({ x: index, y: d.customers }));
-
-    const revReg = linearRegression(revRegressionData);
-    const custReg = linearRegression(custRegressionData);
+    // 3. Extrapolate Next 12 Months using Linear Regression. The running month is
+    // still being collected; counting it as a full one would look like a fall.
+    const complete = historyData.filter((d) => d.monthStr < thisMonth);
+    const trend = complete.length >= 2 ? complete : historyData;
+    // By calendar month, so that a month without any record leaves a gap.
+    const monthNo = (period: string) => Number(period.slice(0, 4)) * 12 + Number(period.slice(5));
+    const firstMonth = monthNo(trend[0].monthStr);
+    const revReg = linearRegression(trend.map((d) => ({ x: monthNo(d.monthStr) - firstMonth, y: d.revenue })));
+    const custReg = linearRegression(trend.map((d) => ({ x: monthNo(d.monthStr) - firstMonth, y: d.customers })));
 
     const forecastData = [];
     const lastHistoryIndex = historyData.length - 1;
@@ -247,7 +252,7 @@ export async function GET(req: NextRequest) {
     const lastYear = parseInt(lastPeriodParts[0], 10);
     const lastMonth = parseInt(lastPeriodParts[1], 10);
 
-    const lastActualRev = historyData[lastHistoryIndex].revenue;
+    const lastActualRev = trend[trend.length - 1].revenue;
     const lastActualCust = historyData[lastHistoryIndex].customers;
 
     for (let i = 1; i <= 12; i++) {
@@ -260,7 +265,7 @@ export async function GET(req: NextRequest) {
       }
 
       const period = `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
-      const index = lastHistoryIndex + i;
+      const index = monthNo(period) - firstMonth;
 
       // Project values using regression formula: y = mx + c
       let projectedRev = revReg.slope * index + revReg.intercept;
@@ -281,12 +286,12 @@ export async function GET(req: NextRequest) {
     let narrative = '';
     if (tenant.churnAlgorithmMode === 'AI' && tenant.churnAiApiKey) {
       if (tenant.churnAiApiKey.startsWith('sk-')) {
-        narrative = await generateAiNarrativeOpenAI(tenant.churnAiApiKey, historyData, forecastData);
+        narrative = await generateAiNarrativeOpenAI(tenant.churnAiApiKey, trend, forecastData);
       } else {
-        narrative = await generateAiNarrativeGemini(tenant.churnAiApiKey, historyData, forecastData);
+        narrative = await generateAiNarrativeGemini(tenant.churnAiApiKey, trend, forecastData);
       }
     } else {
-      narrative = generateHeuristicNarrative(historyData, forecastData);
+      narrative = generateHeuristicNarrative(trend, forecastData);
     }
 
     // Cache the last month's forecast in the database for persistence

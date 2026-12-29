@@ -168,7 +168,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
 
       // Notify Referrer via WA
       if (reward.referrer.phone) {
-        const message = `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *Rp ${reward.amount.toLocaleString('id-ID')}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *Light.Bill*!`;
+        const message = `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *Rp ${reward.amount.toLocaleString('id-ID')}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *${invoice.tenant.name}*!`;
         
         sendNotification(reward.referrer.id, {
           subject: 'BONUS REFERRAL AKTIF',

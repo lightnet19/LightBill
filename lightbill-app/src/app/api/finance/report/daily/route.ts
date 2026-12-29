@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { subscriberWhere } from '@/lib/hotspot-customer';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
@@ -90,6 +91,7 @@ export async function GET(request: Request) {
     // 4. New Customers count
     const newCustomersCount = await prisma.customer.count({
       where: {
+        ...subscriberWhere,
         tenantId: user.tenantId,
         installDate: {
           gte: startDate,

@@ -1,4 +1,6 @@
 import type { Customer, Package } from '@prisma/client';
+import { ispName } from '@/lib/isp-name';
+import { speedLabel } from '@/lib/rate-limit-format';
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
@@ -938,13 +940,14 @@ async function handleBotReply(
   const msgText = incomingText.trim().toLowerCase();
 
   try {
+    const isp = (await ispName(tenantId)).toUpperCase();
     let matchedCust = preMatchedCust;
     if (!matchedCust) {
       matchedCust = await findCustomerByPhone(senderNum, tenantId);
     }
 
     if (!matchedCust) {
-      const reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem Light.Bill.\n\nSilakan hubungi Admin untuk melakukan registrasi layanan internet. Terima kasih!`;
+      const reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem kami.\n\nSilakan hubungi Admin untuk melakukan registrasi layanan internet. Terima kasih!`;
       await sendBotMessageWithPresence(sock, senderJid, reply);
       return;
     }
@@ -961,7 +964,7 @@ async function handleBotReply(
 
     if (msgText === '1' || msgText.includes('!status') || msgText.includes('status') || msgText.includes('koneksi')) {
       const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
-      reply = `📡 *STATUS LAYANAN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${matchedCust.package?.speed ?? '-'} Mbps*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* atau *!bayar* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
+      reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* atau *!bayar* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
 
     } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
       reply = await billReply(matchedCust);
@@ -1040,7 +1043,7 @@ async function handleBotReply(
             listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
           });
           
-          reply = `🎟️ *BELI VOUCHER HOTSPOT LIGHT.BILL*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
+          reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
         }
       } catch (err) {
         reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
@@ -1082,7 +1085,7 @@ async function handleBotReply(
       }
 
     } else {
-      reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak *${custName}*,\n\nSilakan pilih menu dengan mengetik angka atau perintah di bawah:\n\n*[1]* Cek Status Koneksi Internet & PPPoE\n*[2]* Cek Info Tagihan Terakhir\n*[3]* Pembayaran Instan (QRIS/VA) & Panduan Bayar\n*[4]* Lapor Gangguan Layanan (Buka Tiket)\n*[5]* Mulai Live Chat dengan CS/Teknisi\n*[6]* Restart Koneksi PPPoE Saya (*!restart*)\n*[7]* Beli Voucher Hotspot (*!voucher*)\n\nKetik angka *[1-7]* atau perintah langsung (misal: *!restart*, *!bayar*, *!chat*).\n\n_Bot aktif 24 jam._`;
+      reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak *${custName}*,\n\nSilakan pilih menu dengan mengetik angka atau perintah di bawah:\n\n*[1]* Cek Status Koneksi Internet & PPPoE\n*[2]* Cek Info Tagihan Terakhir\n*[3]* Pembayaran Instan (QRIS/VA) & Panduan Bayar\n*[4]* Lapor Gangguan Layanan (Buka Tiket)\n*[5]* Mulai Live Chat dengan CS/Teknisi\n*[6]* Restart Koneksi PPPoE Saya (*!restart*)\n*[7]* Beli Voucher Hotspot (*!voucher*)\n\nKetik angka *[1-7]* atau perintah langsung (misal: *!restart*, *!bayar*, *!chat*).\n\n_Bot aktif 24 jam._`;
     }
 
     if (reply) {
@@ -1167,7 +1170,7 @@ async function handleImageMessage(
 
     if (!matchedCust) {
       addEngineLog(tenantId, `[BOT WARNING] Pengirim +${senderNum} mengirim gambar tetapi tidak terdaftar.`);
-      const reply = `🤖 *ASISTEN LIGHT.BILL*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem Light.Bill.\n\nSilakan hubungi Admin untuk mendaftarkan nomor WhatsApp Anda agar bukti transfer dapat diverifikasi secara otomatis. Terima kasih!`;
+      const reply = `🤖 *ASISTEN ${(await ispName(tenantId)).toUpperCase()}*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem kami.\n\nSilakan hubungi Admin untuk mendaftarkan nomor WhatsApp Anda agar bukti transfer dapat diverifikasi secara otomatis. Terima kasih!`;
       
       await sock.sendPresenceUpdate('composing', senderJid);
       await delay(1500);

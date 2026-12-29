@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { subscriberWhere } from '@/lib/hotspot-customer';
 import prisma from '@/lib/prisma';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { requireStaff } from '@/lib/auth';
@@ -236,6 +237,7 @@ export async function POST(req: NextRequest) {
     // Fetch customers to analyze
     const customers = await prisma.customer.findMany({
       where: {
+        ...subscriberWhere,
         tenantId: user.tenantId,
         status: 'active',
         ...(customerId ? { id: customerId } : {}),
