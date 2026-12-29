@@ -40,7 +40,7 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
   // got a newer order. Orders from before that list existed are found by the
   // invoice's externalId, or by the one invoice on the transaction.
   const include = { customer: true, tenant: true } as const;
-  const order = await prisma.paymentTransaction.findUnique({ where: { externalRef: externalId }, select: { invoiceId: true, invoiceIds: true } });
+  const order = await prisma.paymentTransaction.findUnique({ where: { externalRef: externalId }, select: { invoiceId: true, invoiceIds: true, amount: true, status: true } });
   const orderInvoiceIds = parseInvoiceIds(order?.invoiceIds);
   let invoices = await prisma.invoice.findMany({
     where: orderInvoiceIds.length > 0 ? { id: { in: orderInvoiceIds } } : { externalId },
@@ -77,6 +77,13 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
   } catch (err) {
     if (err instanceof SettlementError) {
       console.error(`[Payment Fulfillment] ${externalId}: ${err.message}`);
+      // The money has arrived all the same. Gateways repeat the callback: log it once.
+      const action = 'payment_short';
+      if (!(await prisma.activityLog.findFirst({ where: { tenantId: tenant.id, action, detail: { contains: `(ref ${externalId})` } } }))) {
+        await prisma.activityLog.create({
+          data: { tenantId: tenant.id, action, detail: `PEMBAYARAN KURANG: ${invoice.customer.name} membayar lewat ${gateway.toUpperCase()} (ref ${externalId}). ${err.message} Tagihan belum dilunasi; periksa dan catat manual atau kembalikan dananya.` },
+        });
+      }
       return { success: false, error: err.message };
     }
     throw err;
@@ -105,6 +112,18 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
         tenantId: tenant.id,
         action: 'payment_duplicate',
         detail: `PEMBAYARAN GANDA: ${invoice.customer.name} membayar lagi lewat ${gateway.toUpperCase()} (ref ${externalId}, Rp ${excess.toLocaleString('id-ID')}) untuk tagihan ${paidTwice.map((inv) => inv.period).join(', ')} yang sudah lunas. Periksa dan kembalikan dananya.`,
+      },
+    });
+  }
+
+  // The bill became cheaper after the order was made (the customer stopped partway through the month).
+  const excess = (order?.amount ?? 0) - invoices.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
+  if (marked.count === 1 && settled.length > 0 && excess > 0) {
+    await prisma.activityLog.create({
+      data: {
+        tenantId: tenant.id,
+        action: 'payment_excess',
+        detail: `KELEBIHAN BAYAR: ${invoice.customer.name} membayar lewat ${gateway.toUpperCase()} (ref ${externalId}) Rp ${excess.toLocaleString('id-ID')} lebih dari tagihan ${invoices.map((inv) => inv.period).join(', ')}. Periksa dan kembalikan dananya.`,
       },
     });
   }

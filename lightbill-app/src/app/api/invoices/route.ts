@@ -7,7 +7,7 @@ import { Action, can } from '@/lib/permissions';
 import { PAYABLE_STATUSES, reactivateIfClear, settleInvoices } from '@/lib/payment/settle-invoice';
 import { serverError } from '@/lib/http';
 import { createMonthlyInvoice } from '@/lib/monthly-invoice';
-import { buildInvoiceBreakdown } from '@/lib/billing';
+import { buildInvoiceBreakdown, EXTRA_BILL_NOTE, notExtraBill } from '@/lib/billing';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 import { parseDeadline } from '@/lib/time';
 import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
@@ -205,7 +205,7 @@ export async function POST(req: NextRequest) {
     }
 
     // DEFAULT ACTION: CREATE SINGLE MANUAL INVOICE
-    const { customerId, period, amount, dueDate, status, enableProrata, enableTax } = body;
+    const { customerId, period, amount, dueDate, status, enableProrata, enableTax, kind } = body;
     if (!customerId || !period || !amount || !dueDate) {
       return Response.json({ error: 'Data tagihan tidak lengkap.' }, { status: 400 });
     }
@@ -239,13 +239,23 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
     }
 
+    // "bulanan" is the month's subscription bill, "tambahan" comes on top of it.
+    // Without a kind the bill counts as the month's, but is not unique.
+    if (kind !== undefined && kind !== 'bulanan' && kind !== 'tambahan') {
+      return Response.json({ error: 'Jenis tagihan tidak valid.' }, { status: 400 });
+    }
+    const extra = kind === 'tambahan';
+    if (kind === 'bulanan' && await prisma.invoice.findFirst({ where: { customerId, period, ...notExtraBill }, select: { id: true } })) {
+      return Response.json({ error: `${customer.name} sudah punya tagihan bulanan untuk periode ${period}. Pilih jenis "Tambahan" bila ini tagihan lain.` }, { status: 409 });
+    }
+
     const isTaxEnabled = enableTax !== undefined ? enableTax : tenant.enablePPN;
     const breakdown = buildInvoiceBreakdown(
       parsedAmount,
       customer.activatedAt || customer.installDate,
       period,
       {
-        enableProrata: enableProrata === true,
+        enableProrata: enableProrata === true && !extra,
         enableTax: isTaxEnabled,
         taxRate: tenant.ppnRate,
         taxType: tenant.ppnType as 'inclusive' | 'exclusive',
@@ -263,6 +273,7 @@ export async function POST(req: NextRequest) {
           tenantId: user.tenantId,
           customerId,
           period,
+          periodKey: kind === 'bulanan' ? period : null,
           amount: parsedAmount,
           baseAmount: breakdown.baseAmount,
           taxRate: breakdown.taxRate,
@@ -271,7 +282,7 @@ export async function POST(req: NextRequest) {
           adminFee: breakdown.adminFee,
           totalAmount: breakdown.totalAmount,
           prorataFactor: breakdown.prorataFactor,
-          prorataNote: breakdown.prorataNote,
+          prorataNote: extra ? EXTRA_BILL_NOTE : breakdown.prorataNote,
           status: markPaid ? 'terbit' : status || 'draft',
           dueDate: parsedDueDate,
         },

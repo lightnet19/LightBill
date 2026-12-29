@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Jenis tagihan manual: Bulanan atau Tambahan.** Formulir menyarankannya dari nominal (sama dengan harga paket berarti Bulanan), dan staf bisa mengubahnya.
+
+### Fixed
+
+- **Tagihan pemasangan atau alat tidak lagi membuat langganan bulan itu tidak tertagih.** Tagihan berjenis Tambahan berdiri di luar tagihan bulanan.
+- **Tagihan sekali bayar tidak lagi hilang dari tunggakan** saat pelanggan berhenti sementara; hanya tagihan langganan yang ditahan.
+- **Pelanggan yang dinonaktifkan sebelum versi 5.18.0 tidak ditagih untuk bulan-bulan saat ia pergi** ketika diaktifkan kembali.
+- **Bayar di muka tidak lagi menagih bulan saat pelanggan berhenti.** Portal menampilkan total yang dihitung server, bukan perkiraan.
+- **Bulan yang dibuka untuk bayar di muka tetapi belum dibayar** tidak lagi menjadi tunggakan pelanggan yang berhenti atau nonaktif; dibuka lagi saat ia kembali.
+- **Pembayaran online yang kurang atau lebih dari tagihan kini masuk log aktivitas.** Sebelumnya kekurangan hanya tercatat di konsol server walau uangnya sudah masuk.
+- Berhenti sementara ditolak untuk pelanggan nonaktif, dan pengaktifan kembali ditolak untuk yang tidak sedang berhenti sementara.
+- Ubah status massal ke nonaktif memberi tahu berapa pelanggan yang ditagih untuk hari terpakai.
+
 ## [5.18.0] - 2026-12-29
 
 ### Added

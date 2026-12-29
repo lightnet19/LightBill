@@ -1,13 +1,13 @@
 import { NextRequest } from 'next/server';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
-import { formatDateIndonesian, parseDeadline, periodOf, zonedParts } from '@/lib/time';
+import { formatDateIndonesian, parseDeadline } from '@/lib/time';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { pushAccount, removeAccount } from '@/lib/router-account';
-import { billFinalUsage, billingDay, billSkippedMonths, endInactive, startInactive, endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
+import { billFinalUsage, holdOpenBills, billingDay, billSkippedMonths, endInactive, startInactive, endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(req: NextRequest) {
@@ -212,27 +212,16 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
     }
 
+    if (customer.status === 'nonaktif') {
+      return Response.json({ error: 'Pelanggan ini sudah nonaktif. Aktifkan dulu sebelum menghentikannya sementara.' }, { status: 409 });
+    }
+
     const updatedCustomer = await prisma.customer.update({
       where: { id: customerId },
       data: startSuspension(customer)
     });
 
-    const currentPeriod = periodOf(zonedParts(new Date()));
-    const invoice = await prisma.invoice.findFirst({
-      where: {
-        customerId,
-        tenantId: user.tenantId,
-        period: currentPeriod,
-        status: { in: ['draft', 'terbit', 'jatuh_tempo'] }
-      }
-    });
-
-    if (invoice) {
-      await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: { status: 'isolir' }
-      });
-    }
+    await holdOpenBills(customerId, 'this month');
 
     const push = await pushAccount({ ...customer, status: 'isolir' });
     if (!push.ok) console.warn(`[Suspend Temporary] Gagal mengupdate MikroTik untuk ${customer.name}: ${push.error}`);
@@ -259,6 +248,10 @@ export async function POST(req: NextRequest) {
 
     if (!customer) {
       return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+    }
+
+    if (customer.suspendType !== 'sementara') {
+      return Response.json({ error: 'Pelanggan ini tidak sedang berhenti sementara.' }, { status: 409 });
     }
 
     const wasSuspended = isSuspended(customer);
@@ -386,7 +379,7 @@ export async function PUT(req: NextRequest) {
 
   // The edit form can also end a temporary stop, by setting another status.
   const leaves = body.status === 'nonaktif' && existingCustomer.status !== 'nonaktif';
-  const returnsFrom = existingCustomer.status === 'nonaktif' && body.status !== undefined && body.status !== 'nonaktif' ? endInactive(existingCustomer) : null;
+  const returnsFrom = existingCustomer.status === 'nonaktif' && body.status !== undefined && body.status !== 'nonaktif' ? await endInactive(existingCustomer) : null;
   const endsSuspension = isSuspended(existingCustomer) && body.status === 'active';
   const suspensionEnd = leaves ? await startInactive(existingCustomer) : endsSuspension ? await endSuspension(existingCustomer) : returnsFrom ?? {};
 
@@ -414,6 +407,7 @@ export async function PUT(req: NextRequest) {
     throw err;
   }
   if (endsSuspension || returnsFrom) await settleBillsAfterReturn(customer.id);
+  if (leaves) await holdOpenBills(customer.id, 'next month');
   const finalBills = leaves ? await billFinalUsage(existingCustomer, customer.id) : [];
   if (finalBills.length > 0) {
     await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_final', detail: `${customer.name} dinonaktifkan: hari terpakai ditagih pada tagihan ${finalBills.join(', ')}` } });
