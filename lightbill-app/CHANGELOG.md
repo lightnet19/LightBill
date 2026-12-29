@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.15] - 2026-12-29
+
 ### Fixed
 - **Dua router RADIUS tidak bisa lagi disimpan dengan NAS-IP yang sama.** RADIUS mengenali router hanya dari alamat itu (juga lintas ISP), sehingga login pelanggan bisa ditolak atau sesi tercatat di router yang salah.
 - **Klik ganda** pada penyesuaian stok tidak lagi menghitung dua kali, dan simpan **paket, router, atau OLT** tidak lagi membuat data kembar.
