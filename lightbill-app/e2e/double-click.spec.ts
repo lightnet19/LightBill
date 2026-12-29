@@ -26,3 +26,31 @@ test('one voucher batch for a double click', async ({ browser }, info) => {
   expect(posts).toBe(1);
   await ctx.close();
 });
+
+// A second manual bill is a second charge for the customer.
+test('one manual bill for a double click', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'once');
+  const ctx = await newContext(browser, info);
+  const page = await ctx.newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  let posts = 0;
+  await page.route('**/api/invoices', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    posts++;
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.continue();
+  });
+  page.on('dialog', (d) => d.accept());
+  await page.goto('/dashboard/billing');
+  await page.getByRole('button', { name: '+ Tagihan Manual' }).click();
+  const modal = page.locator('.modal-footer').last().locator('..');
+  await modal.locator('select').first().selectOption({ index: 1 });
+  await modal.locator('input[type="number"]').fill('12345');
+  const button = modal.locator('.modal-footer .btn-primary');
+  await button.click();
+  await page.waitForTimeout(500);
+  await button.click({ force: true });
+  await page.waitForTimeout(3500);
+  expect(posts).toBe(1);
+  await ctx.close();
+});

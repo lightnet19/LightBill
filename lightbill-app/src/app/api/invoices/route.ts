@@ -1,3 +1,4 @@
+import { cutOffOverdue, isolateOnRouter } from '@/lib/isolir-overdue';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -5,7 +6,6 @@ import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { settleInvoices } from '@/lib/payment/settle-invoice';
 import { serverError } from '@/lib/http';
-import { pushAccount } from '@/lib/router-account';
 import { createMonthlyInvoice } from '@/lib/monthly-invoice';
 import { buildInvoiceBreakdown } from '@/lib/billing';
 import { subscriberWhere } from '@/lib/hotspot-customer';
@@ -176,26 +176,15 @@ export async function POST(req: NextRequest) {
       const isolated = new Set<string>();
       for (const inv of overdueInvoices) {
         const customer = inv.customer;
-        
-        // 1. Update Invoice Status to jatuh_tempo
-        await prisma.invoice.update({
-          where: { id: inv.id },
-          data: { status: 'jatuh_tempo' },
-        });
 
-        // 2. Update Customer Status to isolir in DB
-        await prisma.customer.update({
-          where: { id: customer.id },
-          data: { status: 'isolir' },
-        });
-
-        // 3. Isolate on the router, once per customer however many bills are overdue
-        if (isolated.has(customer.id)) continue;
+        // Only the first overdue bill of a customer isolates; the rest are just marked.
+        if (!(await cutOffOverdue(inv.id, customer.id, now))) continue;
         isolated.add(customer.id);
-        // One entry per customer: the daily report counts them.
         await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: tagihan jatuh tempo` } });
-        const push = await pushAccount({ ...customer, status: 'isolir' });
-        if (!push.ok) console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${push.error}`);
+        const push = await isolateOnRouter(customer.id);
+        if (!push.ok) {
+          console.warn(`[Auto-Isolir] Gagal mengisolir di MikroTik untuk ${customer.name}: ${push.error}`);
+        }
 
         isolatedCount++;
       }

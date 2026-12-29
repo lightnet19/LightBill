@@ -476,7 +476,11 @@ export default function PelangganPage() {
     setShowModal(true);
   };
 
+  // A second click would create the customer twice (the router call takes a while).
+  const [savingCustomer, setSavingCustomer] = useState(false);
   const handleSave = async () => {
+    if (savingCustomer) return;
+    setSavingCustomer(true);
     const method = editing ? 'PUT' : 'POST';
     const body = {
       ...form,
@@ -501,6 +505,8 @@ export default function PelangganPage() {
       }
     } catch (e) {
       alert(`Error: ${errorMessage(e)}`);
+    } finally {
+      setSavingCustomer(false);
     }
   };
 
@@ -1103,7 +1109,7 @@ export default function PelangganPage() {
               <button
                 className="btn btn-primary"
                 onClick={handleSave}
-                disabled={!form.name || !form.routerId || !form.packageId}
+                disabled={savingCustomer || !form.name || !form.routerId || !form.packageId}
               >
                 {editing ? 'Simpan Perubahan' : 'Registrasi Pelanggan'}
               </button>
