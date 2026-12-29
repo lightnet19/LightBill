@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.16] - 2026-12-29
+
 ### Fixed
 - **Dua teknisi tidak bisa lagi mengklaim tiket yang sama.** Klaim kedua sebelumnya menimpa yang pertama tanpa pemberitahuan; tiket yang sudah ditutup juga tidak bisa dibuka lewat klaim.
 - **Menolak registrasi tidak bisa lagi menimpa persetujuan** yang masuk bersamaan (registrasi tercatat ditolak padahal pelanggan dan tagihannya sudah dibuat).
