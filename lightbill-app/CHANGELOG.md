@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Halaman Backup & Restore kini menyatakan bahwa berkasnya bukan backup penuh**, beserta apa yang tidak ikut dan cara mencadangkan server.
+
 ## [5.17.16] - 2026-12-29
 
 ### Fixed
