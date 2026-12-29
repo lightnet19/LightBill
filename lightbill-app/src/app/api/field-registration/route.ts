@@ -115,8 +115,21 @@ export async function POST(req: NextRequest) {
     if (!selectedRouter) {
       return Response.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
     }
-    if (odpId && !(await prisma.odp.findFirst({ where: { id: odpId, tenantId: user.tenantId }, select: { id: true } }))) {
+    const odp = odpId ? await prisma.odp.findFirst({ where: { id: odpId, tenantId: user.tenantId }, select: { id: true, capacity: true } }) : null;
+    if (odpId && !odp) {
       return Response.json({ error: 'ODP tidak ditemukan.' }, { status: 404 });
+    }
+    // One drop cable per port. Without an ODP a port number means nothing.
+    const port = odp && odpPort !== undefined && odpPort !== null && odpPort !== '' ? Number(odpPort) : null;
+    if (odp && port !== null) {
+      if (!Number.isInteger(port) || port < 1 || port > odp.capacity) {
+        return Response.json({ error: `Port ODP harus 1 sampai ${odp.capacity}.` }, { status: 400 });
+      }
+      const where = { tenantId: user.tenantId, odpId: odp.id, odpPort: port };
+      const taken = await prisma.customer.count({ where }) + await prisma.customerRegistration.count({ where: { ...where, status: 'pending' } });
+      if (taken > 0) {
+        return Response.json({ error: `Port ${port} sudah dipakai atau sedang diajukan. Pilih port lain.` }, { status: 400 });
+      }
     }
 
     // Generate PPPoE username (readable) and random password
@@ -169,7 +182,7 @@ export async function POST(req: NextRequest) {
           idNumber,
           notes,
           odpId: odpId || null,
-          odpPort: odpPort ? parseInt(odpPort) : null,
+          odpPort: port,
           packageId,
           routerId,
           pppoeUser,
@@ -216,7 +229,7 @@ export async function POST(req: NextRequest) {
         idNumber,
         notes,
         odpId: odpId || null,
-        odpPort: odpPort ? parseInt(odpPort) : null,
+        odpPort: port,
         packageId,
         routerId,
         pppoeUser,

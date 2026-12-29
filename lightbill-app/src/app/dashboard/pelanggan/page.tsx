@@ -59,7 +59,9 @@ interface Customer {
 }
 
 interface Router { id: string; name: string; }
-interface Package { id: string; name: string; speed: string; price: number; profileName: string; }
+interface Package {
+  type?: string;
+  isActive?: boolean; id: string; name: string; speed: string; price: number; profileName: string; }
 
 const formatBytes = (bytes: number) => {
   if (!bytes || bytes === 0) return '0 B';
@@ -428,7 +430,8 @@ export default function PelangganPage() {
       phone: '',
       address: '',
       routerId: routers[0]?.id || '',
-      packageId: packages[0]?.id || '',
+      // Not a voucher: the list is sorted by price, so one would come first.
+      packageId: (packages.find(p => p.type !== 'hotspot' && p.isActive !== false) ?? packages[0])?.id || '',
       pppoeUser: '',
       pppoePass: '',
       ipAddress: '',

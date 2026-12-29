@@ -37,11 +37,19 @@ interface Registration {
 interface RouterOption { id: string; name: string; }
 interface PackageOption { id: string; name: string; price: number; speed: string; }
 
+interface OdpOption {
+  id: string;
+  name: string;
+  capacity: number;
+  customers: { odpPort: number | null }[];
+}
+
 export default function RegistrasiPage() {
   const [user, setUser] = useState<{ id: string; name: string; role: string; tenantId: string } | null>(null);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [routers, setRouters] = useState<RouterOption[]>([]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
+  const [odps, setOdps] = useState<OdpOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -291,15 +299,19 @@ export default function RegistrasiPage() {
 
     const loadLookups = async () => {
       try {
-        const [rRes, pRes, tRes] = await Promise.all([
+        const [rRes, pRes, tRes, oRes] = await Promise.all([
           apiFetch('/api/routers'),
           apiFetch('/api/packages'),
           // Only settings managers may read tenant settings; others keep the default.
           can(getUser(), Action.MANAGE_SETTINGS) ? apiFetch('/api/tenant') : Promise.resolve(null),
+          can(getUser(), Action.VIEW_NETWORK) ? apiFetch('/api/network/odp') : Promise.resolve(null),
         ]);
+        if (oRes?.ok) setOdps((await oRes.json()).odps);
         if (rRes.ok && pRes.ok) {
           const routersData = await rRes.json();
-          const packagesData = await pRes.json();
+          // The server refuses voucher and inactive packages here.
+          const packagesData = ((await pRes.json()) as (PackageOption & { type?: string; isActive?: boolean })[])
+            .filter(p => p.type !== 'hotspot' && p.isActive !== false);
           setRouters(routersData);
           setPackages(packagesData);
 
@@ -727,26 +739,43 @@ export default function RegistrasiPage() {
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">ODP & Port (Opsional)</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input
-                    className="form-input"
-                    placeholder="Nama ODP"
-                    value={form.odpId}
-                    onChange={e => setForm(prev => ({ ...prev, odpId: e.target.value }))}
-                    style={{ flex: 2 }}
-                  />
-                  <input
-                    className="form-input"
-                    type="number"
-                    placeholder="Port"
-                    value={form.odpPort}
-                    onChange={e => setForm(prev => ({ ...prev, odpPort: e.target.value }))}
-                    style={{ flex: 1 }}
-                  />
+              {/* Not every network has ODPs (e.g. media converters straight to the homes). */}
+              {odps.length > 0 && (
+                <div className="form-group">
+                  <label className="form-label">ODP & Port (Opsional)</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                      className="form-select"
+                      aria-label="ODP"
+                      value={form.odpId}
+                      onChange={e => setForm(prev => ({ ...prev, odpId: e.target.value, odpPort: '' }))}
+                      style={{ flex: 2 }}
+                    >
+                      <option value="">Tanpa ODP (mis. converter LAN to fiber)</option>
+                      {odps.map(o => (
+                        <option key={o.id} value={o.id}>{o.name} ({o.customers.filter(c => c.odpPort).length}/{o.capacity} terpakai)</option>
+                      ))}
+                    </select>
+                    <select
+                      className="form-select"
+                      aria-label="Port ODP"
+                      value={form.odpPort}
+                      onChange={e => setForm(prev => ({ ...prev, odpPort: e.target.value }))}
+                      disabled={!form.odpId}
+                      style={{ flex: 1 }}
+                    >
+                      <option value="">Port…</option>
+                      {(() => {
+                        const odp = odps.find(o => o.id === form.odpId);
+                        const used = new Set(odp?.customers.map(c => c.odpPort));
+                        return Array.from({ length: odp?.capacity ?? 0 }, (_, k) => k + 1)
+                          .filter(n => !used.has(n))
+                          .map(n => <option key={n} value={n}>Port {n}</option>);
+                      })()}
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Router & Package Selection */}

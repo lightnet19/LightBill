@@ -66,6 +66,8 @@ export default function GangguanPage() {
       setRecent(data.recent);
       setSuggestions(data.suggestions);
       setTargets(data.targets);
+      // A network without ODPs starts at the router.
+      if (data.targets.odp.length === 0) setScope((s) => (s === 'odp' ? 'router' : s));
     } catch (err) {
       setMessage({ ok: false, text: errorMessage(err) || 'Kesalahan sistem.' });
     }
@@ -240,8 +242,8 @@ export default function GangguanPage() {
             <div className="form-group">
               <label className="form-label block mb-1 font-semibold text-xs">Tingkat</label>
               <select value={scope} onChange={(e) => { setScope(e.target.value as Scope); setTargetId(''); }} className="form-control w-full text-xs">
-                <option value="odp">ODP</option>
-                <option value="odc">ODC</option>
+                {targets.odp.length > 0 && <option value="odp">ODP</option>}
+                {targets.odc.length > 0 && <option value="odc">ODC</option>}
                 <option value="router">Router</option>
               </select>
             </div>

@@ -64,6 +64,11 @@ export async function approveRegistration(
       throw new RegistrationError('Registrasi tidak ditemukan atau sudah diproses sebelumnya.');
     }
 
+    // The port may have been given to someone else while this waited.
+    const portTaken = !!reg.odpId && reg.odpPort !== null &&
+      (await tx.customer.count({ where: { tenantId, odpId: reg.odpId, odpPort: reg.odpPort } })) > 0;
+    const portNote = portTaken ? ` (Port ${reg.odpPort} sudah terpakai saat disetujui; tentukan port lain.)` : '';
+
     // A. Create the Customer
     const newCustomer = await tx.customer.create({
       data: {
@@ -84,9 +89,9 @@ export async function approveRegistration(
         billingMode: reg.billingMode,
         billingDayFixed: reg.billingDayFixed,
         activatedAt: new Date(),
-        notes: reg.notes || `Registrasi Teknisi: ${reg.nickname}`,
+        notes: (reg.notes || `Registrasi Teknisi: ${reg.nickname}`) + portNote,
         odpId: reg.odpId,
-        odpPort: reg.odpPort,
+        odpPort: portTaken ? null : reg.odpPort,
       }
     });
 
