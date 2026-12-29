@@ -28,6 +28,15 @@ export default function BackupRestorePage() {
         </div>
       </div>
 
+      <div className="alert alert-warning" role="note" style={{ marginBottom: 16 }}>
+        <div>
+          <strong>Ini bukan backup penuh.</strong> Berkas ZIP hanya berisi router, paket, staf, pelanggan, tagihan, dan pengeluaran.
+          Yang tidak ikut antara lain voucher hotspot, mitra, payroll, inventaris, tiket, riwayat pembayaran, data OLT/ODP, dan pengaturan ISP.
+          Untuk pindah server atau pemulihan bencana, cadangkan database, folder bukti transfer, sesi WhatsApp, dan berkas
+          <code> .env </code> di server (panduan deployment, bagian 8.1).
+        </div>
+      </div>
+
       {/* Premium Tabs */}
       <div className="card" style={{ padding: 6, display: 'inline-flex', flexDirection: 'row', gap: 4, background: 'var(--bg-card)' }}>
         <button

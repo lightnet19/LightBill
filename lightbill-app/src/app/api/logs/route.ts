@@ -37,6 +37,10 @@ export async function GET(request: NextRequest) {
       whereClause.detail = { contains: searchParam };
     }
 
+    if ([startDate, endDate].some((d) => d && Number.isNaN(Date.parse(d)))) {
+      return NextResponse.json({ error: 'Rentang tanggal tidak valid.' }, { status: 400 });
+    }
+
     if (startDate || endDate) {
       whereClause.createdAt = {};
       if (startDate) {
