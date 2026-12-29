@@ -48,6 +48,8 @@ export interface BlastQueueItem {
   message: string;
   customerId?: string;
   customerName?: string;
+  /** Read just before sending: the text as of now, or null to leave this contact out. */
+  refresh?: () => Promise<string | null>;
 }
 
 export interface BlastJob {
@@ -58,6 +60,8 @@ export interface BlastJob {
   totalTargets: number;
   sentCount: number;
   failedCount: number;
+  /** No longer a target by the time their turn came (e.g. already paid). */
+  skippedCount: number;
   status: 'queued' | 'running' | 'paused' | 'done' | 'error';
   startedAt: Date | null;
   finishedAt: Date | null;
@@ -669,6 +673,7 @@ export function createBlastJob(params: {
     totalTargets: params.queue.length,
     sentCount: 0,
     failedCount: 0,
+    skippedCount: 0,
     status: 'queued',
     startedAt: null,
     finishedAt: null,
@@ -735,10 +740,27 @@ export async function runBlastJob(tenantId: string) {
     }
 
     const item = job.queue[job.processedIndex];
+    let message: string | null = item.message;
+    let readFailed = false;
+    if (item.refresh) {
+      try {
+        message = await item.refresh();
+      } catch (err) {
+        readFailed = true;
+        addBlastLog(waEngine, `[ERROR] Data ${item.customerName || item.phone} tidak terbaca: ${errorMessage(err)}`);
+      }
+      // Paused or replaced while reading: this contact is still unsent.
+      if (!current()) continue;
+    }
     job.processedIndex++;
+    if (message === null && !readFailed) {
+      job.skippedCount++;
+      addBlastLog(waEngine, `[BLAST] ⏭ ${item.customerName || item.phone} dilewati: sudah tidak termasuk sasaran.`);
+      continue;
+    }
     inBatchCount++;
 
-    const sent = await sendSingleMessageSafe(waEngine, item, job.config);
+    const sent = !readFailed && await sendSingleMessageSafe(waEngine, { ...item, message: message! }, job.config);
     if (sent) {
       job.sentCount++;
       waEngine.dailySentCount++;
@@ -766,7 +788,7 @@ export async function runBlastJob(tenantId: string) {
   if (current()) {
     job.status = 'done';
     job.finishedAt = new Date();
-    addBlastLog(waEngine, `[BLAST] 🎉 Selesai! Terkirim: ${job.sentCount}, Gagal: ${job.failedCount}, Total: ${job.totalTargets}.`);
+    addBlastLog(waEngine, `[BLAST] 🎉 Selesai! Terkirim: ${job.sentCount}, Gagal: ${job.failedCount}, Dilewati: ${job.skippedCount}, Total: ${job.totalTargets}.`);
 
     // Log summary to ActivityLog
     try {
@@ -775,7 +797,7 @@ export async function runBlastJob(tenantId: string) {
           tenantId: job.tenantId,
           staffId: job.staffId,
           action: 'whatsapp_send',
-          detail: `Blast selesai. Cohort [${job.cohort}]: ${job.sentCount}/${job.totalTargets} terkirim, ${job.failedCount} gagal.`,
+          detail: `Blast selesai. Cohort [${job.cohort}]: ${job.sentCount}/${job.totalTargets} terkirim, ${job.failedCount} gagal, ${job.skippedCount} dilewati.`,
         }
       });
     } catch { /* ignore */ }
