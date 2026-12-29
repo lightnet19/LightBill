@@ -14,6 +14,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { hasSession } from '@/lib/api';
+import { ratePercent } from '@/lib/rate-percent';
 
 interface ReferredCustomer {
   id: string;
@@ -242,7 +243,7 @@ export default function ResellerReferralPage() {
 
           <div className="p-4 rounded-md mb-4 text-center" style={{ backgroundColor: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.1)' }}>
             <span className="text-xs text-muted block mb-1">Persentase Komisi</span>
-            <h2 className="text-4xl font-extrabold text-warning">{(reseller ? reseller.commissionRate * 100 : 10).toFixed(0)}%</h2>
+            <h2 className="text-4xl font-extrabold text-warning">{reseller ? ratePercent(reseller.commissionRate) : '-'}%</h2>
             <span className="text-xxs text-muted mt-2 block">Dari total nilai paket bulanan pelanggan yang mendaftar</span>
           </div>
 

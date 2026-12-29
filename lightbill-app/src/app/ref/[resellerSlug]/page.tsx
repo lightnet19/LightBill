@@ -56,7 +56,7 @@ export default function ReferralLandingPage() {
       <div className="login-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
         <div className="card text-center" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', padding: '40px' }}>
           <div className="spinner mb-4" style={{ margin: '0 auto' }}></div>
-          <p className="text-muted text-sm">Menghubungkan ke server Light.Bill...</p>
+          <p className="text-muted text-sm">Memuat undangan...</p>
         </div>
       </div>
     );
@@ -108,11 +108,11 @@ export default function ReferralLandingPage() {
         </div>
 
         <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight mb-5 leading-tight">
-          Nikmati Internet Rumah Cepat & Unlimited dari <span style={{ color: data.brandColor }}>{data.tenantName}</span>
+          Pasang Internet Rumah dari <span style={{ color: data.brandColor }}>{data.tenantName}</span>
         </h1>
 
         <p className="text-base md:text-lg text-muted max-w-2xl mb-8 leading-relaxed">
-          Anda diundang secara khusus oleh mitra resmi kami, <strong>{data.resellerName}</strong>, untuk berlangganan internet tanpa batas kuota. Rasakan koneksi super stabil untuk WFH, sekolah online, streaming, dan gaming.
+          Anda diundang secara khusus oleh mitra resmi kami, <strong>{data.resellerName}</strong>, untuk berlangganan internet. Pilih paket yang cocok, isi formulir, lalu tim kami menghubungi Anda untuk pemasangan.
         </p>
 
         {/* CTA Button */}
@@ -138,24 +138,24 @@ export default function ReferralLandingPage() {
             <div className="p-2.5 rounded-md w-fit mb-4" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: data.brandColor }}>
               <Wifi style={{ width: '24px', height: '24px' }} />
             </div>
-            <h3 className="text-lg font-bold mb-2">Koneksi Fiber Optic</h3>
-            <p className="text-sm text-muted mb-0">Teknologi 100% serat optik menjamin bandwidth simetris dan latensi yang sangat rendah.</p>
+            <h3 className="text-lg font-bold mb-2">Pilih Paket Sendiri</h3>
+            <p className="text-sm text-muted mb-0">Kecepatan dan harga setiap paket tertera jelas di formulir pendaftaran.</p>
           </div>
 
           <div className="card p-6" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
             <div className="p-2.5 rounded-md w-fit mb-4" style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)' }}>
               <ShieldCheck style={{ width: '24px', height: '24px' }} />
             </div>
-            <h3 className="text-lg font-bold mb-2">Benar-benar Unlimited</h3>
-            <p className="text-sm text-muted mb-0">Tanpa batasan kuota (FUP), bebas download dan unggah data sepuasnya tanpa takut melambat.</p>
+            <h3 className="text-lg font-bold mb-2">Tagihan Transparan</h3>
+            <p className="text-sm text-muted mb-0">Lihat tagihan, riwayat pembayaran, dan pemakaian Anda di portal pelanggan.</p>
           </div>
 
           <div className="card p-6" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
             <div className="p-2.5 rounded-md w-fit mb-4" style={{ backgroundColor: 'rgba(245, 158, 11, 0.1)', color: 'var(--warning)' }}>
               <HeartHandshake style={{ width: '24px', height: '24px' }} />
             </div>
-            <h3 className="text-lg font-bold mb-2">Dukungan Lokal 24/7</h3>
-            <p className="text-sm text-muted mb-0">Dukungan tim teknisi lapangan andal di area Anda yang selalu siap sedia membantu jika terjadi kendala.</p>
+            <h3 className="text-lg font-bold mb-2">Dukungan Lokal</h3>
+            <p className="text-sm text-muted mb-0">Laporkan gangguan lewat portal atau WhatsApp; ditangani langsung oleh tim di daerah Anda.</p>
           </div>
         </div>
       </main>

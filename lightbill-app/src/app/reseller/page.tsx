@@ -14,6 +14,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { hasSession } from '@/lib/api';
+import { ratePercent } from '@/lib/rate-percent';
 
 interface Transaction {
   id: string;
@@ -194,7 +195,7 @@ export default function ResellerDashboard() {
           </div>
           <div className="text-xs text-muted flex items-center gap-1">
             <TrendingUp style={{ width: '12px', height: '12px', color: 'var(--warning)' }} />
-            <span>Komisi: <strong>{(mitra.commissionRate * 100).toFixed(0)}%</strong> dari paket bulanan</span>
+            <span>Komisi: <strong>{ratePercent(mitra.commissionRate)}%</strong> dari paket bulanan</span>
           </div>
         </div>
 

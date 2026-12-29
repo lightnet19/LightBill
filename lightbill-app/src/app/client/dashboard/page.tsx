@@ -250,6 +250,7 @@ export default function ClientDashboardPage() {
   const [chatText, setChatText] = useState('');
   const [chatUnread, setChatUnread] = useState(0);
   const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState('');
   const chatPollRef = useRef<NodeJS.Timeout | null>(null);
   const chatMessagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -306,7 +307,13 @@ export default function ClientDashboardPage() {
     if (!textToSend.trim() || chatSending || !token) return;
 
     setChatSending(true);
+    setChatError('');
     if (!customText) setChatText('');
+    // Give the text back, so that the customer does not have to type it again.
+    const failed = (reason: string) => {
+      setChatError(reason);
+      if (!customText) setChatText(textToSend);
+    };
 
     try {
       const res = await fetch('/api/client/chat', {
@@ -329,9 +336,13 @@ export default function ClientDashboardPage() {
             setChatMessages(data.conversation.messages || []);
           }
         }
+      } else {
+        const data = await res.json().catch(() => null);
+        failed(data?.error || 'Pesan gagal dikirim. Coba lagi.');
       }
     } catch (err) {
       console.error('Error sending chat message:', err);
+      failed('Pesan gagal dikirim. Periksa koneksi Anda.');
     } finally {
       setChatSending(false);
     }
@@ -358,6 +369,7 @@ export default function ClientDashboardPage() {
         setRefreshing(false);
         return;
       }
+      setErrorMsg('');
       setCustomer(data.customer);
       setEmailInput(data.customer?.email || '');
       setInvoices(data.invoices);
@@ -722,14 +734,17 @@ export default function ClientDashboardPage() {
     );
   }
 
-  if (errorMsg) {
+  if (errorMsg && !customer) {
     return (
       <div className="flex flex-col items-center justify-center min-h-full" style={{ height: '100vh', padding: '24px' }}>
         <div className="alert alert-error" style={{ maxWidth: '400px', width: '100%' }}>
           <ShieldAlert />
           <div>{errorMsg}</div>
         </div>
-        <button className="btn btn-ghost mt-4" onClick={handleLogout}>Kembali Login</button>
+        <div className="flex gap-2 mt-4">
+          <button className="btn btn-primary" onClick={() => { setErrorMsg(''); setLoading(true); if (token) fetchDashboardData(token); }}>Coba Lagi</button>
+          <button className="btn btn-ghost" onClick={handleLogout}>Kembali Login</button>
+        </div>
       </div>
     );
   }
@@ -1003,6 +1018,13 @@ export default function ClientDashboardPage() {
 
       {/* MAIN VIEW CONTENT AREA */}
       <main className="p-5 md:p-6" style={{ paddingTop: '12px', flex: 1 }}>
+        {errorMsg && (
+          <div className="alert alert-error mb-4" role="alert">
+            <ShieldAlert size={16} />
+            <span className="flex-1">{errorMsg}</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setErrorMsg('')} aria-label="Tutup pesan">✕</button>
+          </div>
+        )}
 
         {/* 1. BILLING TAB */}
         {activeTab === 'billing' && (
@@ -1240,7 +1262,7 @@ export default function ClientDashboardPage() {
                             <p>{m.message}</p>
                           </div>
                           <span className="text-xs text-muted mt-1" style={{ fontSize: '10px' }}>
-                            {isCustomer ? 'Anda' : 'CS Light.Bill'} • {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                            {isCustomer ? 'Anda' : (customer?.tenant?.name || 'Admin')} • {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
                       );
@@ -1530,8 +1552,13 @@ export default function ClientDashboardPage() {
                             <div className="text-xs text-muted" style={{ fontSize: '10px' }}>{s.macAddress || '-'}</div>
                           </td>
                           <td className="text-right font-bold">
-                            <div style={{ color: '#f97316' }}>↑ {getFormattedBytes(s.bytesOut)}</div>
-                            <div style={{ color: '#3b82f6' }}>↓ {getFormattedBytes(s.bytesIn)}</div>
+                            {/* The router script reports no volume; "0 B" would say that nothing was used. */}
+                            {s.bytesIn + s.bytesOut > 0 ? (
+                              <>
+                                <div style={{ color: '#f97316' }}>↑ {getFormattedBytes(s.bytesIn)}</div>
+                                <div style={{ color: '#3b82f6' }}>↓ {getFormattedBytes(s.bytesOut)}</div>
+                              </>
+                            ) : '-'}
                           </td>
                           <td className="text-right text-muted text-xs" style={{ textTransform: 'capitalize' }}>
                             {s.terminateCause || '-'}
@@ -2080,7 +2107,7 @@ export default function ClientDashboardPage() {
 
               <div className="text-center space-y-1 text-muted" style={{ fontSize: '10px' }}>
                 <p>✅ TRANSAKSI SAH & BERHASIL DIVERIFIKASI</p>
-                <p>Terima kasih telah berlangganan internet Light.Bill!</p>
+                <p>Terima kasih telah berlangganan{customer?.tenant?.name ? ` ${customer.tenant.name}` : ''}!</p>
               </div>
             </div>
             <div className="modal-footer">
@@ -2335,6 +2362,7 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* Input Bar */}
+            {chatError && <div className="text-xs text-danger px-3 py-1" role="alert">{chatError}</div>}
             <form
               onSubmit={handleSendChatMessage}
               style={{

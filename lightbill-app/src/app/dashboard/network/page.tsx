@@ -40,6 +40,7 @@ import {
 import { errorMessage } from '@/lib/errors';
 import type { LatLngTuple, Map as LeafletMap } from 'leaflet';
 import type { IpPool, LayoutLine, LayoutNode, NocRouter, NocStats, Odc, Odp, OdpCustomer, TopologyNode } from './types';
+import FormError from '@/components/FormError';
 
 
 
@@ -627,6 +628,7 @@ export default function NetworkDashboard() {
     // A second click before the answer would create the record twice.
     if (saving.current) return;
     saving.current = true;
+    setError(null);
     try {
       const isEdit = odcModalMode === 'edit';
       const res = await apiFetch('/api/network/odc', {
@@ -699,6 +701,7 @@ export default function NetworkDashboard() {
     // A second click before the answer would create the record twice.
     if (saving.current) return;
     saving.current = true;
+    setError(null);
     try {
       const isEdit = odpModalMode === 'edit';
       const res = await apiFetch('/api/network/odp', {
@@ -2205,6 +2208,7 @@ export default function NetworkDashboard() {
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowOdcModal(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleOdcSubmit} className="space-y-3">
+              <FormError message={error} />
               <div className="form-group">
                 <label className="form-label block mb-1 font-semibold text-xs">Nama ODC <span className="text-danger">*</span></label>
                 <input
@@ -2292,6 +2296,7 @@ export default function NetworkDashboard() {
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowOdpModal(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleOdpSubmit} className="space-y-3">
+              <FormError message={error} />
               <div className="form-group">
                 <label className="form-label block mb-1 font-semibold text-xs">Nama ODP <span className="text-danger">*</span></label>
                 <input
@@ -2390,6 +2395,7 @@ export default function NetworkDashboard() {
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setPortActionModal(null)}><X size={18} /></button>
             </div>
             <form onSubmit={handleSavePort} className="space-y-3">
+              <FormError message={error} />
               <div className="form-group">
                 <label className="form-label block mb-1 font-semibold text-xs">Hubungkan Pelanggan PPPoE</label>
                 <select

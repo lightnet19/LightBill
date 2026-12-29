@@ -8,7 +8,6 @@ import {
   Clock, 
   Copy, 
   Check, 
-  ShieldCheck,
 } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
@@ -160,6 +159,7 @@ export default function InvoicePaymentPage() {
             if (data.invoice.status === 'lunas' || (data.transaction && data.transaction.status === 'paid')) {
               playSuccessBeep();
               setInvoice(data.invoice);
+              setCustomer(data.customer);
               setTransaction(data.transaction);
               if (pollIntervalRef.current) {
                 clearInterval(pollIntervalRef.current);
@@ -188,7 +188,7 @@ export default function InvoicePaymentPage() {
     const timer = setInterval(async () => {
       const res = await fetch(`/api/public/invoice/${invoiceId}`).catch(() => null);
       const data = res?.ok ? await res.json() : null;
-      if (data?.invoice.status === 'lunas') setInvoice(data.invoice);
+      if (data?.invoice.status === 'lunas') { setCustomer(data.customer); setInvoice(data.invoice); }
     }, 5000);
     // Give up after ten minutes; reloading the page starts again.
     const stop = setTimeout(() => clearInterval(timer), 10 * 60 * 1000);
@@ -357,7 +357,7 @@ export default function InvoicePaymentPage() {
             
             <div>
               <h1 className="text-2xl font-bold text-success mb-1.5">Pembayaran Berhasil!</h1>
-              <p className="text-sm text-muted">Layanan Internet Anda telah diaktifkan secara otomatis.</p>
+              <p className="text-sm text-muted">Terima kasih, pembayaran Anda sudah kami terima.</p>
             </div>
 
             <div className="divider" style={{ borderStyle: 'dashed' }} />
@@ -381,13 +381,12 @@ export default function InvoicePaymentPage() {
               </div>
             </div>
 
-            <div className="note-panel flex gap-2 items-start text-xs text-left" style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.1)' }}>
-              <ShieldCheck className="text-success shrink-0" style={{ width: '16px', height: '16px' }} />
-              <div className="space-y-1">
-                <p className="font-semibold text-secondary">Aktivasi Selesai</p>
-                <p className="text-muted">Router MikroTik telah memperbarui status PPPoE Anda. Anda bisa langsung menggunakan kembali internet Anda.</p>
+            {customer?.status === 'isolir' && (
+              <div className="alert alert-warning text-xs text-left">
+                Layanan Anda masih terisolir, karena masih ada tagihan lain yang menunggak atau router belum selesai diperbarui.
+                Bila semua tagihan sudah lunas dan internet belum menyala dalam beberapa menit, hubungi {tenant?.name || 'admin ISP Anda'}.
               </div>
-            </div>
+            )}
 
             <button 
               className="btn btn-primary w-full py-3"

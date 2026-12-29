@@ -1622,8 +1622,13 @@ export default function PelangganPage() {
                                     <div className="text-xs text-muted" style={{ fontSize: '10px' }}>{s.macAddress || '-'}</div>
                                   </td>
                                   <td style={{ padding: '8px 4px', textAlign: 'right', fontWeight: 600 }}>
-                                    <div style={{ color: '#f97316' }}>↑ {formatBytes(s.bytesOut)}</div>
-                                    <div style={{ color: '#3b82f6' }}>↓ {formatBytes(s.bytesIn)}</div>
+                                    {/* The router script reports no volume; "0 B" would say that nothing was used. */}
+                                    {s.bytesIn + s.bytesOut > 0 ? (
+                                      <>
+                                        <div style={{ color: '#f97316' }}>↑ {formatBytes(s.bytesIn)}</div>
+                                        <div style={{ color: '#3b82f6' }}>↓ {formatBytes(s.bytesOut)}</div>
+                                      </>
+                                    ) : '-'}
                                   </td>
                                   <td style={{ padding: '8px 4px', textAlign: 'right', color: 'var(--text-muted)', fontSize: '11px', textTransform: 'capitalize' }}>
                                     {s.terminateCause || '-'}

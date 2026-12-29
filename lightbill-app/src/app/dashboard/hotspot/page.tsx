@@ -4,6 +4,7 @@ import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { ratePercent } from '@/lib/rate-percent';
 
 interface Router {
   id: string;
@@ -493,7 +494,7 @@ export default function HotspotPage() {
                     <option value="">Bukan Distribusi Mitra (Internal Kasir)</option>
                     {mitras.map(m => (
                       <option key={m.id} value={m.id}>
-                        {m.name} (Saldo: {formatRupiah(m.balance)}, Komisi: {m.commissionRate * 100}%)
+                        {m.name} (Saldo: {formatRupiah(m.balance)}, Komisi: {ratePercent(m.commissionRate)}%)
                       </option>
                     ))}
                   </select>
@@ -679,7 +680,7 @@ export default function HotspotPage() {
                         <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
                           {mitra.phone && <span className="text-xs text-muted">📞 {mitra.phone}</span>}
                           {mitra.area && <span className="text-xs text-muted">📍 Area: {mitra.area}</span>}
-                          <span className="text-xs text-muted">📈 Komisi: {mitra.commissionRate * 100}%</span>
+                          <span className="text-xs text-muted">📈 Komisi: {ratePercent(mitra.commissionRate)}%</span>
                         </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
