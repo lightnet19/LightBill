@@ -47,6 +47,8 @@ interface TenantSettings {
   enablePPN: boolean;
   ppnRate: number;
   ppnType: 'inclusive' | 'exclusive';
+  billUsageOnStop: boolean;
+  graceReconnects: boolean;
   enableAdminFee: boolean;
   adminFeeType: 'flat' | 'percent';
   adminFeeValue: number;
@@ -104,6 +106,8 @@ export default function SettingsPage() {
     enablePPN: false,
     ppnRate: 11,
     ppnType: 'exclusive',
+    billUsageOnStop: true,
+    graceReconnects: true,
     enableAdminFee: false,
     adminFeeType: 'flat',
     adminFeeValue: 0,
@@ -174,6 +178,8 @@ export default function SettingsPage() {
             enablePPN: !!data.enablePPN,
             ppnRate: data.ppnRate !== undefined ? Number(data.ppnRate) : 11,
             ppnType: data.ppnType || 'exclusive',
+            billUsageOnStop: data.billUsageOnStop !== false,
+            graceReconnects: data.graceReconnects !== false,
             enableAdminFee: !!data.enableAdminFee,
             adminFeeType: data.adminFeeType || 'flat',
             adminFeeValue: data.adminFeeValue !== undefined ? Number(data.adminFeeValue) : 0,
@@ -1096,6 +1102,46 @@ export default function SettingsPage() {
                   </div>
                 </div>
               )}
+            </div>
+
+            <div className="divider" />
+
+            {/* Billing automation */}
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <input
+                  type="checkbox"
+                  id="billUsageOnStop"
+                  checked={settings.billUsageOnStop}
+                  onChange={e => setSettings({ ...settings, billUsageOnStop: e.target.checked })}
+                  style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+                />
+                <div className="flex-1">
+                  <label htmlFor="billUsageOnStop" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
+                    Tagih Hari Terpakai Saat Pelanggan Berhenti
+                  </label>
+                  <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
+                    Pelanggan yang dinonaktifkan langsung ditagih untuk hari yang sudah dipakai. Pelanggan prabayar yang berhenti sementara sebelum tanggal tagihnya ditagih saat kembali. Tagihannya tetap bisa dihapus staf.
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <input
+                  type="checkbox"
+                  id="graceReconnects"
+                  checked={settings.graceReconnects}
+                  onChange={e => setSettings({ ...settings, graceReconnects: e.target.checked })}
+                  style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+                />
+                <div className="flex-1">
+                  <label htmlFor="graceReconnects" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
+                    Nyalakan Internet Saat Penangguhan Diberikan
+                  </label>
+                  <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
+                    Pelanggan yang terisolir langsung aktif kembali sampai tanggal janji bayar, lalu diisolir otomatis bila belum membayar.
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div className="divider" />

@@ -94,20 +94,22 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
     if (voucher) return voucher;
   }
 
+  // Bills in this order that were already paid some other way: the customer
+  // paid them twice and the ISP owes that money back. (A repeated callback
+  // arrives within moments of the settlement and is not one.)
+  const paidTwice = invoices.filter((inv) => !settled.includes(inv.id) && inv.paidDate && Date.now() - inv.paidDate.getTime() > 60_000);
+  if (marked.count === 1 && paidTwice.length > 0) {
+    const excess = settled.length === 0 && receivedAmount ? receivedAmount : paidTwice.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
+    await prisma.activityLog.create({
+      data: {
+        tenantId: tenant.id,
+        action: 'payment_duplicate',
+        detail: `PEMBAYARAN GANDA: ${invoice.customer.name} membayar lagi lewat ${gateway.toUpperCase()} (ref ${externalId}, Rp ${excess.toLocaleString('id-ID')}) untuk tagihan ${paidTwice.map((inv) => inv.period).join(', ')} yang sudah lunas. Periksa dan kembalikan dananya.`,
+      },
+    });
+  }
+
   if (settled.length === 0) {
-    // A different order for bills that were already paid: the customer paid
-    // twice and the ISP owes money back. (A repeated callback arrives within
-    // moments of the settlement and is not one.)
-    const paidEarlier = invoices.every((inv) => inv.paidDate && Date.now() - inv.paidDate.getTime() > 60_000);
-    if (marked.count === 1 && paidEarlier) {
-      await prisma.activityLog.create({
-        data: {
-          tenantId: tenant.id,
-          action: 'payment_duplicate',
-          detail: `PEMBAYARAN GANDA: ${invoice.customer.name} membayar lagi lewat ${gateway.toUpperCase()} (ref ${externalId}${receivedAmount ? `, Rp ${receivedAmount.toLocaleString('id-ID')}` : ''}) untuk tagihan yang sudah lunas. Periksa dan kembalikan dananya.`,
-        },
-      });
-    }
     return { success: true, message: 'Tagihan sudah berstatus lunas sebelumnya.' };
   }
 

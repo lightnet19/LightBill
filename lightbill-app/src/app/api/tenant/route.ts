@@ -63,6 +63,8 @@ export async function GET(req: NextRequest) {
       enablePPN: tenant.enablePPN,
       ppnRate: tenant.ppnRate,
       ppnType: tenant.ppnType,
+      billUsageOnStop: tenant.billUsageOnStop,
+      graceReconnects: tenant.graceReconnects,
       enableAdminFee: tenant.enableAdminFee,
       adminFeeType: tenant.adminFeeType,
       adminFeeValue: tenant.adminFeeValue,
@@ -131,6 +133,8 @@ export async function PUT(req: NextRequest) {
       enablePPN,
       ppnRate,
       ppnType,
+      billUsageOnStop,
+      graceReconnects,
       enableAdminFee,
       adminFeeType,
       adminFeeValue,
@@ -199,6 +203,8 @@ export async function PUT(req: NextRequest) {
     if (enablePPN !== undefined) updateData.enablePPN = enablePPN;
     if (ppnRate !== undefined) updateData.ppnRate = parseFloat(ppnRate) || 0;
     if (ppnType !== undefined) updateData.ppnType = ppnType;
+    if (typeof billUsageOnStop === 'boolean') updateData.billUsageOnStop = billUsageOnStop;
+    if (typeof graceReconnects === 'boolean') updateData.graceReconnects = graceReconnects;
     if (enableAdminFee !== undefined) updateData.enableAdminFee = enableAdminFee;
     if (adminFeeType !== undefined) updateData.adminFeeType = adminFeeType;
     if (adminFeeValue !== undefined) updateData.adminFeeValue = parseFloat(adminFeeValue) || 0;

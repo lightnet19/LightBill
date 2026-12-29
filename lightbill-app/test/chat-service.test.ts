@@ -142,9 +142,12 @@ describe('web chat bot', () => {
     expect(reply).toContain(`https://isp.example/invoice/${INV}`);
   });
 
-  it('uses the gateway link when there is one', async () => {
+  it('never repeats a gateway link, which expires within a day', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://isp.example');
     await prisma.invoice.update({ where: { id: INV }, data: { paymentUrl: 'https://pay.example/abc' } });
-    expect(await ask('3')).toContain('https://pay.example/abc');
+    const reply = await ask('3');
+    expect(reply).not.toContain('pay.example');
+    expect(reply).toContain(`https://isp.example/invoice/${INV}`);
   });
 
   it('reports a fault as a ticket in the right ISP', async () => {

@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
-import { settleInvoices } from '@/lib/payment/settle-invoice';
+import { PAYABLE_STATUSES, reactivateIfClear, settleInvoices } from '@/lib/payment/settle-invoice';
 import { serverError } from '@/lib/http';
 import { createMonthlyInvoice } from '@/lib/monthly-invoice';
 import { buildInvoiceBreakdown } from '@/lib/billing';
@@ -330,6 +330,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/** A bill of the kind that isolates its customer. */
+const isOverdue = (inv: { status: string; dueDate: Date }) =>
+  inv.status === 'jatuh_tempo' || (inv.status === 'terbit' && inv.dueDate < new Date());
+
 // Statuses staff may set directly. "lunas" goes through settleInvoices.
 const EDITABLE_STATUSES = ['draft', 'terbit', 'jatuh_tempo', 'isolir'];
 
@@ -378,6 +382,8 @@ export async function PUT(req: NextRequest) {
         return Response.json({ success: false, error: 'Tagihan yang sudah lunas tidak dapat diubah statusnya.' }, { status: 409 });
       }
       await prisma.invoice.update({ where: { id: invoice.id }, data: { status } });
+      // Withdrawn: a customer isolated for this bill alone owes nothing now.
+      if (isOverdue(invoice) && !PAYABLE_STATUSES.includes(status)) await reactivateIfClear(invoice.customerId);
       await prisma.activityLog.create({
         data: {
           tenantId: user.tenantId,
@@ -412,7 +418,7 @@ export async function DELETE(req: NextRequest) {
 
     const invoice = await prisma.invoice.findFirst({
       where: { id: String(id), tenantId: user.tenantId },
-      select: { id: true, period: true, amount: true, totalAmount: true, status: true, customer: { select: { name: true } } },
+      select: { id: true, customerId: true, period: true, amount: true, totalAmount: true, status: true, dueDate: true, customer: { select: { name: true } } },
     });
     if (!invoice) return Response.json({ error: 'Tagihan tidak ditemukan.' }, { status: 404 });
     const paid = Response.json({ error: 'Tagihan lunas tidak dapat dihapus: itu catatan uang yang sudah diterima.' }, { status: 409 });
@@ -439,6 +445,7 @@ export async function DELETE(req: NextRequest) {
       throw err;
     }
 
+    if (isOverdue(invoice)) await reactivateIfClear(invoice.customerId);
     return Response.json({ success: true, message: 'Tagihan berhasil dihapus.' });
   } catch (error) {
     return serverError(error, 'api/invoices', 'Terjadi kesalahan sistem.');

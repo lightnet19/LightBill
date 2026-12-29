@@ -53,7 +53,6 @@ export default function BillingPage() {
   // Payment Gateway states
   const [isp, setIsp] = useState<{ name: string; address: string | null; phone: string | null }>({ name: '', address: null, phone: null });
   const [paymentGateway, setPaymentGateway] = useState<'none' | 'midtrans' | 'xendit' | 'tripay' | 'duitku' | 'sumopod' | 'simulator'>('none');
-  const [generatingPayLink, setGeneratingPayLink] = useState(false);
   const [sendingPayLink, setSendingPayLink] = useState(false);
 
   // Search & Filters
@@ -156,34 +155,9 @@ export default function BillingPage() {
     checkTenantGateway();
   }, []);
 
-  // Generate Online Payment Link
-  const generatePaymentLink = async () => {
-    if (!selectedInvoice) return;
-    setGeneratingPayLink(true);
-    try {
-      const res = await apiFetch('/api/payment/checkout', {
-        method: 'POST',
-        body: JSON.stringify({ invoiceId: selectedInvoice.id })
-      });
-      const data = await res.json();
-      if (data.success) {
-        // Update the selectedInvoice state with new payment info
-        setSelectedInvoice(prev => prev ? { ...prev, paymentUrl: data.paymentUrl, paymentToken: data.token } : null);
-        alert('Tautan pembayaran online berhasil di-generate!');
-        loadInvoices();
-      } else {
-        alert(data.error || 'Gagal generate tautan pembayaran.');
-      }
-    } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
-    } finally {
-      setGeneratingPayLink(false);
-    }
-  };
-
   // Dispatch payment link via WhatsApp
   const sendPaymentLinkViaWhatsApp = async () => {
-    if (!selectedInvoice || !selectedInvoice.paymentUrl) return;
+    if (!selectedInvoice) return;
     setSendingPayLink(true);
     try {
       const customerPhone = selectedInvoice.customer.phone;
@@ -192,8 +166,8 @@ export default function BillingPage() {
         return;
       }
       
-      // Invoice pages are stored as paths; a chat needs the whole address.
-      const payUrl = new URL(selectedInvoice.paymentUrl, window.location.origin).href;
+      // The invoice page starts a new payment each time; a gateway's own link expires within a day.
+      const payUrl = new URL(`/invoice/${selectedInvoice.id}`, window.location.origin).href;
       const message = `📢 *LINK PEMBAYARAN ONLINE${isp.name ? ` ${isp.name.toUpperCase()}` : ''}*\n\nHalo Kak *${selectedInvoice.customer.name}*,\n\nBerikut adalah rincian tagihan internet Anda untuk periode *${formatPeriodIndonesian(selectedInvoice.period)}* sebesar *${formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}*.\n\nAnda dapat membayar secara instan menggunakan Virtual Account, QRIS, ShopeePay, OVO, atau DANA melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* ${payUrl}\n\nSetelah pembayaran berhasil, layanan internet Anda akan aktif kembali secara otomatis dalam 2 menit!\n\nTerima kasih,\n*${isp.name || 'Tim Billing'}*`;
       
       const res = await apiFetch('/api/whatsapp', {
@@ -656,43 +630,31 @@ export default function BillingPage() {
                 <div style={{ padding: '14px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.2)', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>⚡ Gerbang Pembayaran Online ({paymentGateway.toUpperCase()})</span>
                   
-                  {!selectedInvoice.paymentUrl ? (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      style={{ background: 'var(--primary)', color: '#fff', fontSize: '12px' }}
-                      onClick={generatePaymentLink}
-                      disabled={generatingPayLink}
-                    >
-                      {generatingPayLink ? '⏳ Membuat Tautan...' : '🔗 Buat Tautan & QRIS Pembayaran'}
-                    </button>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <a
-                          href={selectedInvoice.paymentUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-ghost btn-sm"
-                          style={{ flex: 1, textAlign: 'center', fontSize: '11px', color: 'var(--success)', borderColor: 'rgba(16, 185, 129, 0.2)' }}
-                        >
-                          🌐 Buka Portal Bayar
-                        </a>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          style={{ flex: 1, fontSize: '11px', color: 'var(--primary)', borderColor: 'rgba(99, 102, 241, 0.2)' }}
-                          onClick={sendPaymentLinkViaWhatsApp}
-                          disabled={sendingPayLink}
-                        >
-                          {sendingPayLink ? '💬 Mengirim...' : '💬 Kirim via WA'}
-                        </button>
-                      </div>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                        Tautan bayar online telah aktif. Klik portal bayar atau kirim langsung ke nomor WhatsApp pelanggan.
-                      </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <a
+                        href={`/invoice/${selectedInvoice.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-ghost btn-sm"
+                        style={{ flex: 1, textAlign: 'center', fontSize: '11px', color: 'var(--success)', borderColor: 'rgba(16, 185, 129, 0.2)' }}
+                      >
+                        🌐 Buka Portal Bayar
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        style={{ flex: 1, fontSize: '11px', color: 'var(--primary)', borderColor: 'rgba(99, 102, 241, 0.2)' }}
+                        onClick={sendPaymentLinkViaWhatsApp}
+                        disabled={sendingPayLink}
+                      >
+                        {sendingPayLink ? '💬 Mengirim...' : '💬 Kirim via WA'}
+                      </button>
                     </div>
-                  )}
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                      Tautan ini tidak kedaluwarsa. Buka halaman bayar atau kirim langsung ke nomor WhatsApp pelanggan.
+                    </span>
+                  </div>
                 </div>
               )}
 

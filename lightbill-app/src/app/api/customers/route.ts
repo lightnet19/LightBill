@@ -7,7 +7,7 @@ import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { pushAccount, removeAccount } from '@/lib/router-account';
-import { endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
+import { billFinalUsage, billingDay, billSkippedMonths, endInactive, startInactive, endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(req: NextRequest) {
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Tanggal penangguhan tidak valid.' }, { status: 400 });
     }
 
-    const customer = await prisma.customer.update({
+    let customer = await prisma.customer.update({
       where: { id: customerId, tenantId: user.tenantId },
       data: {
         gracePeriodUntil: graceUntil,
@@ -180,7 +180,24 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return Response.json({ success: true, customer: redactCustomer(customer, user) });
+    // Someone already cut off goes back online for the promised days. The
+    // auto-isolir cuts them off again when the promise passes unpaid.
+    let push: { ok: boolean; error?: string } = { ok: true };
+    const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { graceReconnects: true } });
+    if (graceUntil && graceUntil > new Date() && tenant.graceReconnects) {
+      const back = await prisma.customer.updateMany({
+        where: { id: customer.id, status: 'isolir', OR: [{ suspendType: null }, { suspendType: { not: 'sementara' } }] },
+        data: { status: 'active' },
+      });
+      if (back.count === 1) {
+        const account = await prisma.customer.findUniqueOrThrow({ where: { id: customer.id }, include: { router: true, package: true } });
+        push = await pushAccount(account);
+        customer = { ...customer, status: account.status };
+        await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_grace_reconnect', detail: `Internet ${customer.name} dinyalakan kembali selama penangguhan` } });
+      }
+    }
+
+    return Response.json({ success: true, customer: redactCustomer(customer, user), ...routerReport(push) });
   }
 
   if (body.action === 'suspend_temporary') {
@@ -368,8 +385,10 @@ export async function PUT(req: NextRequest) {
   }
 
   // The edit form can also end a temporary stop, by setting another status.
-  const endsSuspension = isSuspended(existingCustomer) && body.status !== undefined && body.status !== 'isolir';
-  const suspensionEnd = endsSuspension ? await endSuspension(existingCustomer) : {};
+  const leaves = body.status === 'nonaktif' && existingCustomer.status !== 'nonaktif';
+  const returnsFrom = existingCustomer.status === 'nonaktif' && body.status !== undefined && body.status !== 'nonaktif' ? endInactive(existingCustomer) : null;
+  const endsSuspension = isSuspended(existingCustomer) && body.status === 'active';
+  const suspensionEnd = leaves ? await startInactive(existingCustomer) : endsSuspension ? await endSuspension(existingCustomer) : returnsFrom ?? {};
 
   let customer;
   try {
@@ -394,7 +413,17 @@ export async function PUT(req: NextRequest) {
     if (isUniqueViolation(err)) return duplicatePppoe();
     throw err;
   }
-  if (endsSuspension && body.status === 'active') await settleBillsAfterReturn(customer.id);
+  if (endsSuspension || returnsFrom) await settleBillsAfterReturn(customer.id);
+  const finalBills = leaves ? await billFinalUsage(existingCustomer, customer.id) : [];
+  if (finalBills.length > 0) {
+    await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_final', detail: `${customer.name} dinonaktifkan: hari terpakai ditagih pada tagihan ${finalBills.join(', ')}` } });
+  }
+  // Only when the schedule itself changed: other edits never create a bill.
+  const rescheduled = customer.paymentType !== existingCustomer.paymentType || billingDay(customer) !== billingDay(existingCustomer);
+  const billedNow = rescheduled ? await billSkippedMonths(existingCustomer, customer.id) : [];
+  if (billedNow.length > 0) {
+    await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_schedule_change', detail: `Jadwal tagih ${customer.name} diubah: tagihan ${billedNow.join(', ')} dibuat sekarang karena tidak tercakup jadwal baru` } });
+  }
   if (customer.status === 'isolir' && existingCustomer.status !== 'isolir') {
     await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: diubah lewat data pelanggan` } });
   }
@@ -410,7 +439,7 @@ export async function PUT(req: NextRequest) {
   } else if (after.status !== existingCustomer.status || after.package.profileName !== existingCustomer.package.profileName || after.pppoePass !== existingCustomer.pppoePass) {
     push = await pushAccount(after, { create: true });
   }
-  return Response.json({ ...redactCustomer(customer, user), ...routerReport(push) });
+  return Response.json({ ...redactCustomer(customer, user), ...routerReport(push), ...(billedNow.length > 0 ? { billedNow } : {}), ...(finalBills.length > 0 ? { finalBills } : {}) });
 }
 
 export async function DELETE(req: NextRequest) {
