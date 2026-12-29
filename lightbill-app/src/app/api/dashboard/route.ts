@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { notVoucherOrderWhere, subscriberWhere } from '@/lib/hotspot-customer';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff } from '@/lib/auth';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
@@ -22,14 +23,14 @@ export async function GET(req: NextRequest) {
     monthlyRevenue,
     activeOutages,
   ] = await Promise.all([
-    prisma.customer.count({ where: { tenantId: user.tenantId } }),
-    prisma.customer.count({ where: { tenantId: user.tenantId, status: 'active' } }),
-    prisma.customer.count({ where: { tenantId: user.tenantId, status: 'isolir' } }),
+    prisma.customer.count({ where: { ...subscriberWhere, tenantId: user.tenantId } }),
+    prisma.customer.count({ where: { ...subscriberWhere, tenantId: user.tenantId, status: 'active' } }),
+    prisma.customer.count({ where: { ...subscriberWhere, tenantId: user.tenantId, status: 'isolir' } }),
     prisma.router.count({ where: { tenantId: user.tenantId } }),
     prisma.router.count({ where: { tenantId: user.tenantId, isOnline: true } }),
-    prisma.invoice.count({ where: { tenantId: user.tenantId } }),
-    prisma.invoice.count({ where: { tenantId: user.tenantId, status: 'lunas' } }),
-    prisma.invoice.count({ where: { tenantId: user.tenantId, status: { in: ['terbit', 'jatuh_tempo'] } } }),
+    prisma.invoice.count({ where: { ...notVoucherOrderWhere, tenantId: user.tenantId } }),
+    prisma.invoice.count({ where: { ...notVoucherOrderWhere, tenantId: user.tenantId, status: 'lunas' } }),
+    prisma.invoice.count({ where: { ...notVoucherOrderWhere, tenantId: user.tenantId, status: { in: ['terbit', 'jatuh_tempo'] } } }),
     prisma.activityLog.findMany({
       // Security audit entries (security.*) and the per-customer isolation
       // entries behind the daily report belong to the log page, not the feed.
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     }),
     prisma.customer.groupBy({
       by: ['packageId'],
-      where: { tenantId: user.tenantId },
+      where: { ...subscriberWhere, tenantId: user.tenantId },
       _count: true,
     }),
     prisma.invoice.findMany({
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
 
   // What customers actually owe: tax and admin fee included, discounts deducted.
   const unpaid = await prisma.invoice.findMany({
-    where: { tenantId: user.tenantId, status: { in: [...PAYABLE_STATUSES] } },
+    where: { ...notVoucherOrderWhere, tenantId: user.tenantId, status: { in: [...PAYABLE_STATUSES] } },
     select: { amount: true, totalAmount: true },
   });
   const tunggakan = unpaid.reduce((sum, inv) => sum + invoiceTotal(inv), 0);

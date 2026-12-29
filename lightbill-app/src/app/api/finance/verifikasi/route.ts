@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ispName } from '@/lib/isp-name';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { sendNotification } from '@/lib/notification-service';
@@ -158,7 +159,7 @@ export async function POST(request: Request) {
         const paid = await prisma.invoice.aggregate({ where: { id: { in: settled }, tenantId: user.tenantId }, _sum: { paidAmount: true } });
         const statusNotes = reactivationNote(mikrotikReactivationStatus);
 
-        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* Rp ${(paid._sum.paidAmount ?? 0).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*Light.Bill ISP*`;
+        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* Rp ${(paid._sum.paidAmount ?? 0).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*${await ispName(user.tenantId)}*`;
 
         sendNotification(customer.id, {
           subject: 'PEMBAYARAN VERIFIKASI SUKSES',
@@ -206,7 +207,7 @@ export async function POST(request: Request) {
 
       // 2. Send rejection WhatsApp notification to customer
       if (customer.phone) {
-        const waMessage = `❌ *VERIFIKASI PEMBAYARAN DITOLAK*\n\nHalo Kak *${customer.name}*,\n\nMohon maaf, setelah melakukan pemeriksaan terhadap bukti transfer manual yang Anda kirimkan, kami tidak dapat menyetujui transaksi tersebut.\n\n• *Status:* ❌ DITOLAK\n• *Alasan:* _${rejectReason}_\n\nJika ini adalah kekeliruan, silakan kirim ulang bukti bayar yang valid atau hubungi Layanan Pelanggan kami untuk bantuan.\n\nTerima kasih,\n*Light.Bill ISP*`;
+        const waMessage = `❌ *VERIFIKASI PEMBAYARAN DITOLAK*\n\nHalo Kak *${customer.name}*,\n\nMohon maaf, setelah melakukan pemeriksaan terhadap bukti transfer manual yang Anda kirimkan, kami tidak dapat menyetujui transaksi tersebut.\n\n• *Status:* ❌ DITOLAK\n• *Alasan:* _${rejectReason}_\n\nJika ini adalah kekeliruan, silakan kirim ulang bukti bayar yang valid atau hubungi Layanan Pelanggan kami untuk bantuan.\n\nTerima kasih,\n*${await ispName(user.tenantId)}*`;
 
         sendNotification(customer.id, {
           subject: 'VERIFIKASI PEMBAYARAN DITOLAK',

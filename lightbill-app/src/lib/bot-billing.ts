@@ -7,6 +7,7 @@
  * computeInvoicePriority). Drafts and cancelled invoices are never shown.
  */
 import { prisma } from '@/lib/prisma';
+import { ispName } from '@/lib/isp-name';
 import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
@@ -50,7 +51,7 @@ export async function billReply(customer: BotCustomer): Promise<string> {
 
   const paid = inv.status === 'lunas';
   const status = paid ? '✅ LUNAS' : inv.status === 'jatuh_tempo' ? '❌ BELUM BAYAR (lewat jatuh tempo)' : '❌ BELUM BAYAR';
-  return `📢 *INFO TAGIHAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\n• ID Pelanggan: *${customer.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *${rp(invoiceTotal(inv))}*\n• Status Pembayaran: *${status}*\n• Tanggal Jatuh Tempo: *${formatDateIndonesian(inv.dueDate)}*\n${arrearsLine(unpaid)}\n${paid ? 'Terima kasih banyak! Semua tagihan Anda sudah lunas.' : 'Silakan ketik *3* atau *!bayar* untuk link pembayaran instan.'}`;
+  return `📢 *INFO TAGIHAN ${(await ispName(customer.tenantId)).toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\n• ID Pelanggan: *${customer.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *${rp(invoiceTotal(inv))}*\n• Status Pembayaran: *${status}*\n• Tanggal Jatuh Tempo: *${formatDateIndonesian(inv.dueDate)}*\n${arrearsLine(unpaid)}\n${paid ? 'Terima kasih banyak! Semua tagihan Anda sudah lunas.' : 'Silakan ketik *3* atau *!bayar* untuk link pembayaran instan.'}`;
 }
 
 /** Menu 3: how to pay the oldest unpaid bill. */
@@ -62,7 +63,8 @@ export async function payReply(customer: BotCustomer, manualTransferNote: string
   }
   // Never the stored gateway link: those expire within a day. The invoice page
   // starts a new payment with whichever gateway the ISP uses.
-  const tenant = await prisma.tenant.findUnique({ where: { id: customer.tenantId }, select: { lnbServerUrl: true } });
+  const tenant = await prisma.tenant.findUnique({ where: { id: customer.tenantId }, select: { name: true, lnbServerUrl: true, manualTransferInfo: true } });
   const payUrl = `${getServerBaseUrl(null, tenant)}/invoice/${inv.id}`;
-  return `💳 *METODE PEMBAYARAN INSTAN LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${formatPeriodIndonesian(inv.period)}*\n• Total: *${rp(invoiceTotal(inv))}*\n${arrearsLine(unpaid)}\n🔗 *Link Pembayaran Instan:* ${payUrl}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n_${manualTransferNote}_`;
+  const account = tenant?.manualTransferInfo ? `*Rekening transfer manual:*\n${tenant.manualTransferInfo}\n\n` : '';
+  return `💳 *METODE PEMBAYARAN ${(tenant?.name ?? '').toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nBerikut tagihan aktif Anda:\n• Periode: *${formatPeriodIndonesian(inv.period)}*\n• Total: *${rp(invoiceTotal(inv))}*\n${arrearsLine(unpaid)}\n🔗 *Link Pembayaran Instan:* ${payUrl}\n\n*PANDUAN PEMBAYARAN:*\n1. Klik link di atas.\n2. Pilih metode pembayaran: *QRIS* atau *Virtual Account*.\n3. Lakukan transfer sesuai instruksi.\n4. Setelah sukses transfer, sistem akan mengaktifkan koneksi Anda secara otomatis dalam 1 menit!\n\n${account}_${manualTransferNote}_`;
 }

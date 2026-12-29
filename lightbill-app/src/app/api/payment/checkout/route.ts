@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           external_id: uniqueOrderId,
           amount: invoiceTotal(invoice),
-          description: `Tagihan Internet Light.Bill Periode ${formatPeriodIndonesian(invoice.period)}`,
+          description: `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`,
           customer: {
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined

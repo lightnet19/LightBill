@@ -47,6 +47,7 @@ interface TenantSettings {
   enablePPN: boolean;
   ppnRate: number;
   ppnType: 'inclusive' | 'exclusive';
+  manualTransferInfo: string;
   billUsageOnStop: boolean;
   graceReconnects: boolean;
   enableAdminFee: boolean;
@@ -106,6 +107,7 @@ export default function SettingsPage() {
     enablePPN: false,
     ppnRate: 11,
     ppnType: 'exclusive',
+    manualTransferInfo: '',
     billUsageOnStop: true,
     graceReconnects: true,
     enableAdminFee: false,
@@ -178,6 +180,7 @@ export default function SettingsPage() {
             enablePPN: !!data.enablePPN,
             ppnRate: data.ppnRate !== undefined ? Number(data.ppnRate) : 11,
             ppnType: data.ppnType || 'exclusive',
+            manualTransferInfo: data.manualTransferInfo || '',
             billUsageOnStop: data.billUsageOnStop !== false,
             graceReconnects: data.graceReconnects !== false,
             enableAdminFee: !!data.enableAdminFee,
@@ -529,6 +532,22 @@ export default function SettingsPage() {
                 <option value="duitku">Duitku (Virtual Account, QRIS - Gateway Lokal)</option>
                 <option value="simulator">Simulator (Mode Uji Coba Pembayaran Lokal)</option>
               </select>
+            </div>
+
+            <div className="form-group mb-0">
+              <label className="form-label" htmlFor="manualTransferInfo">Rekening Transfer Manual</label>
+              <textarea
+                id="manualTransferInfo"
+                className="form-control text-sm"
+                rows={3}
+                maxLength={500}
+                value={settings.manualTransferInfo}
+                onChange={e => setSettings({ ...settings, manualTransferInfo: e.target.value })}
+                placeholder={'Nama bank dan nomor rekening\nAtas nama ...'}
+              />
+              <p className="text-xs text-muted mt-1.5 leading-relaxed">
+                Ditampilkan ke pelanggan di portal dan di bot tagihan. Bila kosong, portal meminta pelanggan menanyakan nomor rekening ke Anda.
+              </p>
             </div>
 
             {settings.paymentGateway !== 'none' && (

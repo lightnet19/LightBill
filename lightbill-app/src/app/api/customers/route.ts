@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { ispName } from '@/lib/isp-name';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
 import { formatDateIndonesian, parseDeadline } from '@/lib/time';
 import prisma from '@/lib/prisma';
@@ -314,11 +315,12 @@ export async function POST(req: NextRequest) {
 
   // Send the credentials only once the account works on the router.
   if (customer.phone && push.ok) {
-    const msg = `📢 *DETAIL KONEKSI LIGHT.BILL*\n\nHalo Kak *${customer.name}*,\n\nSelamat datang di Light.Bill ISP! Akun internet Anda telah terdaftar.\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih atas kepercayaannya,\n*Light.Bill ISP*`;
+    const isp = await ispName(user.tenantId);
+    const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nSelamat datang di ${isp}! Akun internet Anda telah terdaftar.\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih atas kepercayaannya,\n*${isp}*`;
     
     // Asynchronous fire-and-forget notification trigger (multi-channel routing / fallback)
     sendNotification(customer.id, {
-      subject: 'DETAIL KONEKSI LIGHT.BILL',
+      subject: `Detail koneksi ${isp}`,
       text: msg
     }).catch(err => {
       console.error('[Auto Notification PPPoE Creds]', err);

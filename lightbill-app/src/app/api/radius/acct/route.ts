@@ -112,6 +112,13 @@ export async function POST(req: NextRequest) {
     }
 
     let existing = await prisma.radiusSession.findUnique({ where: { sessionId } });
+    // A Start that the router sends again (Acct-Delay-Time says how late) can
+    // arrive after the first reports, or after the Stop. It is not a new session.
+    const delay = Number(radiusAttr(body, "Acct-Delay-Time", "delayTime")) || 0;
+    if (existing && acctStatusType === "Start" && delay > 0 && existing.routerId === router.id && existing.customerId === customer.id
+      && Date.now() - delay * 1000 <= existing.startTime.getTime() + 5000) {
+      return NextResponse.json({ message: "Accounting recorded" }, { status: 200 });
+    }
     // RouterOS numbers sessions per router and starts over after a reboot, so
     // a new session can carry the id of one that ended, or of one on another
     // router. The old record keeps its usage under an archived id. One that

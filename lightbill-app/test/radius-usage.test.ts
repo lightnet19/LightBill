@@ -149,6 +149,22 @@ describe('sessions whose end was never reported', () => {
   });
 });
 
+describe('a Start that the router sends again', () => {
+  it('does not count the usage twice, nor open a session that has ended', async () => {
+    await acct('Start');
+    on('2035-01-10T05:01:00Z');
+    await acct('Interim-Update', 60);
+    await acct('Start', 0, { 'Acct-Delay-Time': '60' });
+    await acct('Interim-Update', 61);
+    expect(router.speeds).toEqual([]);
+    expect(await prisma.radiusSession.count({ where: { tenantId: T } })).toBe(1);
+    await acct('Stop', 61);
+    on('2035-01-10T05:02:00Z');
+    await acct('Start', 0, { 'Acct-Delay-Time': '120' });
+    expect((await session()).status).toBe('closed');
+  });
+});
+
 describe('usage shown to the customer', () => {
   const shown = async () => (await call(usageApi.GET, '/x', { token: await signClientToken(C, T) })).json;
   it('comes from RADIUS, per month, and is not counted again by the bandwidth job', async () => {
