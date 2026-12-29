@@ -183,15 +183,30 @@ export async function settleBillsAfterReturn(customerId: string): Promise<void> 
   const skipped = open.filter((inv) => /^\d{4}-\d{2}$/.test(inv.period) && activeDays(inv.period, stops).active === 0).map((inv) => inv.id);
   if (skipped.length > 0) await prisma.invoice.updateMany({ where: { id: { in: skipped } }, data: { status: 'isolir' } });
 
+  /** Put a held bill back, for the active days of its month. */
+  const reopen = async (inv: { id: string; period: string; discountAmount: number | null }) => {
+    const price = breakdownFor(cust, inv.period, activation, options, stops);
+    if (!price) return;
+    const discountAmount = Math.min(inv.discountAmount ?? 0, price.totalAmount);
+    await prisma.invoice.update({
+      where: { id: inv.id },
+      data: { ...priceFields(price), status: 'terbit', dueDate, ...discountedInvoiceData({ discountAmount, finalAmount: price.totalAmount - discountAmount }) },
+    });
+  };
+
+  // Held when the stop began, in a month that has passed since: the days used
+  // before the stop are still owed. Months held by an earlier stop stay as is.
+  const began = stops.at(-1);
+  if (began) {
+    const earlier = await prisma.invoice.findMany({
+      where: { customerId, status: 'isolir', periodKey: { gte: periodOf(zonedParts(new Date(began.from))), lt: period } },
+    });
+    for (const inv of earlier) await reopen(inv);
+  }
+
   const current = await prisma.invoice.findFirst({ where: { customerId, periodKey: period, status: 'isolir' } });
   if (current) {
-    const b = breakdownFor(cust, period, activation, options, stops);
-    if (!b) return;
-    const discountAmount = Math.min(current.discountAmount ?? 0, b.totalAmount);
-    await prisma.invoice.update({
-      where: { id: current.id },
-      data: { ...priceFields(b), status: 'terbit', dueDate, ...discountedInvoiceData({ discountAmount, finalAmount: b.totalAmount - discountAmount }) },
-    });
+    await reopen(current);
   } else if (prepaid && Math.min(billingDay(cust), daysInMonth(today.year, today.month)) <= today.day) {
     await createMonthlyInvoice(cust, period, dueDate, activation, options);
   }

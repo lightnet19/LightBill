@@ -102,9 +102,7 @@ export async function GET(request: Request) {
     const suspendedCustomersCount = await prisma.activityLog.count({
       where: {
         tenantId: user.tenantId,
-        action: {
-          contains: 'isolir',
-        },
+        action: 'customer_isolir',
         createdAt: {
           gte: startDate,
           lte: endDate,

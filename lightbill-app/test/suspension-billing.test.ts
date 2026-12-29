@@ -8,6 +8,7 @@ import { TEST_CRON_SECRET } from './setup/constants';
 import * as customers from '@/app/api/customers/route';
 import * as invoices from '@/app/api/invoices/route';
 import * as cron from '@/app/api/cron/invoices/route';
+import * as daily from '@/app/api/finance/report/daily/route';
 
 const C = 'cust-stop';
 let token: string;
@@ -144,6 +145,58 @@ describe('prepaid', () => {
     await as('2035-04-01');
     await act('reactivate_from_suspend');
     expect((await bills()).slice(0, 2)).toEqual([['2035-02', 'isolir', 310000], ['2035-03', 'lunas', 310000]]);
+  });
+});
+
+describe('prepaid back in a later month', () => {
+  it('owes the days used in the month the stop began, not the stop', async () => {
+    await make({ paymentType: 'prabayar' });
+    await runCron('2035-01-01');
+    await as('2035-01-20');
+    await act('suspend_temporary');
+    await as('2035-03-22');
+    await act('reactivate_from_suspend');
+    expect(await bills()).toEqual([['2035-01', 'terbit', 200000], ['2035-03', 'terbit', 100000]]);
+  });
+
+  it('does not reopen months held by an earlier stop', async () => {
+    await make({ paymentType: 'prabayar', suspensions: JSON.stringify([{ from: '2034-05-20T05:00:00Z', to: '2034-09-01T05:00:00Z' }]) });
+    await prisma.invoice.create({ data: { tenantId: FX.tenantId, customerId: C, period: '2034-05', periodKey: '2034-05', amount: 310000, totalAmount: 310000, status: 'isolir', dueDate: new Date('2034-05-05') } });
+    await as('2035-01-15');
+    await act('suspend_temporary');
+    await as('2035-03-22');
+    await act('reactivate_from_suspend');
+    expect((await bills())[0]).toEqual(['2034-05', 'isolir', 310000]);
+  });
+});
+
+describe('the daily report count of newly isolated customers', () => {
+  const counted = async (date: string) => {
+    const res = await call(daily.GET, `/api/finance/report/daily?date=${date}`, { method: 'GET', token: await staffToken('owner') });
+    return res.json.summary.suspendedCustomersCount as number;
+  };
+
+  it('counts customers, not runs of the billing job', async () => {
+    await make();
+    await runCron('2035-01-01'); // issues the bill, isolates nobody of ours
+    const before = await prisma.activityLog.count({ where: { action: 'customer_isolir', detail: { contains: 'Pelanggan Cuti' } } });
+    expect(before).toBe(0);
+    await runCron('2035-02-01');
+    expect(await prisma.activityLog.count({ where: { action: 'customer_isolir', detail: { contains: 'Pelanggan Cuti' } } })).toBe(1);
+    const isolatedNow = await prisma.activityLog.count({ where: { tenantId: FX.tenantId, action: 'customer_isolir', createdAt: { gte: new Date('2035-01-31T17:00:00Z'), lte: new Date('2035-02-01T16:59:59Z') } } });
+    expect(await counted('2035-02-01')).toBe(isolatedNow);
+    expect(await counted('2035-01-15')).toBe(0);
+  });
+
+  it('includes an isolation set on the edit form, and not a voluntary stop', async () => {
+    await make();
+    await as('2035-01-10');
+    await edit('isolir');
+    expect(await counted('2035-01-10')).toBe(1);
+    await edit('active');
+    await as('2035-01-11');
+    await act('suspend_temporary');
+    expect(await counted('2035-01-11')).toBe(0);
   });
 });
 
