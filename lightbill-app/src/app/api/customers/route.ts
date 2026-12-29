@@ -103,6 +103,12 @@ export async function POST(req: NextRequest) {
   if (body.action === 'assign_port') {
     const foreign = await foreignReference(user.tenantId, { odpId: body.odpId });
     if (foreign) return foreign;
+    if (body.odpId && body.odpPort != null) {
+      const odp = await prisma.odp.findFirst({ where: { id: body.odpId, tenantId: user.tenantId }, select: { capacity: true } });
+      if (!Number.isInteger(body.odpPort) || body.odpPort < 1 || body.odpPort > odp!.capacity) {
+        return Response.json({ error: `Port ODP harus 1 sampai ${odp!.capacity}.` }, { status: 400 });
+      }
+    }
     // If assigning to a port, first free up this port from any other customer to avoid duplicate occupancy
     if (body.odpId && body.odpPort) {
       await prisma.customer.updateMany({
