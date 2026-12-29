@@ -35,6 +35,7 @@ interface BlastJobView {
   totalTargets: number;
   sentCount: number;
   failedCount: number;
+  skippedCount: number;
   status: 'running' | 'paused' | 'done' | 'cancelled' | string;
   processedIndex: number;
   progressPct: number;
@@ -874,7 +875,7 @@ export default function WhatsAppDashboard() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="grid grid-cols-4 gap-2 text-center">
                         <div className="bg-dark p-2 rounded border">
                           <span className="text-[9px] text-muted block">Terkirim</span>
                           <span className="font-bold text-success text-xs">{blastJob.sentCount}</span>
@@ -882,6 +883,10 @@ export default function WhatsAppDashboard() {
                         <div className="bg-dark p-2 rounded border">
                           <span className="text-[9px] text-muted block">Gagal</span>
                           <span className="font-bold text-danger text-xs">{blastJob.failedCount}</span>
+                        </div>
+                        <div className="bg-dark p-2 rounded border" title="Sudah membayar atau sudah aktif kembali saat gilirannya tiba">
+                          <span className="text-[9px] text-muted block">Dilewati</span>
+                          <span className="font-bold text-foreground text-xs">{blastJob.skippedCount}</span>
                         </div>
                         <div className="bg-dark p-2 rounded border">
                           <span className="text-[9px] text-muted block">Total</span>

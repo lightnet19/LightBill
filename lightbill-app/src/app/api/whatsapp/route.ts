@@ -92,6 +92,7 @@ export async function GET(request: Request) {
         totalTargets: j.totalTargets,
         sentCount: j.sentCount,
         failedCount: j.failedCount,
+        skippedCount: j.skippedCount,
         status: j.status,
         startedAt: j.startedAt,
         finishedAt: j.finishedAt,
@@ -289,6 +290,8 @@ export async function POST(request: Request) {
         package?: { name: string; speed: string | null } | null;
         invoices?: BlastInvoice[];
       }> = [];
+      /** The bills the "unpaid" cohort is about; also re-checked before each message. */
+      let unpaidInRange: Prisma.InvoiceWhereInput = {};
       if (cohort === 'all') {
         customers = await prisma.customer.findMany({
           where: { tenantId: user.tenantId, phone: { not: null } },
@@ -314,6 +317,7 @@ export async function POST(request: Request) {
           if (dueDateEnd) invoiceWhere.dueDate.lte = endOfZonedDay(dateParts(dueDateEnd));
         }
 
+        unpaidInRange = invoiceWhere;
         const invs = await prisma.invoice.findMany({
           where: invoiceWhere,
           include: {
@@ -365,24 +369,34 @@ export async function POST(request: Request) {
       }
 
       // Build queue with personalised messages using actual database values
-      const queue: BlastQueueItem[] = customers.map((c) => {
-        const values = templateValues({
-          customerName: c.name,
-          customerId: c.id,
-          packageName: c.package?.name,
-          packageSpeed: c.package?.speed,
-          invoice: c.invoices?.[0] ?? null,
-          ispName: tenant?.name ?? 'ISP Anda',
-          ispPhone: tenant?.phone || tenant?.waPhoneNumber,
-          baseUrl,
-        });
-        return {
-          phone: c.phone!,
-          message: renderTemplate(customText as string, values),
-          customerId: c.id,
-          customerName: c.name ?? undefined,
-        };
-      });
+      const textFor = (c: (typeof customers)[number]) => renderTemplate(customText as string, templateValues({
+        customerName: c.name,
+        customerId: c.id,
+        packageName: c.package?.name,
+        packageSpeed: c.package?.speed,
+        invoice: c.invoices?.[0] ?? null,
+        ispName: tenant?.name ?? 'ISP Anda',
+        ispPhone: tenant?.phone || tenant?.waPhoneNumber,
+        baseUrl,
+      }));
+      // Sending takes long, so anything about a bill or a status is read again per message.
+      const needsFresh = cohort !== 'mitra' && (cohort === 'unpaid' || cohort === 'isolir' ||
+        /\{\s*(tagihan|jatuh_tempo|periode|link_bayar|paket)\s*\}/i.test(String(customText)));
+      const stillTargeted: Prisma.CustomerWhereInput =
+        cohort === 'unpaid' ? { invoices: { some: unpaidInRange } } : cohort === 'isolir' ? { status: 'isolir' } : {};
+      const queue: BlastQueueItem[] = customers.map((c) => ({
+        phone: c.phone!,
+        message: textFor(c),
+        customerId: c.id,
+        customerName: c.name ?? undefined,
+        refresh: needsFresh ? async () => {
+          const now = await prisma.customer.findFirst({
+            where: { id: c.id, tenantId: user.tenantId, ...stillTargeted },
+            include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } },
+          });
+          return now ? textFor(now) : null;
+        } : undefined,
+      }));
 
       // Create job and fire-and-forget
       const configError = blastConfigError(blastConfig, waEngine.defaultBlastConfig);
