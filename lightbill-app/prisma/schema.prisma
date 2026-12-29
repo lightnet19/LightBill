@@ -74,7 +74,7 @@ model Tenant {
   adminFeeValue       Float   @default(0)
   lnbServerUrl        String? // Override URL untuk script generator (optional)
 
-  manualTransferInfo  String? // Rekening transfer manual yang ditampilkan ke pelanggan
+  manualTransferInfo String? // Rekening transfer manual yang ditampilkan ke pelanggan
 
   // Otomatisasi penagihan
   billUsageOnStop Boolean @default(true) // tagih hari terpakai saat pelanggan berhenti (sementara/nonaktif)
@@ -513,15 +513,17 @@ model VoucherBatch {
 }
 
 model Voucher {
-  id        String    @id @default(cuid())
-  tenantId  String
-  batchId   String
-  username  String
-  password  String
-  status    String    @default("active") // active, used, expired
-  usedAt    DateTime?
-  usedBy    String? // MAC address or device name
-  createdAt DateTime  @default(now())
+  id            String    @id @default(cuid())
+  tenantId      String
+  batchId       String
+  username      String
+  password      String
+  status        String    @default("active") // active, used, expired
+  usedAt        DateTime?
+  usedBy        String? // MAC address or device name
+  /// Account settings (JSON) the router has not received yet; null once it has.
+  routerPending String?
+  createdAt     DateTime  @default(now())
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   batch  VoucherBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
@@ -633,7 +635,7 @@ model ManualPaymentVerification {
   tenantId      String
   customerId    String
   invoiceId     String?
-  invoiceIds String? // JSON array: every invoice this receipt pays (advance payment)
+  invoiceIds    String? // JSON array: every invoice this receipt pays (advance payment)
   imageUrl      String
   senderPhone   String
   extractedText String?

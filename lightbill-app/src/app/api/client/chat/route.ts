@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
-import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply } from '@/lib/chat-service';
+import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply, STAFF_NOTE } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
 import { openConversationKey, resolvedConversation } from '@/lib/chat-conversation';
@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
       where: { openKey: openConversationKey(client.tenantId, client.id) },
       include: {
         messages: {
+          where: { contentType: { not: STAFF_NOTE } },
           orderBy: {
             createdAt: 'asc',
           }

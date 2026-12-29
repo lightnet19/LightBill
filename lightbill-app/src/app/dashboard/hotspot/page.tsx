@@ -51,6 +51,8 @@ interface VoucherBatch {
   router: Router;
   mitra?: Mitra;
   _count: { vouchers: number };
+  /** Vouchers the router has not received yet. */
+  routerPending?: number;
 }
 
 interface BatchVoucher { id: string; username: string; password: string }
@@ -372,7 +374,10 @@ export default function HotspotPage() {
                       <td>{batch.router.name}</td>
                       <td><span className="badge badge-pppoe">{batch.profileName}</span></td>
                       <td style={{ fontWeight: 'bold' }}>{formatRupiah(batch.price * batch.qty)}</td>
-                      <td><span className="badge badge-info">{batch.qty} Voucher</span></td>
+                      <td>
+                        <span className="badge badge-info">{batch.qty} Voucher</span>
+                        {!!batch.routerPending && <div className="text-xs text-warning mt-1">{batch.routerPending} belum masuk router</div>}
+                      </td>
                       <td>
                         {batch.mitra ? (
                           <span className="badge badge-active" style={{ background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)' }}>

@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
-import { getRouterClient } from '@/lib/mikrotik';
-import { pushHotspotUsers } from '@/lib/voucher-push';
+import { pendingFor, pendingPerBatch, pushNewBatch } from '@/lib/voucher-push';
 import { randomVoucherString, uniqueVoucherCodes, validateVoucherOptions, VoucherSpaceError } from '@/lib/voucher-codes';
 import { serverError } from '@/lib/http';
-import { errorMessage } from '@/lib/errors';
 
 class InsufficientBalanceError extends Error {}
 
@@ -54,9 +52,10 @@ export async function GET(request: Request) {
       select: { id: true, name: true }
     });
 
+    const pending = await pendingPerBatch(batches.map((b) => b.id));
     return NextResponse.json({
       success: true,
-      batches,
+      batches: batches.map((b) => ({ ...b, routerPending: pending.get(b.id) ?? 0 })),
       hotspotPackages,
       routers
     });
@@ -144,6 +143,12 @@ export async function POST(request: Request) {
     const profileName = pkg.profileName || 'default';
     const isMacLocked = pkg.macLock ?? false;
 
+    const userComment = isMacLocked
+      ? (comment ? `macLock: true, ${comment}` : 'macLock: true')
+      : (comment || `Reseller: ${mitra.name}`);
+    // Same limit as vouchers sold online; without it they never run out
+    const account = { profile: profileName, comment: userComment, limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined };
+    const routerPending = pendingFor(router, account);
     const codes = await uniqueVoucherCodes(mitra.tenantId, voucherOpts.value);
 
     // 1. Transaction: debit the balance first with a conditional update so
@@ -181,7 +186,8 @@ export async function POST(request: Request) {
           batchId: batch.id,
           username,
           password,
-          status: 'active'
+          status: 'active',
+          routerPending
         });
       }
 
@@ -224,29 +230,11 @@ export async function POST(request: Request) {
     }
 
     // 2. Push to MikroTik Hotspot (outside transaction)
-    let onRouter = 0;
-    try {
-      const client = getRouterClient(router);
-      const userComment = isMacLocked
-        ? (comment ? `macLock: true, ${comment}` : 'macLock: true')
-        : (comment || `Reseller: ${mitra.name}`);
-
-      onRouter = await pushHotspotUsers(client, result.vouchers.map((v) => ({
-        name: v.username,
-        password: v.password,
-        profile: profileName,
-        comment: userComment,
-        // Same limit as vouchers sold online; without it they never run out
-        limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined,
-      })));
-
-    } catch (err) {
-      console.warn(`[Reseller Purchase MikroTik Error] Gagal push user ke MikroTik: ${errorMessage(err)}`);
-    }
+    const waiting = await pushNewBatch(router, result.batchId, account, result.vouchers);
 
     return NextResponse.json({
       success: true,
-      message: `Sukses membeli ${qty} voucher hotspot. Saldo terpotong: Rp ${netPrice.toLocaleString('id-ID')}${router.authMode !== 'radius' && onRouter < qty ? `. PERHATIAN: ${qty - onRouter} voucher belum masuk ke router dan belum bisa dipakai. Hubungi admin.` : ''}`,
+      message: `Sukses membeli ${qty} voucher hotspot. Saldo terpotong: Rp ${netPrice.toLocaleString('id-ID')}${waiting > 0 ? `. PERHATIAN: ${waiting} voucher belum masuk ke router dan belum bisa dipakai. Pengirimannya diulang otomatis; jangan membeli batch pengganti.` : ''}`,
       batchId: result.batchId
     });
 

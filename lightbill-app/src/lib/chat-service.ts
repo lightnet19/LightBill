@@ -1,12 +1,16 @@
 import type { Prisma } from '@prisma/client';
+import { restartSession } from '@/lib/router-account';
+import { outageReply, reportOutage, statusNote } from '@/lib/outage-ticket';
 import { ispName } from '@/lib/isp-name';
 import { speedLabel } from '@/lib/rate-limit-format';
 import { billReply, payReply } from '@/lib/bot-billing';
 import prisma from '@/lib/prisma';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
-import { getRouterClient } from './mikrotik';
 import { errorMessage } from '@/lib/errors';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
+
+/** contentType of a remark that only staff may see. */
+export const STAFF_NOTE = 'staff_note';
 
 /** Sends a live-chat reply to a WhatsApp customer through whichever gateway the ISP uses. */
 export async function forwardToWhatsApp(tenantId: string, phone: string, text: string): Promise<boolean> {
@@ -84,7 +88,13 @@ export async function sendMessage(
 
   // Forward staff replies to WhatsApp if the channel is whatsapp
   if (senderType === 'staff' && conversation.channel === 'whatsapp' && conversation.customer.phone) {
-    forwardToWhatsApp(conversation.tenantId, conversation.customer.phone, content).catch(err => {
+    forwardToWhatsApp(conversation.tenantId, conversation.customer.phone, content).then((sent) => {
+      // Shown to staff only (see the portal's chat route): they would wait for
+      // an answer to a message the customer never got.
+      if (!sent) return prisma.chatMessage.create({
+        data: { conversationId, senderType: 'system', senderName: 'system', contentType: STAFF_NOTE, content: 'Balasan terakhir TIDAK terkirim ke WhatsApp pelanggan. Periksa koneksi WhatsApp, lalu kirim ulang.' },
+      });
+    }).catch(err => {
       console.error("Failed to forward live chat reply to WhatsApp:", err);
     });
   }
@@ -160,7 +170,7 @@ export async function handleWebBotReply(
 
   if (msgText === '1' || msgText.includes('!status') || msgText.includes('status') || msgText.includes('koneksi')) {
     const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
-    reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${matchedCust.status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan pilih menu *3* atau ketik *3* untuk info pembayaran.' : 'Koneksi Anda terpantau normal. Terima kasih atas kepercayaan Anda!'}`;
+    reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${statusNote(matchedCust.status)}`;
 
   } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
     reply = await billReply(matchedCust);
@@ -169,23 +179,7 @@ export async function handleWebBotReply(
     reply = await payReply(matchedCust, 'Catatan: Anda juga dapat melakukan transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke WhatsApp admin agar diverifikasi.');
 
   } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
-    const ticket = await prisma.ticket.create({
-      data: {
-        tenantId: matchedCust.tenantId,
-        customerId: matchedCust.id,
-        subject: `Laporan Gangguan via Web Chat: "${incomingText.slice(0, 50)}"`,
-        category: 'GANGGUAN',
-        status: 'OPEN',
-        priority: 'NORMAL',
-        messages: { create: { sender: 'customer', message: incomingText } },
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-    });
-    reply = `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${custName}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* #${ticket.id}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`;
-    try {
-      await prisma.activityLog.create({ data: { tenantId: matchedCust.tenantId, action: 'ticket_create', detail: `Tiket #${ticket.id} via Web Chat` } });
-    } catch { /* ignore */ }
+    reply = outageReply(custName, await reportOutage(matchedCust, incomingText, 'Web Chat'));
 
   } else if (msgText === '5' || msgText.includes('!chat') || msgText === 'chat') {
     await prisma.chatConversation.update({
@@ -198,23 +192,7 @@ export async function handleWebBotReply(
     reply = `🔄 *RESTART KONEKSI PPPOE*\n\nHalo Kak *${custName}*,\n\nSedang memproses restart koneksi PPPoE Anda...`;
     await sendMessage(conversationId, 'bot', null, reply);
     
-    let restartSuccess = false;
-    if (matchedCust.pppoeUser) {
-      try {
-        const custWithRouter = await prisma.customer.findUnique({
-          where: { id: matchedCust.id },
-          include: { router: true }
-        });
-        
-        if (custWithRouter && custWithRouter.router && custWithRouter.pppoeUser) {
-          const client = getRouterClient(custWithRouter.router);
-          await client.removePPPoEActiveConnection(custWithRouter.pppoeUser);
-          restartSuccess = true;
-        }
-      } catch (err) {
-        console.error('[WEB BOT RESTART ERROR]', err);
-      }
-    }
+    const restartSuccess = await restartSession(matchedCust.id);
 
     if (restartSuccess) {
       reply = `✅ *RESTART KONEKSI SUKSES*\n\nHalo Kak *${custName}*,\n\nSesi koneksi PPPoE *${pppoeUser}* berhasil di-restart di router MikroTik.\n\nONU/Modem Anda akan otomatis dial-in ulang dalam 10-30 detik. Silakan coba berselancar kembali.`;

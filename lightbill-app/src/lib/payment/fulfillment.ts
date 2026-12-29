@@ -1,13 +1,12 @@
 import prisma from '../prisma';
 import { ispName } from '@/lib/isp-name';
-import { getRouterClient } from '../mikrotik';
+import { pendingFor, pushBatch } from '../voucher-push';
 import { sendNotification, sendDirectNotification } from '../notification-service';
 import { settleInvoices, reactivationNote, SettlementError, invoiceTotal } from './settle-invoice';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { parseInvoiceIds } from './orders';
 import { uniqueVoucherCodes } from '@/lib/voucher-codes';
 import { isUniqueViolation } from '@/lib/prisma-errors';
-import { errorMessage } from '@/lib/errors';
 
 export interface FulfillPaymentParams {
   externalId: string;
@@ -198,7 +197,16 @@ async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase
         price: pkg.price,
         qty: 1,
         comment: invoiceId,
-        vouchers: { create: { tenantId, username, password, status: 'active' } },
+        vouchers: {
+          create: {
+            tenantId, username, password, status: 'active',
+            routerPending: pendingFor(router, {
+              profile: pkg.profileName,
+              comment: pkg.macLock ? `macLock: true, ${invoiceId}` : invoiceId,
+              limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined,
+            }),
+          },
+        },
       },
     });
   } catch (err) {
@@ -207,36 +215,22 @@ async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase
   }
 
   // RADIUS routers check vouchers against the database; the others need the account.
-  if (router && router.authMode !== 'radius') {
-    let problem = 'ditolak router';
-    let created = false;
-    for (let attempt = 0; attempt < 2 && !created; attempt++) {
-      try {
-        created = await getRouterClient(router).createHotspotUser({
-          name: username,
-          password,
-          profile: pkg.profileName,
-          comment: pkg.macLock ? `macLock: true, ${invoiceId}` : invoiceId,
-          limitUptime: pkg.validDays ? `${pkg.validDays}d` : undefined,
-        });
-      } catch (err) {
-        problem = errorMessage(err);
-      }
-    }
-    if (!created) {
-      console.error(`[Fulfillment Hotspot MikroTik Error] ${username}: ${problem}`);
+  let waiting = false;
+  if (router) {
+    waiting = await pushBatch(router, `inv-${invoiceId}`) > 0 && await pushBatch(router, `inv-${invoiceId}`) > 0;
+    if (waiting) {
       await prisma.activityLog.create({
         data: {
           tenantId,
           action: 'hotspot_voucher_router_failed',
-          detail: `Voucher ${username} sudah dibayar +${phone} tetapi GAGAL dibuat di router ${router.name} (${problem}). Buat akun hotspot itu secara manual dengan profil ${pkg.profileName}.`,
+          detail: `Voucher ${username} sudah dibayar +${phone} tetapi BELUM masuk ke router ${router.name}. Pengirimannya diulang otomatis setiap router menjawab ping. Bila tetap gagal, periksa apakah profil ${pkg.profileName} ada di router.`,
         },
       });
     }
   }
 
   const isp = await ispName(tenantId);
-  const waMessage = `🎟️ *KODE VOUCHER HOTSPOT ${isp.toUpperCase()}*\n\nHalo Kak,\n\nTerima kasih! Pembayaran online Anda sebesar *Rp ${pkg.price.toLocaleString('id-ID')}* telah berhasil kami terima.\n\nBerikut rincian voucher internet Anda:\n\n• *KODE VOUCHER:* *${username}*\n• *Masa Aktif:* ${pkg.validDays || 1} Hari\n• *Kecepatan:* ${pkg.speed || 'Up to 10 Mbps'}\n• *Paket:* ${pkg.name}\n\n_Masukkan kode voucher di atas ke dalam halaman portal masuk hotspot Anda._\n\nSelamat menikmati koneksi internet super cepat!\n*${isp}*`;
+  const waMessage = `🎟️ *KODE VOUCHER HOTSPOT ${isp.toUpperCase()}*\n\nHalo Kak,\n\nTerima kasih! Pembayaran online Anda sebesar *Rp ${pkg.price.toLocaleString('id-ID')}* telah berhasil kami terima.\n\nBerikut rincian voucher internet Anda:\n\n• *KODE VOUCHER:* *${username}*\n• *Masa Aktif:* ${pkg.validDays || 1} Hari\n• *Kecepatan:* ${pkg.speed || 'Up to 10 Mbps'}\n• *Paket:* ${pkg.name}\n\n_Masukkan kode voucher di atas ke dalam halaman portal masuk hotspot Anda._${waiting ? '\n\n⏳ _Router hotspot sedang sulit dihubungi, jadi kode ini mungkin baru bisa dipakai beberapa menit lagi._' : ''}\n\nSelamat menikmati koneksi internet super cepat!\n*${isp}*`;
   sendDirectNotification(tenantId, { phone }, { subject: `Kode voucher hotspot ${isp}`, text: waMessage })
     .catch((err: unknown) => console.error('[Fulfillment Hotspot Notification Receipt Error]', err));
 

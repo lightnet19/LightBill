@@ -64,7 +64,7 @@ describe('voucher batch on an unreachable router', () => {
     const res = await generate('batch-mati');
     expect(res.status).toBe(200);
     expect(net.calls).toBe(3);
-    expect(res.json.message).toContain('50 voucher gagal');
+    expect(res.json.message).toContain('50 voucher belum masuk');
     await cleanup('batch-mati');
   });
 
