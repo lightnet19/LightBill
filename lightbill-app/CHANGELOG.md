@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.18.2] - 2026-12-29
+
 ### Fixed
 
 - **Pekerjaan teknisi setelah gajinya dibayar tidak lagi hilang.** Absensi dan insentif sesudah slip ditandai lunas masuk slip bulan berikutnya, dan slip yang belum memuat pekerjaan terbaru tidak bisa ditandai lunas sebelum dihitung ulang.
