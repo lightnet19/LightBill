@@ -221,6 +221,10 @@ export default function PayrollPage() {
         body: JSON.stringify({ period: selectedPeriod })
       });
       if (res.ok) {
+        const { carried = [] } = await res.json() as { carried?: { name: string; amount: number }[] };
+        if (carried.length > 0) {
+          alert(`Termasuk susulan bulan lalu (absensi dan insentif setelah gajinya dibayar):\n${carried.map((c) => `- ${c.name}: Rp ${c.amount.toLocaleString('id-ID')}`).join('\n')}`);
+        }
         loadAllData();
       } else {
         const data = await res.json();

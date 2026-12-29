@@ -3,7 +3,7 @@
  * time zone, never rewrites a payroll that was already paid, and only
  * accepts sensible edits.
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import prisma from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
 import { call } from './helpers/request';
@@ -133,5 +133,61 @@ describe('generating again with a deduction entered by hand', () => {
     await generate();
     await prisma.payrollProfile.update({ where: { staffId: TEK }, data: { baseSalary: 4000000 } });
     expect(await generate()).toMatchObject({ totalDeduction: 200000, netSalary: 3800000 });
+  });
+});
+
+describe('work around the pay date', () => {
+  const at = async (iso: string) => { vi.setSystemTime(new Date(iso)); };
+  const incentive = (amount: number, iso: string) => prisma.incentiveLog.create({ data: { tenantId: T, staffId: TEK, type: 'TICKET_RESOLVED', amount, referenceId: `ref-${iso}`, createdAt: new Date(iso) } });
+  const run = async (period: string) => {
+    const res = await call(payrollApi.POST, '/x', { token: await token(ADMIN, 'admin'), body: { period } });
+    expect(res.status).toBe(200);
+    return { json: res.json, slip: (await prisma.payroll.findUnique({ where: { staffId_period: { staffId: TEK, period } } }))! };
+  };
+  const pay = async (id: string) => call(payrollApi.PUT, '/x', { method: 'PUT', token: await token(ADMIN, 'admin'), body: { id, status: 'PAID' } });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('counts a night shift that ends the next morning, also over the end of the month', async () => {
+    await attend('in', '2031-03-10T15:00:00Z'); // 22:00 WIB
+    await attend('out', '2031-03-10T23:00:00Z'); // 06:00 WIB the next day
+    await attend('in', '2031-03-31T15:00:00Z');
+    await attend('out', '2031-03-31T23:00:00Z'); // 1 April 06:00 WIB
+    await at('2031-04-02T03:00:00Z');
+    expect((await run('2031-03')).slip.totalAllowance).toBe(100000);
+    expect((await run('2031-04')).slip.totalAllowance).toBe(0);
+  });
+
+  it('a forgotten check-out does not pair with one days later', async () => {
+    await attend('in', '2031-03-10T01:00:00Z');
+    await attend('out', '2031-03-12T10:00:00Z');
+    expect((await run('2031-03')).slip.totalAllowance).toBe(0);
+  });
+
+  it('work done after the slip was paid is added to the next one, once', async () => {
+    await incentive(10000, '2031-03-05T03:00:00Z');
+    await at('2031-03-25T03:00:00Z');
+    expect((await pay((await run('2031-03')).slip.id)).status).toBe(200);
+    await incentive(25000, '2031-03-28T03:00:00Z');
+    await attend('in', '2031-03-28T01:00:00Z');
+    await attend('out', '2031-03-28T09:00:00Z');
+    await incentive(7000, '2031-04-03T03:00:00Z');
+    await at('2031-04-25T03:00:00Z');
+    await run('2031-04');
+    const april = await run('2031-04');
+    expect(april.slip).toMatchObject({ totalIncentive: 32000, totalAllowance: 50000 });
+    expect(april.json.carried).toEqual([{ name: 'Teknisi', amount: 75000 }]);
+    expect((await pay(april.slip.id)).status).toBe(200);
+    await at('2031-05-25T03:00:00Z');
+    expect((await run('2031-05')).slip).toMatchObject({ totalIncentive: 0, totalAllowance: 0 });
+  });
+
+  it('a slip that misses newer work cannot be marked paid until it is generated again', async () => {
+    await at('2031-03-20T03:00:00Z');
+    const { slip } = await run('2031-03');
+    await incentive(25000, '2031-03-22T03:00:00Z');
+    await at('2031-03-31T03:00:00Z');
+    expect((await pay(slip.id)).status).toBe(409);
+    expect((await pay((await run('2031-03')).slip.id)).status).toBe(200);
   });
 });

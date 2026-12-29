@@ -127,6 +127,10 @@ describe('unlockReferralRewards', () => {
         address: 'x', idNumber: '3509000000000001', packageId: `${T}-pkg`, routerId: `${T}-router`, pppoeUser: 'budi-reg', pppoePass: 'x',
       },
     });
+    const install = await invoice(T, budi.id, 500000, 'lunas');
+    await prisma.invoice.update({ where: { id: install.id }, data: { prorataNote: 'Tagihan tambahan' } });
+    await unlockReferralRewards(install.id);
+    expect((await prisma.mitra.findUnique({ where: { id: mitra.id } }))!.balance).toBe(0); // not on a one-off bill
     const first = await invoice(T, budi.id, 200000, 'lunas');
     const second = await invoice(T, budi.id, 200000, 'lunas');
     await unlockReferralRewards(first.id);

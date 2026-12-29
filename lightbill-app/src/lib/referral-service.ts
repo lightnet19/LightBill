@@ -2,6 +2,7 @@ import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { randomVoucherString } from '@/lib/voucher-codes';
+import { isExtraBill } from '@/lib/billing';
 
 /**
  * Generates a unique, URL-friendly referral code for a customer.
@@ -188,7 +189,8 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
     }
   });
 
-  if (reg && reg.referralCode) {
+  // Commission is on the subscription, not on an installation or equipment bill.
+  if (reg && reg.referralCode && !isExtraBill(invoice)) {
     // Find Mitra by slug (case-insensitive)
     const mitra = await prisma.mitra.findFirst({
       where: {
@@ -293,6 +295,22 @@ export async function applyAccumulatedReferralDiscounts(
   }
 
   return { discountAmount: discountApplied, finalAmount };
+}
+
+/**
+ * Give the referral credit used on an unpaid bill back to the customer: the
+ * bill is held or charged anew. Returns the discount that is left on it.
+ */
+export async function releaseReferralCredit(tx: PrismaTx, invoice: { id: string; discountAmount: number; totalAmount: number | null; amount: number }): Promise<number> {
+  const used = await tx.referralReward.findMany({ where: { invoiceId: invoice.id, status: 'REDEEMED' } });
+  const credit = Math.min(invoice.discountAmount, used.reduce((sum, r) => sum + r.amount, 0));
+  if (used.length === 0) return invoice.discountAmount;
+  await tx.referralReward.updateMany({ where: { invoiceId: invoice.id, status: 'REDEEMED' }, data: { status: 'REWARDED', invoiceId: null } });
+  await tx.invoice.update({
+    where: { id: invoice.id },
+    data: { discountAmount: invoice.discountAmount - credit, totalAmount: (invoice.totalAmount ?? invoice.amount) + credit },
+  });
+  return invoice.discountAmount - credit;
 }
 
 /**

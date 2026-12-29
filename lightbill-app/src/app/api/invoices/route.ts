@@ -392,7 +392,11 @@ export async function PUT(req: NextRequest) {
       if (invoice.status === 'lunas') {
         return Response.json({ success: false, error: 'Tagihan yang sudah lunas tidak dapat diubah statusnya.' }, { status: 409 });
       }
-      await prisma.invoice.update({ where: { id: invoice.id }, data: { status } });
+      // Conditional: a payment arriving right now is not undone.
+      const changed = await prisma.invoice.updateMany({ where: { id: invoice.id, status: { not: 'lunas' } }, data: { status } });
+      if (changed.count === 0) {
+        return Response.json({ success: false, error: 'Tagihan ini baru saja dibayar. Statusnya tidak diubah.' }, { status: 409 });
+      }
       // Withdrawn: a customer isolated for this bill alone owes nothing now.
       if (isOverdue(invoice) && !PAYABLE_STATUSES.includes(status)) await reactivateIfClear(invoice.customerId);
       await prisma.activityLog.create({
