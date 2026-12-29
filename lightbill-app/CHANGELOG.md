@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Restore mode reset** kini ditolak bila akan ikut menghapus riwayat gaji, absensi, pembayaran gateway, atau bukti transfer yang tidak ada di backup.
+
 ## [5.17.6] - 2026-12-29
 
 ### Fixed

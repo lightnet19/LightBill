@@ -151,3 +151,42 @@ describe('P1-8 reset mode and archive limits', () => {
     expect(r.status).toBe(400);
   });
 });
+
+describe('reset mode and records a backup does not hold', () => {
+  const reset = (file: File) => restore(form(file, { mode: 'reset', confirm: TEST_TENANT_SLUG }));
+
+  it('refuses when deleting staff would erase their salary history', async () => {
+    const hash = hashSync('Imported-123!', 4);
+    await prisma.staff.create({ data: { id: 'reset-paid', tenantId: FX.tenantId, name: 'Paid', username: 'reset-paid', passwordHash: hash, role: 'teknisi' } });
+    await prisma.payroll.create({ data: { id: 'reset-payroll', tenantId: FX.tenantId, staffId: 'reset-paid', period: '2030-01', baseSalary: 1, totalAllowance: 0, totalIncentive: 0, totalDeduction: 0, netSalary: 1, status: 'PAID' } });
+    try {
+      const r = await reset(staffCsv([]));
+      expect(r.status).toBe(409);
+      expect(r.json.error).toContain('Timpa');
+      expect(await prisma.payroll.count({ where: { id: 'reset-payroll' } })).toBe(1);
+    } finally {
+      await prisma.staff.deleteMany({ where: { id: 'reset-paid' } });
+    }
+  });
+
+  it.each(['payment', 'proof'])('refuses when deleting bills would erase a %s record', async (kind) => {
+    await prisma.customer.create({ data: { id: 'reset-cust', tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packageId, name: 'Reset' } });
+    await prisma.invoice.create({ data: { id: 'reset-inv', tenantId: FX.tenantId, customerId: 'reset-cust', period: '2030-01', amount: 1000, status: 'lunas', dueDate: new Date('2030-01-10') } });
+    if (kind === 'payment') {
+      await prisma.paymentTransaction.create({ data: { tenantId: FX.tenantId, invoiceId: 'reset-inv', gateway: 'tripay', externalRef: 'reset-ref', amount: 1000, totalPaid: 1000, status: 'paid' } });
+    } else {
+      await prisma.manualPaymentVerification.create({ data: { tenantId: FX.tenantId, customerId: 'reset-cust', invoiceId: 'reset-inv', imageUrl: 'x.jpg', senderPhone: '0812', status: 'approved' } });
+    }
+    const invoices = new File(['id,customerId,period,amount,status,dueDate\n'], 'invoices.csv');
+    try {
+      const r = await reset(invoices);
+      expect(r.status).toBe(409);
+      expect(await prisma.invoice.count({ where: { id: 'reset-inv' } })).toBe(1);
+    } finally {
+      await prisma.paymentTransaction.deleteMany({ where: { invoiceId: 'reset-inv' } });
+      await prisma.manualPaymentVerification.deleteMany({ where: { customerId: 'reset-cust' } });
+      await prisma.invoice.deleteMany({ where: { id: 'reset-inv' } });
+      await prisma.customer.deleteMany({ where: { id: 'reset-cust' } });
+    }
+  });
+});
