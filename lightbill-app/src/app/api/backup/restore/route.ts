@@ -365,6 +365,9 @@ export async function POST(request: Request) {
         attenuation: row.attenuation ? parseFloat(row.attenuation) : null,
         // Never exported, so an overwrite must not erase it.
         ...(row.portalPassword ? { portalPassword: row.portalPassword } : {}),
+        // Only for customers created anew, see below.
+        ...when(row, 'routerSyncPending', () => ({ routerSyncPending: row.routerSyncPending || null })),
+        ...when(row, 'clientTokenVersion', () => ({ clientTokenVersion: parseInt(row.clientTokenVersion) || 0 })),
         ...when(row, 'email', () => ({ email: row.email || null })),
         ...when(row, 'telegramChatId', () => ({ telegramChatId: row.telegramChatId || null })),
         ...when(row, 'idType', () => ({ idType: row.idType || null })),
@@ -495,6 +498,12 @@ export async function POST(request: Request) {
             } else if (skip) {
               results.skipped++;
             } else {
+              // An existing customer keeps what is true now: an old file must
+              // not revive a revoked portal session or forget a router change.
+              if (modelName === 'customer') {
+                delete mapped.routerSyncPending;
+                delete mapped.clientTokenVersion;
+              }
               await delegate(tx, modelName).update({ where: { id: mapped.id }, data: mapped });
               results.updated++;
             }
