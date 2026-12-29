@@ -452,7 +452,7 @@ export default function PelangganPage() {
 
   const openEdit = (c: Customer) => {
     setEditing(c);
-    setForm({
+    const values = {
       name: c.name,
       phone: c.phone || '',
       address: c.address || '',
@@ -472,9 +472,15 @@ export default function PelangganPage() {
       notes: c.notes || '',
       lat: c.lat ? String(c.lat) : '',
       lng: c.lng ? String(c.lng) : ''
-    });
+    };
+    setForm(values);
+    setOpenedForm(values);
     setShowModal(true);
   };
+
+  // The form as it was opened. Only what staff changed is sent: resending the
+  // rest would undo a payment or an isolation that happened in the meantime.
+  const [openedForm, setOpenedForm] = useState<Partial<typeof form>>({});
 
   // A second click would create the customer twice (the router call takes a while).
   const [savingCustomer, setSavingCustomer] = useState(false);
@@ -482,12 +488,14 @@ export default function PelangganPage() {
     if (savingCustomer) return;
     setSavingCustomer(true);
     const method = editing ? 'PUT' : 'POST';
-    const body = {
+    const all = {
       ...form,
-      id: editing?.id,
       lat: form.lat ? parseFloat(form.lat) : null,
       lng: form.lng ? parseFloat(form.lng) : null,
     };
+    const body = editing
+      ? { id: editing.id, ...Object.fromEntries(Object.entries(all).filter(([k]) => form[k as keyof typeof form] !== openedForm[k as keyof typeof form])) }
+      : all;
     
     try {
       const res = await apiFetch('/api/customers', {
@@ -497,6 +505,7 @@ export default function PelangganPage() {
       if (res.ok) {
         const saved = await res.json();
         if (saved.routerError) alert(`Data tersimpan, tetapi akun PPPoE di router belum berubah: ${saved.routerError}\nPeriksa di halaman Router > Sinkronisasi.`);
+        if (saved.billedNow) alert(`Jadwal tagih berubah. Tagihan ${saved.billedNow.join(', ')} dibuat sekarang supaya bulan itu tidak terlewat. Hapus di halaman Tagihan bila memang tidak perlu ditagih.`);
         setShowModal(false);
         loadData();
       } else {
@@ -554,28 +563,7 @@ export default function PelangganPage() {
           if (!current) return null;
           const res = await apiFetch('/api/customers', {
             method: 'PUT',
-            body: JSON.stringify({
-              id,
-              name: current.name,
-              routerId: current.routerId,
-              packageId: current.packageId,
-              status: newStatus,
-              phone: current.phone,
-              address: current.address,
-              pppoeUser: current.pppoeUser,
-              pppoePass: current.pppoePass,
-              ipAddress: current.ipAddress,
-              macAddress: current.macAddress,
-              paymentType: current.paymentType,
-              idType: current.idType,
-              idNumber: current.idNumber,
-              billingMode: current.billingMode,
-              billingDayFixed: current.billingDayFixed,
-              activatedAt: current.activatedAt,
-              notes: current.notes,
-              lat: current.lat,
-              lng: current.lng
-            })
+            body: JSON.stringify({ id, status: newStatus })
           });
           return bulkProblem(current.name, res);
         })

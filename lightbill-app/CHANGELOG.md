@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Mengubah jenis bayar atau tanggal tagih tidak lagi membuat satu bulan tidak tertagih** (pascabayar ke prabayar, atau tanggal tagih yang dimajukan). Bulan yang terlewat ditagih saat itu juga, dicatat di log, dan diberitahukan ke staf.
+- **Menyimpan form edit pelanggan tidak lagi membatalkan pembayaran atau isolir yang terjadi saat form terbuka.** Form dan ubah status massal kini hanya mengirim yang diubah staf.
+- **Tautan bayar dari bot WhatsApp, live chat, halaman isolir, dan halaman Billing tidak lagi kedaluwarsa.** Tautan gateway yang tersimpan mati setelah 24 jam dan tidak bisa dibuat ulang; kini yang dikirim halaman invoice.
+- **Pelanggan yang diisolir karena satu tagihan aktif kembali** bila tagihan itu dihapus atau ditarik, dan tidak ada tunggakan lain.
+- **Pembayaran ganda sebagian kini dicatat**: bila satu pembayaran online mencakup beberapa bulan dan sebagian sudah dilunasi lewat jalur lain, kelebihannya masuk log aktivitas.
+
 ## [5.17.18] - 2026-12-29
 
 ### Fixed

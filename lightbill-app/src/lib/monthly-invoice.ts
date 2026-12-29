@@ -13,7 +13,8 @@ import { buildInvoiceBreakdown, type BillingBreakdown } from '@/lib/billing';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
-import { addDays, daysInMonth, endOfZonedDay, periodOf, startOfZonedDay, zonedParts } from '@/lib/time';
+import { HOTSPOT_USER_PREFIX } from '@/lib/hotspot-customer';
+import { addDays, addMonths, daysInMonth, endOfZonedDay, periodOf, startOfZonedDay, zonedParts, type DateParts } from '@/lib/time';
 
 export interface Suspension { from: string; to: string | null }
 export type BillingOptions = Parameters<typeof buildInvoiceBreakdown>[3];
@@ -143,6 +144,38 @@ export async function createMonthlyInvoice(cust: Subscriber, period: string, due
 export function billingDay(cust: Pick<Customer, 'billingMode' | 'billingDayFixed' | 'activatedAt' | 'installDate' | 'createdAt'>): number {
   if (cust.billingMode !== 'CYCLE') return cust.billingDayFixed || 1;
   return zonedParts(new Date(cust.activatedAt || cust.installDate || cust.createdAt)).day;
+}
+
+/** Period of the first bill the monthly job makes on or after `from`. */
+function nextBilledPeriod(cust: Customer, from: DateParts): string {
+  const billDay = billingDay(cust);
+  let day = from;
+  while (day.day !== Math.min(billDay, daysInMonth(day.year, day.month))) day = addDays(day, 1);
+  return periodOf(cust.paymentType === 'prabayar' ? day : addMonths(day, -1));
+}
+
+/**
+ * After an edit of the payment type or billing day: bill the months that the
+ * old schedule was still going to bill and the new one starts after (postpaid
+ * to prepaid, or an earlier billing day). Returns the periods billed.
+ */
+export async function billSkippedMonths(before: Customer, customerId: string): Promise<string[]> {
+  const cust = await prisma.customer.findUniqueOrThrow({ where: { id: customerId }, include: { package: true, tenant: true } });
+  const billed = (c: Customer) => c.status === 'active' || c.status === 'isolir';
+  if (!billed(before) || !billed(cust) || cust.pppoeUser?.startsWith(HOTSPOT_USER_PREFIX)) return [];
+
+  const today = zonedParts(new Date());
+  // The job may have run today already: the new schedule counts from tomorrow.
+  const until = nextBilledPeriod(cust, addDays(today, 1));
+  const dueDate = endOfZonedDay(addDays(today, cust.paymentType === 'prabayar' ? 3 : 5));
+  const created: string[] = [];
+  let period = nextBilledPeriod(before, today);
+  while (period < until) {
+    if (await createMonthlyInvoice(cust, period, dueDate, cust.activatedAt || cust.installDate, billingOptions(cust.tenant))) created.push(period);
+    const [year, month] = period.split('-').map(Number);
+    period = periodOf(addMonths({ year, month }, 1));
+  }
+  return created;
 }
 
 /** Fields that start a temporary stop now. */

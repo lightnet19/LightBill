@@ -100,7 +100,8 @@ export async function GET(req: NextRequest) {
         period: inv.period,
         amount: invoiceTotal(inv),
         dueDate: inv.dueDate.toISOString(),
-        paymentUrl: inv.paymentUrl,
+        // The invoice page, not the stored gateway link, which expires within a day.
+        paymentUrl: customer.tenant.paymentGateway === 'none' ? null : `/invoice/${inv.id}`,
         status: inv.status,
       })),
       totalUnpaid,

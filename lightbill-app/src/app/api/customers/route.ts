@@ -7,7 +7,7 @@ import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
 import { pushAccount, removeAccount } from '@/lib/router-account';
-import { endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
+import { billingDay, billSkippedMonths, endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(req: NextRequest) {
@@ -395,6 +395,12 @@ export async function PUT(req: NextRequest) {
     throw err;
   }
   if (endsSuspension && body.status === 'active') await settleBillsAfterReturn(customer.id);
+  // Only when the schedule itself changed: other edits never create a bill.
+  const rescheduled = customer.paymentType !== existingCustomer.paymentType || billingDay(customer) !== billingDay(existingCustomer);
+  const billedNow = rescheduled ? await billSkippedMonths(existingCustomer, customer.id) : [];
+  if (billedNow.length > 0) {
+    await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_schedule_change', detail: `Jadwal tagih ${customer.name} diubah: tagihan ${billedNow.join(', ')} dibuat sekarang karena tidak tercakup jadwal baru` } });
+  }
   if (customer.status === 'isolir' && existingCustomer.status !== 'isolir') {
     await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: diubah lewat data pelanggan` } });
   }
@@ -410,7 +416,7 @@ export async function PUT(req: NextRequest) {
   } else if (after.status !== existingCustomer.status || after.package.profileName !== existingCustomer.package.profileName || after.pppoePass !== existingCustomer.pppoePass) {
     push = await pushAccount(after, { create: true });
   }
-  return Response.json({ ...redactCustomer(customer, user), ...routerReport(push) });
+  return Response.json({ ...redactCustomer(customer, user), ...routerReport(push), ...(billedNow.length > 0 ? { billedNow } : {}) });
 }
 
 export async function DELETE(req: NextRequest) {

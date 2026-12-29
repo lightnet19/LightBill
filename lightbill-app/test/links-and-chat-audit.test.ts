@@ -61,11 +61,12 @@ describe('payment links', () => {
     expect(sent.success_redirect_url).toBe(`${ISP}/dashboard`);
   });
 
-  it('the bot sends a full address for a link saved as a path', async () => {
+  it('the bot sends the full address of the invoice page, not an earlier payment', async () => {
     await gateway({});
     await invoice(`/invoice/${INVOICE}?ref=T-1`);
     const text = await payReply({ id: CUSTOMER, name: 'Tautan', tenantId: FX.tenantId }, 'catatan');
-    expect(text).toContain(`${ISP}/invoice/${INVOICE}?ref=T-1`);
+    expect(text).toContain(`${ISP}/invoice/${INVOICE}`);
+    expect(text).not.toContain('ref=T-1');
   });
 
   it('the upgrade clears saved links that point at the server itself', async () => {
