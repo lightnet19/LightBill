@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
-import { zonedParts, zonedTime, daysInMonth } from '@/lib/time';
+import { payrollAmounts } from '@/lib/payroll';
 
 const PAYROLL_STATUSES = ['DRAFT', 'PAID'];
 
@@ -83,19 +83,12 @@ export async function POST(req: NextRequest) {
       include: { payrollProfile: true },
     });
 
-    const [yearStr, monthStr] = period.split('-');
-    const year = parseInt(yearStr);
-    const month = parseInt(monthStr) - 1;
-
-    // The month and each working day are counted in the ISP's time zone (APP_TIMEZONE, default WIB).
-    const startDate = zonedTime(year, month + 1, 1);
-    const endDate = zonedTime(year, month + 1, daysInMonth(year, month + 1), 23, 59, 59, 999);
-
     // A payroll that was already paid is never recalculated.
     const existing = new Map((await prisma.payroll.findMany({ where: { tenantId: user.tenantId, period } }))
       .map((p) => [p.staffId, p]));
 
     const results = [];
+    const carried: { name: string; amount: number }[] = [];
 
     for (const staff of staffList) {
       const profile = staff.payrollProfile;
@@ -103,62 +96,11 @@ export async function POST(req: NextRequest) {
       const draft = existing.get(staff.id);
       if (draft && draft.status !== 'DRAFT') continue;
 
-      // 1. Calculate Attendances
-      const attendances = await prisma.attendance.findMany({
-        where: {
-          tenantId: user.tenantId,
-          staffId: staff.id,
-          createdAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
-        orderBy: { createdAt: 'asc' },
-      });
+      const { carried: late, ...amounts } = await payrollAmounts(profile, period, payrollAttendanceMode);
+      const { totalAllowance, totalIncentive } = amounts;
+      if (late > 0) carried.push({ name: staff.name, amount: late });
 
-      const grouped = new Map<string, { ins: boolean; outs: boolean }>();
-      for (const att of attendances) {
-        const d = zonedParts(att.createdAt);
-        const dateStr = `${d.year}-${d.month}-${d.day}`;
-        if (!grouped.has(dateStr)) {
-          grouped.set(dateStr, { ins: false, outs: false });
-        }
-        const status = grouped.get(dateStr)!;
-        if (att.type === 'in') status.ins = true;
-        if (att.type === 'out') status.outs = true;
-      }
-
-      let attendedDays = 0;
-      for (const [_, status] of grouped) {
-        if (payrollAttendanceMode === 'IN_AND_OUT') {
-          if (status.ins && status.outs) {
-            attendedDays++;
-          }
-        } else {
-          // IN_ONLY
-          if (status.ins) {
-            attendedDays++;
-          }
-        }
-      }
-
-      const totalAllowance = attendedDays * profile.dailyAllowance;
-
-      // 2. Sum Incentives
-      const incentives = await prisma.incentiveLog.findMany({
-        where: {
-          tenantId: user.tenantId,
-          staffId: staff.id,
-          createdAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
-      });
-
-      const totalIncentive = incentives.reduce((sum: number, item) => sum + item.amount, 0);
-
-      // 3. Tax / Deduction logic
+      // Tax / Deduction logic
       // Assume 5% of base salary as tax deduction
       const taxOn = (base: number) => (payrollTaxDeduction === 'PERCENTAGE' ? Math.round(base * 0.05) : 0);
       let totalDeduction = taxOn(profile.baseSalary);
@@ -199,7 +141,7 @@ export async function POST(req: NextRequest) {
       results.push(payroll);
     }
 
-    return NextResponse.json({ success: true, count: results.length, data: results });
+    return NextResponse.json({ success: true, count: results.length, data: results, carried });
   } catch (error) {
     return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
   }
@@ -238,6 +180,20 @@ export async function PUT(req: NextRequest) {
       }
       if (payroll.status !== 'DRAFT') {
         return NextResponse.json({ error: 'Payroll yang sudah dibayar tidak dapat diubah nominalnya.' }, { status: 409 });
+      }
+    }
+
+    // Paid slips are final, so one that misses work done since is refused.
+    if (status === 'PAID' && payroll.status === 'DRAFT') {
+      const staff = await prisma.staff.findFirst({
+        where: { id: payroll.staffId, isActive: true },
+        include: { payrollProfile: true, tenant: { select: { payrollAttendanceMode: true } } },
+      });
+      if (staff?.payrollProfile) {
+        const now = await payrollAmounts(staff.payrollProfile, payroll.period, staff.tenant.payrollAttendanceMode);
+        if (now.baseSalary !== payroll.baseSalary || now.totalAllowance !== payroll.totalAllowance || now.totalIncentive !== payroll.totalIncentive) {
+          return NextResponse.json({ error: 'Ada absensi, insentif, atau profil gaji yang berubah sejak slip ini dihitung. Hitung ulang gaji periode ini, periksa nominalnya, lalu tandai lunas.' }, { status: 409 });
+        }
       }
     }
 

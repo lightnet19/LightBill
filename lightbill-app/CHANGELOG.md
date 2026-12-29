@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Pekerjaan teknisi setelah gajinya dibayar tidak lagi hilang.** Absensi dan insentif sesudah slip ditandai lunas masuk slip bulan berikutnya, dan slip yang belum memuat pekerjaan terbaru tidak bisa ditandai lunas sebelum dihitung ulang.
+- **Shift malam dihitung sebagai hari kerja.** Pada mode masuk dan pulang, absen pulang keesokan paginya dahulu tidak dipasangkan.
+- **Kredit referral tidak lagi hangus** saat tagihan yang memakainya ditahan karena pelanggan berhenti, atau ditagih ulang dengan nominal lebih kecil.
+- **Mengubah status tagihan tidak lagi membatalkan pembayaran yang masuk bersamaan.**
+- **Komisi mitra dihitung dari tagihan langganan**, bukan dari tagihan tambahan seperti pemasangan yang kebetulan dibayar lebih dahulu.
+
 ## [5.18.1] - 2026-12-29
 
 ### Added

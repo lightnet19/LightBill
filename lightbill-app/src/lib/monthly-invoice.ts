@@ -11,7 +11,7 @@ import type { Customer, Package, Tenant } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { buildInvoiceBreakdown, notExtraBill, type BillingBreakdown } from '@/lib/billing';
 import { isUniqueViolation } from '@/lib/prisma-errors';
-import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
+import { applyAccumulatedReferralDiscounts, discountedInvoiceData, releaseReferralCredit } from '@/lib/referral-service';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { HOTSPOT_USER_PREFIX } from '@/lib/hotspot-customer';
 import { addDays, addMonths, daysInMonth, endOfZonedDay, periodOf, startOfZonedDay, zonedParts, type DateParts } from '@/lib/time';
@@ -288,11 +288,17 @@ export async function holdOpenBills(customerId: string, from: 'this month' | 'ne
 }
 
 /** Charge an existing bill for the active days of its month and open it again. */
-async function reprice(inv: { id: string; discountAmount: number }, price: BillingBreakdown, dueDate: Date) {
-  const discountAmount = Math.min(inv.discountAmount, price.totalAmount);
-  await prisma.invoice.update({
-    where: { id: inv.id },
-    data: { ...priceFields(price), status: 'terbit', dueDate, ...discountedInvoiceData({ discountAmount, finalAmount: price.totalAmount - discountAmount }) },
+async function reprice({ id }: { id: string }, price: BillingBreakdown, dueDate: Date) {
+  await prisma.$transaction(async (tx) => {
+    const inv = await tx.invoice.findUniqueOrThrow({ where: { id } });
+    if (inv.status === 'lunas') return; // paid meanwhile
+    // Referral credit is taken anew: a smaller bill leaves some for the next.
+    const discount = Math.min(await releaseReferralCredit(tx, inv), price.totalAmount);
+    const ref = await applyAccumulatedReferralDiscounts(tx, inv.customerId, inv.tenantId, id, price.totalAmount - discount);
+    await tx.invoice.update({
+      where: { id },
+      data: { ...priceFields(price), status: 'terbit', dueDate, ...discountedInvoiceData({ discountAmount: discount + ref.discountAmount, finalAmount: ref.finalAmount }) },
+    });
   });
 }
 
@@ -382,7 +388,7 @@ export async function settleBillsAfterReturn(customerId: string): Promise<void> 
   if (skipped.length > 0) await prisma.invoice.updateMany({ where: { id: { in: skipped } }, data: { status: 'isolir' } });
 
   /** Put a held bill back, for the active days of its month. */
-  const reopen = async (inv: { id: string; period: string; discountAmount: number; prorataNote: string | null }) => {
+  const reopen = async (inv: { id: string; period: string; prorataNote: string | null }) => {
     if (partialDays(inv)) return createMonthlyInvoice(cust, inv.period, dueDate, activation, options);
     const price = breakdownFor(cust, inv.period, activation, options, stops);
     if (price) await reprice(inv, price, dueDate);
@@ -392,6 +398,13 @@ export async function settleBillsAfterReturn(customerId: string): Promise<void> 
   // waits, and is charged with the rest of the month.
   const partial = (await prisma.invoice.findMany({ where: { customerId, period, status: { in: [...PAYABLE_STATUSES] } } })).filter(partialDays);
   if (partial.length > 0) await prisma.invoice.updateMany({ where: { id: { in: partial.map((i) => i.id) } }, data: { status: 'isolir' } });
+
+  // Referral credit on held bills is free again: for those reopened below, or
+  // for the next bill when their month is never charged.
+  await prisma.$transaction(async (tx) => {
+    const held = await tx.invoice.findMany({ where: { customerId, status: 'isolir', discountAmount: { gt: 0 } } });
+    for (const inv of held) await releaseReferralCredit(tx, inv);
+  });
 
   // Held when the stop began, in a month that has passed since: the days used
   // before the stop are still owed. Months held by an earlier stop stay as is.

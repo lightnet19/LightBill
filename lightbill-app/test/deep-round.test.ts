@@ -165,3 +165,55 @@ describe('an online payment whose bill changed after the order was made', () => 
     expect(await pay(310000, 310000)).toMatchObject({ bills: [['2035-01', 'lunas', 310000]], logs: [] });
   });
 });
+
+describe('referral credit on a bill that is held', () => {
+  const REF = { tenantId: FX.tenantId, referrerId: C, refereeId: FX.customerActive, beneficiaryId: C };
+  const credit = async () => (await prisma.referralReward.findMany({ where: { beneficiaryId: C, status: 'REWARDED' } })).reduce((sum, r) => sum + r.amount, 0);
+  const withCredit = async (amount: number) => {
+    await make({ paymentType: 'prabayar' });
+    await prisma.referralReward.create({ data: { ...REF, amount, status: 'REWARDED' } });
+    await runCron('2035-02-01');
+    expect(await bills()).toEqual([['2035-02', 'terbit', 310000 - amount]]);
+  };
+  afterEach(() => prisma.referralReward.deleteMany({ where: { beneficiaryId: C } }));
+
+  it('goes to the next bill when the held month is never charged', async () => {
+    await withCredit(50000);
+    await prisma.customer.update({ where: { id: C }, data: { suspendType: 'sementara', status: 'isolir', suspensions: JSON.stringify([{ from: '2035-01-31T00:00:00.000Z', to: null }]) } });
+    await prisma.invoice.updateMany({ where: { customerId: C }, data: { status: 'isolir' } });
+    await on('2035-04-01');
+    expect((await act('reactivate_from_suspend')).status).toBe(200);
+    expect((await bills()).at(-1)).toEqual(['2035-04', 'terbit', 260000]);
+    expect(await credit()).toBe(0);
+  });
+
+  it('is used once when the bill is reopened for part of the month, and the rest is kept', async () => {
+    await withCredit(300000);
+    await on('2035-02-03');
+    expect((await act('suspend_temporary')).status).toBe(200);
+    await on('2035-02-27');
+    expect((await act('reactivate_from_suspend')).status).toBe(200);
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { customerId: C, period: '2035-02' } });
+    expect(inv).toMatchObject({ status: 'lunas', totalAmount: 0 });
+    expect(inv.discountAmount).toBeLessThan(100000);
+    expect(inv.discountAmount + await credit()).toBe(300000);
+  });
+});
+
+describe('changing the status of a bill', () => {
+  it('does not undo a payment that arrives at the same moment', async () => {
+    await make();
+    const inv = await bill('2035-01');
+    // Not vi.spyOn: restoring a spy removes the method from the Prisma client.
+    const real = prisma.invoice.findFirst;
+    prisma.invoice.findFirst = (async (args: Parameters<typeof real>[0]) => {
+      const before = await real(args);
+      await prisma.invoice.update({ where: { id: inv.id }, data: { status: 'lunas', paidDate: new Date() } });
+      return before;
+    }) as unknown as typeof real;
+    const res = await call(invoices.PUT, '/x', { method: 'PUT', token, body: { id: inv.id, status: 'jatuh_tempo' } })
+      .finally(() => { prisma.invoice.findFirst = real; });
+    expect(res.status).toBe(409);
+    expect((await bills())[0][1]).toBe('lunas');
+  });
+});
