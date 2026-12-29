@@ -130,9 +130,10 @@ describe('prepaid', () => {
     await act('suspend_temporary');
     await as('2035-03-22');
     await act('reactivate_from_suspend');
-    expect(await bills()).toEqual([]);
+    // 15 days used in January, before its billing day came
+    expect(await bills()).toEqual([['2035-01', 'terbit', 150000]]);
     await runCron('2035-03-28');
-    expect(await bills()).toEqual([['2035-03', 'terbit', 100000]]);
+    expect(await bills()).toEqual([['2035-01', 'jatuh_tempo', 150000], ['2035-03', 'terbit', 100000]]);
   });
 
   it('skips unpaid advance bills for months away, but keeps paid ones', async () => {

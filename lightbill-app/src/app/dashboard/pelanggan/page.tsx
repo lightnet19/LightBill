@@ -241,6 +241,7 @@ export default function PelangganPage() {
       if (res.ok && data.success) {
         const updatedCust = {
           ...detailCustomer,
+          status: data.customer.status,
           gracePeriodUntil: data.customer.gracePeriodUntil,
           gracePeriodReason: data.customer.gracePeriodReason,
           gracePeriodCreatedAt: data.customer.gracePeriodCreatedAt
@@ -248,7 +249,8 @@ export default function PelangganPage() {
         setDetailCustomer(updatedCust);
         setShowGraceForm(false);
         setCustomers(prev => prev.map(c => c.id === updatedCust.id ? { ...c, ...updatedCust } : c));
-        alert('Berhasil menyimpan tangguhan pembayaran!');
+        const back = detailCustomer.status === 'isolir' && data.customer.status === 'active';
+        alert(`Tangguhan pembayaran tersimpan.${back ? ' Internet pelanggan dinyalakan kembali sampai tanggal itu, lalu diisolir otomatis bila belum membayar.' : ''}${data.routerError ? `\nRouter belum berubah: ${data.routerError}. Sistem akan mencoba lagi otomatis.` : ''}`);
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
@@ -505,6 +507,7 @@ export default function PelangganPage() {
       if (res.ok) {
         const saved = await res.json();
         if (saved.routerError) alert(`Data tersimpan, tetapi akun PPPoE di router belum berubah: ${saved.routerError}\nPeriksa di halaman Router > Sinkronisasi.`);
+        if (saved.finalBills) alert(`Pelanggan dinonaktifkan. Hari yang sudah dipakai ditagih pada tagihan ${saved.finalBills.join(', ')}. Hapus di halaman Tagihan bila tidak perlu ditagih.`);
         if (saved.billedNow) alert(`Jadwal tagih berubah. Tagihan ${saved.billedNow.join(', ')} dibuat sekarang supaya bulan itu tidak terlewat. Hapus di halaman Tagihan bila memang tidak perlu ditagih.`);
         setShowModal(false);
         loadData();

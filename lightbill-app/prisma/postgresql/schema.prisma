@@ -77,6 +77,10 @@ model Tenant {
   adminFeeValue       Float   @default(0)
   lnbServerUrl        String? // Override URL untuk script generator (optional)
 
+  // Otomatisasi penagihan
+  billUsageOnStop Boolean @default(true) // tagih hari terpakai saat pelanggan berhenti (sementara/nonaktif)
+  graceReconnects Boolean @default(true) // penangguhan langsung menyalakan pelanggan yang terisolir
+
   // OLT Alert & History Config
   oltAlertEnabled         Boolean @default(false)
   oltAlertThresholdWarn   Float   @default(-26.0)

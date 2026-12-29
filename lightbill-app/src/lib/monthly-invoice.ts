@@ -94,6 +94,30 @@ function breakdownFor(cust: Subscriber, period: string, activation: Date, option
   };
 }
 
+const customerSince = (c: Customer) => (c.activatedAt && c.activatedAt < c.installDate ? c.activatedAt : c.installDate);
+
+/** The time before someone became a customer, as a stop: those days were not used either. */
+const beforeStart = (c: Customer): Suspension => ({
+  from: new Date(0).toISOString(),
+  to: new Date(startOfZonedDay(zonedParts(customerSince(c))).getTime() - 1).toISOString(),
+});
+
+/**
+ * A bill for part of a month, by days: made when a customer leaves. Its note
+ * says how many days it covers, so that whoever bills the month later (they
+ * may come back) charges only the days not covered yet.
+ */
+const PARTIAL = /^Hari terpakai: ditagih (\d+) dari/;
+const partialDays = (inv: { prorataNote: string | null }) => Number(PARTIAL.exec(inv.prorataNote ?? '')?.[1] ?? 0);
+
+function daysBreakdown(cust: Subscriber, period: string, days: number, options: BillingOptions): BillingBreakdown {
+  const [year, month] = period.split('-').map(Number);
+  const total = daysInMonth(year, month);
+  const price = cust.package.price;
+  const b = buildInvoiceBreakdown(Math.round((price * days) / total), new Date(), period, { ...options, enableProrata: false });
+  return { ...b, amount: price, prorataFactor: Number((days / total).toFixed(4)), prorataNote: `Hari terpakai: ditagih ${days} dari ${total} hari` };
+}
+
 const priceFields = (b: BillingBreakdown) => ({
   amount: b.amount,
   baseAmount: b.baseAmount,
@@ -106,29 +130,48 @@ const priceFields = (b: BillingBreakdown) => ({
   prorataNote: b.prorataNote,
 });
 
-/** Create the month's bill. False when it exists already or nothing is owed. */
-export async function createMonthlyInvoice(cust: Subscriber, period: string, dueDate: Date, activation: Date, options: BillingOptions): Promise<boolean> {
-  const exist = await prisma.invoice.findFirst({ where: { tenantId: cust.tenantId, customerId: cust.id, period } });
-  if (exist) return false;
+/**
+ * Create the month's bill. False when it exists already or nothing is owed.
+ * `final`: the customer is leaving, so the bill covers the days used.
+ */
+export async function createMonthlyInvoice(cust: Subscriber, period: string, dueDate: Date, activation: Date, options: BillingOptions, final = false): Promise<boolean> {
+  const bills = await prisma.invoice.findMany({ where: { tenantId: cust.tenantId, customerId: cust.id, period } });
+  if (bills.some((inv) => !partialDays(inv))) return false;
 
   // Never a month from before the customer existed (postpaid bills the
   // previous month, also for someone installed only days ago).
-  const since = [cust.installDate, ...(cust.activatedAt ? [cust.activatedAt] : [])].sort((a, b) => a.getTime() - b.getTime())[0];
-  if (period < periodOf(zonedParts(since))) return false;
+  if (period < periodOf(zonedParts(customerSince(cust)))) return false;
 
   // Prepaid pays ahead: nothing to sell for a month the customer is away in.
   // Their bill for the rest of the month follows when they return.
   if (isSuspended(cust) && cust.paymentType === 'prabayar' && period >= periodOf(zonedParts(new Date()))) return false;
 
-  const breakdown = breakdownFor(cust, period, activation, options, await suspensionsOf(cust));
+  const stops = await suspensionsOf(cust);
+  let breakdown: BillingBreakdown | null;
+  if (final || bills.length > 0) {
+    // By days, less those on earlier partial bills. A held one is charged anew.
+    const covered = bills.filter((inv) => inv.status !== 'isolir').reduce((sum, inv) => sum + partialDays(inv), 0);
+    const days = activeDays(period, [beforeStart(cust), ...stops]).active - covered;
+    if (days <= 0) return false;
+    breakdown = daysBreakdown(cust, period, days, options);
+    const held = bills.find((inv) => inv.status === 'isolir');
+    if (held) {
+      await reprice(held, breakdown, dueDate);
+      return true;
+    }
+  } else {
+    breakdown = breakdownFor(cust, period, activation, options, stops);
+  }
   if (!breakdown) return false;
+  const price = breakdown;
+  const periodKey = bills.some((inv) => inv.periodKey) ? null : period;
 
   try {
     await prisma.$transaction(async (tx) => {
       const invoice = await tx.invoice.create({
-        data: { tenantId: cust.tenantId, customerId: cust.id, period, periodKey: period, ...priceFields(breakdown), status: 'terbit', dueDate },
+        data: { tenantId: cust.tenantId, customerId: cust.id, period, periodKey, ...priceFields(price), status: 'terbit', dueDate },
       });
-      const ref = await applyAccumulatedReferralDiscounts(tx, cust.id, cust.tenantId, invoice.id, breakdown.totalAmount);
+      const ref = await applyAccumulatedReferralDiscounts(tx, cust.id, cust.tenantId, invoice.id, price.totalAmount);
       if (ref.discountAmount > 0) {
         await tx.invoice.update({ where: { id: invoice.id }, data: discountedInvoiceData(ref) });
       }
@@ -146,6 +189,8 @@ export function billingDay(cust: Pick<Customer, 'billingMode' | 'billingDayFixed
   return zonedParts(new Date(cust.activatedAt || cust.installDate || cust.createdAt)).day;
 }
 
+const isBilled = (c: Customer) => c.status === 'active' || c.status === 'isolir';
+
 /** Period of the first bill the monthly job makes on or after `from`. */
 function nextBilledPeriod(cust: Customer, from: DateParts): string {
   const billDay = billingDay(cust);
@@ -161,8 +206,7 @@ function nextBilledPeriod(cust: Customer, from: DateParts): string {
  */
 export async function billSkippedMonths(before: Customer, customerId: string): Promise<string[]> {
   const cust = await prisma.customer.findUniqueOrThrow({ where: { id: customerId }, include: { package: true, tenant: true } });
-  const billed = (c: Customer) => c.status === 'active' || c.status === 'isolir';
-  if (!billed(before) || !billed(cust) || cust.pppoeUser?.startsWith(HOTSPOT_USER_PREFIX)) return [];
+  if (!isBilled(before) || !isBilled(cust) || cust.pppoeUser?.startsWith(HOTSPOT_USER_PREFIX)) return [];
 
   const today = zonedParts(new Date());
   // The job may have run today already: the new schedule counts from tomorrow.
@@ -176,6 +220,83 @@ export async function billSkippedMonths(before: Customer, customerId: string): P
     period = periodOf(addMonths({ year, month }, 1));
   }
   return created;
+}
+
+/**
+ * Fields for a customer who is made inactive now. Kept as a stop, so that a
+ * return is not charged for the days away. One already on a temporary stop
+ * stays stopped since then.
+ */
+export async function startInactive(c: Customer) {
+  const stops = await suspensionsOf(c);
+  return {
+    suspendType: null,
+    suspensions: JSON.stringify(stops.some((s) => s.to === null) ? stops : [...stops, { from: new Date().toISOString(), to: null }]),
+  };
+}
+
+/** Fields that close the stop of an inactive customer who returns; null when none was recorded. */
+export function endInactive(c: Customer) {
+  const stops = parseSuspensions(c.suspensions);
+  if (!stops.some((s) => s.to === null)) return null;
+  const now = new Date().toISOString();
+  return { suspensions: JSON.stringify(stops.map((s) => (s.to === null ? { ...s, to: now } : s))) };
+}
+
+/** Charge an existing bill for the active days of its month and open it again. */
+async function reprice(inv: { id: string; discountAmount: number }, price: BillingBreakdown, dueDate: Date) {
+  const discountAmount = Math.min(inv.discountAmount, price.totalAmount);
+  await prisma.invoice.update({
+    where: { id: inv.id },
+    data: { ...priceFields(price), status: 'terbit', dueDate, ...discountedInvoiceData({ discountAmount, finalAmount: price.totalAmount - discountAmount }) },
+  });
+}
+
+/**
+ * The last bills of a customer who was just made inactive: every month their
+ * schedule had not billed yet, up to today, for the days used. Returns the
+ * periods billed or adjusted.
+ */
+export async function billFinalUsage(before: Customer, customerId: string): Promise<string[]> {
+  const cust = await prisma.customer.findUniqueOrThrow({ where: { id: customerId }, include: { package: true, tenant: true } });
+  if (!cust.tenant.billUsageOnStop || !isBilled(before) || cust.pppoeUser?.startsWith(HOTSPOT_USER_PREFIX)) return [];
+
+  const today = zonedParts(new Date());
+  // Entered and withdrawn on the same day: a mistake, not a day of use.
+  if (customerSince(cust) >= startOfZonedDay(today)) return [];
+
+  const options = billingOptions(cust.tenant);
+  const prepaid = cust.paymentType === 'prabayar';
+  const current = periodOf(today);
+  const dueDate = endOfZonedDay(addDays(today, prepaid ? 3 : 5));
+  const stops = parseSuspensions(cust.suspensions);
+  const began = isSuspended(before) ? periodOf(zonedParts(new Date(stops.at(-1)!.from))) : current;
+  const billed = new Set<string>();
+
+  // Whole-month bills for days no longer used shrink to the used ones: those
+  // held since a temporary stop, and a postpaid bill open for this month.
+  const whole = await prisma.invoice.findMany({
+    where: {
+      customerId, periodKey: { gte: began, lte: current },
+      OR: [{ status: 'isolir' }, ...(prepaid ? [] : [{ periodKey: current, status: { in: [...PAYABLE_STATUSES] } }])],
+    },
+  });
+  for (const inv of whole.filter((i) => !partialDays(i))) {
+    const days = activeDays(inv.period, [beforeStart(cust), ...stops]).active;
+    if (days === 0) continue;
+    await reprice(inv, daysBreakdown(cust, inv.period, days, options), dueDate);
+    billed.add(inv.period);
+  }
+
+  // Then every month not billed (in full) yet.
+  const next = nextBilledPeriod(before, today);
+  let period = isSuspended(before) && began < next ? began : next;
+  while (period <= current) {
+    if (await createMonthlyInvoice(cust, period, dueDate, cust.installDate, options, true)) billed.add(period);
+    const [year, month] = period.split('-').map(Number);
+    period = periodOf(addMonths({ year, month }, 1));
+  }
+  return [...billed].sort();
 }
 
 /** Fields that start a temporary stop now. */
@@ -217,28 +338,38 @@ export async function settleBillsAfterReturn(customerId: string): Promise<void> 
   if (skipped.length > 0) await prisma.invoice.updateMany({ where: { id: { in: skipped } }, data: { status: 'isolir' } });
 
   /** Put a held bill back, for the active days of its month. */
-  const reopen = async (inv: { id: string; period: string; discountAmount: number | null }) => {
+  const reopen = async (inv: { id: string; period: string; discountAmount: number; prorataNote: string | null }) => {
+    if (partialDays(inv)) return createMonthlyInvoice(cust, inv.period, dueDate, activation, options);
     const price = breakdownFor(cust, inv.period, activation, options, stops);
-    if (!price) return;
-    const discountAmount = Math.min(inv.discountAmount ?? 0, price.totalAmount);
-    await prisma.invoice.update({
-      where: { id: inv.id },
-      data: { ...priceFields(price), status: 'terbit', dueDate, ...discountedInvoiceData({ discountAmount, finalAmount: price.totalAmount - discountAmount }) },
-    });
+    if (price) await reprice(inv, price, dueDate);
   };
+
+  // Left and back within this month: an unpaid bill for the days until then
+  // waits, and is charged with the rest of the month.
+  const partial = (await prisma.invoice.findMany({ where: { customerId, period, status: { in: [...PAYABLE_STATUSES] } } })).filter(partialDays);
+  if (partial.length > 0) await prisma.invoice.updateMany({ where: { id: { in: partial.map((i) => i.id) } }, data: { status: 'isolir' } });
 
   // Held when the stop began, in a month that has passed since: the days used
   // before the stop are still owed. Months held by an earlier stop stay as is.
   const began = stops.at(-1);
   if (began) {
     const earlier = await prisma.invoice.findMany({
-      where: { customerId, status: 'isolir', periodKey: { gte: periodOf(zonedParts(new Date(began.from))), lt: period } },
+      where: { customerId, status: 'isolir', period: { gte: periodOf(zonedParts(new Date(began.from))), lt: period }, OR: [{ periodKey: { not: null } }, { prorataNote: { startsWith: 'Hari terpakai' } }] },
     });
     for (const inv of earlier) await reopen(inv);
+
+    // Prepaid and stopped before that month's billing day: no bill was held,
+    // but the days used before the stop are owed just the same.
+    const from = zonedParts(new Date(began.from));
+    const stoppedIn = periodOf(from);
+    if (cust.tenant.billUsageOnStop && prepaid && stoppedIn < period && periodOf(zonedParts(cust.installDate)) < stoppedIn
+      && from.day < Math.min(billingDay(cust), daysInMonth(from.year, from.month))) {
+      await createMonthlyInvoice(cust, stoppedIn, dueDate, activation, options);
+    }
   }
 
   const current = await prisma.invoice.findFirst({ where: { customerId, periodKey: period, status: 'isolir' } });
-  if (current) {
+  if (current && !partialDays(current)) {
     await reopen(current);
   } else if (prepaid && Math.min(billingDay(cust), daysInMonth(today.year, today.month)) <= today.day) {
     await createMonthlyInvoice(cust, period, dueDate, activation, options);

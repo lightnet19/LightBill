@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tagihan akhir otomatis.** Pelanggan yang dinonaktifkan langsung ditagih untuk hari yang sudah dipakai, termasuk bulan sebelumnya yang belum sempat ditagih. Bila kembali di bulan yang sama, hanya hari yang belum tertagih yang ditambahkan. Masa nonaktif tidak ditagih.
+- **Pelanggan prabayar yang berhenti sementara sebelum tanggal tagihnya** ditagih untuk hari terpakai saat kembali.
+- **Penangguhan menyalakan internet.** Pelanggan terisolir yang diberi penangguhan langsung aktif, lalu diisolir otomatis bila tanggalnya lewat tanpa pembayaran.
+- Kedua otomatisasi aktif secara bawaan dan bisa dimatikan per ISP di Pengaturan. Memerlukan migrasi `0017`.
+
 ### Fixed
 - **Mengubah jenis bayar atau tanggal tagih tidak lagi membuat satu bulan tidak tertagih** (pascabayar ke prabayar, atau tanggal tagih yang dimajukan). Bulan yang terlewat ditagih saat itu juga, dicatat di log, dan diberitahukan ke staf.
 - **Menyimpan form edit pelanggan tidak lagi membatalkan pembayaran atau isolir yang terjadi saat form terbuka.** Form dan ubah status massal kini hanya mengirim yang diubah staf.
