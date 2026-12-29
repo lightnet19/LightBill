@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.18.3] - 2026-12-29
+
 ### Fixed
 
 - **Kuota FUP di router RADIUS dihitung per bulan, juga untuk sesi yang menyala lewat pergantian bulan.** Dahulu pemakaian sesi yang dimulai bulan lalu tidak dihitung sama sekali.
