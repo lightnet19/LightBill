@@ -215,6 +215,21 @@ describe('guards', () => {
     expect(waEngine.blastJob).toBeNull();
   });
 
+  it('counts what was already sent today against the cap', async () => {
+    const inc = await incident();
+    waEngine.defaultBlastConfig.dailyLimit = 5;
+    waEngine.dailySentCount = 3;
+    try {
+      expect((await preview(inc.id)).json).toMatchObject({ recipients: 3, max: 2, tooMany: true });
+      const r = await send(inc.id);
+      expect(r.status).toBe(400);
+      expect(r.json.error).toMatch(/sisa kuota/);
+      expect(waEngine.blastJob).toBeNull();
+    } finally {
+      waEngine.dailySentCount = 0;
+    }
+  });
+
   it('refuses when nobody can be reached', async () => {
     const inc = await incident();
     await prisma.customer.updateMany({ where: { tenantId: A }, data: { phone: null } });

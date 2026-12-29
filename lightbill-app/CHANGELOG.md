@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Kabar gangguan WhatsApp** kini memperhitungkan pesan yang sudah terkirim hari itu, sehingga tidak berhenti di tengah jalan karena batas harian.
+- **Modem yang online** tidak lagi disebut offline (di dashboard OLT dan oleh agen WhatsApp) hanya karena daya optiknya tidak terbaca.
+
 ## [5.17.7] - 2026-12-29
 
 ### Fixed

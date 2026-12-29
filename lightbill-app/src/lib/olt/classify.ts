@@ -8,7 +8,8 @@ export type OntLevel = 'online' | 'warning' | 'critical' | 'offline';
 export function classifyOnt(status: string | null | undefined, rxPower: number | null, warn: number, crit: number): OntLevel {
   const s = status?.toLowerCase();
   if (s === 'offline' || s === 'los') return 'offline';
-  if (rxPower === null) return 'offline';
+  // A reading the OLT did not give says nothing about an ONT it reports online.
+  if (rxPower === null) return s === 'online' ? 'online' : 'offline';
   if (rxPower <= crit) return 'critical';
   if (rxPower <= warn) return 'warning';
   return 'online';

@@ -3,6 +3,7 @@
  * dropped columns, secrets shown to the wrong role, tickets nobody saw, and
  * alerts raised by a failed reading.
  */
+import { classifyOnt } from '@/lib/olt/classify';
 import { describe, it, expect, beforeEach, afterAll, afterEach, vi } from 'vitest';
 import { hashSync } from 'bcryptjs';
 import prisma from '@/lib/prisma';
@@ -298,6 +299,13 @@ describe('OLT', () => {
     expect((await ont()).lastAlertLevel).toBe('critical');
     await poll(async () => ({ status: 'offline', rxPower: null, txPower: null, uptime: null }));
     expect((await ont()).lastAlertLevel).toBe('offline');
+  });
+});
+
+describe('ONT rating', () => {
+  it('does not call an online modem offline only because the optical reading is missing', () => {
+    expect(classifyOnt('online', null, -26, -28)).toBe('online');
+    for (const status of ['offline', 'los', null, undefined]) expect(classifyOnt(status, null, -26, -28)).toBe('offline');
   });
 });
 
