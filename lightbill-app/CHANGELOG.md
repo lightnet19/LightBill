@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.18] - 2026-12-29
+
 ### Fixed
 - **Restore tidak lagi menghilangkan dua catatan pelanggan yang dibuat ulang** (mode reset atau server baru): perubahan akun yang belum masuk router (misalnya isolir yang tertunda) dan pencabutan sesi portal. Keduanya ada di backup tetapi tidak dipulihkan.
 
