@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.19.0] - 2026-12-30
+
 ### Added
 
 - **Rekening Transfer Manual** di Pengaturan ISP: tampil di portal pelanggan dan bot tagihan. Hanya owner yang dapat mengubahnya. Memerlukan migrasi `0018`.
