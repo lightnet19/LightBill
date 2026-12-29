@@ -68,8 +68,9 @@ export async function POST(req: NextRequest) {
   });
   await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'router_create', detail: `Menambah router ${router.name}` } });
   
-  // Return decrypted password to UI
-  const responseRouter = { ...router, password: body.password };
+  const responseRouter = can(user, Action.VIEW_DEVICE_CREDENTIALS)
+    ? { ...router, password: body.password }
+    : { ...router, password: undefined, syncToken: undefined, radiusSecret: undefined };
   return Response.json(responseRouter, { status: 201 });
 }
 
@@ -80,6 +81,9 @@ export async function PUT(req: NextRequest) {
 
   const body = await req.json();
   const encryptedPassword = body.password ? encrypt(body.password) : undefined;
+  // Staff who cannot see a secret send its field back empty: that is not a
+  // request to erase it.
+  const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
   const router = await prisma.router.update({
     where: { id: body.id, tenantId: user.tenantId },
     data: { 
@@ -99,14 +103,16 @@ export async function PUT(req: NextRequest) {
       location: body.location, 
       notes: body.notes,
       authMode: body.authMode || 'local',
-      radiusSecret: body.radiusSecret || null,
+      radiusSecret: body.radiusSecret || (showCredentials ? null : undefined),
       nasIpAddress: body.nasIpAddress || null,
       coaPort: body.coaPort ? parseInt(body.coaPort) : 3799
     },
   });
-  
-  // Return decrypted password to UI
-  const responseRouter = { ...router, password: body.password };
+
+  // The same fields GET hides stay hidden here.
+  const responseRouter = showCredentials
+    ? { ...router, password: body.password }
+    : { ...router, password: undefined, syncToken: undefined, radiusSecret: undefined };
   return Response.json(responseRouter);
 }
 
