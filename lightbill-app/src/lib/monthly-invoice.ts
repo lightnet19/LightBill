@@ -9,7 +9,7 @@
  */
 import type { Customer, Package, Tenant } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { buildInvoiceBreakdown, type BillingBreakdown } from '@/lib/billing';
+import { buildInvoiceBreakdown, notExtraBill, type BillingBreakdown } from '@/lib/billing';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
@@ -66,7 +66,9 @@ export function activeDays(period: string, stops: Suspension[]): { active: numbe
   return { active, total };
 }
 
-export function billingOptions(tenant: Tenant): BillingOptions {
+export type BillingSettings = Pick<Tenant, 'enablePPN' | 'ppnRate' | 'ppnType' | 'enableAdminFee' | 'adminFeeType' | 'adminFeeValue'>;
+
+export function billingOptions(tenant: BillingSettings): BillingOptions {
   return {
     enableProrata: false,
     enableTax: tenant.enablePPN,
@@ -79,7 +81,7 @@ export function billingOptions(tenant: Tenant): BillingOptions {
 }
 
 /** What the month costs, or null when it was stopped entirely. */
-function breakdownFor(cust: Subscriber, period: string, activation: Date, options: BillingOptions, stops: Suspension[]): BillingBreakdown | null {
+function breakdownFor(cust: { package: { price: number } }, period: string, activation: Date, options: BillingOptions, stops: Suspension[]): BillingBreakdown | null {
   const { active, total } = activeDays(period, stops);
   if (active === 0) return null;
   const price = cust.package.price;
@@ -92,6 +94,11 @@ function breakdownFor(cust: Subscriber, period: string, activation: Date, option
     prorataFactor: Number(((b.prorataFactor * active) / total).toFixed(4)),
     prorataNote: b.prorataFactor === 1 ? note : `${b.prorataNote}. ${note}`,
   };
+}
+
+/** What a month not billed yet costs this customer; null when they are stopped throughout. */
+export async function monthBreakdown(cust: Customer, price: number, period: string, tenant: BillingSettings): Promise<BillingBreakdown | null> {
+  return breakdownFor({ package: { price } }, period, cust.activatedAt || cust.installDate, billingOptions(tenant), await suspensionsOf(cust));
 }
 
 const customerSince = (c: Customer) => (c.activatedAt && c.activatedAt < c.installDate ? c.activatedAt : c.installDate);
@@ -135,7 +142,7 @@ const priceFields = (b: BillingBreakdown) => ({
  * `final`: the customer is leaving, so the bill covers the days used.
  */
 export async function createMonthlyInvoice(cust: Subscriber, period: string, dueDate: Date, activation: Date, options: BillingOptions, final = false): Promise<boolean> {
-  const bills = await prisma.invoice.findMany({ where: { tenantId: cust.tenantId, customerId: cust.id, period } });
+  const bills = await prisma.invoice.findMany({ where: { tenantId: cust.tenantId, customerId: cust.id, period, ...notExtraBill } });
   if (bills.some((inv) => !partialDays(inv))) return false;
 
   // Never a month from before the customer existed (postpaid bills the
@@ -235,12 +242,49 @@ export async function startInactive(c: Customer) {
   };
 }
 
-/** Fields that close the stop of an inactive customer who returns; null when none was recorded. */
-export function endInactive(c: Customer) {
+/**
+ * Fields that close the stop of an inactive customer who returns; null when
+ * there is none (a new customer switched on for the first time).
+ *
+ * Departures used not to be recorded. Someone who left then was last served in
+ * the last month with a bill: the months since are the stop.
+ */
+export async function endInactive(c: Customer) {
   const stops = parseSuspensions(c.suspensions);
-  if (!stops.some((s) => s.to === null)) return null;
   const now = new Date().toISOString();
+  if (!stops.some((s) => s.to === null)) {
+    const last = await prisma.invoice.findFirst({
+      where: { customerId: c.id, periodKey: { lte: periodOf(zonedParts(new Date())) }, status: { not: 'isolir' } },
+      orderBy: { periodKey: 'desc' },
+    });
+    if (!last && !c.activatedAt) return null;
+    let from = startOfZonedDay(zonedParts(customerSince(c)));
+    if (last) {
+      const [year, month] = last.period.split('-').map(Number);
+      from = startOfZonedDay({ ...addMonths({ year, month }, 1), day: 1 });
+    }
+    if (from.toISOString() >= now) return null;
+    stops.push({ from: from.toISOString(), to: null });
+  }
   return { suspensions: JSON.stringify(stops.map((s) => (s.to === null ? { ...s, to: now } : s))) };
+}
+
+/**
+ * Hold the open subscription bills of this month (or the next one) onwards:
+ * months opened ahead for an advance payment are not owed by someone who
+ * stops. One-off bills (installation, equipment) stay owed.
+ */
+export async function holdOpenBills(customerId: string, from: 'this month' | 'next month'): Promise<void> {
+  const current = periodOf(zonedParts(new Date()));
+  await prisma.invoice.updateMany({
+    where: {
+      customerId,
+      period: from === 'this month' ? { gte: current } : { gt: current },
+      status: { in: ['draft', ...PAYABLE_STATUSES] },
+      OR: [{ periodKey: { not: null } }, { prorataNote: { startsWith: 'Hari terpakai' } }],
+    },
+    data: { status: 'isolir' },
+  });
 }
 
 /** Charge an existing bill for the active days of its month and open it again. */
@@ -367,6 +411,9 @@ export async function settleBillsAfterReturn(customerId: string): Promise<void> 
       await createMonthlyInvoice(cust, stoppedIn, dueDate, activation, options);
     }
   }
+
+  // Months opened ahead are for sale again.
+  await prisma.invoice.updateMany({ where: { customerId, periodKey: { gt: period }, status: 'isolir' }, data: { status: 'terbit' } });
 
   const current = await prisma.invoice.findFirst({ where: { customerId, periodKey: period, status: 'isolir' } });
   if (current && !partialDays(current)) {

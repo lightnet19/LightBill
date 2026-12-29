@@ -542,8 +542,9 @@ export default function PelangganPage() {
   };
 
   /** One line describing what went wrong for a customer in a bulk action, if anything. */
-  const bulkProblem = async (name: string, res: Response): Promise<string | null> => {
+  const bulkProblem = async (name: string, res: Response, onSaved?: (data: { finalBills?: string[] }) => void): Promise<string | null> => {
     const data = await res.json().catch(() => ({}));
+    if (res.ok) onSaved?.(data);
     if (!res.ok) return `${name}: ${data.error || 'gagal'}`;
     return data.routerError ? `${name}: tersimpan, tetapi router belum berubah (${data.routerError})` : null;
   };
@@ -559,6 +560,7 @@ export default function PelangganPage() {
     
     setBulkActionLoading(true);
     try {
+      let finalBilled = 0;
       // Execute serial/parallel API updates to maintain transactional reliability on sqlite
       const results = await Promise.all(
         selectedIds.map(async id => {
@@ -568,10 +570,11 @@ export default function PelangganPage() {
             method: 'PUT',
             body: JSON.stringify({ id, status: newStatus })
           });
-          return bulkProblem(current.name, res);
+          return bulkProblem(current.name, res, (data) => { if (data.finalBills) finalBilled++; });
         })
       );
       reportBulkProblems(results);
+      if (finalBilled > 0) alert(`${finalBilled} pelanggan ditagih untuk hari yang sudah dipakai. Hapus di halaman Tagihan bila tidak perlu ditagih.`);
       setSelectedIds([]);
       loadData();
     } catch (e) {
@@ -1394,7 +1397,7 @@ export default function PelangganPage() {
                   </div>
 
                   {/* Berhenti Sementara Section */}
-                  {can(user, Action.MANAGE_CUSTOMERS) && (
+                  {can(user, Action.MANAGE_CUSTOMERS) && detailCustomer.status !== 'nonaktif' && (
                     <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                       <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--danger)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span>⏸️</span> Status Administratif (Berhenti Sementara)

@@ -45,7 +45,11 @@ test('one manual bill for a double click', async ({ browser }, info) => {
   await page.getByRole('button', { name: '+ Tagihan Manual' }).click();
   const modal = page.locator('.modal-footer').last().locator('..');
   await modal.locator('select').first().selectOption({ index: 1 });
+  const kind = modal.getByLabel('Jenis Tagihan');
+  await expect(kind).toHaveValue('bulanan');
   await modal.locator('input[type="number"]').fill('12345');
+  await expect(kind).toHaveValue('tambahan'); // not the package price
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/bill.png` });
   const button = modal.locator('.modal-footer .btn-primary');
   await button.click();
   await page.waitForTimeout(500);

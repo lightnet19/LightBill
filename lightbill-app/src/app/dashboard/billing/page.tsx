@@ -43,6 +43,7 @@ interface CustomerOption {
   id: string;
   name: string;
   pppoeUser: string | null;
+  package?: { price: number } | null;
 }
 
 export default function BillingPage() {
@@ -86,9 +87,13 @@ export default function BillingPage() {
     amount: '',
     dueDate: '',
     status: 'terbit',
+    kind: '', // '' = suggested from the amount
     enableProrata: false,
     enableTax: true,
   });
+  // The package price means the month itself; any other amount is usually something extra.
+  const packagePrice = customers.find(c => c.id === addForm.customerId)?.package?.price;
+  const addKind = addForm.kind || (!addForm.amount || Number(addForm.amount) === packagePrice ? 'bulanan' : 'tambahan');
 
   // Action loaders
   const [actioningId, setActioningId] = useState<string | null>(null);
@@ -131,7 +136,7 @@ export default function BillingPage() {
       const res = await apiFetch('/api/customers');
       if (res.ok) {
         const data = await res.json();
-        setCustomers(data.map((c: CustomerOption) => ({ id: c.id, name: c.name, pppoeUser: c.pppoeUser })));
+        setCustomers(data.map((c: CustomerOption) => ({ id: c.id, name: c.name, pppoeUser: c.pppoeUser, package: c.package })));
       }
     } catch (err) {
       console.error('Gagal memuat data pelanggan:', err);
@@ -281,11 +286,12 @@ export default function BillingPage() {
     try {
       const res = await apiFetch('/api/invoices', {
         method: 'POST',
-        body: JSON.stringify(addForm),
+        body: JSON.stringify({ ...addForm, kind: addKind }),
       });
       const data = await res.json();
       if (data.success) {
         setShowAddModal(false);
+        setAddForm(f => ({ ...f, kind: '' }));
         alert('Invoice manual berhasil dibuat.');
         loadInvoices();
       } else {
@@ -832,6 +838,24 @@ export default function BillingPage() {
                     <option value="lunas">Lunas (Paid)</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="addKind">Jenis Tagihan</label>
+                <select
+                  id="addKind"
+                  className="form-select"
+                  value={addKind}
+                  onChange={e => setAddForm({ ...addForm, kind: e.target.value })}
+                >
+                  <option value="bulanan">Bulanan (langganan periode ini)</option>
+                  <option value="tambahan">Tambahan (pemasangan, alat, dan lainnya)</option>
+                </select>
+                <span className="text-xs text-muted" style={{ display: 'block', marginTop: 4 }}>
+                  {addKind === 'bulanan'
+                    ? 'Menggantikan tagihan otomatis untuk periode ini.'
+                    : 'Langganan periode ini tetap ditagih otomatis.'}
+                </span>
               </div>
 
               {/* Toggles/Switches */}

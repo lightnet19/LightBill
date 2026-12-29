@@ -12,7 +12,7 @@ import { serverError } from '@/lib/http';
 import { auditSecurity } from '@/lib/audit';
 import { errorMessage } from '@/lib/errors';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
-import { buildInvoiceBreakdown } from '@/lib/billing';
+import { buildInvoiceBreakdown, notExtraBill } from '@/lib/billing';
 import { billingOptions } from '@/lib/monthly-invoice';
 import { HOTSPOT_USER_PREFIX } from '@/lib/hotspot-customer';
 import { addDays, endOfZonedDay, periodOf, zonedParts } from '@/lib/time';
@@ -537,7 +537,7 @@ export async function POST(request: Request) {
         const period = periodOf(today);
         const dueDate = endOfZonedDay(addDays(today, 7));
         for (const c of newSubscribers) {
-          if (await tx.invoice.findFirst({ where: { customerId: c.id, period }, select: { id: true } })) continue;
+          if (await tx.invoice.findFirst({ where: { customerId: c.id, period, ...notExtraBill }, select: { id: true } })) continue;
           const pkg = await tx.package.findUniqueOrThrow({ where: { id: c.packageId } });
           const bill = buildInvoiceBreakdown(pkg.price, new Date(), period, billingOptions(tenant));
           await tx.invoice.create({

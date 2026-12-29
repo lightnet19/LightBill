@@ -196,3 +196,13 @@ export function buildInvoiceBreakdown(
     totalAmount
   };
 }
+
+/**
+ * Note of a bill that comes on top of the month's subscription (installation,
+ * equipment). It never stands in for the monthly bill. Manual bills without it
+ * do: staff also write the month's bill by hand.
+ */
+export const EXTRA_BILL_NOTE = 'Tagihan tambahan';
+export const isExtraBill = (inv: { prorataNote: string | null }) => inv.prorataNote === EXTRA_BILL_NOTE;
+/** Prisma filter: bills that count as a month of the subscription. */
+export const notExtraBill = { OR: [{ prorataNote: null }, { prorataNote: { not: EXTRA_BILL_NOTE } }] };
