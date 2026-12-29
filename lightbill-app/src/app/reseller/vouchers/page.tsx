@@ -13,6 +13,8 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { hasSession } from '@/lib/api';
+import FormError from '@/components/FormError';
+import { ratePercent } from '@/lib/rate-percent';
 
 interface Voucher {
   id: string;
@@ -382,6 +384,7 @@ export default function ResellerVouchersPage() {
             </div>
             
             <form onSubmit={handlePurchaseSubmit} className="modal-body flex flex-col gap-4">
+              <FormError message={error} />
               <div className="form-group">
                 <label className="form-label font-semibold">Pilih Router Tujuan</label>
                 <select
@@ -501,7 +504,7 @@ export default function ResellerVouchersPage() {
                   <span>Rp {retailPrice.toLocaleString('id-ID')}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs mb-2" style={{ color: 'var(--success)' }}>
-                  <span>Diskon Komisi Reseller ({(commissionRate * 100).toFixed(0)}%):</span>
+                  <span>Diskon Komisi Reseller ({ratePercent(commissionRate)}%):</span>
                   <span>-Rp {netDiscount.toLocaleString('id-ID')}</span>
                 </div>
                 <div className="flex justify-between items-center font-bold text-sm mb-2 pt-2" style={{ borderTop: '1px solid var(--glass-border)' }}>

@@ -26,6 +26,7 @@ import { Bot,
 import { errorMessage } from '@/lib/errors';
 import { renderTemplate, SAMPLE_VALUES, TEMPLATE_VARIABLES } from '@/lib/template-variables';
 import AiAgentCard, { type AiSettings } from './AiAgentCard';
+import FormError from '@/components/FormError';
 
 interface WaTemplate { id: string; title: string; content: string; type: string }
 interface BotLog { id?: string; action: string; detail: string | null; createdAt: string }
@@ -352,6 +353,7 @@ export default function WhatsAppDashboard() {
     // A second click before the answer would create the record twice.
     if (saving.current) return;
     saving.current = true;
+    setError(null);
     try {
       const res = await apiFetch('/api/whatsapp', {
         method: 'POST',
@@ -415,26 +417,36 @@ export default function WhatsAppDashboard() {
     }
   };
 
-  // Pause blast
+  /** Pause, resume or clear the running blast. False when the server refused. */
+  const controlBlast = async (action: 'blast_pause' | 'blast_resume' | 'blast_clear'): Promise<boolean> => {
+    try {
+      const res = await apiFetch('/api/whatsapp', { method: 'POST', body: JSON.stringify({ action }) });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success !== false) return true;
+      setError(data?.error || 'Perintah blast gagal dijalankan.');
+    } catch (err) {
+      setError(errorMessage(err) || 'Perintah blast gagal dijalankan.');
+    }
+    return false;
+  };
+
   const handleBlastPause = async () => {
     setBlastAction('pausing');
-    await apiFetch('/api/whatsapp', { method: 'POST', body: JSON.stringify({ action: 'blast_pause' }) });
+    await controlBlast('blast_pause');
     fetchData();
     setBlastAction('idle');
   };
 
-  // Resume blast
   const handleBlastResume = async () => {
     setBlastAction('resuming');
-    await apiFetch('/api/whatsapp', { method: 'POST', body: JSON.stringify({ action: 'blast_resume' }) });
+    await controlBlast('blast_resume');
     fetchData();
     setBlastAction('idle');
   };
 
   // Clear blast history
   const handleBlastClear = async () => {
-    await apiFetch('/api/whatsapp', { method: 'POST', body: JSON.stringify({ action: 'blast_clear' }) });
-    setBlastJob(null);
+    if (await controlBlast('blast_clear')) setBlastJob(null);
   };
 
   // Send Blast WhatsApp
@@ -1298,6 +1310,7 @@ export default function WhatsAppDashboard() {
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowTemplateModal(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleSaveTemplate} className="space-y-3">
+              <FormError message={error} />
               <div className="form-group">
                 <label className="form-label block mb-1 font-semibold text-xs">Judul Template <span className="text-danger">*</span></label>
                 <input

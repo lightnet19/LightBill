@@ -290,11 +290,13 @@ export default function OltPage() {
       const tempOlt = await res.json();
       if (res.ok && tempOlt.id) {
         // Run test on created temp ID
-        const testRes = await apiFetch(`/api/olt/${tempOlt.id}/test`, { method: 'POST' });
-        const testData = await testRes.json();
-        
-        // Clean up temp OLT immediately
-        await apiFetch(`/api/olt/${tempOlt.id}`, { method: 'DELETE' });
+        let testData;
+        try {
+          testData = await (await apiFetch(`/api/olt/${tempOlt.id}/test`, { method: 'POST' })).json();
+        } finally {
+          // Also when the test itself breaks: the list must not keep a "TEST_TEMP_CONN".
+          await apiFetch(`/api/olt/${tempOlt.id}`, { method: 'DELETE' });
+        }
 
         if (testData.success) {
           setModalTestResult({

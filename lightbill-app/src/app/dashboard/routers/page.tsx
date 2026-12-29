@@ -232,14 +232,13 @@ export default function RoutersPage() {
   };
 
   const del = async (id: string, name: string) => {
-    if (!confirm(`Hapus router "${name}"? Pelanggan yang terhubung dengan router ini akan kehilangan relasinya.`)) return;
+    if (!confirm(`Hapus router "${name}"? Router yang masih dipakai pelanggan, voucher, atau pendaftaran tidak bisa dihapus.`)) return;
     try {
       const res = await apiFetch('/api/routers', { method: 'DELETE', body: JSON.stringify({ id }) });
-      if (res.ok) {
-        load();
-      }
+      if (res.ok) load();
+      else alert(`Gagal menghapus: ${(await res.json().catch(() => null))?.error || 'Terjadi kesalahan'}`);
     } catch (err) {
-      console.error('Gagal menghapus router:', err);
+      alert(`Gagal menghapus: ${errorMessage(err)}`);
     }
   };
 

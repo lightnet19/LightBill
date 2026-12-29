@@ -319,7 +319,7 @@ export default function IsolirPage() {
           /* Form Pencarian Manual jika IP tidak terdeteksi otomatis */
           <div>
             <div className="login-error" style={{ background: 'rgba(255, 165, 0, 0.08)', border: '1px solid rgba(255, 165, 0, 0.2)', color: 'var(--warning)', marginBottom: '20px' }}>
-              IP Anda ({clientIp || '127.0.0.1'}) tidak terdaftar di database LNB sebagai pelanggan terisolir. 
+              IP Anda ({clientIp || '127.0.0.1'}) tidak dikenali sebagai pelanggan yang terisolir. 
               Silakan masukkan data pelanggan Anda di bawah untuk mengecek tagihan.
             </div>
 

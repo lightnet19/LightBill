@@ -16,6 +16,7 @@ import {
   Search,
   Eye,
 } from 'lucide-react';
+import FormError from '@/components/FormError';
 
 interface Template {
   id: string;
@@ -97,7 +98,7 @@ export default function TemplatesPage() {
     setForm({
       id: '',
       title: '',
-      content: 'Halo {nama},\n\nTerima kasih telah menggunakan layanan Light.Bill. Kami informasikan tagihan periode {periode} untuk paket {paket} sebesar {tagihan} jatuh tempo pada tanggal {jatuh_tempo}.\n\nSilakan lakukan pembayaran melalui tautan berikut: {link_bayar}\n\nHormat kami,\nCustomer Service Light.Bill',
+      content: 'Halo {nama},\n\nTerima kasih telah menggunakan layanan {isp_name}. Kami informasikan tagihan periode {periode} untuk paket {paket} sebesar {tagihan} jatuh tempo pada tanggal {jatuh_tempo}.\n\nSilakan lakukan pembayaran melalui tautan berikut: {link_bayar}\n\nHormat kami,\n{isp_name}',
       type: 'reminder'
     });
     setShowModal(true);
@@ -416,6 +417,7 @@ export default function TemplatesPage() {
 
             <form onSubmit={handleSave}>
               <div className="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
+                <FormError message={error} />
                 
                 <div className="form-group">
                   <label className="form-label block mb-1.5">Nama / Judul Template</label>

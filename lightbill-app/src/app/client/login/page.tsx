@@ -92,7 +92,7 @@ export default function ClientLoginPage() {
             🔑
           </div>
           <h1 style={{ letterSpacing: '-0.5px' }}>Portal Pelanggan</h1>
-          <p>Self-Service Customer Portal Light.Bill</p>
+          <p>Cek tagihan, bayar, dan lapor gangguan</p>
         </div>
 
         {error && <div className="login-error">{error}</div>}

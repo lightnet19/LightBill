@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Halaman undangan mitra** tidak lagi menjanjikan "100% serat optik", "tanpa FUP", dan "dukungan 24/7" atas nama setiap ISP.
+- **Halaman invoice lunas** tidak lagi menyatakan internet sudah aktif bila pelanggan masih terisolir.
+- **Portal pelanggan:** galat kecil (misalnya email salah format) tidak lagi mengganti seluruh portal dengan layar login, dan pesan chat yang gagal terkirim dikembalikan ke kolom ketik beserta alasannya.
+- **Galat penyimpanan tampil di dalam jendela dialog**, tidak lagi tersembunyi di belakangnya: ODC, ODP, port, template pesan, dan pembelian voucher mitra.
+- Menghapus router yang masih dipakai kini menampilkan alasan penolakannya; begitu juga jeda, lanjut, dan hapus blast.
+- Riwayat koneksi tidak lagi menampilkan "0 B" untuk volume yang memang tidak dilaporkan router.
+- Komisi mitra pecahan (misalnya 7,5%) tidak lagi dibulatkan menjadi 8%.
+- Sisa teks "Light.Bill" di tiket, kuitansi portal, dan template pesan baru diganti nama ISP.
+
 ## [5.19.0] - 2026-12-30
 
 ### Added
