@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.6] - 2026-12-29
+
 ### Fixed
 - **Generate payroll ulang** tidak lagi menghapus potongan yang diisi manual pada draf.
 - **Alasan "pending" tiket** tidak lagi tertulis dua kali di riwayat yang dibaca pelanggan.
