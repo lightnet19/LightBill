@@ -344,8 +344,13 @@ export default function WhatsAppDashboard() {
   };
 
   // Template Save
+  const saving = useRef(false);
+
   const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
+    // A second click before the answer would create the record twice.
+    if (saving.current) return;
+    saving.current = true;
     try {
       const res = await apiFetch('/api/whatsapp', {
         method: 'POST',
@@ -369,6 +374,8 @@ export default function WhatsAppDashboard() {
       }
     } catch (err) {
       setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+    } finally {
+      saving.current = false;
     }
   };
 

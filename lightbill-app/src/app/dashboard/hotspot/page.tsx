@@ -58,6 +58,8 @@ type VoucherBatchDetail = VoucherBatch & { vouchers?: BatchVoucher[] };
 export default function HotspotPage() {
   const [activeTab, setActiveTab] = useState<'batches' | 'generate' | 'mitra'>('batches');
   const [loading, setLoading] = useState(true);
+  // A batch takes as long as the router does; a second click would buy a second batch.
+  const [generating, setGenerating] = useState(false);
   
   // Data lists
   const [batches, setBatches] = useState<VoucherBatch[]>([]);
@@ -147,6 +149,8 @@ export default function HotspotPage() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (generating) return;
+    setGenerating(true);
     setLoading(true);
     try {
       const res = await apiFetch('/api/hotspot', {
@@ -172,6 +176,7 @@ export default function HotspotPage() {
       alert(`Gagal: ${errorMessage(err)}`);
     } finally {
       setLoading(false);
+      setGenerating(false);
     }
   };
 
@@ -500,8 +505,8 @@ export default function HotspotPage() {
               </div>
 
               <div className="form-actions">
-                <button className="btn btn-primary" type="submit" style={{ width: '100%', padding: '12px' }}>
-                  ⚡ Jalankan Batch Generator Sekarang
+                <button className="btn btn-primary" type="submit" disabled={generating} style={{ width: '100%', padding: '12px' }}>
+                  {generating ? '⏳ Membuat voucher…' : '⚡ Jalankan Batch Generator Sekarang'}
                 </button>
               </div>
             </form>
