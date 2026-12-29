@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.9] - 2026-12-29
+
 ### Fixed
 - **Mengedit router atau OLT tidak lagi menghapus rahasianya.** Bila NOC menyimpan perubahan apa pun, secret RADIUS router serta enable password dan token bridge agent OLT ikut terhapus. Jawaban simpan router juga tidak lagi memuat secret RADIUS dan token sinkronisasi untuk peran tersebut.
 
