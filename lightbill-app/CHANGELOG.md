@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.10] - 2026-12-29
+
 ### Fixed
 - **ODP pada registrasi lapangan bisa dipilih.** Sebelumnya kolomnya teks bebas "Nama ODP" yang selalu ditolak bila diisi nama. Sekarang berupa daftar ODP dan port yang masih kosong.
 - **Satu port ODP tidak lagi bisa dipakai dua pelanggan** lewat registrasi lapangan.
