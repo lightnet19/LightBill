@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -97,7 +97,11 @@ export default function PaketPage() {
     setShowModal(true);
   };
 
+  // A second click would save twice.
+  const busy = useRef(false);
   const handleSave = async () => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const method = editing ? 'PUT' : 'POST';
       const body = editing ? { ...form, id: editing.id } : form;
@@ -115,6 +119,8 @@ export default function PaketPage() {
       }
     } catch (err) {
       alert(`Gagal menyimpan: ${errorMessage(err)}`);
+    } finally {
+      busy.current = false;
     }
   };
 

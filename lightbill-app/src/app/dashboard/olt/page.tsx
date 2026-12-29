@@ -1,6 +1,6 @@
 'use client';
 import { afterEffect } from '@/lib/after-effect';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -200,7 +200,11 @@ export default function OltPage() {
     setShowModal(true);
   };
 
+  // A second click would save twice.
+  const busy = useRef(false);
   const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const url = editing ? `/api/olt/${editing.id}` : '/api/olt';
       const method = editing ? 'PUT' : 'POST';
@@ -218,6 +222,8 @@ export default function OltPage() {
       }
     } catch (err) {
       alert(`Gagal menyimpan: ${errorMessage(err)}`);
+    } finally {
+      busy.current = false;
     }
   };
 

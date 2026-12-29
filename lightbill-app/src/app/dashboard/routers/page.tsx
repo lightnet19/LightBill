@@ -1,6 +1,6 @@
 'use client';
 import type { SystemResource } from '@/lib/mikrotik';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -208,7 +208,11 @@ export default function RoutersPage() {
     setShowModal(true);
   };
 
+  // A second click would save twice.
+  const busy = useRef(false);
   const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const method = editing ? 'PUT' : 'POST';
       const body = editing ? { ...form, id: editing.id } : form;
@@ -222,6 +226,8 @@ export default function RoutersPage() {
       }
     } catch (err) {
       alert(`Gagal menyimpan: ${errorMessage(err)}`);
+    } finally {
+      busy.current = false;
     }
   };
 

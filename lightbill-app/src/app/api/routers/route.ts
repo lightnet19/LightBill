@@ -5,6 +5,18 @@ import { decryptOrNull, encrypt } from '@/lib/crypto';
 import { can, Action } from '@/lib/permissions';
 import { isStillReferenced } from '@/lib/prisma-errors';
 
+const nasAddress = (v: unknown) => (typeof v === 'string' && v.trim()) || null;
+
+/** RADIUS knows a router only by this address, whichever ISP it belongs to. */
+async function nasTaken(nas: string, exceptId?: string): Promise<Response | null> {
+  const other = await prisma.router.findFirst({
+    where: { nasIpAddress: nas, authMode: 'radius', ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  return other
+    ? Response.json({ error: `NAS-IP ${nas} sudah dipakai router RADIUS lain. RADIUS mengenali router hanya dari alamat ini, jadi tiap router memerlukan alamat berbeda (misalnya IP VPN masing-masing).` }, { status: 409 })
+    : null;
+}
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -41,6 +53,12 @@ export async function POST(req: NextRequest) {
   const user = guard.user;
   const body = await req.json();
 
+  const nas = nasAddress(body.nasIpAddress);
+  if (body.authMode === 'radius' && nas) {
+    const taken = await nasTaken(nas);
+    if (taken) return taken;
+  }
+
   const encryptedPassword = encrypt(body.password);
   const router = await prisma.router.create({
     data: { 
@@ -62,7 +80,7 @@ export async function POST(req: NextRequest) {
       notes: body.notes || null,
       authMode: body.authMode || 'local',
       radiusSecret: body.radiusSecret || null,
-      nasIpAddress: body.nasIpAddress || null,
+      nasIpAddress: nasAddress(body.nasIpAddress),
       coaPort: body.coaPort ? parseInt(body.coaPort) : 3799
     },
   });
@@ -84,6 +102,15 @@ export async function PUT(req: NextRequest) {
   // Staff who cannot see a secret send its field back empty: that is not a
   // request to erase it.
   const showCredentials = can(user, Action.VIEW_DEVICE_CREDENTIALS);
+  // Only a change is checked, so a clash saved earlier does not block other edits.
+  const nas = nasAddress(body.nasIpAddress);
+  if (body.authMode === 'radius' && nas) {
+    const current = await prisma.router.findFirst({ where: { id: body.id, tenantId: user.tenantId }, select: { nasIpAddress: true, authMode: true } });
+    if (current && (current.nasIpAddress !== nas || current.authMode !== 'radius')) {
+      const taken = await nasTaken(nas, body.id);
+      if (taken) return taken;
+    }
+  }
   const router = await prisma.router.update({
     where: { id: body.id, tenantId: user.tenantId },
     data: { 
@@ -104,7 +131,7 @@ export async function PUT(req: NextRequest) {
       notes: body.notes,
       authMode: body.authMode || 'local',
       radiusSecret: body.radiusSecret || (showCredentials ? null : undefined),
-      nasIpAddress: body.nasIpAddress || null,
+      nasIpAddress: nasAddress(body.nasIpAddress),
       coaPort: body.coaPort ? parseInt(body.coaPort) : 3799
     },
   });
