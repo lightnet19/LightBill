@@ -45,6 +45,17 @@ export async function POST(
 
     // Action Workflow Logic
     if (action === 'CLAIM') {
+      // Claimed in one step: not a closed ticket, nor one a colleague is working on.
+      const claimed = await prisma.ticket.updateMany({
+        where: {
+          id: ticket.id, tenantId: user.tenantId, status: { not: 'CLOSED' },
+          OR: [{ status: { not: 'IN_PROGRESS' } }, { staffId: null }, { staffId: user.id }],
+        },
+        data: { status: 'IN_PROGRESS', staffId: user.id },
+      });
+      if (claimed.count === 0) {
+        return NextResponse.json({ error: 'Tiket sudah ditutup atau sedang ditangani teknisi lain. Muat ulang halaman; untuk mengalihkan, gunakan penugasan.' }, { status: 409 });
+      }
       updatedStatus = 'IN_PROGRESS';
       updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = user.id;
