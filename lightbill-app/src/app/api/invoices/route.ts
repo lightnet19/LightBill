@@ -173,13 +173,11 @@ export async function POST(req: NextRequest) {
 
       let isolatedCount = 0;
 
-      const isolated = new Set<string>();
       for (const inv of overdueInvoices) {
         const customer = inv.customer;
 
-        // Only the first overdue bill of a customer isolates; the rest are just marked.
+        // Marks the bill; true only for the customer's first overdue one, so the router is told once.
         if (!(await cutOffOverdue(inv.id, customer.id, now))) continue;
-        isolated.add(customer.id);
         await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'customer_isolir', detail: `Mengisolir ${customer.name}: tagihan jatuh tempo` } });
         const push = await isolateOnRouter(customer.id);
         if (!push.ok) {
