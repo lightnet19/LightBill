@@ -28,6 +28,7 @@ import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
 import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
 import { normalizeIdPhone } from '@/lib/phone';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
+import { readIncoming, type IncomingImage } from '@/lib/whatsapp-incoming';
 
 // ─────────────────────────────────────────────
 // ANTI-BAN CONFIGURATION
@@ -479,8 +480,9 @@ export async function startWhatsAppEngine(tenantId: string) {
         if (!jid || !phoneJid) continue;
 
         const senderNum = extractNumber(phoneJid);
-        const imageMessage = msg.message.imageMessage;
-        
+        const { text, image, other } = readIncoming(msg.message);
+        if (!text.trim() && !image && !other) continue;
+
         // Find if this number belongs to a customer
         // Only this ISP's customers: the number they wrote to is this ISP's.
         const matchedCust = await findCustomerByPhone(senderNum, tenantId);
@@ -489,53 +491,33 @@ export async function startWhatsAppEngine(tenantId: string) {
           // Get or create conversation in DB on whatsapp channel
           const conversation = await findOrOpenConversation(matchedCust.tenantId, matchedCust.id, 'whatsapp');
 
-          if (imageMessage) {
-            // Update conversation unread & time
-            await prisma.chatConversation.update({
-              where: { id: conversation.id },
-              data: {
-                lastMessageAt: new Date(),
-                unreadByStaff: { increment: 1 }
-              }
-            });
+          const save = (content: string) => prisma.chatMessage.create({
+            data: { conversationId: conversation.id, senderType: 'customer', senderId: matchedCust.id, senderName: matchedCust.name, content, contentType: 'text' },
+          });
+          if (other) await save(other.note);
+          if (text.trim()) await save(text);
+          await prisma.chatConversation.update({
+            where: { id: conversation.id },
+            data: { lastMessageAt: new Date(), unreadByStaff: { increment: 1 } },
+          });
 
-            if (waEngine.botEnabled && conversation.subject !== 'livechat') {
-              addEngineLog(tenantId, `[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`);
-              handleImageMessage(tenantId, sock, jid, senderNum, imageMessage, conversation.id, false).catch(err => {
-                addEngineLog(tenantId, `[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${errorMessage(err)}`);
-              });
-            } else {
-              addEngineLog(tenantId, `[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
-              handleImageMessage(tenantId, sock, jid, senderNum, imageMessage, conversation.id, true).catch(err => {
-                addEngineLog(tenantId, `[BOT ERROR] Gagal menyimpan gambar dari +${senderNum}: ${errorMessage(err)}`);
-              });
-            }
+          if (image) {
+            const botAnswers = waEngine.botEnabled && conversation.subject !== 'livechat';
+            addEngineLog(tenantId, botAnswers
+              ? `[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`
+              : `[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
+            handleImageMessage(tenantId, sock, jid, senderNum, image, text, conversation.id, !botAnswers).catch(err => {
+              addEngineLog(tenantId, `[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${errorMessage(err)}`);
+            });
             continue;
           }
 
-          const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+          if (other && !text.trim()) {
+            if (waEngine.botEnabled && conversation.subject !== 'livechat') await sendBotMessageWithPresence(sock, jid, other.answer);
+            continue;
+          }
+
           if (text.trim()) {
-            // Save text message to DB
-            await prisma.chatMessage.create({
-              data: {
-                conversationId: conversation.id,
-                senderType: 'customer',
-                senderId: matchedCust.id,
-                senderName: matchedCust.name,
-                content: text,
-                contentType: 'text',
-              }
-            });
-
-            // Update conversation unread & time
-            await prisma.chatConversation.update({
-              where: { id: conversation.id },
-              data: {
-                lastMessageAt: new Date(),
-                unreadByStaff: { increment: 1 }
-              }
-            });
-
             // If subject is 'livechat', bypass bot replies completely
             if (conversation.subject === 'livechat') {
               if (text.trim().toLowerCase() === '!menu') {
@@ -557,9 +539,8 @@ export async function startWhatsAppEngine(tenantId: string) {
           }
         } else {
           // Unregistered number
-          const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
-          if (imageMessage && waEngine.botEnabled) {
-            handleImageMessage(tenantId, sock, jid, senderNum, imageMessage).catch(() => {});
+          if (image && waEngine.botEnabled) {
+            handleImageMessage(tenantId, sock, jid, senderNum, image).catch(() => {});
           } else if (text.trim() && waEngine.botEnabled) {
             await handleBotReply(tenantId, sock, jid, senderNum, text);
           }
@@ -1086,13 +1067,14 @@ async function handleImageMessage(
   sock: WASocket,
   senderJid: string,
   senderNum: string,
-  imageMessage: proto.Message.IImageMessage,
+  image: IncomingImage,
+  caption = '',
   conversationId?: string,
   bypassOcrAndVerification = false
 ) {
   try {
     // 1. Download media content
-    const stream = await downloadContentFromMessage(imageMessage, 'image');
+    const stream = await downloadContentFromMessage(image.media, image.kind);
     const chunks: Buffer[] = [];
     let received = 0;
     for await (const chunk of stream) {
@@ -1157,6 +1139,13 @@ async function handleImageMessage(
 
     // 5. The receipt pays the oldest unpaid invoice, overdue ones included
     const unpaidInvoice = await oldestUnpaidInvoice(matchedCust.id);
+
+    // Nothing to pay and no amount on it: a photo of the modem, not a receipt.
+    if (!unpaidInvoice && !ocrAmount) {
+      if (caption.trim() && conversationId) await answerWithBot(sock, senderJid, senderNum, caption, matchedCust, conversationId);
+      else await sendBotMessageWithPresence(sock, senderJid, `Foto Kakak sudah kami terima. Saat ini tidak ada tagihan yang belum lunas, jadi foto ini tidak masuk antrean verifikasi pembayaran.\n\nJika ada gangguan, mohon *ketik* keluhannya, atau balas *menu*.`);
+      return;
+    }
 
     // 6. Create ManualPaymentVerification in pending status
     const verification = await prisma.manualPaymentVerification.create({

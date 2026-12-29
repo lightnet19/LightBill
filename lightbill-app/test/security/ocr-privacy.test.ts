@@ -25,4 +25,9 @@ describe('OCR privacy', () => {
     expect(body).not.toContain('helloworld');
     expect(r.amount).toBe(75000);
   });
+
+  it('does not take an account number for the amount', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ParsedResults: [{ ParsedText: 'Transfer 1234567890\nRp 150.000' }] }))));
+    expect((await performOcr(Buffer.from('img'), 'tenant-key')).amount).toBe(150000);
+  });
 });
