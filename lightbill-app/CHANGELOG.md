@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.18.1] - 2026-12-29
+
 ### Added
 
 - **Jenis tagihan manual: Bulanan atau Tambahan.** Formulir menyarankannya dari nominal (sama dengan harga paket berarti Bulanan), dan staf bisa mengubahnya.
