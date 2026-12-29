@@ -47,6 +47,14 @@ beforeEach(reset);
 afterAll(reset);
 
 describe('ticket actions', () => {
+  it('writes the reason for pending once in the history the customer reads', async () => {
+    const t = await prisma.ticket.create({ data: { tenantId: T, customerId: CUST, subject: 'x', status: 'OPEN' } });
+    const res = await call(ticketAction.POST, '/x', { token: await token(ADMIN, 'admin'), body: { action: 'PENDING', note: 'menunggu kabel' }, params: { id: t.id } });
+    expect(res.status).toBe(200);
+    const [message] = await prisma.ticketMessage.findMany({ where: { ticketId: t.id } });
+    expect(message.message.match(/menunggu kabel/g)).toHaveLength(1);
+  });
+
   const act = async (ticketId: string, body: Record<string, unknown>, tok?: string) =>
     call(ticketAction.POST, `/api/tickets/${ticketId}/action`, { params: { id: ticketId }, token: tok ?? await token(ADMIN, 'admin'), body });
 
