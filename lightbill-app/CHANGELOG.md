@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.5] - 2026-12-29
+
 ### Fixed
 - **Laporan harian "Diisolir Baru"** kini menghitung pelanggan yang diisolir, bukan berapa kali tugas tagihan berjalan. Hari-hari sebelum upgrade akan tampil 0.
 - **Prabayar yang kembali dari berhenti sementara di bulan berikutnya** kini ditagih hari pemakaian sebelum berhenti; sebelumnya tagihan bulan itu tertahan selamanya.
