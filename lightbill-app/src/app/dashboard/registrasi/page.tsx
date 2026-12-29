@@ -739,40 +739,43 @@ export default function RegistrasiPage() {
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">ODP & Port (Opsional)</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <select
-                    className="form-select"
-                    aria-label="ODP"
-                    value={form.odpId}
-                    onChange={e => setForm(prev => ({ ...prev, odpId: e.target.value, odpPort: '' }))}
-                    style={{ flex: 2 }}
-                  >
-                    <option value="">Tanpa ODP</option>
-                    {odps.map(o => (
-                      <option key={o.id} value={o.id}>{o.name} ({o.customers.filter(c => c.odpPort).length}/{o.capacity} terpakai)</option>
-                    ))}
-                  </select>
-                  <select
-                    className="form-select"
-                    aria-label="Port ODP"
-                    value={form.odpPort}
-                    onChange={e => setForm(prev => ({ ...prev, odpPort: e.target.value }))}
-                    disabled={!form.odpId}
-                    style={{ flex: 1 }}
-                  >
-                    <option value="">Port…</option>
-                    {(() => {
-                      const odp = odps.find(o => o.id === form.odpId);
-                      const used = new Set(odp?.customers.map(c => c.odpPort));
-                      return Array.from({ length: odp?.capacity ?? 0 }, (_, k) => k + 1)
-                        .filter(n => !used.has(n))
-                        .map(n => <option key={n} value={n}>Port {n}</option>);
-                    })()}
-                  </select>
+              {/* Not every network has ODPs (e.g. media converters straight to the homes). */}
+              {odps.length > 0 && (
+                <div className="form-group">
+                  <label className="form-label">ODP & Port (Opsional)</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                      className="form-select"
+                      aria-label="ODP"
+                      value={form.odpId}
+                      onChange={e => setForm(prev => ({ ...prev, odpId: e.target.value, odpPort: '' }))}
+                      style={{ flex: 2 }}
+                    >
+                      <option value="">Tanpa ODP (mis. converter LAN to fiber)</option>
+                      {odps.map(o => (
+                        <option key={o.id} value={o.id}>{o.name} ({o.customers.filter(c => c.odpPort).length}/{o.capacity} terpakai)</option>
+                      ))}
+                    </select>
+                    <select
+                      className="form-select"
+                      aria-label="Port ODP"
+                      value={form.odpPort}
+                      onChange={e => setForm(prev => ({ ...prev, odpPort: e.target.value }))}
+                      disabled={!form.odpId}
+                      style={{ flex: 1 }}
+                    >
+                      <option value="">Port…</option>
+                      {(() => {
+                        const odp = odps.find(o => o.id === form.odpId);
+                        const used = new Set(odp?.customers.map(c => c.odpPort));
+                        return Array.from({ length: odp?.capacity ?? 0 }, (_, k) => k + 1)
+                          .filter(n => !used.has(n))
+                          .map(n => <option key={n} value={n}>Port {n}</option>);
+                      })()}
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Router & Package Selection */}

@@ -51,6 +51,12 @@ describe('ODP port of a field registration', () => {
     expect(res.json.error).toMatch(/Port 2/);
   });
 
+  it('takes a registration from a network without ODPs', async () => {
+    const res = await submit({ odpId: '', odpPort: '' });
+    expect([res.status, res.json.error]).toEqual([201, undefined]);
+    expect(res.json.registration).toMatchObject({ odpId: null, odpPort: null });
+  });
+
   it('does not put two customers on one port when it was taken before approval', async () => {
     const res = await submit({ odpPort: '3' });
     expect([res.status, res.json.error]).toEqual([201, undefined]);
