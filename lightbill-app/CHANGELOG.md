@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.17.14] - 2026-12-29
+
 ### Fixed
 - **Blast WhatsApp tidak lagi menagih pelanggan yang sudah membayar.** Teks disusun saat diantrekan, padahal pengiriman berjeda dan bisa dilanjutkan esok harinya setelah batas harian. Kini tiap pesan disusun ulang tepat sebelum dikirim; pelanggan yang sudah lunas (target tunggakan) atau sudah aktif kembali (target isolir) dilewati dan tercatat sebagai "Dilewati".
 
