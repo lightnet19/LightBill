@@ -92,17 +92,16 @@ export async function POST(req: NextRequest) {
     const endDate = zonedTime(year, month + 1, daysInMonth(year, month + 1), 23, 59, 59, 999);
 
     // A payroll that was already paid is never recalculated.
-    const paid = new Set((await prisma.payroll.findMany({
-      where: { tenantId: user.tenantId, period, status: { not: 'DRAFT' } },
-      select: { staffId: true },
-    })).map((p) => p.staffId));
+    const existing = new Map((await prisma.payroll.findMany({ where: { tenantId: user.tenantId, period } }))
+      .map((p) => [p.staffId, p]));
 
     const results = [];
 
     for (const staff of staffList) {
       const profile = staff.payrollProfile;
       if (!profile) continue; // Skip staff without payroll configuration
-      if (paid.has(staff.id)) continue;
+      const draft = existing.get(staff.id);
+      if (draft && draft.status !== 'DRAFT') continue;
 
       // 1. Calculate Attendances
       const attendances = await prisma.attendance.findMany({
@@ -160,10 +159,12 @@ export async function POST(req: NextRequest) {
       const totalIncentive = incentives.reduce((sum: number, item) => sum + item.amount, 0);
 
       // 3. Tax / Deduction logic
-      let totalDeduction = 0;
-      if (payrollTaxDeduction === 'PERCENTAGE') {
-        // Assume 5% of base salary as tax deduction
-        totalDeduction = Math.round(profile.baseSalary * 0.05);
+      // Assume 5% of base salary as tax deduction
+      const taxOn = (base: number) => (payrollTaxDeduction === 'PERCENTAGE' ? Math.round(base * 0.05) : 0);
+      let totalDeduction = taxOn(profile.baseSalary);
+      // A deduction staff typed into the draft (cash advance, fine) stays.
+      if (draft && draft.totalDeduction !== taxOn(draft.baseSalary)) {
+        totalDeduction = Math.min(draft.totalDeduction, profile.baseSalary + totalAllowance + totalIncentive);
       }
 
       const netSalary = profile.baseSalary + totalAllowance + totalIncentive - totalDeduction;

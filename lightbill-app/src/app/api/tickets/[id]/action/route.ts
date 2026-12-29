@@ -168,7 +168,7 @@ export async function POST(
         data: {
           ticketId: ticket.id,
           sender: 'Sistem',
-          message: note ? `${logDetail} Info: ${note}` : logDetail,
+          message: note && !logDetail.includes(note) ? `${logDetail} Info: ${note}` : logDetail,
           createdAt: new Date()
         }
       });

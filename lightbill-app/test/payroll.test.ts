@@ -107,3 +107,31 @@ describe('payroll edits', () => {
     expect((await edit({ id: p.id, totalDeduction: 100000 })).status).toBe(409);
   });
 });
+
+describe('generating again with a deduction entered by hand', () => {
+  const deduct = async (id: string, totalDeduction: number) =>
+    expect((await call(payrollApi.PUT, '/x', { method: 'PUT', token: await token(ADMIN, 'admin'), body: { id, totalDeduction } })).status).toBe(200);
+
+  it('keeps it, and still picks up new attendance', async () => {
+    const first = await generate();
+    await deduct(first!.id, 200000); // a cash advance
+    await attend('in', '2031-03-10T01:00:00Z');
+    await attend('out', '2031-03-10T09:00:00Z');
+    expect(await generate()).toMatchObject({ totalDeduction: 200000, totalAllowance: 50000, netSalary: 2850000 });
+  });
+
+  it('keeps it over the percentage deduction', async () => {
+    await prisma.tenant.update({ where: { id: T }, data: { payrollTaxDeduction: 'PERCENTAGE' } });
+    const first = await generate();
+    expect(first).toMatchObject({ totalDeduction: 150000 });
+    await deduct(first!.id, 400000);
+    expect(await generate()).toMatchObject({ totalDeduction: 400000, netSalary: 2600000 });
+  });
+
+  it('still recalculates an untouched percentage deduction', async () => {
+    await prisma.tenant.update({ where: { id: T }, data: { payrollTaxDeduction: 'PERCENTAGE' } });
+    await generate();
+    await prisma.payrollProfile.update({ where: { staffId: TEK }, data: { baseSalary: 4000000 } });
+    expect(await generate()).toMatchObject({ totalDeduction: 200000, netSalary: 3800000 });
+  });
+});
