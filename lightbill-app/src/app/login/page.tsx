@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { rememberSession } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,7 +17,7 @@ export default function LoginPage() {
   const [useRecovery, setUseRecovery] = useState(false);
 
   const finish = (data: { user?: { role?: string }; mfaSetupRequired?: boolean }) => {
-    localStorage.setItem('lnb_user', JSON.stringify(data.user));
+    rememberSession(data.user);
     if (data.mfaSetupRequired) {
       router.push('/dashboard/security');
     } else if (data.user?.role === 'reseller') {
