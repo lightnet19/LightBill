@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDate, formatDateTime, getUser, timeAgo } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
@@ -380,8 +380,12 @@ export default function InventoryPage() {
     }
   };
 
+  // A second click would save twice.
+  const busy = useRef(false);
   const handleAdjustConsumable = async () => {
     if (!selectedConsumable) return;
+    if (busy.current) return;
+    busy.current = true;
     try {
       const res = await apiFetch(`/api/inventory/consumables/${selectedConsumable.id}/adjust`, {
         method: 'POST',
@@ -407,6 +411,8 @@ export default function InventoryPage() {
       }
     } catch {
       alert('Gagal menyesuaikan stok.');
+    } finally {
+      busy.current = false;
     }
   };
 

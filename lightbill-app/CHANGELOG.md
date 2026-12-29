@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Dua router RADIUS tidak bisa lagi disimpan dengan NAS-IP yang sama.** RADIUS mengenali router hanya dari alamat itu (juga lintas ISP), sehingga login pelanggan bisa ditolak atau sesi tercatat di router yang salah.
+- **Klik ganda** pada penyesuaian stok tidak lagi menghitung dua kali, dan simpan **paket, router, atau OLT** tidak lagi membuat data kembar.
+
+### Fixed
 - **Kabar gangguan berhenti dikirim bila gangguan sudah selesai.** Sebelumnya sisa antrean tetap mengabarkan "sedang ada gangguan". Perubahan judul atau perkiraan selesai juga kini ikut di pesan yang belum terkirim.
 
 ## [5.17.14] - 2026-12-29
