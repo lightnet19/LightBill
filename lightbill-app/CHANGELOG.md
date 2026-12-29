@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Kabar gangguan berhenti dikirim bila gangguan sudah selesai.** Sebelumnya sisa antrean tetap mengabarkan "sedang ada gangguan". Perubahan judul atau perkiraan selesai juga kini ikut di pesan yang belum terkirim.
+
 ## [5.17.14] - 2026-12-29
 
 ### Fixed

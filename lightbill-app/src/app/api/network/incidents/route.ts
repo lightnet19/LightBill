@@ -132,7 +132,8 @@ export async function POST(request: Request) {
       // What is left of today's limit: a notice must not stop half way.
       const cap = Math.min(MAX_NOTICE_RECIPIENTS, remainingDailyQuota(user.tenantId));
       const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
-      const make = (customerName: string) => noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', customerName, title: incident.title, estimatedEnd: incident.estimatedEnd });
+      const make = (customerName: string, about: { title: string; estimatedEnd: Date | null } = incident) =>
+        noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', customerName, title: about.title, estimatedEnd: about.estimatedEnd });
 
       if (action === 'notice_preview') {
         return NextResponse.json({
@@ -168,7 +169,14 @@ export async function POST(request: Request) {
           tenantId: user.tenantId,
           staffId: user.id,
           cohort: `gangguan-${kind}:${incident.id.slice(-6)}`,
-          queue: recipients.map((r) => ({ phone: r.phone, message: make(r.name), customerId: r.customerId, customerName: r.name })),
+          // Sending takes long: an outage that is over is no longer announced.
+          queue: recipients.map((r) => ({
+            phone: r.phone, message: make(r.name), customerId: r.customerId, customerName: r.name,
+            refresh: kind === 'start' ? async () => {
+              const now = await prisma.networkIncident.findFirst({ where: { id, tenantId: user.tenantId, status: 'active' } });
+              return now ? make(r.name, now) : null;
+            } : undefined,
+          })),
         });
       } catch (err) {
         await prisma.networkIncident.update({ where: { id }, data: cleared });
