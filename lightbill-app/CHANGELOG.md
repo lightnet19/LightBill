@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.0] - 2026-12-30
+
 ### Added
 
 - **Bot berhenti menjawab begitu staf membalas** di Live Chat (WhatsApp dan portal). Bot aktif lagi setelah percakapan ditutup, atau setelah 1 jam tanpa balasan staf; lamanya dapat diatur di halaman WhatsApp (15 menit sampai 12 jam, atau hanya setelah ditutup). Pelanggan diberi tahu saat bot melanjutkan, dan dapat mengetik *chat* untuk meminta staf. Migrasi `0020`.
