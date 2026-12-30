@@ -57,7 +57,7 @@ const theirs = () => getWaEngine(OTHER);
 let root: string;
 
 const clean = (e: ReturnType<typeof getWaEngine>) =>
-  Object.assign(e, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', apiKey: '', qrCode: null, blastJob: null, settingsLoaded: true, botEnabled: true, logs: [] });
+  Object.assign(e, { sock: null, status: 'disconnected', gatewayMode: 'local', apiKey: '', qrCode: null, blastJob: null, settingsLoaded: true, botEnabled: true, logs: [] });
 
 const saveLogin = (tenantId: string) => {
   fs.mkdirSync(whatsappSessionDir(tenantId), { recursive: true });

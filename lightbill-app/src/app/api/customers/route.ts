@@ -153,6 +153,9 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Tanggal penangguhan tidak valid.' }, { status: 400 });
     }
 
+    const known = typeof customerId === 'string' && await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId }, select: { id: true } });
+    if (!known) return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
+
     let customer = await prisma.customer.update({
       where: { id: customerId, tenantId: user.tenantId },
       data: {

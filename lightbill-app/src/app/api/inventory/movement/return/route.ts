@@ -40,14 +40,23 @@ export async function POST(req: NextRequest) {
     ? `pelanggan ${device.customer.name}` 
     : (device.staff?.name ? `teknisi ${device.staff.name}` : 'Gudang');
 
-  const updated = await prisma.deviceAsset.update({
-    where: { id: deviceId, tenantId: user.tenantId },
+  const { status, staffId, customerId } = device;
+  if (status === targetStatus && !staffId && !customerId) {
+    return Response.json({ error: 'Perangkat sudah berada di gudang.' }, { status: 409 });
+  }
+  // As it was read: it may have been returned or installed elsewhere meanwhile.
+  const returned = await prisma.deviceAsset.updateMany({
+    where: { id: deviceId, tenantId: user.tenantId, status, staffId, customerId },
     data: {
       status: targetStatus,
       customerId: null,
       staffId: null, // Return to warehouse means no longer assigned
     },
   });
+  if (returned.count === 0) {
+    return Response.json({ error: 'Status perangkat baru saja berubah. Muat ulang halaman.' }, { status: 409 });
+  }
+  const updated = await prisma.deviceAsset.findUniqueOrThrow({ where: { id: deviceId } });
 
   const actionLog = targetStatus === 'AVAILABLE' ? 'RETURNED' : targetStatus;
 

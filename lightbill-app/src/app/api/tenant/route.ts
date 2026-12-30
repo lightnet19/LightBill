@@ -329,6 +329,8 @@ export async function PUT(req: NextRequest) {
 
     if (telegramBotToken !== undefined && !isMaskedSecret(telegramBotToken)) {
       updateData.telegramBotToken = telegramBotToken || null;
+      // Belongs to the previous bot; cleared so that a failed registration is tried again.
+      updateData.telegramWebhookSecret = null;
     }
     if (emailSmtpPass !== undefined && !isMaskedSecret(emailSmtpPass)) {
       updateData.emailSmtpPass = emailSmtpPass || null;
@@ -364,27 +366,15 @@ export async function PUT(req: NextRequest) {
     await auditSecurity(req, paymentChanged ? 'settings.payment' : 'settings.tenant', { tenantId: user.tenantId, staffId: user.id },
       `kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
 
-    // Set up the Telegram webhook when the bot token changes, or when a bot is
-    // configured but its webhook has no secret yet (installations upgraded
-    // from versions without webhook verification).
-    const tokenChanged = telegramBotToken !== undefined && !isMaskedSecret(telegramBotToken) && !!telegramBotToken;
-    if (!tokenChanged && updatedTenant.telegramBotToken && !updatedTenant.telegramWebhookSecret) {
-      try {
-        const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
-        const { getServerBaseUrl } = await import('@/lib/server-url');
-        await setupTelegramWebhook(user.tenantId, updatedTenant.telegramBotToken, getServerBaseUrl(req, updatedTenant));
-      } catch (err) {
-        console.error('[Tenant settings] Error re-registering Telegram webhook:', err);
-      }
-    }
-    if (tokenChanged) {
-      try {
-        const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
-        const { getServerBaseUrl } = await import('@/lib/server-url');
-        const baseUrl = getServerBaseUrl(req, updatedTenant);
-        await setupTelegramWebhook(user.tenantId, telegramBotToken, baseUrl);
-      } catch (err) {
-        console.error('[Tenant settings] Error setting up Telegram webhook during token update:', err);
+    // A bot without a webhook secret is not registered yet: its token is new, an
+    // earlier attempt failed, or it dates from before webhook verification.
+    let warning: string | undefined;
+    if (updatedTenant.telegramBotToken && !updatedTenant.telegramWebhookSecret) {
+      const { setupTelegramWebhook } = await import('@/lib/telegram-engine');
+      const { getServerBaseUrl } = await import('@/lib/server-url');
+      const registered = await setupTelegramWebhook(user.tenantId, updatedTenant.telegramBotToken, getServerBaseUrl(req, updatedTenant));
+      if (!registered) {
+        warning = 'Pengaturan tersimpan, tetapi bot Telegram belum terdaftar sehingga pelanggan belum bisa menautkan akun. Periksa token bot dan pastikan alamat server memakai https, lalu simpan lagi.';
       }
     }
 
@@ -400,6 +390,7 @@ export async function PUT(req: NextRequest) {
     return Response.json({
       success: true,
       message: 'Pengaturan ISP berhasil diperbarui!',
+      warning,
       tenant: {
         id: updatedTenant.id,
         name: updatedTenant.name,

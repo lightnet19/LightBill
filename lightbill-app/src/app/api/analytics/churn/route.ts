@@ -90,6 +90,7 @@ async function calculateAiChurnOpenAI(apiKey: string, customerName: string, metr
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -138,6 +139,7 @@ async function calculateAiChurnGemini(apiKey: string, customerName: string, metr
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
     const response = await fetch(url, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,

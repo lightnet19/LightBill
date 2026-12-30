@@ -95,9 +95,13 @@ export async function DELETE(
     return Response.json({ error: 'Device not found' }, { status: 404 });
   }
 
-  await prisma.deviceAsset.delete({
-    where: { id, tenantId: user.tenantId },
+  // Someone still has it: deleting would lose track of the ISP's property.
+  const removed = await prisma.deviceAsset.deleteMany({
+    where: { id, tenantId: user.tenantId, status: { notIn: ['INSTALLED', 'BORROWED', 'PENDING_HANDOVER'] } },
   });
+  if (removed.count === 0) {
+    return Response.json({ error: 'Perangkat masih terpasang di pelanggan atau dibawa teknisi. Kembalikan ke gudang dulu, baru hapus.' }, { status: 409 });
+  }
 
   await prisma.inventoryLog.create({
     data: {

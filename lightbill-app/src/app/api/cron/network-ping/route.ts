@@ -12,6 +12,7 @@ import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
 import { appTimezone } from '@/lib/time';
+import { alertPhones } from '@/lib/phone';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,20 +100,7 @@ async function runJob(req: NextRequest) {
 
       // Assemble recipient phones (Tenant primary + OLT Alert Admin Phones JSON)
       const tenant = router.tenant;
-      const phones: string[] = [];
-      if (tenant.phone) phones.push(tenant.phone);
-      if (tenant.oltAlertAdminPhones) {
-        try {
-          const parsed = JSON.parse(tenant.oltAlertAdminPhones);
-          if (Array.isArray(parsed)) {
-            for (const num of parsed) {
-              if (num && !phones.includes(num)) {
-                phones.push(num);
-              }
-            }
-          }
-        } catch {}
-      }
+      const phones = alertPhones(tenant);
 
       const telegramChatId = process.env.TELEGRAM_NOC_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
 

@@ -138,7 +138,8 @@ export async function createDuitkuTransaction(params: {
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000) // the customer is waiting
   });
 
   const resData = await response.json();

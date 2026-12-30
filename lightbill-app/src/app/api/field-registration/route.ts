@@ -9,6 +9,7 @@ import { approveRegistration, RegistrationError } from '@/lib/field-registration
 import { sendDirectNotification } from '@/lib/notification-service';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 import { serverError } from '@/lib/http';
+import { alertPhones } from '@/lib/phone';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
@@ -246,17 +247,7 @@ export async function POST(req: NextRequest) {
     });
 
     // Notify admins of new pending registration via WhatsApp
-    const notifyNumbers: string[] = [];
-    if (tenant.phone) notifyNumbers.push(tenant.phone);
-    if (tenant.oltAlertAdminPhones) {
-      try {
-        const adminPhones = JSON.parse(tenant.oltAlertAdminPhones);
-        if (Array.isArray(adminPhones)) {
-          notifyNumbers.push(...adminPhones);
-        }
-      } catch {}
-    }
-    const uniqueNotify = Array.from(new Set(notifyNumbers.filter(Boolean)));
+    const uniqueNotify = alertPhones(tenant);
 
     if (uniqueNotify.length > 0) {
       // Configured address only: a Host header must not decide where an admin is sent.
