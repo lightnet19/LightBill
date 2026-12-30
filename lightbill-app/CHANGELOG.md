@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.10] - 2026-12-31
+
 ### Fixed
 - **Konfirmasi transfer deposit dari mitra tidak pernah tampil di dashboard**, sehingga tidak bisa disetujui atau ditolak. Kini tampil di Hotspot > Mitra, dan jumlahnya terlihat di judul tab.
 - **Pada SQLite, papan tiket, live chat, analitik churn, dan blast WhatsApp gagal** setelah datanya melewati sekitar seribu baris.
