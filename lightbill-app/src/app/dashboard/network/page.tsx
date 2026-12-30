@@ -41,6 +41,7 @@ import { errorMessage } from '@/lib/errors';
 import type { LatLngTuple, Map as LeafletMap } from 'leaflet';
 import type { IpPool, LayoutLine, LayoutNode, NocRouter, NocStats, Odc, Odp, OdpCustomer, TopologyNode } from './types';
 import FormError from '@/components/FormError';
+import { escapeHtml } from '@/lib/html';
 
 
 
@@ -275,9 +276,8 @@ export default function NetworkDashboard() {
 
     // Set center based on ODC or default Jember coordinates
     const defaultCenter: LatLngTuple = [-8.1721, 113.7003];
-    const mapCenter = odcs.length > 0 && odcs[0].lat && odcs[0].lng
-      ? [odcs[0].lat, odcs[0].lng] as LatLngTuple
-      : defaultCenter;
+    const placed = [...odcs, ...odps].find((o) => o.lat && o.lng);
+    const mapCenter = placed ? [placed.lat, placed.lng] as LatLngTuple : defaultCenter;
 
     const map = L.map(mapContainerRef.current, {
       center: mapCenter,
@@ -305,7 +305,7 @@ export default function NetworkDashboard() {
             <div class="marker-dot">
               <span style="font-size: 14px;">${emoji}</span>
             </div>
-            <span class="marker-label">${label}</span>
+            <span class="marker-label">${escapeHtml(label)}</span>
           </div>
         `,
         iconSize: [40, 40],
@@ -356,11 +356,11 @@ export default function NetworkDashboard() {
       
       const popupContent = `
         <div class="map-popup-card">
-          <h4>🏢 ${odc.name}</h4>
-          <p><strong>Lokasi:</strong> ${odc.location || '-'}</p>
+          <h4>🏢 ${escapeHtml(odc.name)}</h4>
+          <p><strong>Lokasi:</strong> ${escapeHtml(odc.location || '-')}</p>
           <p><strong>Kapasitas:</strong> ${odc.capacity} Core</p>
           <p><strong>Jumlah ODP:</strong> ${odc._count?.odps || 0} unit</p>
-          ${odc.notes ? `<p class="notes">"${odc.notes}"</p>` : ''}
+          ${odc.notes ? `<p class="notes">"${escapeHtml(odc.notes)}"</p>` : ''}
         </div>
       `;
 
@@ -431,12 +431,12 @@ export default function NetworkDashboard() {
 
       const popupContent = `
         <div class="map-popup-card">
-          <h4>⚡ ${odp.name}</h4>
-          <p><strong>Lokasi:</strong> ${odp.location || '-'}</p>
+          <h4>⚡ ${escapeHtml(odp.name)}</h4>
+          <p><strong>Lokasi:</strong> ${escapeHtml(odp.location || '-')}</p>
           <p><strong>Kapasitas Port:</strong> ${totalCust}/${capacity} Terpakai</p>
-          <p><strong>Parent ODC:</strong> ${odp.odc?.name || 'Tidak ada'}</p>
+          <p><strong>Parent ODC:</strong> ${escapeHtml(odp.odc?.name || 'Tidak ada')}</p>
           <p><strong>Status Redaman:</strong> <span class="dBm-val ${hasCritical ? 'critical' : hasWarning ? 'warning' : 'good'}">${hasCritical ? 'Kritis (<= -27 dBm)' : hasWarning ? 'Peringatan (<= -22 dBm)' : 'Baik (> -22 dBm)'}</span></p>
-          ${odp.notes ? `<p class="notes">"${odp.notes}"</p>` : ''}
+          ${odp.notes ? `<p class="notes">"${escapeHtml(odp.notes)}"</p>` : ''}
         </div>
       `;
 
@@ -553,13 +553,13 @@ export default function NetworkDashboard() {
 
         const custPopup = `
           <div class="map-popup-card">
-            <h4>👤 ${cust.name}</h4>
+            <h4>👤 ${escapeHtml(cust.name)}</h4>
             <p><strong>Status:</strong> <span class="status-badge ${cust.status}">${cust.status}</span></p>
-            <p><strong>PPPoE User:</strong> ${cust.pppoeUser || '-'}</p>
-            <p><strong>Paket:</strong> ${cust.package?.name || '-'}</p>
-            <p><strong>Koneksi:</strong> ${odp.name} - Port ${cust.odpPort || '-'}</p>
+            <p><strong>PPPoE User:</strong> ${escapeHtml(cust.pppoeUser || '-')}</p>
+            <p><strong>Paket:</strong> ${escapeHtml(cust.package?.name || '-')}</p>
+            <p><strong>Koneksi:</strong> ${escapeHtml(odp.name)} - Port ${cust.odpPort || '-'}</p>
             <p><strong>Redaman:</strong> <span class="dBm-val ${isCritical ? 'critical' : isWarning ? 'warning' : 'good'}">${cust.attenuation ? `${cust.attenuation} dBm` : '-'}</span></p>
-            <p><strong>Alamat:</strong> ${cust.address || '-'}</p>
+            <p><strong>Alamat:</strong> ${escapeHtml(cust.address || '-')}</p>
           </div>
         `;
 
@@ -585,7 +585,7 @@ export default function NetworkDashboard() {
   // Trigger Leaflet map draw when active tab is map & leaflet is loaded
   const drawMap = useEffectEvent(() => initMap());
   useEffect(() => {
-    if (activeTab === 'map' && isLeafletReady && odcs.length > 0) {
+    if (activeTab === 'map' && isLeafletReady && odcs.length + odps.length > 0) { // some networks have ODPs but no ODC
       // Small timeout to allow container rendering
       const timer = setTimeout(drawMap, 300);
       return () => clearTimeout(timer);

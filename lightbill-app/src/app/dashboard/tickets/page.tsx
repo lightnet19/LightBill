@@ -71,7 +71,11 @@ export default function TicketsDashboardPage() {
   const [selectedStaffId, setSelectedStaffId] = useState('');
 
   // Reply message text
-  const [replyMessage, setReplyMessage] = useState('');
+  // One draft per ticket: text written for one customer must not go to the next.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const ticketId = selectedTicket?.id ?? '';
+  const replyMessage = drafts[ticketId] ?? '';
+  const setReply = (id: string, text: string) => setDrafts((d) => ({ ...d, [id]: text }));
   const [isSendingReply, setIsSendingReply] = useState(false);
 
   // Pending reason modal state
@@ -84,9 +88,11 @@ export default function TicketsDashboardPage() {
   // Auto-scroll inside chat
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [selectedTicket?.messages]);
+  }, [selectedTicket?.id, selectedTicket?.messages.length]); // not at every poll: staff may be reading older messages
 
+  const latestLoad = useRef(0); // an answer for an earlier filter can arrive last
   const loadTickets = useCallback(async () => {
+    const load = ++latestLoad.current;
     try {
       const query = new URLSearchParams();
       if (categoryFilter) query.append('category', categoryFilter);
@@ -95,16 +101,10 @@ export default function TicketsDashboardPage() {
       const res = await apiFetch(`/api/tickets?${query.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.success) {
+        if (data.success && load === latestLoad.current) {
           setTickets(data.tickets);
-          
-          // Re-sync selected ticket with new data if any
-          if (selectedTicket) {
-            const updated = data.tickets.find((t: Ticket) => t.id === selectedTicket.id);
-            if (updated) {
-              setSelectedTicket(updated);
-            }
-          }
+          // Refresh the ticket open now, which may not be the one open when this was asked.
+          setSelectedTicket((open) => open && (data.tickets.find((t: Ticket) => t.id === open.id) ?? open));
         }
       }
     } catch (err) {
@@ -112,7 +112,7 @@ export default function TicketsDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, statusFilter, selectedTicket]);
+  }, [categoryFilter, statusFilter]);
 
   const loadStaff = useCallback(async () => {
     // The assignee list needs VIEW_STAFF; other roles simply get no picker options.
@@ -158,8 +158,9 @@ export default function TicketsDashboardPage() {
 
       const data = await res.json();
       if (res.ok && data.success) {
+        // The answer has no customer or messages; keep those already on screen.
+        setSelectedTicket((open) => (open && open.id === data.ticket.id ? { ...open, ...data.ticket } : open));
         loadTickets();
-        setSelectedTicket(data.ticket);
         setShowPendingModal(false);
         setPendingNote('');
         setSelectedStaffId('');
@@ -175,17 +176,18 @@ export default function TicketsDashboardPage() {
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicket || !replyMessage.trim()) return;
+    const { id } = selectedTicket;
 
     setIsSendingReply(true);
     try {
-      const res = await apiFetch(`/api/tickets/${selectedTicket.id}/messages`, {
+      const res = await apiFetch(`/api/tickets/${id}/messages`, {
         method: 'POST',
         body: JSON.stringify({ message: replyMessage.trim() })
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setReplyMessage('');
+        setReply(id, '');
         loadTickets();
       } else {
         alert(data.error || 'Gagal mengirim pesan.');
@@ -288,7 +290,7 @@ export default function TicketsDashboardPage() {
                 return (
                   <div 
                     key={t.id}
-                    onClick={() => setSelectedTicket(t)}
+                    onClick={() => { setSelectedTicket(t); setSelectedStaffId(''); }}
                     style={{
                       padding: '12px',
                       borderRadius: 'var(--radius-md)',
@@ -545,7 +547,7 @@ export default function TicketsDashboardPage() {
                     className="form-input flex-1 animate-in"
                     placeholder="Balas pesan ke pelanggan..."
                     value={replyMessage}
-                    onChange={e => setReplyMessage(e.target.value)}
+                    onChange={e => setReply(ticketId, e.target.value)}
                     disabled={isSendingReply}
                   />
                   <button className="btn btn-primary btn-icon" type="submit" disabled={isSendingReply || !replyMessage.trim()}>

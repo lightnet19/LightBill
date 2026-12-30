@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Halaman Tiket tidak lagi rusak setelah tiket diklaim, ditugaskan, ditunda, diselesaikan, atau ditutup.** Aksinya tersimpan, tetapi halaman berhenti bekerja sampai dimuat ulang.
+- **Balasan tiket tidak lagi bisa terkirim ke pelanggan yang salah.** Draf kini tersimpan per tiket, dan pembaruan otomatis tidak mengembalikan layar ke tiket sebelumnya.
+- **Nama dan alamat pelanggan di peta jaringan ditampilkan sebagai teks biasa.** Dulu HTML di dalamnya, yang bisa diisi lewat pendaftaran publik, ikut ditafsirkan sebagai bagian halaman.
+- Peta jaringan kini tampil untuk ISP yang punya ODP tetapi tidak punya ODC.
+- Filter periode di Billing tetap menampilkan semua periode setelah salah satunya dipilih, dan hasil pencarian tidak tertimpa hasil ketikan sebelumnya.
+- Batas waktu voucher baru mengikuti paket yang terpilih sejak awal, bukan selalu 1 hari.
+- Percakapan tiket tidak lagi bergulir ke bawah setiap 15 detik saat pesan lama sedang dibaca.
+
 ## [5.20.5] - 2026-12-30
 
 ### Fixed
