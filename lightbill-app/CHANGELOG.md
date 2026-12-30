@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.2] - 2026-12-30
+
 ### Fixed
 
 - Router dengan RouterOS 7.18 ke atas lewat API (port 8728): perintah tidak lagi menggantung saat hasil pencariannya kosong, misalnya memutus pelanggan yang sedang tidak tersambung.
