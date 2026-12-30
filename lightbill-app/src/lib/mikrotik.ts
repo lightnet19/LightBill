@@ -203,6 +203,23 @@ export class RouterUnavailableError extends Error {}
 /** RouterOS refuses a second user of the same name: an earlier call did arrive, though its answer was lost. */
 const accountExists = (answer: string) => /already have user/i.test(answer);
 
+/**
+ * RouterOS 7.18+ answers a print without results with "!empty" before "!done".
+ * node-routeros does not know that word: it throws inside the socket handler
+ * and the command never ends.
+ */
+function acceptEmptyReplies(api: object) {
+  type Channel = { processPacket(packet: string[]): void };
+  const lib = api as { openChannel(): Channel };
+  const open = lib.openChannel.bind(lib);
+  lib.openChannel = () => {
+    const channel = open();
+    const process = channel.processPacket.bind(channel);
+    channel.processPacket = (packet) => { if (packet[0] !== '!empty') process(packet); };
+    return channel;
+  };
+}
+
 // Resilient fetch helper with timeout support
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 10000) {
   const controller = new AbortController();
@@ -409,15 +426,17 @@ export class RouterOSv7Client implements RouterClient {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const active = (data || []).find((item: RosItem) => item.name === name);
-      if (!active) return true; // Already inactive
-
-      const id = active['.id'] || active.id;
-      const delRes = await fetchWithTimeout(`${this.baseUrl}/ppp/active/${id}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-      });
-      return delRes.ok;
+      // One account may be connected on several devices: end every session.
+      let ok = true;
+      for (const active of (data || []).filter((item: RosItem) => item.name === name)) {
+        const delRes = await fetchWithTimeout(`${this.baseUrl}/ppp/active/${active['.id'] || active.id}`, {
+          method: 'DELETE',
+          headers: this.getHeaders(),
+        });
+        // 404: it ended by itself in the meantime.
+        if (!delRes.ok && delRes.status !== 404) ok = false;
+      }
+      return ok;
     } catch {
       return false;
     }
@@ -548,15 +567,17 @@ export class RouterOSv7Client implements RouterClient {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const active = (data || []).find((item: RosItem) => item.user === username);
-      if (!active) return true; // Already inactive
-
-      const id = active['.id'] || active.id;
-      const delRes = await fetchWithTimeout(`${this.baseUrl}/ip/hotspot/active/${id}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-      });
-      return delRes.ok;
+      // One account may be connected on several devices: end every session.
+      let ok = true;
+      for (const active of (data || []).filter((item: RosItem) => item.user === username)) {
+        const delRes = await fetchWithTimeout(`${this.baseUrl}/ip/hotspot/active/${active['.id'] || active.id}`, {
+          method: 'DELETE',
+          headers: this.getHeaders(),
+        });
+        // 404: it ended by itself in the meantime.
+        if (!delRes.ok && delRes.status !== 404) ok = false;
+      }
+      return ok;
     } catch {
       return false;
     }
@@ -912,9 +933,17 @@ export class RouterOSApiNativeClient implements RouterClient {
       password: this.password,
       timeout:  this.timeout,
     });
+    acceptEmptyReplies(api);
+    // After login the library reports a lost connection only as an event, and
+    // leaves the running command unanswered for ever.
+    const lost = new Promise<never>((_, reject) => {
+      api.on('error', reject);
+      api.on('close', () => reject(new Error('Koneksi ke router terputus.')));
+    });
+    lost.catch(() => {});
     await api.connect();
     try {
-      return await fn(api);
+      return await Promise.race([fn(api), lost]);
     } finally {
       try { api.close(); } catch {}
     }
@@ -1023,8 +1052,7 @@ export class RouterOSApiNativeClient implements RouterClient {
   async removePPPoEActiveConnection(name: string): Promise<boolean> {
     await this.withConnection(async (api) => {
       const found = await api.write('/ppp/active/print', [`?name=${name}`]);
-      if (!found?.length) return;
-      await api.write('/ppp/active/remove', [`=.id=${found[0]['.id']}`]);
+      for (const session of found ?? []) await api.write('/ppp/active/remove', [`=.id=${session['.id']}`]);
     });
     return true;
   }
@@ -1100,8 +1128,7 @@ export class RouterOSApiNativeClient implements RouterClient {
     try {
       await this.withConnection(async (api) => {
         const found = await api.write('/ip/hotspot/active/print', [`?user=${username}`]);
-        if (!found?.length) return;
-        await api.write('/ip/hotspot/active/remove', [`=.id=${found[0]['.id']}`]);
+        for (const session of found ?? []) await api.write('/ip/hotspot/active/remove', [`=.id=${session['.id']}`]);
       });
       return true;
     } catch {

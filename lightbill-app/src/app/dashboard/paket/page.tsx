@@ -101,6 +101,9 @@ export default function PaketPage() {
   const busy = useRef(false);
   const handleSave = async () => {
     if (busy.current) return;
+    const users = editing?._count?.customers ?? 0;
+    if (editing && users > 0 && (form.profileName !== editing.profileName || form.speed !== editing.speed)
+      && !confirm(`${users} pelanggan memakai paket ini. Perubahan profil (atau kecepatan, di router RADIUS) diterapkan otomatis dan bertahap; koneksi pelanggan aktif tersambung ulang sebentar. Lanjutkan?`)) return;
     busy.current = true;
     try {
       const method = editing ? 'PUT' : 'POST';
@@ -111,8 +114,10 @@ export default function PaketPage() {
       });
 
       if (res.ok) {
+        const { customersToSync } = await res.json();
         setShowModal(false);
         loadPackages();
+        if (customersToSync > 0) alert(`Paket tersimpan. ${customersToSync} pelanggan aktif akan disesuaikan otomatis di router secara bertahap.`);
       } else {
         const data = await res.json();
         alert(`Gagal menyimpan paket: ${data.error || 'Terjadi kesalahan'}`);

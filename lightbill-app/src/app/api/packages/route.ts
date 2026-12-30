@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
+import type { Package, Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { subscriberWhere } from '@/lib/hotspot-customer';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { isStillReferenced } from '@/lib/prisma-errors';
@@ -10,6 +12,9 @@ function invalidPackage(body: { price?: unknown; validDays?: unknown; sharedUser
     if (value !== undefined && value !== null && value !== '' && !(Number(value) >= 0)) {
       return Response.json({ error: `${label} tidak boleh negatif.` }, { status: 400 });
     }
+    if (value && !Number.isInteger(Number(value))) {
+      return Response.json({ error: `${label} harus bilangan bulat.` }, { status: 400 });
+    }
   }
   if (body.price !== undefined && (!Number.isInteger(body.price) || Number(body.price) < 0)) {
     return Response.json({ error: 'Harga paket harus bilangan bulat 0 atau lebih.' }, { status: 400 });
@@ -18,6 +23,28 @@ function invalidPackage(body: { price?: unknown; validDays?: unknown; sharedUser
     return Response.json({ error: 'Kecepatan setelah FUP tidak valid. Contoh: 2M/2M atau 2 Mbps.' }, { status: 400 });
   }
   return null;
+}
+
+/**
+ * Customers already on the package keep the old profile or speed on the router
+ * until their account is pushed again. Mark them: the network-ping cron applies
+ * it, a few at a time, and restarts their sessions. RADIUS routers get the
+ * speed at login, the others the profile name.
+ */
+async function markForSync(before: Package, after: Package): Promise<number> {
+  const routers: Prisma.RouterWhereInput[] = [];
+  if (after.profileName !== before.profileName) routers.push({ authMode: { not: 'radius' } });
+  if (after.speed !== before.speed) routers.push({ authMode: 'radius' });
+  if (routers.length === 0) return 0;
+  const { count } = await prisma.customer.updateMany({
+    where: {
+      ...subscriberWhere,
+      packageId: after.id, tenantId: after.tenantId, status: 'active', routerSyncPending: null,
+      pppoeUser: { not: null }, router: { OR: routers },
+    },
+    data: { routerSyncPending: 'state' },
+  });
+  return count;
 }
 
 export async function GET(req: NextRequest) {
@@ -65,8 +92,12 @@ export async function PUT(req: NextRequest) {
   const body = await req.json();
   const invalid = invalidPackage(body);
   if (invalid) return invalid;
+  const before = typeof body.id === 'string'
+    ? await prisma.package.findFirst({ where: { id: body.id, tenantId: user.tenantId } })
+    : null;
+  if (!before) return Response.json({ error: 'Paket tidak ditemukan.' }, { status: 404 });
   const pkg = await prisma.package.update({
-    where: { id: body.id, tenantId: user.tenantId },
+    where: { id: before.id },
     data: { 
       name: body.name, 
       speed: body.speed, 
@@ -82,7 +113,8 @@ export async function PUT(req: NextRequest) {
       isActive: body.isActive 
     },
   });
-  return Response.json(pkg);
+  const customersToSync = await markForSync(before, pkg);
+  return Response.json({ ...pkg, customersToSync });
 }
 
 export async function DELETE(req: NextRequest) {

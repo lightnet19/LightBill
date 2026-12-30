@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Router dengan RouterOS 7.18 ke atas lewat API (port 8728): perintah tidak lagi menggantung saat hasil pencariannya kosong, misalnya memutus pelanggan yang sedang tidak tersambung.
+- Koneksi API yang putus di tengah perintah kini dilaporkan gagal; sebelumnya perintah menunggu tanpa akhir.
+- Memutus pelanggan atau voucher kini mengakhiri semua sesinya; sebelumnya hanya satu bila akun dipakai di beberapa perangkat. Pengguna PHP Bridge perlu memperbarui `bridge.php`.
+- Mengubah profil paket (atau kecepatan, untuk router RADIUS) kini diterapkan otomatis dan bertahap ke pelanggan aktif yang sudah memakai paket itu.
+- Tombol **perbaiki** di Sinkronisasi Router kini juga memutus sesi yang berjalan, sehingga isolir langsung berlaku.
+- Akun login mitra tidak bisa lagi dihapus atau diganti role-nya di halaman Karyawan; saldo mitra dulu tertinggal tanpa ada yang bisa masuk.
+- Masa aktif paket berupa pecahan ditolak dengan pesan yang jelas.
+
 ## [5.20.1] - 2026-12-30
 
 ### Fixed

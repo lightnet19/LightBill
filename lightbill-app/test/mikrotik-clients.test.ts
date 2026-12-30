@@ -140,6 +140,9 @@ describe('RouterOS v7 REST client', () => {
     expect((await client.getPPPoEActiveConnections())[0].bytesIn).toBe(BigInt('9007199254740993'));
     expect(await client.removePPPoEActiveConnection('budi')).toBe(true);
     expect(rest.menus.get('/ppp/active')).toHaveLength(0);
+    rest.menus.set('/ppp/active', [{ '.id': '*A', name: 'budi' }, { '.id': '*B', name: 'budi' }, { '.id': '*C', name: 'budiman' }]);
+    expect(await client.removePPPoEActiveConnection('budi')).toBe(true);
+    expect(rest.menus.get('/ppp/active')!.map((r) => r.name)).toEqual(['budiman']);
   });
 });
 
@@ -181,6 +184,39 @@ describe('RouterOS API native client', () => {
     ros.menus.set('/ip/hotspot/active', [{ '.id': '*5', user: 'VC123' }]);
     expect(await client().removeHotspotActiveConnection('VC123')).toBe(true);
     expect(ros.menus.get('/ip/hotspot/active')).toHaveLength(0);
+  });
+});
+
+describe('RouterOS API native client, newer firmware and lost connections', () => {
+  const at = (port: number) => new RouterOSApiNativeClient({ host: '127.0.0.1', port, username: 'admin', password: 'secret', timeout: 2 });
+
+  it('takes "!empty" (RouterOS 7.18+) as no results', async () => {
+    const ros = await startFakeRouterOS({ empty: true });
+    try {
+      expect(await at(ros.port).removePPPoEActiveConnection('budi')).toBe(true);
+      expect(await at(ros.port).getPPPoESecrets()).toEqual([]);
+      await expect(at(ros.port).updatePPPoESecret('budi', { disabled: true })).rejects.toThrow('tidak ditemukan');
+    } finally { await ros.close(); }
+  }, 8000);
+
+  it('fails instead of waiting for ever when the connection drops after login', async () => {
+    const ros = await startFakeRouterOS({ dieOn: '/ppp/active/print' });
+    try {
+      await expect(at(ros.port).removePPPoEActiveConnection('budi')).rejects.toThrow();
+    } finally { await ros.close(); }
+  }, 8000);
+
+  it('ends every session of an account that is connected twice', async () => {
+    const ros = await startFakeRouterOS();
+    const twice = (field: string) => [{ '.id': '*1', [field]: 'budi' }, { '.id': '*2', [field]: 'budi' }, { '.id': '*3', [field]: 'budiman' }];
+    ros.menus.set('/ppp/active', twice('name'));
+    ros.menus.set('/ip/hotspot/active', twice('user'));
+    try {
+      await at(ros.port).removePPPoEActiveConnection('budi');
+      await at(ros.port).removeHotspotActiveConnection('budi');
+      expect(ros.menus.get('/ppp/active')!.map((r) => r.name)).toEqual(['budiman']);
+      expect(ros.menus.get('/ip/hotspot/active')!.map((r) => r.user)).toEqual(['budiman']);
+    } finally { await ros.close(); }
   });
 });
 
@@ -243,7 +279,7 @@ describe.skipIf(!hasPhp && !process.env.CI)('PHP bridge (public/bridge.php) for 
     ros.menus.set('/queue/simple', [{ '.id': '*A', name: '<pppoe-budi>', 'max-limit': '10M/10M' }]);
     expect(await c.changeSimpleQueueSpeed('budi', '20M/20M')).toBe(true);
     expect(ros.menus.get('/queue/simple')![0]['max-limit']).toBe('20M/20M');
-    ros.menus.set('/ip/hotspot/active', [{ '.id': '*5', user: 'VC1' }]);
+    ros.menus.set('/ip/hotspot/active', [{ '.id': '*5', user: 'VC1' }, { '.id': '*6', user: 'VC1' }]);
     expect(await c.removeHotspotActiveConnection('VC1')).toBe(true);
     expect(ros.menus.get('/ip/hotspot/active')).toHaveLength(0);
     ros.menus.set('/ip/pool', [{ '.id': '*1', name: 'pool1', ranges: '10.10.0.2-10.10.0.11' }]);
