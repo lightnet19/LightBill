@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.6] - 2026-12-30
+
 ### Fixed
 
 - **Halaman Tiket tidak lagi rusak setelah tiket diklaim, ditugaskan, ditunda, diselesaikan, atau ditutup.** Aksinya tersimpan, tetapi halaman berhenti bekerja sampai dimuat ulang.
