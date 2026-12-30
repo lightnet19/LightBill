@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.4] - 2026-12-30
+
 ### Fixed
 
 - **WhatsApp yang diputus atau dikeluarkan staf tidak lagi tersambung sendiri** bila tombolnya ditekan saat sistem sedang menyambung ulang. Menyambungkan lagi segera setelah memutus juga tidak lagi membuat dua koneksi.
