@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useEffectEvent } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import {
@@ -70,12 +70,15 @@ export default function YearlyReport() {
   });
   const [loading, setLoading] = useState(false);
 
+  const latestLoad = useRef(0); // an earlier period's answer can arrive last
   const fetchYearlyData = async (y: number) => {
+    const load = ++latestLoad.current;
     setLoading(true);
     try {
       const res = await apiFetch(`/api/finance/report/yearly?year=${y}`);
       if (res.ok) {
         const json = await res.json();
+        if (load !== latestLoad.current) return;
         setData(json.data || []);
         setSummary(json.summary || {
           total_income: 0,
@@ -86,7 +89,7 @@ export default function YearlyReport() {
     } catch (err) {
       console.error('Error fetching yearly report:', err);
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   };
 

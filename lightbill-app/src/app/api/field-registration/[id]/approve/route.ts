@@ -29,6 +29,7 @@ export async function POST(
       customer: result.customer,
       registration: result.registration,
       invoice: result.invoice,
+      activationText: result.activationText,
     });
   } catch (error) {
     if (error instanceof RegistrationError) {

@@ -310,7 +310,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       const res = await apiFetch(`/api/olt/${oltId}/ont/${ontId}`);
       const updated = await res.json();
       if (res.ok) {
-        setOnts(prev => prev.map(o => o.id === ontId ? updated : o));
+        // With an error these are the last known values, not a live reading.
+        const { error, ...ont } = updated;
+        setOnts(prev => prev.map(o => o.id === ontId ? ont : o));
+        if (error) alert(`${error}\n\nYang tampil adalah data terakhir yang tersimpan.`);
       } else {
         alert(updated.error || 'Gagal merefresh status ONT.');
       }

@@ -70,7 +70,8 @@ function HotspotBuyContent() {
         const res = await fetch(`/api/payment/hotspot/status?token=${invoiceToken}`);
         if (res.ok) {
           const data = await res.json();
-          if (data.status === 'PAID') {
+          // Paid comes a moment before the voucher exists: keep asking until it does.
+          if (data.status === 'PAID' && data.username) {
             setPollStatus('PAID');
             setVoucherCode(data.username);
             setVoucherPass(data.password);

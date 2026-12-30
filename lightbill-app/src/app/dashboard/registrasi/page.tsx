@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
+import { extractNikDigits, normalizeNickname, pppoeUsername } from '@/lib/pppoe-username';
 import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
@@ -88,6 +89,7 @@ export default function RegistrasiPage() {
     customer: { name: string };
     registration: { pppoeUser: string | null; pppoePass: string | null };
     invoice: { totalAmount: number; dueDate: string; prorataNote?: string | null };
+    activationText: string;
   } | null>(null);
 
   // Fetch registrations based on filters
@@ -133,23 +135,8 @@ export default function RegistrasiPage() {
   };
 
   // Generate PPPoE credentials preview locally
-  const normalizeNickname = (name: string) => {
-    if (!name) return '';
-    return name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]/g, '')
-      .trim();
-  };
-
-  const getNikDigits = (nik: string) => {
-    if (!nik || nik.length < 12) return '';
-    return nik.substring(4, 12);
-  };
-
   const pppoePreviewUser = normalizeNickname(form.nickname) && form.idNumber.length >= 12
-    ? `${normalizeNickname(form.nickname)}${getNikDigits(form.idNumber)}`
+    ? pppoeUsername(form.nickname, form.idNumber)
     : '[Isi nama panggilan & NIK KTP untuk melihat pratinjau]';
 
   // Submit new customer registration
@@ -213,7 +200,8 @@ export default function RegistrasiPage() {
         setApprovedResult({
           customer: data.customer,
           registration: data.registration,
-          invoice: data.invoice
+          invoice: data.invoice,
+          activationText: data.activationText,
         });
         // Approved, but the router did not take the PPPoE account.
         if (data.routerProvisioned === false) alert(data.message);
@@ -281,11 +269,7 @@ export default function RegistrasiPage() {
   // Copy receipt text to clipboard
   const handleCopyReceipt = () => {
     if (!approvedResult) return;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
-    const loginLink = `${appUrl}/client/login`;
-    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${approvedResult.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${approvedResult.registration.pppoeUser}\`\n• *Password PPPoE:* \`${approvedResult.registration.pppoePass}\`\n• *Paket:* ${approvedResult.registration.pppoeUser} (Speed)\n• *Tagihan Pertama:* Rp ${(approvedResult.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID')})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*Light.Bill*`;
-
-    navigator.clipboard.writeText(message);
+    navigator.clipboard.writeText(approvedResult.activationText);
     alert('Kopi teks aktivasi berhasil disalin ke clipboard!');
   };
 
@@ -681,7 +665,7 @@ export default function RegistrasiPage() {
                 />
                 <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>
                   Digit ke 5 s/d 12 akan diambil untuk PPPoE user: <strong style={{ color: 'var(--primary)' }}>
-                    {form.idNumber.length >= 12 ? getNikDigits(form.idNumber) : 'Menunggu input...'}
+                    {form.idNumber.length >= 12 ? extractNikDigits(form.idNumber) : 'Menunggu input...'}
                   </strong>
                 </span>
               </div>
@@ -892,7 +876,7 @@ export default function RegistrasiPage() {
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
                 <div>Username PPPoE: <code style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{pppoePreviewUser}</code></div>
-                <div>Password PPPoE: <code style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{pppoePreviewUser}</code></div>
+                <div>Password PPPoE: dibuat acak oleh sistem, dan dikirim ke WhatsApp pelanggan setelah pendaftaran disetujui.</div>
               </div>
             </div>
 

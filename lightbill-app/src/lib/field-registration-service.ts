@@ -15,6 +15,8 @@ export interface ApproveResult {
   invoice: Invoice | null;
   /** False when the router did not take the PPPoE account (see routerError). */
   routerProvisioned: boolean;
+  /** The customer's login details, as sent by WhatsApp. */
+  activationText: string;
   routerError?: string;
 }
 
@@ -237,19 +239,20 @@ export async function approveRegistration(
     console.warn(`[Approve Reg] Gagal membuat PPPoE Secret di MikroTik: ${routerError}`);
   }
 
+  // Also handed to staff, who may send it themselves.
+  const loginLink = `${getServerBaseUrl(null, reg.tenant)}/client/login`;
+  const activationText = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate)})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`;
+
   // 5. Tell the customer, but only once the account exists on the router:
   // credentials that do not work yet would only generate complaints.
   if (routerProvisioned && result.customer.phone) {
-    const loginLink = `${getServerBaseUrl(null, reg.tenant)}/client/login`;
-    const message = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate)})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`;
-
     sendNotification(result.customer.id, {
       subject: 'AKUN INTERNET AKTIF',
-      text: message
+      text: activationText
     }).catch((err) => {
       console.error('[Approve Reg] Gagal mengirim notifikasi ke customer:', err);
     });
   }
 
-  return { ...result, routerProvisioned, routerError };
+  return { ...result, routerProvisioned, routerError, activationText };
 }

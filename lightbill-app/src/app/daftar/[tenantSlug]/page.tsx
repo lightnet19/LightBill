@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { User, Phone, MapPin, Award, CheckCircle, AlertCircle, Sparkles, Navigation } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { pppoeUsername } from '@/lib/pppoe-username';
 
 interface PackageInfo {
   id: string;
@@ -151,9 +152,9 @@ export default function PublicSelfRegistration() {
   };
 
   // Generate preview of PPPoE Username
-  const pppoeUserPreview = form.nickname && form.idNumber
-    ? `${form.nickname.slice(0, 8)}.${form.idNumber.slice(-4)}`
-    : 'nickname.xxxx';
+  const pppoeUserPreview = form.nickname && form.idNumber.length >= 12
+    ? pppoeUsername(form.nickname, form.idNumber)
+    : 'Isi nama panggilan dan NIK';
 
   if (loading) {
     return (

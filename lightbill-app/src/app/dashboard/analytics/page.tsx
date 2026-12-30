@@ -27,7 +27,7 @@ interface CustomerAnalytics {
   customer: {
     name: string;
     phone: string | null;
-    pppoeUser: string;
+    pppoeUser: string | null;
     status: string;
   };
 }
@@ -202,7 +202,7 @@ export default function AnalyticsPage() {
     // 1. Search Query
     const matchSearch =
       item.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.customer.pppoeUser.toLowerCase().includes(searchQuery.toLowerCase());
+      (item.customer.pppoeUser ?? '').toLowerCase().includes(searchQuery.toLowerCase());
 
     // 2. Risk filter
     let matchRisk = true;
@@ -386,7 +386,7 @@ export default function AnalyticsPage() {
                           <div className="text-muted text-xs">{item.customer.phone || 'No phone'}</div>
                         </td>
                         <td style={{ padding: '12px 8px' }}>
-                          <code className="text-xs" style={{ color: '#38bdf8' }}>{item.customer.pppoeUser}</code>
+                          <code className="text-xs" style={{ color: '#38bdf8' }}>{item.customer.pppoeUser ?? '-'}</code>
                           <div className="text-muted text-xs" style={{ textTransform: 'capitalize' }}>Status: {item.customer.status}</div>
                         </td>
                         <td style={{ padding: '12px 8px' }}>

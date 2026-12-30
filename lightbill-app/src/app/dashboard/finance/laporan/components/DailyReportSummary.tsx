@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useEffectEvent } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 
@@ -44,12 +44,15 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
   });
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
 
+  const latestLoad = useRef(0); // an earlier period's answer can arrive last
   const fetchDailyData = async (dateStr: string) => {
+    const load = ++latestLoad.current;
     setLoading(true);
     try {
       const res = await apiFetch(`/api/finance/report/daily?date=${dateStr}`);
       if (res.ok) {
         const json = await res.json();
+        if (load !== latestLoad.current) return;
         setSummary(json.summary || {
           totalInvoiceIncome: 0,
           totalHotspotIncome: 0,
@@ -65,7 +68,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
     } catch (err) {
       console.error('Error fetching daily report:', err);
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   };
 
