@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.3] - 2026-12-30
+
 ### Fixed
 
 - **ZTP tidak lagi bisa menghapus ONU pelanggan lain.** Bila OLT menolak ONT baru karena nomor ONU-nya sudah dipakai perangkat yang tidak tercatat di aplikasi, pembersihan otomatis dulu tetap menghapus nomor itu. Kini hanya ONU yang baru ditambahkan yang dihapus, dan nomor berikutnya dicoba otomatis.
