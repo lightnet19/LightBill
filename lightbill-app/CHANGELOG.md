@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Aksi massal pelanggan hanya mengenai baris yang terlihat.** Pelanggan yang dicentang lalu tersembunyi oleh pencarian atau filter dulu tetap ikut terhapus saat "Hapus" ditekan.
+- **Dua proses Light.Bill dengan login WhatsApp yang sama tidak lagi saling memutus tanpa henti.** Yang tergantikan kini berhenti dan menjelaskan sebabnya di log. Nomor yang ditolak WhatsApp juga tidak lagi dicoba setiap 3 detik.
+- **ONT bisa dihapus dari database walau OLT-nya mati atau sudah tidak mengenalnya**, setelah konfirmasi. Dulu datanya tertahan selamanya dan pelanggan itu tidak bisa diberi ONT baru.
+- Menghentikan sementara atau mengaktifkan kembali pelanggan kini memberi tahu bila router belum menerima perubahan; dulu selalu tertulis berhasil.
+- Hasil pencarian pelanggan dan registrasi tidak lagi tertimpa hasil ketikan sebelumnya yang datang terlambat.
+- Catatan staf pada tagihan tidak lagi ikut terkirim ke portal pelanggan.
+
 ## [5.20.4] - 2026-12-30
 
 ### Fixed

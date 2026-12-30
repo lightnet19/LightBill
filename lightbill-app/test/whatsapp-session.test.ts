@@ -119,6 +119,28 @@ describe('disconnect on purpose', () => {
   });
 });
 
+describe('a login used elsewhere, or refused', () => {
+  it.each([DisconnectReason.connectionReplaced, DisconnectReason.forbidden])('stops instead of reconnecting (%i), and keeps the login', async (code) => {
+    vi.useFakeTimers();
+    await startWhatsAppEngine(FX.tenantId);
+    await closeWith(code);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(makeSock).toHaveBeenCalledTimes(1);
+    expect(waEngine.status).toBe('disconnected');
+    expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
+    await startWhatsAppEngine(FX.tenantId); // staff press Start
+    expect(makeSock).toHaveBeenCalledTimes(2);
+  });
+
+  it('still reconnects after an ordinary loss', async () => {
+    vi.useFakeTimers();
+    await startWhatsAppEngine(FX.tenantId);
+    await closeWith(DisconnectReason.connectionLost);
+    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.waitFor(() => expect(makeSock).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe('staff decide while a connection is changing', () => {
   it('a disconnect during the reconnect pause is respected', async () => {
     vi.useFakeTimers();

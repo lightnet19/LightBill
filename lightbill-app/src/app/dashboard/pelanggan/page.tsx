@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, dateInputValue, formatRupiah, formatDate, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
@@ -62,6 +62,10 @@ interface Router { id: string; name: string; }
 interface Package {
   type?: string;
   isActive?: boolean; id: string; name: string; speed: string; price: number; profileName: string; }
+
+/** Said after a change that the router has not taken yet. */
+const routerNote = (data: { routerError?: string }) =>
+  data.routerError ? `\nRouter belum berubah: ${data.routerError}. Sistem akan mencoba lagi otomatis.` : '';
 
 const formatBytes = (bytes: number) => {
   if (!bytes || bytes === 0) return '0 B';
@@ -250,7 +254,7 @@ export default function PelangganPage() {
         setShowGraceForm(false);
         setCustomers(prev => prev.map(c => c.id === updatedCust.id ? { ...c, ...updatedCust } : c));
         const back = detailCustomer.status === 'isolir' && data.customer.status === 'active';
-        alert(`Tangguhan pembayaran tersimpan.${back ? ' Internet pelanggan dinyalakan kembali sampai tanggal itu, lalu diisolir otomatis bila belum membayar.' : ''}${data.routerError ? `\nRouter belum berubah: ${data.routerError}. Sistem akan mencoba lagi otomatis.` : ''}`);
+        alert(`Tangguhan pembayaran tersimpan.${back ? ' Internet pelanggan dinyalakan kembali sampai tanggal itu, lalu diisolir otomatis bila belum membayar.' : ''}${routerNote(data)}`);
       } else {
         alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
       }
@@ -314,7 +318,7 @@ export default function PelangganPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert('Berhasil menangguhkan layanan secara sementara.');
+        alert(`Layanan dihentikan sementara.${routerNote(data)}`);
         const updatedCust = {
           ...detailCustomer!,
           status: data.customer.status,
@@ -343,7 +347,7 @@ export default function PelangganPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert('Berhasil mengaktifkan kembali layanan.');
+        alert(`Layanan diaktifkan kembali.${routerNote(data)}`);
         const updatedCust = {
           ...detailCustomer!,
           status: data.customer.status,
@@ -382,7 +386,11 @@ export default function PelangganPage() {
     }
   };
 
+  // Each letter typed in the search loads the list again, and an earlier answer
+  // can arrive last: only the newest request may fill the table.
+  const latestLoad = useRef(0);
   const loadData = useCallback(async () => {
+    const load = ++latestLoad.current;
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (filterStatus) params.set('status', filterStatus);
@@ -397,7 +405,15 @@ export default function PelangganPage() {
       
       // Each list is independent: a role without access to one of them must
       // still see the others.
-      if (cRes.ok) setCustomers(await cRes.json());
+      const found: Customer[] | null = cRes.ok ? await cRes.json() : null;
+      if (load !== latestLoad.current) return;
+      if (found) {
+        setCustomers(found);
+        // Bulk actions reach only rows on the screen: a ticked customer hidden
+        // by a new filter must not be deleted along with them.
+        const shown = new Set(found.map((c) => c.id));
+        setSelectedIds((prev) => prev.filter((id) => shown.has(id)));
+      }
       if (rRes.ok) setRouters(await rRes.json());
       if (pRes.ok) setPackages(await pRes.json());
     } catch (err) {

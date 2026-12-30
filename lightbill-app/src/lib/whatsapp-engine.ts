@@ -463,7 +463,12 @@ export async function startWhatsAppEngine(tenantId: string) {
         waEngine.uptime = null;
         const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         const loggedOut = code === DisconnectReason.loggedOut;
-        const shouldReconnect = !loggedOut;
+        // Taken over by another connection with the same login, or refused by
+        // WhatsApp. Trying again would throw the other one off, which then does
+        // the same to us, without end.
+        const replaced = code === DisconnectReason.connectionReplaced;
+        const refused = code === DisconnectReason.forbidden;
+        const shouldReconnect = !loggedOut && !replaced && !refused;
         addEngineLog(tenantId, `[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
         waEngine.status = 'disconnected';
 
@@ -473,6 +478,12 @@ export async function startWhatsAppEngine(tenantId: string) {
           // WhatsApp itself ended this login (device removed on the phone, or revoked by WhatsApp).
           try { fs.rmSync(whatsappSessionDir(tenantId), { recursive: true, force: true }); } catch { /* ignore */ }
           addEngineLog(tenantId, '[ENGINE] WhatsApp mengakhiri tautan perangkat ini (dikeluarkan dari ponsel atau dicabut WhatsApp). Sesi dihapus; pairing ulang diperlukan.');
+        } else {
+          const why = replaced
+            ? 'Login WhatsApp ini sedang dipakai proses atau server Light.Bill lain, jadi koneksi di sini dihentikan. Matikan yang lain, lalu tekan Start.'
+            : 'WhatsApp menolak nomor ini (kemungkinan diblokir). Periksa WhatsApp di ponsel, lalu tekan Start.';
+          addEngineLog(tenantId, `[ENGINE] ${why}`);
+          await prisma.activityLog.create({ data: { tenantId, action: 'whatsapp_local_stopped', detail: why } }).catch(() => {});
         }
       }
     });

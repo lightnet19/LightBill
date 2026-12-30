@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
@@ -91,7 +91,9 @@ export default function RegistrasiPage() {
   } | null>(null);
 
   // Fetch registrations based on filters
+  const latestLoad = useRef(0); // while typing, an earlier answer can arrive last
   const loadRegistrations = useCallback(async () => {
+    const load = ++latestLoad.current;
     setLoading(true);
     const params = new URLSearchParams();
     if (search) params.set('search', search);
@@ -100,7 +102,8 @@ export default function RegistrasiPage() {
     try {
       const res = await apiFetch(`/api/field-registration?${params}`);
       if (res.ok) {
-        setRegistrations(await res.json());
+        const found = await res.json();
+        if (load === latestLoad.current) setRegistrations(found);
       }
     } catch (err) {
       console.error('Failed to load registrations:', err);

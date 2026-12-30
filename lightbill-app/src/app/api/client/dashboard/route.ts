@@ -48,7 +48,8 @@ export async function GET(req: NextRequest) {
           }
         },
         invoices: {
-          where: { status: { not: 'draft' } }, // not issued yet; may hold internal notes
+          where: { status: { not: 'draft' } }, // not issued yet
+          omit: { notes: true }, // written by staff, for staff
           orderBy: {
             period: 'desc'
           }
