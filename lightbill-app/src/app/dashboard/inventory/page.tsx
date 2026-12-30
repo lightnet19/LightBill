@@ -146,6 +146,7 @@ export default function InventoryPage() {
 
   // Loaders
   const loadTenantSettings = useCallback(async () => {
+    if (!can(getUser(), Action.MANAGE_SETTINGS)) return;
     try {
       const res = await apiFetch('/api/tenant');
       if (res.ok) {
@@ -190,6 +191,7 @@ export default function InventoryPage() {
   }, []);
 
   const loadStaff = useCallback(async () => {
+    if (!can(getUser(), Action.VIEW_STAFF)) return;
     try {
       const res = await apiFetch('/api/staff');
       if (res.ok) {

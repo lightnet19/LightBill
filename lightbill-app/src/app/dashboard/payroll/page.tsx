@@ -3,7 +3,7 @@
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { getUser, hasSession } from '@/lib/api';
+import { apiFetch, getUser, hasSession } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import FormError from '@/components/FormError';
 import { Action, can } from '@/lib/permissions';
@@ -104,7 +104,7 @@ export default function PayrollPage() {
     try {
       if (can(user, Action.MANAGE_PAYROLL)) {
         // Load Settings
-        const settingsRes = await fetch('/api/hr/settings', {
+        const settingsRes = await apiFetch('/api/hr/settings', {
           credentials: 'same-origin'
         });
         if (settingsRes.ok) {
@@ -113,7 +113,7 @@ export default function PayrollPage() {
         }
 
         // Load Profiles
-        const profilesRes = await fetch('/api/hr/payroll-profiles', {
+        const profilesRes = await apiFetch('/api/hr/payroll-profiles', {
           credentials: 'same-origin'
         });
         if (profilesRes.ok) {
@@ -122,7 +122,7 @@ export default function PayrollPage() {
         }
 
         // Load Payrolls
-        const payrollsRes = await fetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
+        const payrollsRes = await apiFetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
           credentials: 'same-origin'
         });
         const payrollsData = payrollsRes.ok ? await payrollsRes.json() : [];
@@ -131,7 +131,7 @@ export default function PayrollPage() {
         setPayrolls(payrollsData);
       } else {
         // Technician loads their own payroll
-        const payrollsRes = await fetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
+        const payrollsRes = await apiFetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
           credentials: 'same-origin'
         });
         const payrollsData = payrollsRes.ok ? await payrollsRes.json() : [];
@@ -140,7 +140,7 @@ export default function PayrollPage() {
         setMyPayroll(payrollsData[0] ?? null);
 
         // Load Technician Incentives
-        const incentivesRes = await fetch(`/api/hr/incentives?period=${selectedPeriod}`, {
+        const incentivesRes = await apiFetch(`/api/hr/incentives?period=${selectedPeriod}`, {
           credentials: 'same-origin'
         });
         const incentivesData = incentivesRes.ok ? await incentivesRes.json() : [];
@@ -168,7 +168,7 @@ export default function PayrollPage() {
     if (!hasSession()) return;
 
     try {
-      const res = await fetch('/api/hr/settings', {
+      const res = await apiFetch('/api/hr/settings', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -204,7 +204,7 @@ export default function PayrollPage() {
     if (!hasSession()) return;
 
     try {
-      const res = await fetch('/api/hr/payroll-profiles', {
+      const res = await apiFetch('/api/hr/payroll-profiles', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -231,7 +231,7 @@ export default function PayrollPage() {
     if (!hasSession()) return;
 
     try {
-      const res = await fetch('/api/hr/payrolls/generate', {
+      const res = await apiFetch('/api/hr/payrolls/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -261,7 +261,7 @@ export default function PayrollPage() {
     if (!confirm('Apakah Anda yakin ingin menandai slip gaji ini sebagai Lunas (PAID)?')) return;
 
     try {
-      const res = await fetch('/api/hr/payrolls/generate', {
+      const res = await apiFetch('/api/hr/payrolls/generate', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -289,7 +289,7 @@ export default function PayrollPage() {
     if (!hasSession()) return;
 
     try {
-      const res = await fetch('/api/hr/payrolls/generate', {
+      const res = await apiFetch('/api/hr/payrolls/generate', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

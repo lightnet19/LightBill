@@ -17,7 +17,7 @@ export async function POST(
   try {
     const { customerId, invoiceIds } = await req.json();
 
-    if (!customerId || !invoiceIds || !Array.isArray(invoiceIds) || invoiceIds.length === 0) {
+    if (typeof customerId !== 'string' || !customerId || !invoiceIds || !Array.isArray(invoiceIds) || invoiceIds.length === 0) {
       return Response.json({ error: 'ID Pelanggan dan daftar tagihan (invoiceIds) diperlukan.' }, { status: 400 });
     }
 

@@ -36,6 +36,11 @@ async function main() {
       data: { tenantId: tenant.id, customerId: debtor.id, period, amount: 100000, totalAmount: 100000, status: 'jatuh_tempo', dueDate: new Date(`${period}-20`) },
     })).id);
   }
+  // An ISP on its first day: no customers, routers or packages yet.
+  const fresh = await prisma.tenant.create({ data: { name: 'ISP Baru', slug: 'isp-baru' } });
+  await prisma.staff.create({
+    data: { tenantId: fresh.id, name: 'Owner Baru', username: 'ownerbaru', role: 'owner', passwordHash: hashSync('owner-baru-pass', 4) },
+  });
   fs.writeFileSync(path.join(__dirname, '.tmp', 'ids.json'), JSON.stringify({
     tenantSlug: tenant.slug,
     unpaidInvoiceId: unpaid.id,

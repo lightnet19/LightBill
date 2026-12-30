@@ -11,6 +11,7 @@ import {
   RefreshCw, 
   Info 
 } from 'lucide-react';
+import { copyText } from '@/lib/clipboard';
 
 interface RouterOption {
   id: string;
@@ -103,15 +104,15 @@ export default function SetupGuidePage() {
     return () => clearTimeout(timer);
   }, [selectedRouterId, lnbHost, isolirList, proxyPort]);
 
-  const handleCopy = (id: string, code: string) => {
-    navigator.clipboard.writeText(code);
+  const handleCopy = async (id: string, code: string) => {
+    if (!(await copyText(code))) return;
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleCopyAll = () => {
+  const handleCopyAll = async () => {
     const allCode = scripts.map(s => `# --- ${s.title} ---\n${s.code}`).join('\n\n');
-    navigator.clipboard.writeText(allCode);
+    if (!(await copyText(allCode))) return;
     setCopiedId('all');
     setTimeout(() => setCopiedId(null), 2000);
   };

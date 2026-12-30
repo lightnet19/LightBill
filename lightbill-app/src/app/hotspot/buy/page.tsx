@@ -3,6 +3,7 @@ import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import s from './hotspot.module.css';
 import { errorMessage } from '@/lib/errors';
+import { copyText } from '@/lib/clipboard';
 
 interface HotspotPackage {
   id: string;
@@ -131,11 +132,8 @@ function HotspotBuyContent() {
     }
   };
 
-  const handleCopyCode = () => {
-    navigator.clipboard?.writeText(voucherCode).then(
-      () => alert('Kode voucher berhasil disalin!'),
-      () => alert('Salin manual: ' + voucherCode),
-    );
+  const handleCopyCode = async () => {
+    if (await copyText(voucherCode)) alert('Kode voucher berhasil disalin!');
   };
 
   const handleAutoLogin = () => {

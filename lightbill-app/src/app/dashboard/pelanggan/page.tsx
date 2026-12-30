@@ -162,6 +162,7 @@ export default function PelangganPage() {
 
   // Authenticated user & grace period states
   const [user, setUser] = useState<{ name: string; role: string; id: string } | null>(null);
+  const canManage = can(user, Action.MANAGE_CUSTOMERS);
   const [showGraceForm, setShowGraceForm] = useState(false);
   const [graceDate, setGraceDate] = useState('');
   const [graceReason, setGraceReason] = useState('');
@@ -720,7 +721,7 @@ export default function PelangganPage() {
           <option value="">Semua Router</option>
           {routers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
-        <button className="btn btn-primary" onClick={openAdd}>+ Pelanggan</button>
+        {canManage && <button className="btn btn-primary" onClick={openAdd}>+ Pelanggan</button>}
       </div>
 
       {/* Bulk Action Bar */}
@@ -788,6 +789,7 @@ export default function PelangganPage() {
                 <th style={{ width: '40px', textAlign: 'center' }}>
                   <input
                     type="checkbox"
+                    disabled={!canManage}
                     checked={selectedIds.length === customers.length && customers.length > 0}
                     onChange={handleSelectAll}
                     style={{ cursor: 'pointer' }}
@@ -819,6 +821,7 @@ export default function PelangganPage() {
                       <td style={{ textAlign: 'center' }}>
                         <input
                           type="checkbox"
+                          disabled={!canManage}
                           checked={isChecked}
                           onChange={e => handleSelectOne(c.id, e.target.checked)}
                           style={{ cursor: 'pointer' }}
@@ -888,8 +891,8 @@ export default function PelangganPage() {
                           >
                             👁️
                           </button>
-                          <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(c)} title="Edit">✏️</button>
-                          <button className="btn btn-ghost btn-sm btn-icon" onClick={() => handleDelete(c.id, c.name)} title="Hapus">🗑️</button>
+                          {canManage && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(c)} title="Edit">✏️</button>}
+                          {canManage && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => handleDelete(c.id, c.name)} title="Hapus">🗑️</button>}
                         </div>
                       </td>
                     </tr>
@@ -1335,7 +1338,7 @@ export default function PelangganPage() {
                       <h4 style={{ margin: 0, fontSize: '13px', color: '#f59e0b', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span>⏱️</span> Keringanan & Tangguhan Pembayaran (Promise to Pay)
                       </h4>
-                      {can(user, Action.MANAGE_CUSTOMERS) && (
+                      {canManage && (
                         <button
                           className="btn btn-ghost btn-sm"
                           style={{ fontSize: '12px', padding: '4px 10px', color: 'var(--primary)' }}
@@ -1423,7 +1426,7 @@ export default function PelangganPage() {
                   </div>
 
                   {/* Berhenti Sementara Section */}
-                  {can(user, Action.MANAGE_CUSTOMERS) && detailCustomer.status !== 'nonaktif' && (
+                  {canManage && detailCustomer.status !== 'nonaktif' && (
                     <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                       <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--danger)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span>⏸️</span> Status Administratif (Berhenti Sementara)
@@ -1750,7 +1753,7 @@ export default function PelangganPage() {
               )}
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              {detailCustomer.phone && (
+              {detailCustomer.phone && can(user, Action.SEND_MESSAGES) && can(user, Action.VIEW_CUSTOMER_SECRETS) && (
                 <button
                   className="btn btn-primary"
                   onClick={() => handleSendCredentials(detailCustomer.id)}

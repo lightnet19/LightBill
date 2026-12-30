@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
+import { copyText } from '@/lib/clipboard';
 
 interface ReferredCustomer {
   id: string;
@@ -96,10 +97,10 @@ export default function ResellerReferralPage() {
     }
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     if (!reseller) return;
     const refLink = `${window.location.origin}/ref/${reseller.slug}`;
-    navigator.clipboard.writeText(refLink);
+    if (!(await copyText(refLink))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

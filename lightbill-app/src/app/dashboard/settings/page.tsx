@@ -20,6 +20,7 @@ import {
   Gift
 } from 'lucide-react';
 import Link from 'next/link';
+import { copyText } from '@/lib/clipboard';
 
 interface TenantSettings {
   name: string;
@@ -254,8 +255,8 @@ export default function SettingsPage() {
     return null;
   };
 
-  const handleCopyWebhook = () => {
-    navigator.clipboard.writeText(getGatewayWebhookUrl());
+  const handleCopyWebhook = async () => {
+    if (!(await copyText(getGatewayWebhookUrl()))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

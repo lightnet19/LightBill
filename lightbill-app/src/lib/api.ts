@@ -3,6 +3,8 @@
  * cannot read; same-origin fetch sends it automatically. Only the non-secret
  * profile (`lnb_user`) is kept in localStorage for rendering the UI.
  */
+import { noteLoad } from '@/lib/load-failures';
+
 const USER_KEY = 'lnb_user';
 const LAST_REFRESH_KEY = 'lnb_last_refresh';
 const REFRESH_EVERY_MS = 60 * 60 * 1000;
@@ -59,17 +61,40 @@ export function handleUnauthorized(): never {
   throw new Error('Unauthorized');
 }
 
+/** Changes on their way. A second click sends the same one again; it gets the first one's answer. */
+const pending = new Map<string, Promise<Response>>();
+
+function send(url: string, options: RequestInit): Promise<Response> {
+  const method = options.method?.toUpperCase() ?? 'GET';
+  if (method === 'GET' || (options.body && typeof options.body !== 'string')) return fetch(url, options);
+  const key = `${method} ${url} ${options.body ?? ''}`;
+  let request = pending.get(key);
+  if (!request) {
+    request = fetch(url, options).finally(() => pending.delete(key));
+    pending.set(key, request);
+  }
+  return request.then((res) => res.clone()); // each caller reads its own copy
+}
+
 export async function apiFetch(url: string, options: RequestInit = {}) {
   const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    ...options,
-    headers: {
-      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
-      ...((options.headers as Record<string, string>) || {}),
-    },
-  });
+  const reading = !options.method || options.method.toUpperCase() === 'GET';
+  let res: Response;
+  try {
+    res = await send(url, {
+      credentials: 'same-origin',
+      ...options,
+      headers: {
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+        ...((options.headers as Record<string, string>) || {}),
+      },
+    });
+  } catch (err) {
+    if (reading && !options.signal?.aborted) noteLoad(url, false);
+    throw err;
+  }
   if (res.status === 401) handleUnauthorized();
+  if (reading) noteLoad(url, res.status < 500 && res.status !== 429);
   maybeRefreshSession();
   return res;
 }
