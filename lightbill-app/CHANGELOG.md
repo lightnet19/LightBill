@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Konfirmasi transfer deposit dari mitra tidak pernah tampil di dashboard**, sehingga tidak bisa disetujui atau ditolak. Kini tampil di Hotspot > Mitra, dan jumlahnya terlihat di judul tab.
+- **Pada SQLite, papan tiket, live chat, analitik churn, dan blast WhatsApp gagal** setelah datanya melewati sekitar seribu baris.
+- Dialog inventaris (pinjam, pasang, tarik, sesuaikan stok), top up mitra, dan pending tiket membawa isian dari dialog yang dibatalkan ke barang, mitra, atau tiket berikutnya. Pada pemasangan, pelanggan dan material lama ikut terpilih.
+- Verifikasi pembayaran selalu menulis "Tanpa Invoice", pencarian nomor invoice tidak menemukan apa pun, dan nama petugas pemeriksa tidak tampil.
+
 ## [5.20.9] - 2026-12-31
 
 ### Fixed

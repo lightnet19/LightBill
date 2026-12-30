@@ -457,7 +457,7 @@ export default function TicketsDashboardPage() {
                       </button>
                       <button 
                         className="btn btn-warning btn-sm"
-                        onClick={() => setShowPendingModal(true)}
+                        onClick={() => { setPendingNote(''); setShowPendingModal(true); }}
                       >
                         ⏳ Pending Pekerjaan
                       </button>

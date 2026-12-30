@@ -4,6 +4,21 @@ import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { Pool } from 'pg';
 import { encrypt, decryptOrNull, isEncrypted } from '@/lib/crypto';
 
+/**
+ * The adapter declares 999 parameters per query, the limit of SQLite before
+ * 3.32; the bundled SQLite takes 32766. Prisma cannot split a query that loads
+ * sorted or limited related rows, so with 999 any such list (tickets with
+ * their messages, customers with their bills) fails beyond ~1000 rows.
+ */
+class SqliteAdapter extends PrismaBetterSqlite3 {
+  async connect() {
+    const connection = await super.connect();
+    const info = connection.getConnectionInfo?.();
+    connection.getConnectionInfo = () => ({ supportsRelationJoins: false, ...info, maxBindValues: 32766 });
+    return connection;
+  }
+}
+
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 let prismaBase: PrismaClient;
@@ -13,7 +28,7 @@ if (globalForPrisma.prisma) {
 } else {
   const databaseUrl = process.env.DATABASE_URL || 'file:./dev.db';
   if (databaseUrl.startsWith('file:') || databaseUrl.startsWith('sqlite:')) {
-    const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+    const adapter = new SqliteAdapter({ url: databaseUrl });
     prismaBase = new PrismaClient({ adapter });
   } else {
     const pool = new Pool({ connectionString: databaseUrl });

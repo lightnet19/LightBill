@@ -16,7 +16,6 @@ interface Customer {
 
 interface Invoice {
   id: string;
-  code: string;
   amount: number;
   period: string;
   status: string;
@@ -36,11 +35,14 @@ interface Verification {
   invoice: Invoice | null;
   /** All bills this receipt pays, tax and fees included. */
   billTotal: number | null;
-  verifiedBy?: {
+  verifiedBy: {
     name: string;
     role: string;
-  };
+  } | null;
 }
+
+/** The number the customer sees on the invoice page. */
+const invoiceCode = (invoice: Invoice) => `INV-${invoice.id.slice(0, 8).toUpperCase()}`;
 
 export default function VerificationPage() {
   const [verifications, setVerifications] = useState<Verification[]>([]);
@@ -121,7 +123,7 @@ export default function VerificationPage() {
     if (searchTerm.trim() !== '') {
       const query = searchTerm.toLowerCase();
       const nameMatch = v.customer?.name?.toLowerCase().includes(query);
-      const invoiceMatch = v.invoice?.code?.toLowerCase().includes(query);
+      const invoiceMatch = v.invoice && invoiceCode(v.invoice).toLowerCase().includes(query);
       const phoneMatch = v.senderPhone?.includes(query);
       const amountMatch = v.amount?.toString().includes(query) || v.billTotal?.toString().includes(query);
       return nameMatch || invoiceMatch || phoneMatch || amountMatch;
@@ -297,7 +299,7 @@ export default function VerificationPage() {
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--text-muted)', paddingTop: '4px', borderTop: '1px dashed var(--border-color)' }}>
-                      <span>📄 {item.invoice?.code || 'Tanpa Invoice'}</span>
+                      <span>📄 {item.invoice ? invoiceCode(item.invoice) : 'Tanpa Invoice'}</span>
                       <span>⏱️ {timeAgo(item.createdAt)}</span>
                     </div>
                   </div>
@@ -408,7 +410,7 @@ export default function VerificationPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '10px' }}>
                         <span className="text-muted">Kode Invoice:</span>
                         <span style={{ fontWeight: 'bold', color: 'var(--foreground)' }}>
-                          {selectedItem.invoice?.code || 'Lunas Tanpa Invoice'}
+                          {selectedItem.invoice ? invoiceCode(selectedItem.invoice) : 'Tanpa Invoice'}
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>

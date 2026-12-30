@@ -36,6 +36,7 @@ export async function GET(request: Request) {
           }
         },
         invoice: true,
+        verifiedBy: { select: { name: true, role: true } },
       },
       orderBy: {
         createdAt: 'desc'

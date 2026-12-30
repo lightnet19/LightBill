@@ -340,7 +340,7 @@ export default function HotspotPage() {
           ⚡ Generate Voucher Baru
         </button>
         <button className={`tab-btn ${activeTab === 'mitra' ? 'active' : ''}`} onClick={() => setActiveTab('mitra')}>
-          👥 Manajemen Mitra & Reseller ({mitras.length})
+          👥 Manajemen Mitra & Reseller ({mitras.length}){depositRequests.length > 0 && ` · 🔔 ${depositRequests.length} deposit`}
         </button>
       </div>
 
@@ -700,7 +700,7 @@ export default function HotspotPage() {
                         Sudah Membeli: <strong>{mitra._count?.batches ?? 0} Batch Voucher</strong>
                       </div>
                       <div style={{ display: 'flex', gap: '8px' }}>
-                        <button className="btn btn-success btn-sm" onClick={() => setDepositModalMitra(mitra)}>
+                        <button className="btn btn-success btn-sm" onClick={() => { setDepositAmount(50000); setDepositModalMitra(mitra); }}>
                           💰 Top Up Saldo
                         </button>
                       </div>

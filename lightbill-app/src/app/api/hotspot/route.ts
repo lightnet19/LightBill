@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
-import { Action } from '@/lib/permissions';
+import { Action, can } from '@/lib/permissions';
+import { openDepositRequests } from '@/lib/partner-deposits';
 
 const MAX_VOUCHER_QTY = 1000;
 import { parseDataQuota } from '@/lib/mikrotik';
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
       hotspotPackages,
       routers,
       mitras,
+      depositRequests: can(guard.user, Action.MANAGE_MITRA) ? await openDepositRequests(tenantId) : [],
     });
   } catch (error) {
     console.error('Error fetching hotspot data:', error);
