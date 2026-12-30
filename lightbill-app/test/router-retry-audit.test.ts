@@ -47,6 +47,7 @@ import * as pingNow from '@/app/api/routers/ping/route';
 import * as routerTraffic from '@/app/api/routers/[id]/traffic/route';
 import * as pppoeTraffic from '@/app/api/routers/[id]/pppoe-traffic/route';
 import * as logs from '@/app/api/logs/route';
+import * as hotspotApi from '@/app/api/hotspot/route';
 import * as mitraApi from '@/app/api/mitra/route';
 import * as deposit from '@/app/api/reseller/deposit/route';
 import * as resellerDash from '@/app/api/reseller/dashboard/route';
@@ -182,7 +183,8 @@ describe('monthly billing job', () => {
 
 describe('partners', () => {
   const ask = () => call(deposit.POST, '/api/reseller/deposit', { token: reseller, body: { amount: 50000, senderBank: 'BCA Konfirmasi Rp 9.000.000 via', senderName: 'S' } });
-  const list = async () => (await call(mitraApi.GET, '/api/mitra', { token: admin })).json.depositRequests as { id: string; amount: number }[];
+  // From the route the Hotspot page loads, not only from /api/mitra.
+  const list = async () => (await call(hotspotApi.GET, '/api/hotspot', { token: admin })).json.depositRequests as { id: string; amount: number }[];
   const answer = (action: string, id: string) => call(mitraApi.POST, '/api/mitra', { token: admin, body: { action, id } });
   const balance = async () => (await prisma.mitra.findUniqueOrThrow({ where: { id: M } })).balance;
 

@@ -5,18 +5,9 @@ import { requireStaff } from '@/lib/auth';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { openDepositRequests, pendingDeposit, requestedAmount } from '@/lib/partner-deposits';
 
 const MAX_DEPOSIT = 100_000_000;
-
-/** A partner's transfer report (api/reseller/deposit): Rp 0 until staff answer it. */
-const pendingDeposit = { type: 'deposit', amount: 0, description: { startsWith: '[PENDING]' } };
-
-/** The reported amount. The route writes it first, before any text typed by the partner. */
-function requestedAmount(description: string | null): number | null {
-  const m = /^\[PENDING\] Konfirmasi Rp ([\d.]+) via /.exec(description ?? '');
-  const n = m ? Number(m[1].replaceAll('.', '')) : NaN;
-  return Number.isInteger(n) && n > 0 ? n : null;
-}
 
 export async function GET(request: Request) {
   try {
@@ -37,19 +28,10 @@ export async function GET(request: Request) {
       orderBy: { name: 'asc' },
     });
 
-    // Transfers reported by partners that nobody has answered yet
-    const requests = await prisma.mitraTransaction.findMany({
-      where: { tenantId, ...pendingDeposit },
-      orderBy: { createdAt: 'asc' },
-      include: { mitra: { select: { name: true } } },
-    });
-
     return NextResponse.json({
       success: true,
       mitras,
-      depositRequests: requests.map((r) => ({
-        id: r.id, mitraName: r.mitra.name, amount: requestedAmount(r.description), description: r.description, createdAt: r.createdAt,
-      })),
+      depositRequests: await openDepositRequests(tenantId),
     });
   } catch (error) {
     console.error('Error fetching mitras:', error);

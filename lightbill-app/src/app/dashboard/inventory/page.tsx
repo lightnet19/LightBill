@@ -862,6 +862,7 @@ export default function InventoryPage() {
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
                               setSelectedDevice(d);
+                              setBorrowForm({ staffId: '', description: '' }); // nothing left from a cancelled one
                               setShowBorrowModal(true);
                             }}
                             title="Pinjamkan ke Teknisi"
@@ -874,6 +875,7 @@ export default function InventoryPage() {
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
                               setSelectedDevice(d);
+                              setInstallForm({ customerId: '', useConsumables: [], description: '' });
                               setShowInstallModal(true);
                             }}
                             title="Pasang di Pelanggan"
@@ -886,6 +888,7 @@ export default function InventoryPage() {
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
                               setSelectedDevice(d);
+                              setReturnForm({ targetStatus: 'AVAILABLE', description: '' });
                               setShowReturnModal(true);
                             }}
                             title="Tarik / Kembalikan"
@@ -973,6 +976,7 @@ export default function InventoryPage() {
                             className="btn btn-ghost btn-xs"
                             onClick={() => {
                               setSelectedConsumable(c);
+                              setAdjustForm({ quantityChange: '', action: 'CONSUMED', reason: '' });
                               setShowAdjustConsumableModal(true);
                             }}
                           >

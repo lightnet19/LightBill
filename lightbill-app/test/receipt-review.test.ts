@@ -50,6 +50,13 @@ describe('receipt review', () => {
     expect((await queue()).find((q: { id: string }) => q.id === v.id).billTotal).toBe(226000);
   });
 
+  it('says who reviewed a receipt', async () => {
+    const i = await bill('2032-03');
+    const v = await receipt(113000, i.id);
+    await call(verifikasi.POST, '/api/finance/verifikasi', { token: await staffToken('kasir'), body: { verificationId: v.id, action: 'approve' } });
+    expect((await queue()).find((q: { id: string }) => q.id === v.id).verifiedBy).toEqual({ name: 'Staff kasir', role: 'kasir' });
+  });
+
   it('books the bill total, not the figure the OCR read', async () => {
     const i = await bill('2032-03');
     const v = await receipt(2500, i.id); // e.g. the bank's transfer fee
