@@ -26,6 +26,7 @@ import {
   Gift,
   Copy
 } from 'lucide-react';
+import { copyText } from '@/lib/clipboard';
 
 interface CustomerPackage {
   id: string;
@@ -442,17 +443,17 @@ export default function ClientDashboardPage() {
     }
   };
 
-  const handleCopyReferralCode = () => {
+  const handleCopyReferralCode = async () => {
     if (!referralCode) return;
-    navigator.clipboard.writeText(referralCode);
+    if (!(await copyText(referralCode))) return;
     setCopiedReferralCode(true);
     setTimeout(() => setCopiedReferralCode(false), 2000);
   };
 
-  const handleCopyReferralLink = () => {
+  const handleCopyReferralLink = async () => {
     if (!referralCode || !tenantSlug) return;
     const refLink = `${window.location.origin}/daftar/${tenantSlug}?ref=${referralCode}`;
-    navigator.clipboard.writeText(refLink);
+    if (!(await copyText(refLink))) return;
     setCopiedReferralLink(true);
     setTimeout(() => setCopiedReferralLink(false), 2000);
   };

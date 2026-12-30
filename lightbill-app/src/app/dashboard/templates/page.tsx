@@ -17,6 +17,7 @@ import {
   Eye,
 } from 'lucide-react';
 import FormError from '@/components/FormError';
+import { copyText } from '@/lib/clipboard';
 
 interface Template {
   id: string;
@@ -86,8 +87,8 @@ export default function TemplatesPage() {
     setTimeout(() => setSuccess(''), 4000);
   };
 
-  const handleCopyTag = (tag: string) => {
-    navigator.clipboard.writeText(tag);
+  const handleCopyTag = async (tag: string) => {
+    if (!(await copyText(tag))) return;
     setCopyToast(`Tersalin: ${tag}`);
     setTimeout(() => setCopyToast(''), 2000);
   };

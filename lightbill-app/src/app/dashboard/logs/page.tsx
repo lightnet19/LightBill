@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useEffectEvent } from 'react';
+import { apiFetch } from '@/lib/api';
 import { afterEffect } from '@/lib/after-effect';
 import { Activity, Search, Filter, ChevronLeft, ChevronRight, RefreshCw, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
@@ -34,7 +35,7 @@ export default function ActivityLogsPage() {
       });
       if (search) params.set('search', search);
 
-      const res = await fetch(`/api/logs?${params.toString()}`);
+      const res = await apiFetch(`/api/logs?${params.toString()}`);
       if (!res.ok) throw new Error('Gagal mengambil data log');
       const data = await res.json();
       setLogs(data.logs);

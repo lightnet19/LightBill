@@ -7,3 +7,8 @@ export function isUniqueViolation(err: unknown): boolean {
 export function isStillReferenced(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2003';
 }
+
+/** True when the record to change or delete no longer exists (P2025). */
+export function isGone(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2025';
+}

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { copyText } from '@/lib/clipboard';
 
 interface InvoiceDetails {
   id: string;
@@ -195,8 +196,8 @@ export default function InvoicePaymentPage() {
     return () => { clearInterval(timer); clearTimeout(stop); };
   }, [returned, invoice?.status, invoiceId]);
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const handleCopy = async (text: string) => {
+    if (!(await copyText(text))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

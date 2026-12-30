@@ -338,10 +338,12 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setLocalLogs(data.localLogs);
+        await fetchData();
+      } else {
+        setError(data.error || 'Gagal menghapus log.');
       }
     } catch {
-      // ignore
+      setError('Gagal menghapus log.');
     } finally {
       setClearingLogs(false);
     }

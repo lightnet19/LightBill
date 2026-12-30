@@ -6,6 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { logout, hasSession } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { Action, can } from '@/lib/permissions';
+import { clearLoadFailures, useLoadFailed } from '@/lib/load-failures';
 
 // Menu visibility mirrors API permissions (src/lib/permissions.ts). Items
 // with `actions` are shown when the user holds any of them; items without
@@ -55,6 +56,20 @@ interface PendingVerification {
 }
 
 interface PendingRegistration { id: string; nickname: string }
+
+/** A list that failed to load would otherwise read as an empty one. */
+function LoadFailureNotice() {
+  const pathname = usePathname();
+  const failed = useLoadFailed();
+  useEffect(() => clearLoadFailures, [pathname]);
+  if (!failed) return null;
+  return (
+    <div className="alert alert-error mb-3" role="alert">
+      <span>⚠️ Sebagian data gagal dimuat, jadi daftar atau angka di halaman ini bisa tampak kosong.</span>
+      <button className="btn btn-ghost btn-sm" onClick={() => window.location.reload()}>Muat ulang</button>
+    </div>
+  );
+}
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -382,6 +397,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="page-content">
+          <LoadFailureNotice />
           {children}
         </main>
       </div>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, logout } from '@/lib/api';
 import { afterEffect } from '@/lib/after-effect';
+import { copyText } from '@/lib/clipboard';
 
 interface Status {
   enabled: boolean;
@@ -24,8 +25,9 @@ export default function SecurityPage() {
   const [mode, setMode] = useState<'idle' | 'disable' | 'regenerate'>('idle');
 
   const load = useCallback(async () => {
-    const res = await apiFetch('/api/auth/totp');
-    if (res.ok) setStatus(await res.json());
+    const res = await apiFetch('/api/auth/totp').catch(() => null);
+    if (res?.ok) setStatus(await res.json());
+    else setError('Status keamanan akun gagal dimuat. Muat ulang halaman ini.');
   }, []);
 
   useEffect(() => afterEffect(load), [load]);
@@ -76,12 +78,12 @@ export default function SecurityPage() {
     if (data) { setRecoveryCodes(data.recoveryCodes); setMode('idle'); setCode(''); await load(); }
   };
 
-  const copyCodes = () => {
+  const copyCodes = async () => {
     if (!recoveryCodes) return;
-    navigator.clipboard?.writeText(recoveryCodes.join('\n')).then(() => setMessage('Kode cadangan disalin.'), () => {});
+    if (await copyText(recoveryCodes.join('\n'))) setMessage('Kode cadangan disalin.');
   };
 
-  if (!status) return <div className="card" style={{ padding: 24 }}>Memuat…</div>;
+  if (!status) return <div className="card" style={{ padding: 24 }}>{error || 'Memuat…'}</div>;
 
   const codeInput = (label = 'Kode dari aplikasi authenticator', allowRecovery = false) => (
     <div className="form-group">

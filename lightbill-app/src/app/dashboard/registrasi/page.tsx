@@ -5,6 +5,7 @@ import { extractNikDigits, normalizeNickname, pppoeUsername } from '@/lib/pppoe-
 import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
+import { copyText } from '@/lib/clipboard';
 
 interface Registration {
   id: string;
@@ -269,10 +270,9 @@ export default function RegistrasiPage() {
   };
 
   // Copy receipt text to clipboard
-  const handleCopyReceipt = () => {
+  const handleCopyReceipt = async () => {
     if (!approvedResult) return;
-    navigator.clipboard.writeText(approvedResult.activationText);
-    alert('Kopi teks aktivasi berhasil disalin ke clipboard!');
+    if (await copyText(approvedResult.activationText)) alert('Kopi teks aktivasi berhasil disalin ke clipboard!');
   };
 
   const loadOnMount = useEffectEvent(() => {

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Daftar yang gagal dimuat tampak seperti daftar kosong** (mis. "Belum ada data tagihan") di hampir semua halaman dashboard. Kini muncul peringatan dengan tombol muat ulang.
+- **Klik ganda mengirim perubahan dua kali** pada absensi, hapus, simpan perangkat, pengaturan HR, dan berhenti sementara. Kini permintaan yang sama hanya dikirim sekali selama yang pertama belum selesai, di seluruh dashboard.
+- Tombol salin tidak menyalin apa pun, atau tetap menulis "Disalin", bila aplikasi dibuka tanpa HTTPS atau browser menolak akses clipboard.
+- Tombol hapus log di halaman WhatsApp membuat halaman rusak.
+- Halaman Keamanan Akun terus bertuliskan "Memuat…" bila status 2FA gagal dimuat.
+- Teknisi dan NOC melihat tombol tambah, edit, hapus, dan kirim akun pelanggan yang pasti ditolak server; kasir melihat tombol kirim akun.
+- Menghapus paket atau router yang sudah dihapus orang lain menghasilkan kesalahan server, kini pesan yang jelas.
+
+### Added
+- Pemeriksaan otomatis untuk semua route dan halaman: pemisahan data antar-ISP, peringatan data gagal dimuat, serta semua halaman dan tombol pada ISP baru tanpa data.
+
 ## [5.20.8] - 2026-12-30
 
 ### Fixed

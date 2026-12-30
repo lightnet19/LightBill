@@ -280,7 +280,7 @@ export default function OltPage() {
     setModalTestResult(null);
     try {
       // Create a temporary device to test connection
-      const res = await fetch('/api/olt', {
+      const res = await apiFetch('/api/olt', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

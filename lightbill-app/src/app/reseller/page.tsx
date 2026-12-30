@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
+import { copyText } from '@/lib/clipboard';
 
 interface Transaction {
   id: string;
@@ -98,11 +99,11 @@ export default function ResellerDashboard() {
     fetchDashboardData();
   }, [router]);
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     if (!mitra) return;
     const appUrl = window.location.origin;
     const refLink = `${appUrl}/ref/${mitra.slug}`;
-    navigator.clipboard.writeText(refLink);
+    if (!(await copyText(refLink))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

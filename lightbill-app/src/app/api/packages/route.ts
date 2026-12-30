@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
-import { isStillReferenced } from '@/lib/prisma-errors';
+import { isGone, isStillReferenced } from '@/lib/prisma-errors';
 import { toMikrotikRate } from '@/lib/rate-limit-format';
 
 function invalidPackage(body: { price?: unknown; validDays?: unknown; sharedUsers?: unknown; fupLimit?: unknown; fupRateLimit?: string }) {
@@ -125,6 +125,7 @@ export async function DELETE(req: NextRequest) {
   try {
     await prisma.package.delete({ where: { id, tenantId: user.tenantId } });
   } catch (err) {
+    if (isGone(err)) return Response.json({ error: 'Paket ini sudah dihapus. Muat ulang halaman.' }, { status: 404 });
     if (!isStillReferenced(err)) throw err;
     return Response.json({ error: 'Paket masih dipakai pelanggan, voucher, atau pendaftaran. Pindahkan dulu, atau ubah status paket menjadi Nonaktif.' }, { status: 409 });
   }

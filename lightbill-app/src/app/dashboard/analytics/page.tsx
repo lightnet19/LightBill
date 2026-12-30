@@ -3,7 +3,7 @@
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { getUser, hasSession } from '@/lib/api';
+import { apiFetch, getUser, hasSession } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { waNumber } from '@/lib/phone';
 import {
@@ -69,7 +69,7 @@ export default function AnalyticsPage() {
 
     try {
       // 1. Churn Analytics Data
-      const churnRes = await fetch('/api/analytics/churn', {
+      const churnRes = await apiFetch('/api/analytics/churn', {
         credentials: 'same-origin',
       });
       if (churnRes.ok) {
@@ -78,7 +78,7 @@ export default function AnalyticsPage() {
       }
 
       // 2. Settings
-      const settingsRes = await fetch('/api/analytics/settings', {
+      const settingsRes = await apiFetch('/api/analytics/settings', {
         credentials: 'same-origin',
       });
       if (settingsRes.ok) {
@@ -104,7 +104,7 @@ export default function AnalyticsPage() {
     if (!hasSession()) return;
 
     try {
-      const forecastRes = await fetch('/api/analytics/forecasting', {
+      const forecastRes = await apiFetch('/api/analytics/forecasting', {
         credentials: 'same-origin',
       });
       if (forecastRes.ok) {
@@ -125,7 +125,7 @@ export default function AnalyticsPage() {
     if (!hasSession()) return;
 
     try {
-      const res = await fetch('/api/analytics/churn', {
+      const res = await apiFetch('/api/analytics/churn', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -136,7 +136,7 @@ export default function AnalyticsPage() {
         const result = await res.json();
         alert(`Recalculation complete! Analyzed ${result.count} active customers.`);
         // Reload churn list
-        const reloadRes = await fetch('/api/analytics/churn', {
+        const reloadRes = await apiFetch('/api/analytics/churn', {
           credentials: 'same-origin',
         });
         if (reloadRes.ok) {
@@ -162,7 +162,7 @@ export default function AnalyticsPage() {
     if (!hasSession()) return;
 
     try {
-      const res = await fetch('/api/analytics/settings', {
+      const res = await apiFetch('/api/analytics/settings', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
