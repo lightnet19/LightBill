@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.1] - 2026-12-30
+
 ### Fixed
 
 - Tombol **Ambil Alih** di Live Chat kini benar-benar menghentikan bot; sebelumnya hanya mencatat nama staf.
