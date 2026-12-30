@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.5] - 2026-12-30
+
 ### Fixed
 
 - **Aksi massal pelanggan hanya mengenai baris yang terlihat.** Pelanggan yang dicentang lalu tersembunyi oleh pencarian atau filter dulu tetap ikut terhapus saat "Hapus" ditekan.
