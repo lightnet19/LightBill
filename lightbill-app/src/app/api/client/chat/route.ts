@@ -3,7 +3,7 @@ import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply, STAFF_NOTE } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
-import { openConversationKey, resolvedConversation } from '@/lib/chat-conversation';
+import { resolvedConversation } from '@/lib/chat-conversation';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -12,8 +12,11 @@ export async function GET(req: NextRequest) {
   try {
     // The portal polls this even with the chat closed, so looking changes
     // nothing: no new conversation, no channel switch away from WhatsApp.
-    const fullConversation = await prisma.chatConversation.findUnique({
-      where: { openKey: openConversationKey(client.tenantId, client.id) },
+    // Once closed (by staff, or with !menu) it stays readable until a new one
+    // starts: the last answer is often written just before closing.
+    const fullConversation = await prisma.chatConversation.findFirst({
+      where: { tenantId: client.tenantId, customerId: client.id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         messages: {
           where: { contentType: { not: STAFF_NOTE } },

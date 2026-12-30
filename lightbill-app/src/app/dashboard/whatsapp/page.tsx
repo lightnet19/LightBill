@@ -636,11 +636,11 @@ export default function WhatsAppDashboard() {
                       onChange={(e) => setCohort(e.target.value)}
                       className="form-control w-full"
                     >
-                      <option value="all">Seluruh Pelanggan Aktif/Suspended (20 Kontak)</option>
-                      <option value="isolir">Hanya Pelanggan Terisolir (4 Kontak)</option>
-                      <option value="unpaid">Pelanggan Tunggakan Belum Bayar (8 Kontak)</option>
+                      <option value="all">Seluruh Pelanggan Aktif dan Terisolir</option>
+                      <option value="isolir">Hanya Pelanggan Terisolir (tanpa yang berhenti sementara)</option>
+                      <option value="unpaid">Pelanggan Tunggakan Belum Bayar</option>
                       <option value="custom">Pilih Target Manual (Checkbox Kontak)</option>
-                      <option value="mitra">Mitra Reseller/Voucher (3 Kontak)</option>
+                      <option value="mitra">Mitra Reseller/Voucher</option>
                     </select>
                   </div>
 

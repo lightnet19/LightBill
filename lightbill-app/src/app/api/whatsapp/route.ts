@@ -30,7 +30,7 @@ import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { appTimezone, endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
-import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
+import { notVoucherOrderWhere, subscriberWhere } from '@/lib/hotspot-customer';
 import { billReply, unpaidInvoicesArgs } from '@/lib/bot-billing';
 import { renderTemplate, templateValues } from '@/lib/message-template';
 
@@ -293,14 +293,16 @@ export async function POST(request: Request) {
       }> = [];
       /** The bills the "unpaid" cohort is about; also re-checked before each message. */
       let unpaidInRange: Prisma.InvoiceWhereInput = {};
+      /** Cut off for not paying; not those who asked for a temporary stop. */
+      const cutOff: Prisma.CustomerWhereInput = { status: 'isolir', OR: [{ suspendType: null }, { suspendType: { not: 'sementara' } }] };
       if (cohort === 'all') {
         customers = await prisma.customer.findMany({
-          where: { tenantId: user.tenantId, phone: { not: null } },
+          where: { tenantId: user.tenantId, phone: { not: null }, status: { not: 'nonaktif' }, ...subscriberWhere },
           include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
         });
       } else if (cohort === 'isolir') {
         customers = await prisma.customer.findMany({
-          where: { tenantId: user.tenantId, status: 'isolir', phone: { not: null } },
+          where: { tenantId: user.tenantId, ...cutOff, phone: { not: null } },
           include: { package: true, invoices: { ...unpaidInvoicesArgs(), take: 1 } }
         });
       } else if (cohort === 'unpaid') {
@@ -384,7 +386,7 @@ export async function POST(request: Request) {
       const needsFresh = cohort !== 'mitra' && (cohort === 'unpaid' || cohort === 'isolir' ||
         /\{\s*(tagihan|jatuh_tempo|periode|link_bayar|paket)\s*\}/i.test(String(customText)));
       const stillTargeted: Prisma.CustomerWhereInput =
-        cohort === 'unpaid' ? { invoices: { some: unpaidInRange } } : cohort === 'isolir' ? { status: 'isolir' } : {};
+        cohort === 'unpaid' ? { invoices: { some: unpaidInRange } } : cohort === 'isolir' ? cutOff : {};
       const queue: BlastQueueItem[] = customers.map((c) => ({
         phone: c.phone!,
         message: textFor(c),

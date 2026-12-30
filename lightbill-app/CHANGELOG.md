@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Balasan staf tidak sampai ke WhatsApp** bila percakapannya dimulai di portal pelanggan lalu dilanjutkan lewat WhatsApp. Balasan kini mengikuti kanal yang terakhir dipakai pelanggan.
+- Chat portal tidak lagi langsung kosong ketika staf menutup percakapan atau pelanggan mengetik `!menu`; jawaban terakhir tetap terbaca.
+- Blast "Pelanggan Terisolir" tidak lagi terkirim ke pelanggan yang **berhenti sementara**, dan blast "Seluruh Pelanggan" tidak lagi terkirim ke pelanggan nonaktif dan pembeli voucher sekali pakai.
+- Jumlah kontak karangan pada pilihan target blast dihapus, dan pesan batas harian kini menjelaskan bahwa blast perlu dilanjutkan secara manual.
+- Pelanggan dengan dua nomor di satu kolom ("0812... / 0813...") kini menerima pesan WhatsApp di nomor pertama.
+
 ## [5.19.3] - 2026-12-30
 
 ### Fixed
