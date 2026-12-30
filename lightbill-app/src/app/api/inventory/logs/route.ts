@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { contains } from '@/lib/text-search';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 
@@ -21,8 +22,8 @@ export async function GET(req: NextRequest) {
   if (action) whereClause.action = action;
   if (q) {
     whereClause.OR = [
-      { description: { contains: q } },
-      { actor: { name: { contains: q } } },
+      { description: contains(q) },
+      { actor: { name: contains(q) } },
     ];
   }
 

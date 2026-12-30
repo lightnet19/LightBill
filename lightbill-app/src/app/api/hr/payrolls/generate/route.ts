@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
-import { payrollAmounts } from '@/lib/payroll';
+import { automaticDeduction, payrollAmounts } from '@/lib/payroll';
 
 const PAYROLL_STATUSES = ['DRAFT', 'PAID'];
 
@@ -100,9 +100,7 @@ export async function POST(req: NextRequest) {
       const { totalAllowance, totalIncentive } = amounts;
       if (late > 0) carried.push({ name: staff.name, amount: late });
 
-      // Tax / Deduction logic
-      // Assume 5% of base salary as tax deduction
-      const taxOn = (base: number) => (payrollTaxDeduction === 'PERCENTAGE' ? Math.round(base * 0.05) : 0);
+      const taxOn = (base: number) => automaticDeduction(payrollTaxDeduction, base);
       let totalDeduction = taxOn(profile.baseSalary);
       // A deduction staff typed into the draft (cash advance, fine) stays.
       if (draft && draft.totalDeduction !== taxOn(draft.baseSalary)) {

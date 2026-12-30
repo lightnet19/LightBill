@@ -314,7 +314,8 @@ export default function InventoryPage() {
           model: editDeviceForm.model,
           sn: editDeviceForm.sn,
           macAddress: editDeviceForm.macAddress || null,
-          status: editDeviceForm.status,
+          // Only when changed here: the device may have been lent out since the form opened.
+          ...(editDeviceForm.status !== selectedDevice?.status ? { status: editDeviceForm.status } : {}),
           supplier: editDeviceForm.supplier || null,
           purchaseDate: editDeviceForm.purchaseDate || null,
           warrantyExpiry: editDeviceForm.warrantyExpiry || null,

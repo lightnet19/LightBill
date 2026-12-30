@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { contains } from '@/lib/text-search';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (searchParam) {
-      whereClause.detail = { contains: searchParam };
+      whereClause.detail = contains(searchParam);
     }
 
     if ([startDate, endDate].some((d) => d && Number.isNaN(Date.parse(d)))) {

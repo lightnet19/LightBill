@@ -37,4 +37,14 @@ describe('device inventory', () => {
     expect((await put({ status: 'DAMAGED' })).status).toBe(200);
     expect((await prisma.deviceAsset.findUnique({ where: { id: d!.id } }))!.status).toBe('DAMAGED');
   });
+
+  it('clears a purchase date that was entered by mistake', async () => {
+    const d = await prisma.deviceAsset.create({ data: { tenantId: FX.tenantId, category: 'ONT', brand: 'ZTE', model: 'F609', sn: `INVT-P${Date.now()}`, purchaseDate: new Date('2030-01-01'), warrantyExpiry: new Date('2031-01-01') } });
+    const put = async (body: Record<string, unknown>) =>
+      call(deviceApi.PUT, `/api/inventory/devices/${d.id}`, { method: 'PUT', params: { id: d.id }, token: await staffToken('admin'), body });
+    expect((await put({ notes: 'x' })).status).toBe(200);
+    expect(await prisma.deviceAsset.findUnique({ where: { id: d.id } })).toMatchObject({ purchaseDate: new Date('2030-01-01') });
+    expect((await put({ purchaseDate: null })).status).toBe(200);
+    expect(await prisma.deviceAsset.findUnique({ where: { id: d.id } })).toMatchObject({ purchaseDate: null, warrantyExpiry: new Date('2031-01-01') });
+  });
 });

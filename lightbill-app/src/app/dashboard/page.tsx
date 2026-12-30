@@ -21,7 +21,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiFetch('/api/dashboard').then(r => r.json()).then(d => { setData(d); setLoading(false); }).catch(() => setLoading(false));
+    apiFetch('/api/dashboard').then(r => (r.ok ? r.json() : null)).then(d => { setData(d); setLoading(false); }).catch(() => setLoading(false));
   }, []);
 
   if (loading) return <div className="text-center text-muted" style={{ padding: '60px' }}>Memuat dashboard...</div>;

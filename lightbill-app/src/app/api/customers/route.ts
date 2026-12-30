@@ -3,6 +3,7 @@ import { ispName } from '@/lib/isp-name';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
 import { formatDateIndonesian, parseDeadline } from '@/lib/time';
 import prisma from '@/lib/prisma';
+import { contains } from '@/lib/text-search';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
@@ -27,10 +28,10 @@ export async function GET(req: NextRequest) {
   if (packageId) where.packageId = packageId;
   if (search) {
     where.OR = [
-      { name: { contains: search } },
-      { pppoeUser: { contains: search } },
-      { phone: { contains: search } },
-      { address: { contains: search } },
+      { name: contains(search) },
+      { pppoeUser: contains(search) },
+      { phone: contains(search) },
+      { address: contains(search) },
     ];
   }
 

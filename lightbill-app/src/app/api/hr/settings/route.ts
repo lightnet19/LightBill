@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { serverError } from '@/lib/http';
+import { automaticDeduction } from '@/lib/payroll';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.MANAGE_PAYROLL);
@@ -41,21 +42,33 @@ export async function PUT(req: NextRequest) {
       || (payrollTaxDeduction !== undefined && !['NONE', 'PERCENTAGE'].includes(payrollTaxDeduction));
     if (invalid) return NextResponse.json({ error: 'Pengaturan penggajian tidak valid.' }, { status: 400 });
 
-    const updated = await prisma.tenant.update({
-      where: { id: user.tenantId },
-      data: {
-        payrollTicketSlaHours: typeof payrollTicketSlaHours === 'number' ? payrollTicketSlaHours : undefined,
-        payrollAttendanceMode: typeof payrollAttendanceMode === 'string' ? payrollAttendanceMode : undefined,
-        payrollTaxDeduction: typeof payrollTaxDeduction === 'string' ? payrollTaxDeduction : undefined,
-      },
-      select: {
-        payrollTicketSlaHours: true,
-        payrollAttendanceMode: true,
-        payrollTaxDeduction: true,
-      },
+    const { updated, slipsUpdated } = await prisma.$transaction(async (tx) => {
+      const before = await tx.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { payrollTaxDeduction: true } });
+      const updated = await tx.tenant.update({
+        where: { id: user.tenantId },
+        data: { payrollTicketSlaHours, payrollAttendanceMode, payrollTaxDeduction },
+        select: { payrollTicketSlaHours: true, payrollAttendanceMode: true, payrollTaxDeduction: true },
+      });
+      // Unpaid slips that still carry the old automatic deduction follow the new
+      // setting. Later it would look like an amount typed by hand, which
+      // calculating again keeps.
+      let slipsUpdated = 0;
+      if (updated.payrollTaxDeduction !== before.payrollTaxDeduction) {
+        for (const slip of await tx.payroll.findMany({ where: { tenantId: user.tenantId, status: 'DRAFT' } })) {
+          if (slip.totalDeduction !== automaticDeduction(before.payrollTaxDeduction, slip.baseSalary)) continue;
+          const totalDeduction = automaticDeduction(updated.payrollTaxDeduction, slip.baseSalary);
+          if (totalDeduction === slip.totalDeduction) continue;
+          await tx.payroll.update({
+            where: { id: slip.id },
+            data: { totalDeduction, netSalary: slip.baseSalary + slip.totalAllowance + slip.totalIncentive - totalDeduction },
+          });
+          slipsUpdated++;
+        }
+      }
+      return { updated, slipsUpdated };
     });
 
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...updated, slipsUpdated });
   } catch (error) {
     return serverError(error, 'api/hr/settings', 'Internal Server Error');
   }

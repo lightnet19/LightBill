@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Pada database PostgreSQL, pencarian pelanggan, tagihan, registrasi, log aktivitas, dan inventaris membedakan huruf besar dan kecil, sehingga "budi" tidak menemukan "Budi". Sekarang keduanya ditemukan, sama seperti di SQLite.
+- Mengubah pengaturan potongan gaji (tanpa potongan atau 5%) tidak berlaku pada slip yang sudah dihitung, walau dihitung ulang. Slip yang belum dibayar kini ikut disesuaikan; potongan yang diketik sendiri dan slip yang sudah dibayar tidak berubah.
+- Halaman gaji bisa menampilkan slip bulan lain bila bulan diganti dengan cepat atau datanya gagal dimuat.
+- Grafik histori sinyal, pemakai bandwidth terbesar, log router, dan hasil Cek Koneksi bisa menampilkan data ONT, router, atau pelanggan yang dipilih sebelumnya.
+- Setelah pendaftaran disetujui, layar menyatakan data sudah masuk router dan pesan sudah dikirim ke pelanggan, walau router belum menerima akunnya.
+- Menyimpan catatan perangkat inventaris ikut mengirim status saat formulir dibuka, sehingga perangkat yang baru dipinjam bisa kembali tercatat tersedia.
+- Tanggal beli perangkat inventaris tidak bisa dikosongkan.
+- Dashboard crash bila server menjawab dengan kesalahan. Sekarang tampil "Gagal memuat data".
+
 ## [5.20.7] - 2026-12-30
 
 ### Fixed

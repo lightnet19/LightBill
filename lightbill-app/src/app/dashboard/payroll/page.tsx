@@ -1,10 +1,11 @@
 'use client';
 
 import type { StoredUser } from '@/lib/use-stored-user';
-import { useState, useEffect, useEffectEvent } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { getUser, hasSession } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import FormError from '@/components/FormError';
 import { Action, can } from '@/lib/permissions';
 
 interface PayrollProfile {
@@ -89,9 +90,16 @@ export default function PayrollPage() {
   const [editingDeductionPayroll, setEditingDeductionPayroll] = useState<PayrollRecord | null>(null);
   const [deductionAmount, setDeductionAmount] = useState(0);
 
+  // Only the newest request may fill the page: another month may be selected by now.
+  const latestLoad = useRef(0);
+  const [loadError, setLoadError] = useState('');
+
   const loadAllData = async () => {
+    const load = ++latestLoad.current;
+    const outdated = () => load !== latestLoad.current;
     setLoading(true);
     if (!hasSession()) return;
+    let failed = false;
 
     try {
       if (can(user, Action.MANAGE_PAYROLL)) {
@@ -117,33 +125,41 @@ export default function PayrollPage() {
         const payrollsRes = await fetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
           credentials: 'same-origin'
         });
-        if (payrollsRes.ok) {
-          const payrollsData = await payrollsRes.json();
-          setPayrolls(payrollsData);
-        }
+        const payrollsData = payrollsRes.ok ? await payrollsRes.json() : [];
+        if (outdated()) return;
+        failed = !payrollsRes.ok;
+        setPayrolls(payrollsData);
       } else {
         // Technician loads their own payroll
         const payrollsRes = await fetch(`/api/hr/payrolls/generate?period=${selectedPeriod}`, {
           credentials: 'same-origin'
         });
-        if (payrollsRes.ok) {
-          const payrollsData = await payrollsRes.json();
-          setMyPayroll(payrollsData.length > 0 ? payrollsData[0] : null);
-        }
+        const payrollsData = payrollsRes.ok ? await payrollsRes.json() : [];
+        if (outdated()) return;
+        failed = !payrollsRes.ok;
+        setMyPayroll(payrollsData[0] ?? null);
 
         // Load Technician Incentives
         const incentivesRes = await fetch(`/api/hr/incentives?period=${selectedPeriod}`, {
           credentials: 'same-origin'
         });
-        if (incentivesRes.ok) {
-          const incentivesData = await incentivesRes.json();
-          setMyIncentives(incentivesData);
-        }
+        const incentivesData = incentivesRes.ok ? await incentivesRes.json() : [];
+        if (outdated()) return;
+        failed ||= !incentivesRes.ok;
+        setMyIncentives(incentivesData);
       }
     } catch (err) {
       console.error('Failed to load HR data:', err);
+      if (outdated()) return;
+      failed = true;
+      setPayrolls([]);
+      setMyPayroll(null);
+      setMyIncentives([]);
     } finally {
-      setLoading(false);
+      if (!outdated()) {
+        setLoading(false);
+        setLoadError(failed ? `Data gaji periode ${selectedPeriod} gagal dimuat. Muat ulang halaman ini.` : '');
+      }
     }
   };
 
@@ -160,7 +176,9 @@ export default function PayrollPage() {
         body: JSON.stringify(hrSettings)
       });
       if (res.ok) {
-        alert('Pengaturan HR berhasil diperbarui!');
+        const { slipsUpdated } = await res.json();
+        alert(`Pengaturan HR berhasil diperbarui!${slipsUpdated ? ` Potongan pada ${slipsUpdated} slip yang belum dibayar ikut disesuaikan.` : ''}`);
+        loadAllData();
       } else {
         const data = await res.json();
         alert(data.error || 'Gagal memperbarui pengaturan');
@@ -355,6 +373,8 @@ export default function PayrollPage() {
           />
         </div>
       </div>
+
+      <FormError message={loadError} />
 
       {isAdmin ? (
         /* ADMIN DASHBOARD VIEW */

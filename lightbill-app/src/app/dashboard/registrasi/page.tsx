@@ -90,6 +90,7 @@ export default function RegistrasiPage() {
     registration: { pppoeUser: string | null; pppoePass: string | null };
     invoice: { totalAmount: number; dueDate: string; prorataNote?: string | null };
     activationText: string;
+    routerProvisioned: boolean;
   } | null>(null);
 
   // Fetch registrations based on filters
@@ -202,6 +203,7 @@ export default function RegistrasiPage() {
           registration: data.registration,
           invoice: data.invoice,
           activationText: data.activationText,
+          routerProvisioned: data.routerProvisioned !== false,
         });
         // Approved, but the router did not take the PPPoE account.
         if (data.routerProvisioned === false) alert(data.message);
@@ -989,10 +991,12 @@ export default function RegistrasiPage() {
         }}>
           <div className="modal card animate-in" style={{ width: '100%', maxWidth: '560px', padding: '24px', position: 'relative' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '20px' }}>
-              <div style={{ fontSize: '48px', color: 'var(--success)' }}>🎉</div>
-              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Pendaftaran Pelanggan Aktif!</h3>
+              <div style={{ fontSize: '48px', color: 'var(--success)' }}>{approvedResult.routerProvisioned ? '🎉' : '⚠️'}</div>
+              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{approvedResult.routerProvisioned ? 'Pendaftaran Pelanggan Aktif!' : 'Pendaftaran Disetujui'}</h3>
               <p className="text-sm text-muted text-center">
-                Data telah disinkronkan ke router MikroTik dan tagihan invoice perdana berhasil diterbitkan.
+                {approvedResult.routerProvisioned
+                  ? 'Data telah disinkronkan ke router MikroTik dan tagihan invoice perdana berhasil diterbitkan.'
+                  : 'Tagihan perdana sudah terbit, tetapi router belum menerima akun PPPoE-nya, jadi pelanggan belum bisa tersambung. Pengirimannya diulang otomatis.'}
               </p>
             </div>
 
@@ -1037,9 +1041,11 @@ export default function RegistrasiPage() {
 
             {/* WA Message Copy Preview */}
             <div className="form-group" style={{ marginBottom: '24px' }}>
-              <label className="form-label">Teks Aktivasi WhatsApp (Dikirim ke Pelanggan)</label>
+              <label className="form-label">Teks Aktivasi WhatsApp{approvedResult.routerProvisioned ? ' (Dikirim ke Pelanggan)' : ''}</label>
               <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginBottom: '8px' }}>
-                Sistem telah otomatis menjadwalkan notifikasi ini ke nomor WhatsApp pelanggan.
+                {approvedResult.routerProvisioned
+                  ? 'Sistem telah otomatis menjadwalkan notifikasi ini ke nomor WhatsApp pelanggan.'
+                  : 'Belum dikirim ke pelanggan. Kirim teks ini setelah akunnya masuk ke router.'}
               </div>
             </div>
 
