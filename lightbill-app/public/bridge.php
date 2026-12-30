@@ -155,9 +155,10 @@ try {
             if (empty($name)) throw new Exception('Parameter "name" wajib diisi.');
 
             $activeList = $api->comm('/ppp/active/print', ['?name' => $name]);
-            if (!empty($activeList) && isset($activeList[0]['.id'])) {
-                $id = $activeList[0]['.id'];
-                $res = $api->comm('/ppp/active/remove', ['.id' => $id]);
+            // One account may be connected on several devices: end every session.
+            foreach ($activeList as $active) {
+                if (!isset($active['.id'])) continue;
+                $res = $api->comm('/ppp/active/remove', ['.id' => $active['.id']]);
                 if (isset($res['!trap'])) {
                     throw new Exception($res['!trap'][0]['message']);
                 }
@@ -199,8 +200,9 @@ try {
             if (empty($user)) throw new Exception('Parameter "user" wajib diisi.');
 
             $activeList = $api->comm('/ip/hotspot/active/print', ['?user' => $user]);
-            if (!empty($activeList) && isset($activeList[0]['.id'])) {
-                $res = $api->comm('/ip/hotspot/active/remove', ['.id' => $activeList[0]['.id']]);
+            foreach ($activeList as $active) {
+                if (!isset($active['.id'])) continue;
+                $res = $api->comm('/ip/hotspot/active/remove', ['.id' => $active['.id']]);
                 if (isset($res['!trap'])) {
                     throw new Exception($res['!trap'][0]['message']);
                 }

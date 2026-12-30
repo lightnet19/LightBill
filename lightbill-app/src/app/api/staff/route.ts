@@ -151,6 +151,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Anda tidak berwenang mengubah akun ini.' }, { status: 403 });
       }
       const roleChanged = role !== target.role;
+      const partner = roleChanged ? await partnerOf(target.id) : null;
+      if (partner) {
+        return NextResponse.json({ success: false, error: `Akun ini adalah login mitra ${partner.name}, jadi role-nya tidak dapat diubah.` }, { status: 409 });
+      }
       if (roleChanged && (target.id === user.id || !mayGrant(role))) {
         return NextResponse.json({ success: false, error: 'Anda tidak berwenang mengubah role akun ini.' }, { status: 403 });
       }
@@ -265,6 +269,12 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Owner aktif terakhir tidak dapat dihapus.' }, { status: 400 });
       }
 
+      // The partner would keep a balance that nobody can log in to use.
+      const partner = await partnerOf(target.id);
+      if (partner) {
+        return NextResponse.json({ success: false, error: `Akun ini adalah login mitra ${partner.name} (saldo Rp${partner.balance.toLocaleString('id-ID')}). Bila dihapus, mitra tidak bisa masuk lagi. Nonaktifkan akunnya saja.` }, { status: 409 });
+      }
+
       // These records go with the account: salaries paid and who took which device.
       const history = await Promise.all([
         prisma.payroll.count({ where: { staffId: target.id } }),
@@ -313,3 +323,6 @@ export async function POST(request: Request) {
     return serverError(error, 'api/staff', 'Gagal memproses data karyawan.');
   }
 }
+
+/** The reseller partner that logs in with this account. */
+const partnerOf = (staffId: string) => prisma.mitra.findUnique({ where: { staffId }, select: { name: true, balance: true } });

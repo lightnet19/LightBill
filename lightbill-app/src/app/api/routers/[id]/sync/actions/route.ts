@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { getRouterClient } from '@/lib/mikrotik';
-import { accountState } from '@/lib/router-account';
+import { accountState, restartSession } from '@/lib/router-account';
 import { errorMessage } from '@/lib/errors';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 
@@ -82,6 +82,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         if (!success) {
           throw new Error('MikroTik API gagal memperbarui secret.');
         }
+        // A running session keeps the old profile. When it could not be ended,
+        // the network-ping cron tries again.
+        const dropped = await restartSession(customer.id);
+        await prisma.customer.updateMany({
+          where: { id: customer.id, routerSyncPending: customer.routerSyncPending },
+          data: { routerSyncPending: dropped ? null : customer.routerSyncPending ?? 'state' },
+        });
 
         await prisma.activityLog.create({
           data: {
@@ -92,7 +99,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           },
         });
 
-        return Response.json({ success: true, message: 'Berhasil menyamakan profil PPPoE di MikroTik.' });
+        return Response.json({ success: true, message: dropped
+          ? 'Berhasil menyamakan profil PPPoE di MikroTik.'
+          : 'Profil PPPoE sudah disamakan, tetapi sesi pelanggan belum terputus sehingga belum berlaku. Sistem akan mencoba lagi otomatis.' });
       }
 
       case 'import': {

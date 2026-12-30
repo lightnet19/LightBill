@@ -59,7 +59,7 @@ export interface FakeRouterOS {
   close(): Promise<void>;
 }
 
-export async function startFakeRouterOS(opts: { user?: string; password?: string } = {}): Promise<FakeRouterOS> {
+export async function startFakeRouterOS(opts: { user?: string; password?: string; empty?: boolean; dieOn?: string } = {}): Promise<FakeRouterOS> {
   const user = opts.user ?? 'admin';
   const password = opts.password ?? 'secret';
   const menus = new Map<string, RosRecord[]>();
@@ -103,6 +103,7 @@ export async function startFakeRouterOS(opts: { user?: string; password?: string
     const items = menu(path);
     if (op === 'print') {
       const rows = items.filter((r) => queries.every(([k, v]) => (r[k] ?? '') === v));
+      if (opts.empty && rows.length === 0) return [['!empty', ...t], done()]; // RouterOS 7.18+
       return [...rows.map((r) => ['!re', ...Object.entries(r).map(([k, v]) => `=${k}=${v}`), ...t]), done()];
     }
     if (op === 'add') {
@@ -129,6 +130,7 @@ export async function startFakeRouterOS(opts: { user?: string; password?: string
       buf = Buffer.from(rest);
       for (const s of sentences) {
         if (s.length === 0) continue;
+        if (opts.dieOn && s[0] === opts.dieOn) { sock.end(); return; }
         for (const reply of handle(s)) sock.write(encodeSentence(reply));
       }
     });
