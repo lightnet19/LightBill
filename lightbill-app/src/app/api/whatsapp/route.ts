@@ -71,6 +71,7 @@ export async function GET(request: Request) {
       apiKey: canManage ? waEngine.apiKey : undefined,
       phoneNumber: waEngine.phoneNumber,
       botEnabled: waEngine.botEnabled,
+      staffHoldMinutes: (await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { staffHoldMinutes: true } }))?.staffHoldMinutes ?? 60,
       localStatus: waEngine.status,
       localUptime: waEngine.uptime
         ? Math.floor((Date.now() - waEngine.uptime.getTime()) / 60000) + 'm'
@@ -165,6 +166,10 @@ export async function POST(request: Request) {
       if (configError) return NextResponse.json({ success: false, error: configError }, { status: 400 });
       if (settings && settings.gatewayMode !== undefined && !['local', 'cloud'].includes(settings.gatewayMode)) {
         return NextResponse.json({ success: false, error: 'Mode gateway tidak valid.' }, { status: 400 });
+      }
+      const hold = settings?.staffHoldMinutes;
+      if (hold !== undefined && (!Number.isInteger(hold) || hold < 0 || hold > 1440)) {
+        return NextResponse.json({ success: false, error: 'Waktu tunggu staf harus 0–1440 menit.' }, { status: 400 });
       }
       // Saved to the database (API key encrypted) so they survive a restart.
       await saveWhatsAppSettings(user.tenantId, settings, blastConfig);

@@ -3,7 +3,7 @@ import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply, STAFF_NOTE } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
-import { resolvedConversation } from '@/lib/chat-conversation';
+import { BOT_RESUMED, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -65,18 +65,17 @@ export async function POST(req: NextRequest) {
       content
     );
 
-    // If conversation is in bot mode (subject !== 'livechat'), run bot reply logic
-    if (conversation.subject !== 'livechat') {
+    if (conversation.subject === 'livechat' && content.trim().toLowerCase() === '!menu') {
+      // The customer leaves live chat and returns to the bot
+      await prisma.chatConversation.update({
+        where: { id: conversation.id },
+        data: { subject: null, ...resolvedConversation }
+      });
       await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
     } else {
-      // If customer chats after staff resolved or if they type !menu to go back to bot
-      if (content.trim().toLowerCase() === '!menu') {
-        await prisma.chatConversation.update({
-          where: { id: conversation.id },
-          data: { subject: null, ...resolvedConversation }
-        });
-        await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
-      }
+      const answers = await whoAnswers(conversation);
+      if (answers === 'resumed') await sendMessage(conversation.id, 'bot', null, BOT_RESUMED);
+      if (answers !== 'staff') await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
     }
 
     return NextResponse.json({ success: true, message });

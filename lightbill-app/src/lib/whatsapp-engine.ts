@@ -25,7 +25,7 @@ import { errorMessage } from '@/lib/errors';
 import { appTimezone, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
-import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
+import { BOT_RESUMED, findOrOpenConversation, heldByStaff, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
 import { normalizeIdPhone } from '@/lib/phone';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
 import { readIncoming, type IncomingImage } from '@/lib/whatsapp-incoming';
@@ -246,6 +246,8 @@ export interface WhatsAppSettings {
   apiKey?: string;
   phoneNumber?: string;
   botEnabled?: boolean;
+  /** Minutes without a staff reply before the bot answers again; 0 = only once the chat is closed. */
+  staffHoldMinutes?: number;
 }
 
 function applySettings(waEngine: GlobalWhatsAppState, t: {
@@ -293,6 +295,7 @@ export async function saveWhatsAppSettings(
     if (settings.apiKey !== undefined) data.waApiKey = settings.apiKey || null;
     if (settings.phoneNumber !== undefined) data.waPhoneNumber = settings.phoneNumber || null;
     if (settings.botEnabled !== undefined) data.waBotEnabled = !!settings.botEnabled;
+    if (settings.staffHoldMinutes !== undefined) data.staffHoldMinutes = settings.staffHoldMinutes;
   }
   if (blastConfig) data.waBlastConfig = JSON.stringify({ ...waEngine.defaultBlastConfig, ...blastConfig });
   const tenant = await prisma.tenant.update({ where: { id: tenantId }, data, select: SETTINGS_SELECT });
@@ -504,40 +507,43 @@ export async function startWhatsAppEngine(tenantId: string) {
             data: { lastMessageAt: new Date(), unreadByStaff: { increment: 1 }, channel: 'whatsapp' },
           });
 
+          const wantsMenu = conversation.subject === 'livechat' && text.trim().toLowerCase() === '!menu';
+          const answers = !waEngine.botEnabled ? 'staff' : wantsMenu ? 'bot' : await whoAnswers(conversation);
+          if (answers === 'resumed') {
+            await prisma.chatMessage.create({ data: { conversationId: conversation.id, senderType: 'bot', senderName: 'Asisten', content: BOT_RESUMED, contentType: 'text' } });
+            await sendBotMessageWithPresence(sock, jid, BOT_RESUMED);
+            addEngineLog(tenantId, `[BOT] Staf tidak membalas +${senderNum}; percakapan kembali ke bot.`);
+          }
+
           if (image) {
-            const botAnswers = waEngine.botEnabled && conversation.subject !== 'livechat';
+            const botAnswers = answers !== 'staff';
             addEngineLog(tenantId, botAnswers
               ? `[BOT] Gambar masuk dari +${senderNum}, mendeteksi bukti transfer...`
-              : `[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/livechat bypass).`);
-            handleImageMessage(tenantId, sock, jid, senderNum, image, text, conversation.id, !botAnswers).catch(err => {
+              : `[LIVECHAT] Gambar masuk dari +${senderNum} (bot nonaktif/ditangani staf).`);
+            handleImageMessage(tenantId, sock, jid, senderNum, image, text, conversation.id, !waEngine.botEnabled, !botAnswers).catch(err => {
               addEngineLog(tenantId, `[BOT ERROR] Gagal memproses gambar dari +${senderNum}: ${errorMessage(err)}`);
             });
             continue;
           }
 
           if (other && !text.trim()) {
-            if (waEngine.botEnabled && conversation.subject !== 'livechat') await sendBotMessageWithPresence(sock, jid, other.answer);
+            if (answers !== 'staff') await sendBotMessageWithPresence(sock, jid, other.answer);
             continue;
           }
 
           if (text.trim()) {
-            // If subject is 'livechat', bypass bot replies completely
-            if (conversation.subject === 'livechat') {
-              if (text.trim().toLowerCase() === '!menu') {
-                // Return to bot menu
-                await prisma.chatConversation.update({
-                  where: { id: conversation.id },
-                  data: { subject: null, ...resolvedConversation }
-                });
-                await handleBotReply(tenantId, sock, jid, senderNum, text, matchedCust, conversation.id);
-              } else {
-                addEngineLog(tenantId, `[LIVECHAT] Pesan dari +${senderNum} masuk ke live chat (bot dibypass).`);
-              }
-            } else {
-              if (waEngine.botEnabled) {
-                addEngineLog(tenantId, `[BOT] Pesan masuk dari +${senderNum}: "${text.slice(0, 50)}"`);
-                await answerWithBot(sock, jid, senderNum, text, matchedCust, conversation.id);
-              }
+            if (wantsMenu) {
+              // Return to bot menu
+              await prisma.chatConversation.update({
+                where: { id: conversation.id },
+                data: { subject: null, ...resolvedConversation }
+              });
+              await handleBotReply(tenantId, sock, jid, senderNum, text, matchedCust, conversation.id);
+            } else if (answers !== 'staff') {
+              addEngineLog(tenantId, `[BOT] Pesan masuk dari +${senderNum}: "${text.slice(0, 50)}"`);
+              await answerWithBot(sock, jid, senderNum, text, matchedCust, conversation.id);
+            } else if (waEngine.botEnabled) {
+              addEngineLog(tenantId, `[LIVECHAT] Pesan dari +${senderNum} ditangani staf (bot diam).`);
             }
           }
         } else {
@@ -904,8 +910,11 @@ export async function answerWithBot(
   customer: Customer & { package: Package | null },
   conversationId: string,
 ): Promise<void> {
+  // The way to a person must work whatever the AI makes of it.
+  if (['chat', '!chat'].includes(text.trim().toLowerCase())) return handleBotReply(customer.tenantId, sock, jid, senderNum, text, customer, conversationId);
   const ai = await agentReply(customer, conversationId, text, (line) => addEngineLog(customer.tenantId, line));
   if (ai.handled) {
+    if (!ai.reply) return;
     await sendBotMessageWithPresence(sock, jid, ai.reply);
     if (ai.handedOff) addEngineLog(customer.tenantId, `[AI] Percakapan +${senderNum} diteruskan ke staf.`);
     return;
@@ -964,7 +973,7 @@ async function handleBotReply(
       if (conversationId) {
         await prisma.chatConversation.update({
           where: { id: conversationId },
-          data: { subject: 'livechat' }
+          data: heldByStaff()
         });
       }
       reply = `💬 *ESKALASI KE LIVE CHAT CS/TEKNISI*\n\nHalo Kak *${custName}*,\n\nAnda telah terhubung ke *Live Chat Portal Pelanggan*.\n\nSilakan ketik pesan Anda langsung di bawah. Tim customer service, kasir, atau teknisi kami akan segera membaca dan membalas di sini.\n\n_Ketik *!menu* kapan saja untuk mengakhiri live chat dan kembali ke menu bot otomatis._`;
@@ -1073,7 +1082,8 @@ async function handleImageMessage(
   image: IncomingImage,
   caption = '',
   conversationId?: string,
-  bypassOcrAndVerification = false
+  bypassOcrAndVerification = false,
+  staffAnswers = false // a receipt still joins the queue; about any other photo the bot stays quiet
 ) {
   try {
     // 1. Download media content
@@ -1142,6 +1152,8 @@ async function handleImageMessage(
 
     // 5. The receipt pays the oldest unpaid invoice, overdue ones included
     const unpaidInvoice = await oldestUnpaidInvoice(matchedCust.id);
+
+    if (staffAnswers && !ocrAmount) return;
 
     // Nothing to pay and no amount on it: a photo of the modem, not a receipt.
     if (!unpaidInvoice && !ocrAmount) {
