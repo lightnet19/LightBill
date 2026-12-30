@@ -510,8 +510,7 @@ export async function startWhatsAppEngine(tenantId: string) {
           const wantsMenu = conversation.subject === 'livechat' && text.trim().toLowerCase() === '!menu';
           const answers = !waEngine.botEnabled ? 'staff' : wantsMenu ? 'bot' : await whoAnswers(conversation);
           if (answers === 'resumed') {
-            await prisma.chatMessage.create({ data: { conversationId: conversation.id, senderType: 'bot', senderName: 'Asisten', content: BOT_RESUMED, contentType: 'text' } });
-            await sendBotMessageWithPresence(sock, jid, BOT_RESUMED);
+            await sendBotMessageWithPresence(sock, jid, BOT_RESUMED, conversation.id);
             addEngineLog(tenantId, `[BOT] Staf tidak membalas +${senderNum}; percakapan kembali ke bot.`);
           }
 
@@ -527,7 +526,7 @@ export async function startWhatsAppEngine(tenantId: string) {
           }
 
           if (other && !text.trim()) {
-            if (answers !== 'staff') await sendBotMessageWithPresence(sock, jid, other.answer);
+            if (answers !== 'staff') await sendBotMessageWithPresence(sock, jid, other.answer, conversation.id);
             continue;
           }
 
@@ -942,7 +941,7 @@ async function handleBotReply(
 
     if (!matchedCust) {
       const reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem kami.\n\nSilakan hubungi Admin untuk melakukan registrasi layanan internet. Terima kasih!`;
-      await sendBotMessageWithPresence(sock, senderJid, reply);
+      await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
       return;
     }
 
@@ -980,7 +979,7 @@ async function handleBotReply(
 
     } else if (msgText === '6' || msgText.includes('!restart') || msgText === 'restart') {
       reply = `🔄 *RESTART KONEKSI PPPOE*\n\nHalo Kak *${custName}*,\n\nSedang memproses restart koneksi PPPoE Anda...`;
-      await sendBotMessageWithPresence(sock, senderJid, reply);
+      await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
       
       const restartSuccess = await restartSession(matchedCust.id);
 
@@ -1051,7 +1050,7 @@ async function handleBotReply(
     }
 
     if (reply) {
-      await sendBotMessageWithPresence(sock, senderJid, reply);
+      await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
       addEngineLog(tenantId, `[BOT] Balasan terkirim ke +${senderNum}`);
 
       try {
@@ -1066,12 +1065,21 @@ async function handleBotReply(
   }
 }
 
-async function sendBotMessageWithPresence(sock: WASocket, senderJid: string, reply: string) {
+/** Staff read the conversation in Live Chat: what the bot answered belongs there too. */
+async function recordBotReply(conversationId: string | undefined, content: string) {
+  if (!conversationId) return;
+  await prisma.chatMessage.create({ data: { conversationId, senderType: 'bot', senderName: 'Asisten', content, contentType: 'text' } })
+    .catch((err) => console.error('Bot reply not recorded in live chat:', err)); // the customer has the answer already
+}
+
+/** Sends a bot answer; with a conversation, also shows it to staff in Live Chat. */
+async function sendBotMessageWithPresence(sock: WASocket, senderJid: string, reply: string, conversationId?: string) {
   const delayTime = Math.min(Math.max(reply.length * 20, 1000), 4000);
   await sock.sendPresenceUpdate('composing', senderJid);
   await delay(delayTime);
   await sock.sendPresenceUpdate('paused', senderJid);
   await sock.sendMessage(senderJid, { text: reply });
+  await recordBotReply(conversationId, reply);
 }
 
 async function handleImageMessage(
@@ -1106,7 +1114,7 @@ async function handleImageMessage(
       buffer = saved.jpeg;
     } catch (err) {
       addEngineLog(tenantId, `[BOT] Gambar bukti bayar ditolak: ${errorMessage(err) || err}`);
-      await sock.sendMessage(senderJid, { text: '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.' });
+      await sendBotMessageWithPresence(sock, senderJid, '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.', conversationId);
       return;
     }
     addEngineLog(tenantId, `[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
@@ -1158,7 +1166,7 @@ async function handleImageMessage(
     // Nothing to pay and no amount on it: a photo of the modem, not a receipt.
     if (!unpaidInvoice && !ocrAmount) {
       if (caption.trim() && conversationId) await answerWithBot(sock, senderJid, senderNum, caption, matchedCust, conversationId);
-      else await sendBotMessageWithPresence(sock, senderJid, `Foto Kakak sudah kami terima. Saat ini tidak ada tagihan yang belum lunas, jadi foto ini tidak masuk antrean verifikasi pembayaran.\n\nJika ada gangguan, mohon *ketik* keluhannya, atau balas *menu*.`);
+      else await sendBotMessageWithPresence(sock, senderJid, `Foto Kakak sudah kami terima. Saat ini tidak ada tagihan yang belum lunas, jadi foto ini tidak masuk antrean verifikasi pembayaran.\n\nJika ada gangguan, mohon *ketik* keluhannya, atau balas *menu*.`, conversationId);
       return;
     }
 
@@ -1195,6 +1203,7 @@ async function handleImageMessage(
     await delay(2000);
     await sock.sendPresenceUpdate('paused', senderJid);
     await sock.sendMessage(senderJid, { text: reply });
+    await recordBotReply(conversationId, reply);
     addEngineLog(tenantId, `[BOT] Balasan bukti bayar terkirim ke +${senderNum}`);
 
   } catch (err) {

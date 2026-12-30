@@ -15,15 +15,19 @@ export function normalizeIdPhone(raw: unknown): string | null {
   return digits;
 }
 
-/** Digits for a wa.me link, which only accepts the international form (62…). */
-export function waNumber(raw: string | null | undefined): string {
-  return normalizeIdPhone(raw) ?? (raw || '').replace(/\D/g, '');
+/** The numbers in a stored field, which may hold two ("0812... / 0813..."), normalized. */
+export function phoneNumbers(raw: string | null | undefined): string[] {
+  return (raw ?? '').split(/[,;/|]/).map(normalizeIdPhone).filter((p) => p !== null);
 }
 
-/** Constant-time comparison of two normalized phone numbers. */
+/** Digits for a wa.me link, which only accepts the international form (62…). */
+export function waNumber(raw: string | null | undefined): string {
+  return phoneNumbers(raw)[0] ?? (raw || '').replace(/\D/g, '');
+}
+
+/** Whether the entered number is (one of) the stored one(s), compared in constant time. */
 export function phonesMatch(input: unknown, stored: unknown): boolean {
   const a = normalizeIdPhone(input);
-  const b = normalizeIdPhone(stored);
-  if (!a || !b || a.length !== b.length) return false;
-  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (!a || typeof stored !== 'string') return false;
+  return phoneNumbers(stored).some((b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b)));
 }

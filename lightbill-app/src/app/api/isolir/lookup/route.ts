@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
-import { normalizeIdPhone } from '@/lib/phone';
+import { phoneNumbers } from '@/lib/phone';
 import { maskName } from '@/lib/mask';
 import { getClientIp } from '@/lib/client-ip';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
             include: { package: true, tenant: true },
           })
         : [];
-      const candidate = candidates.find((c) => normalizeIdPhone(c.phone)?.endsWith(phone4));
+      const candidate = candidates.find((c) => phoneNumbers(c.phone).some((p) => p.endsWith(phone4)));
       if (candidate) {
         customer = candidate;
       } else {

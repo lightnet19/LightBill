@@ -82,5 +82,4 @@ test('the ISP sets when the bot answers again after staff', async ({ browser }, 
   await expect(wait).toBeEnabled();
   await page.reload();
   await expect(wait).toHaveValue('120');
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

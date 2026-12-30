@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
-import { normalizeIdPhone } from '@/lib/phone';
+import { phoneNumbers } from '@/lib/phone';
 import { maskName } from '@/lib/mask';
 
 const NO_MATCH = 'Data pelanggan tidak cocok. Periksa ID/username dan 4 digit terakhir nomor HP.';
@@ -64,8 +64,7 @@ export async function GET(
     const invoiceIds = (req.nextUrl.searchParams.get('invoiceIds') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 20);
     let verified = false;
     if (customer) {
-      const stored = normalizeIdPhone(customer.phone);
-      if (phone4.length === 4 && stored && stored.endsWith(phone4)) {
+      if (phone4.length === 4 && phoneNumbers(customer.phone).some((p) => p.endsWith(phone4))) {
         verified = true;
       } else if (invoiceIds.length > 0) {
         verified = (await prisma.invoice.count({ where: { id: { in: invoiceIds }, customerId: customer.id } })) > 0;

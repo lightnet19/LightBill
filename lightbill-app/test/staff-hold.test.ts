@@ -37,6 +37,10 @@ import { startWhatsAppEngine, getWaEngine } from '@/lib/whatsapp-engine';
 import { agentReply, setAiProviderFactoryForTests } from '@/lib/ai/whatsapp-agent';
 import * as clientChat from '@/app/api/client/chat/route';
 import * as conv from '@/app/api/chat/[conversationId]/route';
+import * as clientAuth from '@/app/api/client/auth/route';
+import { noticeRecipients } from '@/lib/incident-notices';
+import { phonesMatch } from '@/lib/phone';
+import { runTool } from '@/lib/ai/tools';
 import * as waApi from '@/app/api/whatsapp/route';
 
 const wa = getWaEngine(FX.tenantId);
@@ -54,6 +58,7 @@ afterEach(async () => {
   Object.assign(wa, { sock: null, status: 'disconnected' });
   setAiProviderFactoryForTests(null);
   await prisma.tenant.update({ where: { id: FX.tenantId }, data: { staffHoldMinutes: 60, aiAgentEnabled: false, aiApiKey: null, aiModel: null } });
+  await prisma.invoice.deleteMany({ where: { customerId: ID } });
   await prisma.customer.deleteMany({ where: { id: ID } });
 });
 
@@ -124,6 +129,17 @@ describe('while staff handle a chat', () => {
     await vi.waitFor(() => expect(sockets[0].sent.join()).toContain('BUKTI PEMBAYARAN DITERIMA'));
     expect(await prisma.manualPaymentVerification.count({ where: { customerId: ID } })).toBe(1);
   });
+  it('a reply to a closed chat reopens it, unless the customer has a newer one', async () => {
+    const old = (await open()).id;
+    await staff('PUT', { action: 'resolve' });
+    await staff('POST', { content: 'Satu lagi, Kak' });
+    expect(await says('oke')).toEqual([]);
+    expect((await open()).id).toBe(old);
+    await staff('PUT', { action: 'resolve' });
+    await says('halo lagi');
+    const res = await call(conv.POST, `/api/chat/${old}`, { method: 'POST', token: await staffToken('admin'), body: { content: 'x' }, params: { conversationId: old } });
+    expect(res.status).toBe(409);
+  });
   it('the portal follows the same rule', async () => {
     const portal = async (content: string) => {
       const before = await prisma.chatMessage.count({ where: { conversation: { customerId: ID }, senderType: 'bot' } });
@@ -145,4 +161,43 @@ it('drops an AI answer when staff replied while it was being written', async () 
   const out = await agentReply({ id: ID, tenantId: FX.tenantId, name: 'P' }, id, 'halo');
   expect(out).toMatchObject({ handled: true, reply: '' });
   expect(await prisma.chatMessage.count({ where: { conversationId: id, content: 'Jawaban AI' } })).toBe(0);
+});
+
+describe('before staff reply', () => {
+  it('taking a chat over silences the bot', async () => {
+    await says('halo');
+    await staff('PUT', { action: 'assign' });
+    expect(await says('halo')).toEqual([]);
+  });
+  it('staff see in Live Chat what the bot answered', async () => {
+    const [menu] = await says('halo');
+    ocr.amount = 150000;
+    await incoming({ imageMessage: { mimetype: 'image/jpeg' } });
+    await vi.waitFor(async () => {
+      const bot = (await prisma.chatMessage.findMany({ where: { conversation: { customerId: ID }, senderType: 'bot' }, orderBy: { createdAt: 'asc' } })).map((m) => m.content);
+      expect(bot).toHaveLength(2);
+      expect(bot[0]).toBe(menu);
+      expect(bot[1]).toContain('BUKTI PEMBAYARAN DITERIMA');
+    });
+  });
+});
+
+describe('a customer with two numbers in one field', () => {
+  beforeEach(() => prisma.customer.update({ where: { id: ID }, data: { phone: '0859-5555-6666 / 0813-7777-8888' } }));
+  it.each(['085955556666', '081377778888'])('logs in to the portal with %s', async (phone) => {
+    const res = await call(clientAuth.POST, '/api/client/auth', { method: 'POST', body: { identifier: ID, phone }, headers: { 'x-forwarded-for': `203.0.113.${phone.slice(-2)}` } });
+    expect(res.status).toBe(200);
+  });
+  it('is told about an outage, and nobody gets in with a third number', async () => {
+    const { recipients } = await noticeRecipients(FX.tenantId, { scope: 'router', routerId: FX.routerId, odcId: null, odpId: null });
+    expect(recipients.find((r) => r.customerId === ID)?.phone).toBe('6285955556666');
+    expect(phonesMatch('081377770000', '0859-5555-6666 / 0813-7777-8888')).toBe(false);
+  });
+});
+
+it('the AI agent does not call an abandoned voucher order a bill', async () => {
+  await prisma.invoice.create({ data: { tenantId: FX.tenantId, customerId: ID, period: '2026-01', amount: 5000, totalAmount: 5000, status: 'terbit', dueDate: new Date(), notes: 'HOTSPOT_VOUCHER:x' } });
+  const ctx = { tenantId: FX.tenantId, customerId: ID, baseUrl: 'https://x.example', paymentGateway: 'midtrans' };
+  expect(JSON.parse((await runTool(ctx, 'lihat_tagihan', {})).result).belum_dibayar).toEqual([]);
+  expect((await runTool(ctx, 'buat_link_bayar', {})).result).toContain('Tidak ada tagihan');
 });
