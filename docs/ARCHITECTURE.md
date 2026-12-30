@@ -185,7 +185,7 @@ Dua fitur yang saling terhubung. Keduanya memakai mesin WhatsApp yang sama (`src
 | Bagian | Lokasi | Catatan |
 | :--- | :--- | :--- |
 | Pengaturan per ISP | kolom `ai*` di `Tenant` (migrasi `0008`) | `aiApiKey` dienkripsi seperti rahasia lain; mati secara bawaan; batas bawaan 20 pesan/jam per pelanggan dan 1.000/hari per ISP |
-| Alur pesan | `src/lib/ai/whatsapp-agent.ts` | Pesan masuk dari pelanggan yang dikenali memanggil agen. Bila agen mati, batas harian ISP terlewati, atau layanan AI gagal, bot menu angka menjawab; bila batas per jam pelanggan terlewati atau agen memutuskan, percakapan diserahkan ke live chat staf |
+| Alur pesan | `src/lib/ai/whatsapp-agent.ts` | Pesan masuk dari pelanggan yang dikenali memanggil agen. Bila agen mati, batas harian ISP terlewati, atau layanan AI gagal, bot menu angka menjawab; bila batas per jam pelanggan terlewati atau agen memutuskan, percakapan diserahkan ke live chat staf. Selama staf menangani percakapan, bot diam; aturannya di `src/lib/chat-conversation.ts` (`whoAnswers`): bot kembali setelah chat ditutup atau setelah `staffHoldMinutes` tanpa balasan staf |
 | Alat | `src/lib/ai/tools.ts` | `lihat_profil`, `lihat_tagihan`, `buat_link_bayar`, `cek_gangguan_area`, `cek_modem`, `buat_tiket`, `status_tiket`, `serahkan_ke_staf`. Setiap alat menerima identitas pelanggan dari server, bukan dari model |
 | Prompt | `src/lib/ai/agent.ts` | Persona, aturan jujur (mengaku asisten otomatis bila ditanya; tidak menyatakan jaringan normal tanpa data), dan batas wewenang |
 | Klasifikasi ONT | `src/lib/olt/classify.ts` | Satu fungsi untuk dasbor OLT dan agen, jadi pelanggan mendengar kondisi yang sama dengan yang dilihat staf |

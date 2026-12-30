@@ -127,21 +127,22 @@ model Tenant {
   financialForecasts FinancialForecast[]
 
   // Gateway WhatsApp (dulu hanya di memori dan hilang setelah restart)
-  waGatewayMode  String  @default("local") // local (Baileys) | cloud (Fonnte-compatible)
-  waApiUrl       String?
-  waApiKey       String? // terenkripsi
-  waPhoneNumber  String?
-  waBotEnabled   Boolean @default(true)
-  waBlastConfig  String? // JSON BlastConfig (pengaturan anti-ban)
+  waGatewayMode    String  @default("local") // local (Baileys) | cloud (Fonnte-compatible)
+  waApiUrl         String?
+  waApiKey         String? // terenkripsi
+  waPhoneNumber    String?
+  waBotEnabled     Boolean @default(true)
+  staffHoldMinutes Int     @default(60) // bot diam selama staf menangani chat; aktif lagi setelah menit ini tanpa balasan staf (0 = sampai ditutup)
+  waBlastConfig    String? // JSON BlastConfig (pengaturan anti-ban)
   // Agen AI WhatsApp (pengganti bot menu angka); aiApiKey terenkripsi
-  aiAgentEnabled Boolean @default(false)
-  aiProvider     String  @default("openai") // openai | gemini
-  aiModel        String?
-  aiApiKey       String?
-  aiPersonaName  String?
-  aiInfo         String? // info umum ISP yang boleh dijawab agen
-  aiHourlyLimit  Int     @default(20) // pesan AI per pelanggan per jam
-  aiDailyLimit   Int     @default(1000) // pesan AI per ISP per hari
+  aiAgentEnabled   Boolean @default(false)
+  aiProvider       String  @default("openai") // openai | gemini
+  aiModel          String?
+  aiApiKey         String?
+  aiPersonaName    String?
+  aiInfo           String? // info umum ISP yang boleh dijawab agen
+  aiHourlyLimit    Int     @default(20) // pesan AI per pelanggan per jam
+  aiDailyLimit     Int     @default(1000) // pesan AI per ISP per hari
 
   // Konfigurasi Referral
   referralEnabled              Boolean           @default(false)
@@ -859,19 +860,20 @@ model CustomerRegistration {
 }
 
 model ChatConversation {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   tenantId         String
   customerId       String
   assignedTo       String? // staffId staf yang menangani (nullable = unassigned)
-  channel          String   @default("web") // "web" | "whatsapp"
-  status           String   @default("open") // "open" | "resolved" | "closed"
-  openKey          String?  @unique // "tenantId:customerId" while open, null once resolved: one open conversation per customer
-  subject          String? // Topik opsional (auto-fill dari konteks)
-  lastMessageAt    DateTime @default(now())
-  unreadByStaff    Int      @default(0) // Counter pesan belum dibaca oleh staf
-  unreadByCustomer Int      @default(0) // Counter pesan belum dibaca oleh pelanggan
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  channel          String    @default("web") // "web" | "whatsapp"
+  status           String    @default("open") // "open" | "resolved" | "closed"
+  openKey          String?   @unique // "tenantId:customerId" while open, null once resolved: one open conversation per customer
+  subject          String? // "livechat" = ditangani staf, bot diam
+  staffActiveAt    DateTime? // Balasan staf terakhir, atau saat percakapan diserahkan ke staf
+  lastMessageAt    DateTime  @default(now())
+  unreadByStaff    Int       @default(0) // Counter pesan belum dibaca oleh staf
+  unreadByCustomer Int       @default(0) // Counter pesan belum dibaca oleh pelanggan
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)

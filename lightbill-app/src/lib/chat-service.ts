@@ -7,7 +7,7 @@ import { billReply, payReply } from '@/lib/bot-billing';
 import prisma from '@/lib/prisma';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { errorMessage } from '@/lib/errors';
-import { findOrOpenConversation, resolvedConversation } from '@/lib/chat-conversation';
+import { findOrOpenConversation, heldByStaff, resolvedConversation } from '@/lib/chat-conversation';
 
 /** contentType of a remark that only staff may see. */
 export const STAFF_NOTE = 'staff_note';
@@ -79,6 +79,7 @@ export async function sendMessage(
     updateData.unreadByStaff = { increment: 1 };
   } else if (senderType === 'staff' || senderType === 'bot') {
     updateData.unreadByCustomer = { increment: 1 };
+    if (senderType === 'staff') Object.assign(updateData, heldByStaff());
   }
 
   await prisma.chatConversation.update({
@@ -184,7 +185,7 @@ export async function handleWebBotReply(
   } else if (msgText === '5' || msgText.includes('!chat') || msgText === 'chat') {
     await prisma.chatConversation.update({
       where: { id: conversationId },
-      data: { subject: 'livechat' }
+      data: heldByStaff()
     });
     reply = `💬 *ESKALASI KE LIVE CHAT CS/TEKNISI*\n\nHalo Kak *${custName}*,\n\nAnda telah terhubung ke *Live Chat Portal Pelanggan*.\n\nSilakan ketik pesan Anda langsung di bawah. Tim customer service atau teknisi kami akan segera membaca dan membalas di sini.\n\n_Ketik *!menu* kapan saja untuk mengakhiri live chat dan kembali ke menu bot otomatis._`;
 

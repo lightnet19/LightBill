@@ -26,6 +26,7 @@ import { Bot,
 import { errorMessage } from '@/lib/errors';
 import { renderTemplate, SAMPLE_VALUES, TEMPLATE_VARIABLES } from '@/lib/template-variables';
 import AiAgentCard, { type AiSettings } from './AiAgentCard';
+import StaffHoldSetting from './StaffHoldSetting';
 import FormError from '@/components/FormError';
 
 interface WaTemplate { id: string; title: string; content: string; type: string }
@@ -58,6 +59,7 @@ export default function WhatsAppDashboard() {
     apiKey: '',
     phoneNumber: '',
     botEnabled: true,
+    staffHoldMinutes: 60,
     localStatus: 'disconnected' as 'disconnected' | 'initializing' | 'pairing' | 'connected',
     localUptime: '0s',
     localMemoryUsage: '0 MB',
@@ -1134,6 +1136,9 @@ export default function WhatsAppDashboard() {
                 </button>
               </div>
             </div>
+
+            {/* Only messaging managers may change it (they also receive `ai`). */}
+            {ai && <StaffHoldSetting minutes={settings.staffHoldMinutes} onSaved={fetchData} />}
 
             {/* IF MODE: Cloud (Fonnte/Wablas) */}
             {settings.gatewayMode === 'cloud' && (

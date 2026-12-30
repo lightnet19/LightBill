@@ -15,6 +15,32 @@ export const openConversationKey = (tenantId: string, customerId: string) => `${
 /** Data that closes a conversation and frees its customer to open a new one. */
 export const resolvedConversation = { status: 'resolved', openKey: null } as const;
 
+/** Data that gives a conversation to staff: the bot is quiet from now on. */
+export const heldByStaff = () => ({ subject: 'livechat', staffActiveAt: new Date() });
+
+/** What the customer reads when the bot takes a conversation back. */
+export const BOT_RESUMED = 'Percakapan ini dilanjutkan oleh asisten otomatis kami. Ketik *chat* kapan saja bila ingin dibalas staf.';
+
+/**
+ * Who answers a new customer message. Staff keep a conversation until they
+ * close it, or until the ISP's number of minutes has passed since their last
+ * reply: then it goes back to the bot ('resumed'), so that a customer is not
+ * left without any answer.
+ */
+export async function whoAnswers(c: { id: string; tenantId: string; subject: string | null; staffActiveAt: Date | null }): Promise<'staff' | 'bot' | 'resumed'> {
+  if (c.subject !== 'livechat') return 'bot';
+  const tenant = await prisma.tenant.findUnique({ where: { id: c.tenantId }, select: { staffHoldMinutes: true } });
+  const minutes = tenant?.staffHoldMinutes ?? 60;
+  const since = c.staffActiveAt?.getTime() ?? 0;
+  if (minutes === 0 || Date.now() - since < minutes * 60_000) return 'staff';
+  // Only if staff did not reply in the meantime.
+  const { count } = await prisma.chatConversation.updateMany({
+    where: { id: c.id, subject: 'livechat', staffActiveAt: c.staffActiveAt },
+    data: { subject: null, staffActiveAt: null },
+  });
+  return count > 0 ? 'resumed' : 'staff';
+}
+
 /** The customer's open conversation, opened on the given channel if there is none. */
 export async function findOrOpenConversation(tenantId: string, customerId: string, channel: string) {
   const openKey = openConversationKey(tenantId, customerId);

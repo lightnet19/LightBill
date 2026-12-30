@@ -71,3 +71,16 @@ test('the invitation page makes no promises for the ISP', async ({ browser }, in
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Desa Net');
   await expect(page.locator('main')).not.toContainText(/serat optik|fiber|unlimited|FUP|24\/7/i);
 });
+
+test('the ISP sets when the bot answers again after staff', async ({ browser }, info) => {
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.goto('/dashboard/whatsapp');
+  const wait = page.getByLabel('Bot aktif lagi setelah staf tidak membalas');
+  await expect(wait).toHaveValue('60');
+  await wait.selectOption('120');
+  await expect(wait).toBeEnabled();
+  await page.reload();
+  await expect(wait).toHaveValue('120');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});

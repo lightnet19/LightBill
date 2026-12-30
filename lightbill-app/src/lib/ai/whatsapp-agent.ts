@@ -4,12 +4,14 @@
  *
  * Returns { handled: false } whenever the agent should not or could not
  * answer (switched off, daily budget spent, AI service down), so the caller
- * falls back to the number-menu bot. It never throws.
+ * falls back to the number-menu bot. An empty reply means staff answered while
+ * the agent was still thinking: nothing is sent. It never throws.
  */
 import prisma from '@/lib/prisma';
 import { rateLimitShared } from '@/lib/rate-limit';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { errorMessage } from '@/lib/errors';
+import { heldByStaff } from '@/lib/chat-conversation';
 import { createAiProvider, type AiProvider } from './provider';
 import { runAgent } from './agent';
 
@@ -31,6 +33,7 @@ export async function agentReply(
   text: string,
   log: (line: string) => void = () => {},
 ): Promise<AgentOutcome> {
+  const startedAt = new Date();
   try {
     const tenant = await prisma.tenant.findUnique({
       where: { id: customer.tenantId },
@@ -89,6 +92,10 @@ export async function agentReply(
       },
     });
 
+    if (await prisma.chatConversation.count({ where: { id: conversationId, staffActiveAt: { gte: startedAt } } })) {
+      log('[AI] Staf sudah membalas lebih dulu; jawaban agen tidak dikirim.');
+      return { handled: true, reply: '', handedOff: false };
+    }
     await prisma.chatMessage.create({
       data: { conversationId, senderType: 'bot', senderName: tenant.aiPersonaName?.trim() || 'Asisten', content: result.reply, contentType: 'text' },
     });
@@ -110,7 +117,7 @@ async function handOver(customer: { id: string; tenantId: string }, conversation
   });
   await prisma.chatConversation.update({
     where: { id: conversationId },
-    data: { subject: 'livechat', unreadByStaff: { increment: 1 }, lastMessageAt: new Date() },
+    data: { ...heldByStaff(), unreadByStaff: { increment: 1 }, lastMessageAt: new Date() },
   });
   await prisma.activityLog.create({
     data: { tenantId: customer.tenantId, action: 'ai_agent_handoff', detail: `Percakapan pelanggan ${customer.id} diteruskan ke staf` },
