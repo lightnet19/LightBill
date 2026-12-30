@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
+import type { OltClient } from '@/lib/olt/types';
+import { isNumberTaken } from '@/lib/olt/cli';
 import { getRouterClient } from '@/lib/mikrotik';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
@@ -35,12 +37,12 @@ async function runJob(req: NextRequest) {
     });
 
     for (const olt of olts) {
-      const client = getOltClient(olt);
-      let connected = false;
+      // Inside the try: one OLT with unusable settings must not stop the others.
+      let client: OltClient | null = null;
       
       try {
+        client = getOltClient(olt);
         await client.connect();
-        connected = true;
         
         const unconfigured = await client.getUnconfiguredOnts();
         
@@ -49,7 +51,7 @@ async function runJob(req: NextRequest) {
           
           // Check if this ONT SN is already registered in DB
           const existingOnt = await prisma.ontDevice.findFirst({
-            where: { sn: ont.sn },
+            where: { sn: ont.sn, olt: { tenantId: olt.tenantId } },
           });
           
           if (existingOnt) {
@@ -108,7 +110,7 @@ async function runJob(req: NextRequest) {
           let createdCustomer: { id: string; name: string } | null = null;
           let createdOntDevice: { id: string } | null = null;
           let createdMikrotikSecret = false;
-          let attemptedPhysicalOnt = false;
+          let addedToOlt = false;
 
           try {
             // Step A: Create Customer record in 'pending_ztp' status
@@ -162,25 +164,34 @@ async function runJob(req: NextRequest) {
             }
             createdMikrotikSecret = !usesRadius;
 
-            // Step D: Register and configure physical ONT on the OLT. Mark the
-            // attempt first: a registration that fails halfway can leave the
-            // ONU on the OLT, and it would then no longer be listed as new.
-            attemptedPhysicalOnt = true;
-            await client.registerOnt({
-              sn: ont.sn,
-              ponPort: ont.ponPort,
-              onuId: nextOnuId,
-              onuType: 'F609',
-              vlan: profile.vlanId,
-              lineProfile: profile.lineProfile,
-              srvProfile: profile.srvProfile,
-              omciMode: profile.omciMode as 'router' | 'bridge',
-              pppoeUser,
-              pppoePass,
-              enableHotspot: profile.enableHotspot,
-              hotspotVlan: profile.hotspotVlanId || undefined,
-              hotspotSsid: profile.hotspotSsid || undefined,
-            });
+            // Step D: Register and configure physical ONT on the OLT. The OLT
+            // can hold ONUs that were registered outside this application, so
+            // a number that is free here may be taken there: try the next one.
+            for (;;) {
+              try {
+                await client.registerOnt({
+                  sn: ont.sn,
+                  ponPort: ont.ponPort,
+                  onuId: nextOnuId,
+                  onuType: 'F609',
+                  vlan: profile.vlanId,
+                  lineProfile: profile.lineProfile,
+                  srvProfile: profile.srvProfile,
+                  omciMode: profile.omciMode as 'router' | 'bridge',
+                  pppoeUser,
+                  pppoePass,
+                  enableHotspot: profile.enableHotspot,
+                  hotspotVlan: profile.hotspotVlanId || undefined,
+                  hotspotSsid: profile.hotspotSsid || undefined,
+                }, () => { addedToOlt = true; });
+                break;
+              } catch (err) {
+                if (addedToOlt || !isNumberTaken(err)) throw err;
+                do nextOnuId++; while (usedOnuIds.has(nextOnuId));
+                if (nextOnuId > MAX_ONU_ID) throw err;
+              }
+            }
+            await prisma.ontDevice.update({ where: { id: createdOntDevice.id }, data: { onuId: nextOnuId } });
 
             totalSuccess++;
             summary.push({
@@ -246,8 +257,9 @@ async function runJob(req: NextRequest) {
           } catch (provError) {
             console.error(`[ZTP Cron] Provisioning failed for ONT ${ont.sn}:`, provError);
             
-            // Rollback/cleanup, newest step first:
-            if (attemptedPhysicalOnt) {
+            // Rollback/cleanup, newest step first. Only an ONU this run added is
+            // removed: the number may belong to someone else's ONU otherwise.
+            if (addedToOlt) {
               try {
                 await client.deleteOnt(ont.ponPort, nextOnuId);
               } catch (cleanErr) {
@@ -293,11 +305,7 @@ async function runJob(req: NextRequest) {
           reason: errorMessage(oltError),
         });
       } finally {
-        if (connected) {
-          try {
-            await client.disconnect();
-          } catch {}
-        }
+        await client?.disconnect().catch(() => {});
       }
     }
 

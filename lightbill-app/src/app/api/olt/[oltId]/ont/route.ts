@@ -80,6 +80,7 @@ export async function POST(
 
   // 2. Perform physical registration via OLT Client
   const client = getOltClient(olt);
+  let undo = false; // on the OLT, but not (yet) in the database
   try {
     await client.connect();
     await client.registerOnt({
@@ -90,15 +91,13 @@ export async function POST(
       vlan: parseInt(vlan),
       lineProfile,
       srvProfile,
-    });
+    }, () => { undo = true; });
     
     // Attempt to poll optical power immediately
     let initialStatus: Pick<OntStatusInfo, 'status' | 'rxPower' | 'txPower'> = { status: 'online', rxPower: null, txPower: null };
     try {
       initialStatus = await client.getOntStatus(ponPort, parseInt(onuId));
     } catch {}
-
-    await client.disconnect();
 
     // 3. Save to database
     const ontDevice = await prisma.ontDevice.create({
@@ -121,6 +120,8 @@ export async function POST(
         customer: true,
       },
     });
+    undo = false;
+    await client.disconnect().catch(() => {});
 
     await prisma.activityLog.create({
       data: {
@@ -133,6 +134,11 @@ export async function POST(
 
     return Response.json({ ...ontDevice, customer: redactCustomer(ontDevice.customer, user) }, { status: 201 });
   } catch (error) {
+    // Half registered: without this the next attempt is refused as a duplicate.
+    if (undo) {
+      await client.deleteOnt(ponPort, parseInt(onuId)).catch((err) =>
+        console.error(`[ONT] ${sn} masih tertinggal di OLT ${olt.name} (${ponPort}:${onuId}); hapus manual:`, err));
+    }
     try {
       await client.disconnect();
     } catch {}

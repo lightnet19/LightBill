@@ -84,7 +84,7 @@ export function withOltValidation(client: OltClient): OltClient {
     ping: () => client.ping(),
     getSystemInfo: () => client.getSystemInfo(),
     getUnconfiguredOnts: () => client.getUnconfiguredOnts(),
-    registerOnt: async (params) => client.registerOnt(validateOntRegisterParams(params as OntRegisterParams & Record<string, unknown>)),
+    registerOnt: async (params, onAdded) => client.registerOnt(validateOntRegisterParams(params as OntRegisterParams & Record<string, unknown>), onAdded),
     deleteOnt: async (ponPort, onuId) => {
       const loc = validatePonLocation(ponPort, onuId);
       return client.deleteOnt(loc.ponPort, loc.onuId);

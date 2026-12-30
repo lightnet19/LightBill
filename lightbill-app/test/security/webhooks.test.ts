@@ -98,6 +98,12 @@ describe('P2-3 Xendit', () => {
     expect((await notify('XND-2', XENDIT_TOKEN)).status).toBe(200);
     expect(await statusOf(inv.id)).toBe('terbit');
   });
+  it('asks Xendit to send it again when the check itself fails', async () => {
+    const inv = await invoiceWith('XND-4');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error_code: 'INVALID_API_KEY' }), { status: 401 })));
+    expect((await notify('XND-4', XENDIT_TOKEN)).status).toBe(502);
+    expect(await statusOf(inv.id)).toBe('terbit');
+  });
   it('settles a genuinely paid invoice', async () => {
     const inv = await invoiceWith('XND-3');
     mockFetch([{ id: 'x1', external_id: 'XND-3', status: 'PAID', paid_amount: 100000 }]);

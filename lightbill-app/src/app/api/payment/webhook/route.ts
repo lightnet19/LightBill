@@ -116,7 +116,9 @@ async function handleXendit(req: NextRequest, body: Json) {
       headers: { Authorization: `Basic ${auth}` },
     });
     const data = await res.json();
-    found = Array.isArray(data) ? (data as Json[]) : [];
+    // An error (expired API key, outage) is not "unpaid": Xendit must send this again.
+    if (!res.ok || !Array.isArray(data)) throw new Error(`Xendit menjawab ${res.status}`);
+    found = data as Json[];
   } catch (err) {
     console.error('[Webhook Verification Exception]', err);
     return Response.json({ error: 'Gagal memverifikasi status pembayaran.' }, { status: 502 });

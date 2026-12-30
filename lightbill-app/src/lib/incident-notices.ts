@@ -77,7 +77,8 @@ export function noticeMessage(
       'Bila masih bermasalah, balas pesan ini dan kami bantu. Terima kasih atas kesabarannya.',
     ].join('\n');
   }
-  const eta = p.estimatedEnd ? `Perkiraan selesai: ${clock(p.estimatedEnd)}.` : 'Perkiraan selesai belum dapat kami pastikan.';
+  // An estimate that has passed would tell customers the outage is over.
+  const eta = p.estimatedEnd && p.estimatedEnd.getTime() > Date.now() ? `Perkiraan selesai: ${clock(p.estimatedEnd)}.` : 'Perkiraan selesai belum dapat kami pastikan.';
   return [
     `Halo ${name}, ini pesan otomatis dari ${isp}.`,
     '',

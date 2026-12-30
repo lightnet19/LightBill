@@ -439,6 +439,20 @@ export async function DELETE(req: NextRequest) {
     const paid = Response.json({ error: 'Tagihan lunas tidak dapat dihapus: itu catatan uang yang sudah diterima.' }, { status: 409 });
     if (invoice.status === 'lunas') return paid;
 
+    // Deleting the bill deletes its payment orders too. A customer who then
+    // pays the open one would have paid without a trace.
+    const day = 24 * 60 * 60 * 1000;
+    const open = await prisma.paymentTransaction.findFirst({
+      where: {
+        invoiceId: invoice.id, status: 'pending',
+        OR: [{ expiredAt: { gt: new Date() } }, { expiredAt: null, createdAt: { gt: new Date(Date.now() - day) } }],
+      },
+      select: { id: true },
+    });
+    if (open) {
+      return Response.json({ error: 'Pelanggan sedang membuka pembayaran online untuk tagihan ini dan masih bisa membayarnya. Hapus lagi setelah pembayarannya kedaluwarsa (paling lama sekitar 24 jam).' }, { status: 409 });
+    }
+
     const stillPaid = new Error('paid meanwhile');
     try {
       await prisma.$transaction(async (tx) => {

@@ -208,7 +208,7 @@ export class VsolOltClient implements OltClient {
     return parseVsolAutofind(await this.execute('show onu auto-find'));
   }
 
-  async registerOnt(params: OntRegisterParams): Promise<void> {
+  async registerOnt(params: OntRegisterParams, onAdded?: () => void): Promise<void> {
     const lp = params.lineProfile || 'default';
     const sp = params.srvProfile || 'default';
 
@@ -218,6 +218,7 @@ export class VsolOltClient implements OltClient {
     // them gives the customer no service, and the caller (ZTP) rolls back.
     await this.inGponPort(port, async () => {
       await this.execute(`onu add ${params.onuId} sn ${params.sn}`);
+      onAdded?.();
       await this.execute(`onu ${params.onuId} line-profile ${lp}`);
       await this.execute(`onu ${params.onuId} srv-profile ${sp}`);
       await this.execute(`onu ${params.onuId} native-vlan 1 user-vlan ${params.vlan}`);
