@@ -228,8 +228,10 @@ export function remainingDailyQuota(tenantId: string): number {
 
 /** Format phone to WA JID */
 function toJid(phone: string): string {
+  // Older records may hold two numbers ("0812... / 0813..."): the first one is used.
+  const number = phone.split(/[,;/|]/).find((p) => /\d/.test(p)) ?? phone;
   // Numbers from abroad are used as they are.
-  return `${normalizeIdPhone(phone) ?? phone.replace(/[^0-9]/g, '')}@s.whatsapp.net`;
+  return `${normalizeIdPhone(number) ?? number.replace(/[^0-9]/g, '')}@s.whatsapp.net`;
 }
 
 // ─────────────────────────────────────────────
@@ -498,7 +500,8 @@ export async function startWhatsAppEngine(tenantId: string) {
           if (text.trim()) await save(text);
           await prisma.chatConversation.update({
             where: { id: conversation.id },
-            data: { lastMessageAt: new Date(), unreadByStaff: { increment: 1 } },
+            // Staff answers follow the channel last used: a chat begun in the portal moves here.
+            data: { lastMessageAt: new Date(), unreadByStaff: { increment: 1 }, channel: 'whatsapp' },
           });
 
           if (image) {
@@ -712,7 +715,7 @@ export async function runBlastJob(tenantId: string) {
     // Check daily limit
     if (waEngine.dailySentCount >= job.config.dailyLimit) {
       job.status = 'paused';
-      addBlastLog(waEngine, `[ANTI-BAN] ⚠ Batas harian ${job.config.dailyLimit} pesan tercapai! Blast dijeda otomatis hingga besok.`);
+      addBlastLog(waEngine, `[ANTI-BAN] ⚠ Batas harian ${job.config.dailyLimit} pesan tercapai! Blast dijeda. Tekan Lanjutkan besok untuk mengirim sisanya.`);
       break;
     }
 

@@ -18,12 +18,12 @@ describe('SEC-L02 error responses', () => {
   });
 
   it('customer-facing routes do not return internal error details', async () => {
-    const spy = vi.spyOn(prisma.chatConversation, 'findUnique').mockRejectedValueOnce(new Error('connect ECONNREFUSED 10.0.0.5:5432'));
+    const original = prisma.chatConversation.findFirst;
+    prisma.chatConversation.findFirst = (async () => { throw new Error('connect ECONNREFUSED 10.0.0.5:5432'); }) as unknown as typeof original;
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const r = await call(clientChat.GET, '/api/client/chat', { token: await clientToken() });
+    const r = await call(clientChat.GET, '/api/client/chat', { token: await clientToken() }).finally(() => { prisma.chatConversation.findFirst = original; });
     expect(r.status).toBe(500);
     expect(r.text).not.toContain('ECONNREFUSED');
-    spy.mockRestore();
     errSpy.mockRestore();
   });
 });
