@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, dateInputValue, formatRupiah, formatDate, getUser } from '@/lib/api';
+import { apiFetch, clockTime, dateInputValue, formatDate, formatRupiah, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { errorMessage } from '@/lib/errors';
@@ -1323,7 +1323,7 @@ export default function PelangganPage() {
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                               <span className="text-muted">Terakhir Dipolling:</span>
                               <span className="text-xs text-muted">
-                                {detailCustomer.ontDevice.lastPolled ? new Date(detailCustomer.ontDevice.lastPolled).toLocaleTimeString('id-ID') : '-'}
+                                {detailCustomer.ontDevice.lastPolled ? clockTime(detailCustomer.ontDevice.lastPolled) : '-'}
                               </span>
                             </div>
                           </div>

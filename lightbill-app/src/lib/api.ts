@@ -140,6 +140,14 @@ export function formatDateTime(date: string | Date): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(date));
 }
 
+/** Time of a message or reading; with its date unless it is from today. */
+export function clockTime(date: string | Date): string {
+  const d = new Date(date);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    : formatDateTime(d);
+}
+
 export function timeAgo(date: string | Date): string {
   const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
   if (seconds < 60) return 'Baru saja';

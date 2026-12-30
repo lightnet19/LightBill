@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useState, useEffectEvent } from 'react';
+import { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, getUser } from '@/lib/api';
+import { apiFetch, formatDate, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
 
@@ -47,6 +47,7 @@ export default function StaffPage() {
 
   // Data lists
   const [staffList, setStaffList] = useState<Staff[]>([]);
+  const [attendanceDay, setAttendanceDay] = useState(''); // '' = today
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
   const [jobList, setJobList] = useState<Job[]>([]);
 
@@ -98,7 +99,7 @@ export default function StaffPage() {
       const me = getUser();
       const [resStaff, resAtt, resJobs] = await Promise.all([
         can(me, Action.VIEW_STAFF) ? apiFetch('/api/staff') : null,
-        apiFetch('/api/attendance'),
+        apiFetch(`/api/attendance?date=${latestDay.current}`),
         can(me, Action.VIEW_JOBS) ? apiFetch('/api/jobs') : null,
       ]);
 
@@ -118,6 +119,19 @@ export default function StaffPage() {
       console.error(error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const latestDay = useRef('');
+  const showAttendanceOf = async (day: string) => {
+    setAttendanceDay(day);
+    latestDay.current = day;
+    setAttendanceList([]); // never another day's records under this date
+    try {
+      const res = await apiFetch(`/api/attendance?date=${day}`);
+      if (res.ok && latestDay.current === day) setAttendanceList((await res.json()).attendances || []);
+    } catch (error) {
+      console.error(error);
     }
   };
 
@@ -560,9 +574,12 @@ export default function StaffPage() {
 
           {/* Attendance History List */}
           <div className="card">
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>📋 Riwayat Absensi Karyawan Hari Ini</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>📋 Riwayat Absensi {attendanceDay ? formatDate(`${attendanceDay}T12:00:00`) : 'Hari Ini'}</h3>
+              <input type="date" className="form-input" aria-label="Tanggal absensi" style={{ width: 'auto' }} value={attendanceDay} onChange={e => showAttendanceOf(e.target.value)} />
+            </div>
             {attendanceList.length === 0 ? (
-              <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada aktivitas absensi tercatat hari ini.</div>
+              <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada aktivitas absensi tercatat {attendanceDay ? 'pada tanggal ini' : 'hari ini'}.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '350px', overflowY: 'auto', paddingRight: '4px' }}>
                 {attendanceList.map(att => (

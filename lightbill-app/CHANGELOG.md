@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **"Pendapatan Bulan Ini" di halaman depan dashboard berisi pendapatan sepanjang masa**, begitu juga jumlah tagihan lunas di bawahnya. Kini hanya bulan berjalan dan sama dengan laporan bulanan, termasuk pembelian voucher oleh mitra.
+- Teknisi dan NOC melihat total pendapatan dan tunggakan di halaman depan, padahal tidak boleh membuka laporan keuangan. Kini hanya tampil bagi yang berhak.
+- **"Riwayat Absensi Hari Ini" berisi absensi semua hari**, dan hanya jamnya yang tertulis. Kini hanya hari ini, dan hari lain bisa dipilih.
+- "Total Teman Diundang" di portal pelanggan menghitung bonus, bukan orang, sehingga satu teman bisa terhitung dua kali atau lebih.
+- Pesan tiket, log bot WhatsApp, dan waktu pembacaan ONT dari hari lain hanya menampilkan jam. Kini disertai tanggal.
+
 ## [5.20.10] - 2026-12-31
 
 ### Fixed

@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch, formatRupiah, timeAgo } from '@/lib/api';
 
 interface DashboardData {
-  kpi: { totalCustomers: number; activeCustomers: number; isolirCustomers: number; nonaktifCustomers: number; totalRouters: number; onlineRouters: number; offlineRouters: number; revenue: number; tunggakan: number; paidInvoices: number; unpaidInvoices: number; };
-  revenueByMonth: Record<string, number>;
+  kpi: { totalCustomers: number; activeCustomers: number; isolirCustomers: number; nonaktifCustomers: number; totalRouters: number; onlineRouters: number; offlineRouters: number; revenue: number | null; tunggakan: number | null; paidInvoices: number; unpaidInvoices: number; };
   customersByPackage: { packageName: string; count: number }[];
   recentLogs: { id: string; action: string; detail: string; staffName: string; staffRole: string; createdAt: string }[];
   activeOutages?: { id: string; customerId: string; customerName: string; pppoeUser: string; phone: string; subject: string; status: string; priority: string; createdAt: string }[];
@@ -28,6 +27,7 @@ export default function DashboardPage() {
   if (!data) return <div className="text-center text-danger" style={{ padding: '60px' }}>Gagal memuat data</div>;
 
   const { kpi, activeOutages = [] } = data;
+  const share = (count: number) => (kpi.totalCustomers ? (count / kpi.totalCustomers) * 100 : 0);
 
   return (
     <div className="animate-in">
@@ -72,14 +72,15 @@ export default function DashboardPage() {
             <div className="kpi-change up">● {kpi.activeCustomers} aktif</div>
           </div>
         </div>
+        {kpi.revenue !== null && (<>
         <div className="kpi-card" style={{ '--kpi-color': 'var(--success)' } as React.CSSProperties}>
           <div className="kpi-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}>
             <span style={{ fontSize: '20px' }}>💰</span>
           </div>
           <div className="kpi-info">
             <div className="kpi-label">Pendapatan Bulan Ini</div>
-            <div className="kpi-value" style={{ fontSize: '22px' }}>{formatRupiah(kpi.revenue)}</div>
-            <div className="kpi-change up">● {kpi.paidInvoices} lunas</div>
+            <div className="kpi-value" style={{ fontSize: '22px' }}>{formatRupiah(kpi.revenue ?? 0)}</div>
+            <div className="kpi-change up">● {kpi.paidInvoices} tagihan lunas</div>
           </div>
         </div>
         <div className="kpi-card" style={{ '--kpi-color': 'var(--danger)' } as React.CSSProperties}>
@@ -88,10 +89,11 @@ export default function DashboardPage() {
           </div>
           <div className="kpi-info">
             <div className="kpi-label">Tunggakan</div>
-            <div className="kpi-value" style={{ fontSize: '22px' }}>{formatRupiah(kpi.tunggakan)}</div>
+            <div className="kpi-value" style={{ fontSize: '22px' }}>{formatRupiah(kpi.tunggakan ?? 0)}</div>
             <div className="kpi-change down">● {kpi.unpaidInvoices} belum bayar</div>
           </div>
         </div>
+        </>)}
         <div className="kpi-card" style={{ '--kpi-color': 'var(--info)' } as React.CSSProperties}>
           <div className="kpi-icon" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
             <span style={{ fontSize: '20px' }}>🔧</span>
@@ -110,21 +112,21 @@ export default function DashboardPage() {
           <div style={{ fontSize: '32px', fontWeight: 900, color: 'var(--success)' }}>{kpi.activeCustomers}</div>
           <div className="text-sm text-muted" style={{ marginTop: '4px' }}>Pelanggan Aktif</div>
           <div style={{ marginTop: '8px', height: '4px', borderRadius: '2px', background: 'var(--bg-input)' }}>
-            <div style={{ height: '100%', borderRadius: '2px', background: 'var(--success)', width: `${(kpi.activeCustomers / kpi.totalCustomers) * 100}%` }} />
+            <div style={{ height: '100%', borderRadius: '2px', background: 'var(--success)', width: `${share(kpi.activeCustomers)}%` }} />
           </div>
         </div>
         <div className="card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '32px', fontWeight: 900, color: 'var(--warning)' }}>{kpi.isolirCustomers}</div>
           <div className="text-sm text-muted" style={{ marginTop: '4px' }}>Pelanggan Isolir</div>
           <div style={{ marginTop: '8px', height: '4px', borderRadius: '2px', background: 'var(--bg-input)' }}>
-            <div style={{ height: '100%', borderRadius: '2px', background: 'var(--warning)', width: `${(kpi.isolirCustomers / kpi.totalCustomers) * 100}%` }} />
+            <div style={{ height: '100%', borderRadius: '2px', background: 'var(--warning)', width: `${share(kpi.isolirCustomers)}%` }} />
           </div>
         </div>
         <div className="card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '32px', fontWeight: 900, color: 'var(--danger)' }}>{kpi.nonaktifCustomers}</div>
           <div className="text-sm text-muted" style={{ marginTop: '4px' }}>Nonaktif</div>
           <div style={{ marginTop: '8px', height: '4px', borderRadius: '2px', background: 'var(--bg-input)' }}>
-            <div style={{ height: '100%', borderRadius: '2px', background: 'var(--danger)', width: `${(kpi.nonaktifCustomers / kpi.totalCustomers) * 100}%` }} />
+            <div style={{ height: '100%', borderRadius: '2px', background: 'var(--danger)', width: `${share(kpi.nonaktifCustomers)}%` }} />
           </div>
         </div>
       </div>
@@ -144,9 +146,9 @@ export default function DashboardPage() {
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'var(--bg-input)' }}>
-                          <div style={{ height: '100%', borderRadius: '3px', background: `hsl(${220 + i * 30}, 70%, 55%)`, width: `${(p.count / kpi.totalCustomers) * 100}%` }} />
+                          <div style={{ height: '100%', borderRadius: '3px', background: `hsl(${220 + i * 30}, 70%, 55%)`, width: `${share(p.count)}%` }} />
                         </div>
-                        <span className="text-sm text-muted">{Math.round((p.count / kpi.totalCustomers) * 100)}%</span>
+                        <span className="text-sm text-muted">{Math.round(share(p.count))}%</span>
                       </div>
                     </td>
                   </tr>

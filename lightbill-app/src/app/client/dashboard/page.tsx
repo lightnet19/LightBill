@@ -26,6 +26,7 @@ import {
   Gift,
   Copy
 } from 'lucide-react';
+import { clockTime } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 
 interface CustomerPackage {
@@ -1266,7 +1267,7 @@ export default function ClientDashboardPage() {
                             <p>{m.message}</p>
                           </div>
                           <span className="text-xs text-muted mt-1" style={{ fontSize: '10px' }}>
-                            {isCustomer ? 'Anda' : (customer?.tenant?.name || 'Admin')} • {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                            {isCustomer ? 'Anda' : (customer?.tenant?.name || 'Admin')} • {clockTime(m.createdAt)}
                           </span>
                         </div>
                       );
