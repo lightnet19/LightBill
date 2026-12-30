@@ -98,7 +98,8 @@ export async function GET(req: NextRequest) {
       .filter((r: { status: string }) => r.status === 'REDEEMED')
       .reduce((sum: number, r: { amount: number }) => sum + r.amount, 0);
 
-    const totalReferralsCount = rewards.filter((r: { referrerId: string }) => r.referrerId === customer!.id).length;
+    // One friend can have several rewards: both sides' bonus, and the rest of a partly used one.
+    const totalReferralsCount = new Set(rewards.filter((r) => r.referrerId === customer!.id).map((r) => r.refereeId)).size;
 
     return NextResponse.json({
       success: true,

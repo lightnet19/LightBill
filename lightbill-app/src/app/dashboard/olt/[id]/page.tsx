@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useCallback, use, useEffectEvent } from 'react';
 import { useIsClient } from '@/lib/use-is-client';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, clockTime } from '@/lib/api';
 import RegisterModal from './register-modal';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
 import { errorMessage } from '@/lib/errors';
@@ -530,7 +530,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                         {o.rxPower !== null ? `${o.rxPower} dBm` : '-'}
                       </td>
                       <td style={{ padding: '14px 16px', fontSize: '11px', color: 'var(--text-muted)' }}>
-                        {o.lastPolled ? new Date(o.lastPolled).toLocaleTimeString('id-ID') : '-'}
+                        {o.lastPolled ? clockTime(o.lastPolled) : '-'}
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>

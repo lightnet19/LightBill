@@ -2,7 +2,7 @@
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, getUser } from '@/lib/api';
+import { apiFetch, clockTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { 
   Search, 
@@ -498,7 +498,7 @@ export default function TicketsDashboardPage() {
                             textAlign: 'center',
                             maxWidth: '80%'
                           }}>
-                            ⚙️ {m.message} ({new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})
+                            ⚙️ {m.message} ({clockTime(m.createdAt)})
                           </span>
                         </div>
                       );
@@ -531,7 +531,7 @@ export default function TicketsDashboardPage() {
                           {m.message}
                         </div>
                         <div className="text-xs text-muted mt-0.5" style={{ fontSize: '9px' }}>
-                          {new Date(m.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                          {clockTime(m.createdAt)}
                         </div>
                       </div>
                     );

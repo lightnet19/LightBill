@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { apiFetch, getUser } from '@/lib/api';
+import { apiFetch, clockTime, getUser } from '@/lib/api';
 import { Bot,
   MessageSquare,
   Send,
@@ -1106,7 +1106,7 @@ export default function WhatsAppDashboard() {
 
                       return (
                         <div key={index} className="console-line border-b border-slate-900 pb-1">
-                          <span className="text-slate-600">[{new Date(log.createdAt).toLocaleTimeString('id-ID')}]</span>{' '}
+                          <span className="text-slate-600">[{clockTime(log.createdAt)}]</span>{' '}
                           <span className={`${colorClass} font-bold`}>{log.action.toUpperCase()}</span>:{' '}
                           <span className="text-slate-300">{log.detail}</span>
                         </div>

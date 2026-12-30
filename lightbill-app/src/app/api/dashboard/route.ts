@@ -2,12 +2,18 @@ import { NextRequest } from 'next/server';
 import { notVoucherOrderWhere, subscriberWhere } from '@/lib/hotspot-customer';
 import prisma from '@/lib/prisma';
 import { requireAnyStaff } from '@/lib/auth';
+import { Action, can } from '@/lib/permissions';
+import { addMonths, startOfZonedDay, zonedParts } from '@/lib/time';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 
 export async function GET(req: NextRequest) {
   const guard = await requireAnyStaff(req);
   if (!guard.ok) return guard.response;
   const user = guard.user;
+  // Money only for those who may open the finance reports.
+  const showMoney = can(user, Action.VIEW_FINANCIALS);
+  const now = zonedParts(new Date());
+  const thisMonth = { gte: startOfZonedDay({ ...now, day: 1 }), lt: startOfZonedDay({ ...addMonths(now, 1), day: 1 }) };
 
   const [
     totalCustomers,
@@ -15,12 +21,12 @@ export async function GET(req: NextRequest) {
     isolirCustomers,
     totalRouters,
     onlineRouters,
-    invoicesThisMonth,
-    paidInvoices,
+    totalInvoices,
+    paidThisMonth,
+    partnerPurchases,
     unpaidInvoices,
     recentLogs,
     customersByPackage,
-    monthlyRevenue,
     activeOutages,
   ] = await Promise.all([
     prisma.customer.count({ where: { ...subscriberWhere, tenantId: user.tenantId } }),
@@ -29,7 +35,11 @@ export async function GET(req: NextRequest) {
     prisma.router.count({ where: { tenantId: user.tenantId } }),
     prisma.router.count({ where: { tenantId: user.tenantId, isOnline: true } }),
     prisma.invoice.count({ where: { ...notVoucherOrderWhere, tenantId: user.tenantId } }),
-    prisma.invoice.count({ where: { ...notVoucherOrderWhere, tenantId: user.tenantId, status: 'lunas' } }),
+    prisma.invoice.findMany({
+      where: { tenantId: user.tenantId, status: 'lunas', paidDate: thisMonth },
+      select: { amount: true, totalAmount: true, paidAmount: true },
+    }),
+    prisma.mitraTransaction.findMany({ where: { tenantId: user.tenantId, type: 'purchase', createdAt: thisMonth }, select: { amount: true } }),
     prisma.invoice.count({ where: { ...notVoucherOrderWhere, tenantId: user.tenantId, status: { in: ['terbit', 'jatuh_tempo'] } } }),
     prisma.activityLog.findMany({
       // Security audit entries (security.*) and the per-customer isolation
@@ -43,10 +53,6 @@ export async function GET(req: NextRequest) {
       by: ['packageId'],
       where: { ...subscriberWhere, tenantId: user.tenantId },
       _count: true,
-    }),
-    prisma.invoice.findMany({
-      where: { tenantId: user.tenantId, status: 'lunas' },
-      select: { period: true, paidAmount: true },
     }),
     prisma.ticket.findMany({
       where: {
@@ -63,11 +69,9 @@ export async function GET(req: NextRequest) {
     })
   ]);
 
-  // Calculate revenue
-  const totalPaidAmount = paidInvoices ? await prisma.invoice.aggregate({
-    where: { tenantId: user.tenantId, status: 'lunas' },
-    _sum: { paidAmount: true },
-  }) : { _sum: { paidAmount: 0 } };
+  // The same income as this month's finance report: bills by payment date, and voucher batches bought by partners.
+  const revenue = paidThisMonth.reduce((sum, inv) => sum + (inv.paidAmount || invoiceTotal(inv)), 0)
+    + partnerPurchases.reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
 
   // What customers actually owe: tax and admin fee included, discounts deducted.
   const unpaid = await prisma.invoice.findMany({
@@ -75,14 +79,6 @@ export async function GET(req: NextRequest) {
     select: { amount: true, totalAmount: true },
   });
   const tunggakan = unpaid.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
-
-  // Group revenue by month
-  const revenueByMonth: Record<string, number> = {};
-  monthlyRevenue.forEach((inv: { period: string | null; paidAmount: number | null }) => {
-    if (inv.period && inv.paidAmount) {
-      revenueByMonth[inv.period] = (revenueByMonth[inv.period] || 0) + inv.paidAmount;
-    }
-  });
 
   // Get package names for breakdown
   const packages = await prisma.package.findMany({
@@ -100,13 +96,12 @@ export async function GET(req: NextRequest) {
       totalRouters,
       onlineRouters,
       offlineRouters: totalRouters - onlineRouters,
-      totalInvoices: invoicesThisMonth,
-      paidInvoices,
+      totalInvoices,
+      paidInvoices: paidThisMonth.length,
       unpaidInvoices,
-      revenue: totalPaidAmount._sum.paidAmount || 0,
-      tunggakan,
+      revenue: showMoney ? revenue : null,
+      tunggakan: showMoney ? tunggakan : null,
     },
-    revenueByMonth,
     customersByPackage: customersByPackage.map((c: { packageId: string; _count: number }) => ({
       packageName: packageMap[c.packageId] || c.packageId,
       count: c._count,
