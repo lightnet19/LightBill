@@ -127,6 +127,7 @@ export default function HotspotPage() {
             packageId: json.hotspotPackages[0]?.id || '',
             profileName: json.hotspotPackages[0]?.profileName || 'default',
             price: json.hotspotPackages[0]?.price || 5000,
+            timeLimit: json.hotspotPackages[0]?.validDays ? `${json.hotspotPackages[0].validDays}d` : prev.timeLimit,
           }));
         }
       }

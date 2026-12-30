@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDate, manualDueDate } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -104,7 +104,9 @@ export default function BillingPage() {
   const [periods, setPeriods] = useState<string[]>([]);
 
   // Load Invoices
+  const latestLoad = useRef(0); // while typing, an earlier answer can arrive last
   const loadInvoices = useCallback(async () => {
+    const load = ++latestLoad.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -115,13 +117,11 @@ export default function BillingPage() {
       const res = await apiFetch(`/api/invoices?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
+        if (load !== latestLoad.current) return;
         setInvoices(data);
 
-        // Extract unique periods for filter options
-        const uniquePeriods: string[] = Array.from(
-          new Set(data.map((inv: Invoice) => inv.period))
-        ) as string[];
-        setPeriods(uniquePeriods.sort().reverse());
+        // Added to, not replaced: a filtered list holds only some of the periods.
+        setPeriods((known) => [...new Set([...known, ...data.map((inv: Invoice) => inv.period)])].sort().reverse());
       }
     } catch (err) {
       console.error('Gagal memuat invoice:', err);
