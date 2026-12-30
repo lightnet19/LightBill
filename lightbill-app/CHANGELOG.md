@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.7] - 2026-12-30
+
 ### Fixed
 - Formulir registrasi teknisi menampilkan password PPPoE yang sama dengan username, padahal password dibuat acak. Sekarang formulir menjelaskan hal itu dan tidak menampilkan password karangan.
 - Pratinjau username PPPoE di pendaftaran mandiri dan formulir teknisi berbeda dari username yang benar-benar dibuat. Keduanya kini memakai rumus yang sama dengan server.
