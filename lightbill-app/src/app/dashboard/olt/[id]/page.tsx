@@ -344,13 +344,16 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
     if (!confirm(`Hapus registrasi ONT ${sn} dari OLT fisik dan database? Tindakan ini akan memutus koneksi internet pelanggan.`)) return;
     setDeletingId(ontId);
     try {
-      const res = await apiFetch(`/api/olt/${oltId}/ont/${ontId}`, { method: 'DELETE' });
-      if (res.ok) {
-        setOnts(prev => prev.filter(o => o.id !== ontId));
-      } else {
-        const data = await res.json();
-        alert(data.error || 'Gagal menghapus registrasi ONT.');
+      const url = `/api/olt/${oltId}/ont/${ontId}`;
+      let res = await apiFetch(url, { method: 'DELETE' });
+      let data = res.ok ? null : await res.json();
+      if (data?.canRemoveRecord) {
+        if (!confirm(`${data.error}\n\nHapus dari database saja? Pilih ini hanya bila OLT sudah tidak dipakai atau ONT ini sudah tidak ada di OLT. Bila masih terdaftar di OLT, ONT tetap menyala.`)) return;
+        res = await apiFetch(`${url}?recordOnly=1`, { method: 'DELETE' });
+        data = res.ok ? null : await res.json();
       }
+      if (res.ok) setOnts(prev => prev.filter(o => o.id !== ontId));
+      else alert(data?.error || 'Gagal menghapus registrasi ONT.');
     } catch (err) {
       alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
     } finally {

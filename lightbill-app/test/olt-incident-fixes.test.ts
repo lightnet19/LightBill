@@ -1,10 +1,10 @@
 /** ONT history and registration, outage notices, and bills with an open payment. */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 
-const olt = vi.hoisted(() => ({ deleted: [] as string[], failAfterAdd: false }));
+const olt = vi.hoisted(() => ({ deleted: [] as string[], failAfterAdd: false, unreachable: false }));
 vi.mock('@/lib/olt/OltClientFactory', () => ({
   getOltClient: () => ({
-    connect: async () => {},
+    connect: async () => { if (olt.unreachable) throw new Error('tidak terjangkau'); },
     disconnect: async () => {},
     registerOnt: async (_p: unknown, onAdded?: () => void) => {
       if (!olt.failAfterAdd) throw new Error('ditolak');
@@ -22,6 +22,7 @@ import { suggestIncidents } from '@/lib/network-incidents';
 import { call } from './helpers/request';
 import * as history from '@/app/api/olt/[oltId]/ont/[ontId]/history/route';
 import * as onts from '@/app/api/olt/[oltId]/ont/route';
+import * as ontApi from '@/app/api/olt/[oltId]/ont/[ontId]/route';
 import * as invoices from '@/app/api/invoices/route';
 
 const T = 'tenant-olt-fix';
@@ -40,6 +41,7 @@ async function wipe() {
 beforeEach(async () => {
   await wipe();
   olt.deleted = [];
+  olt.unreachable = false;
   await prisma.tenant.upsert({ where: { id: T }, update: {}, create: { id: T, name: 'ISP', slug: T } });
   await prisma.staff.create({ data: { id: `${T}-s`, tenantId: T, name: 'S', username: `${T}-s`, passwordHash: 'x', role: 'owner' } });
   await prisma.router.create({ data: { id: `${T}-r`, tenantId: T, name: 'R', host: '192.0.2.90', username: 'a', password: 'b', isOnline: false, lastCheck: new Date() } });
@@ -59,6 +61,18 @@ describe('ONT', () => {
     const r = await call(history.GET, '/api/olt/x/ont/y/history', { token: await token(), params: { oltId: `${T}-o`, ontId: `${T}-ont` } });
     const rx = r.json.history.map((h: { rxPower: number }) => h.rxPower);
     expect([rx.length, rx[0], rx[99]]).toEqual([100, -30, -129]);
+  });
+
+  it('can be removed from the records when its OLT is gone, but only on request', async () => {
+    await prisma.ontDevice.create({ data: { id: `${T}-ont`, oltId: `${T}-o`, customerId: `${T}-sub`, ponPort: '1/1/1', onuId: 1 } });
+    const remove = async (query = '') => call(ontApi.DELETE, `/api/olt/x/ont/y${query}`, { method: 'DELETE', token: await token(), params: { oltId: `${T}-o`, ontId: `${T}-ont` } });
+    olt.unreachable = true;
+    const refused = await remove();
+    expect([refused.status, refused.json.canRemoveRecord]).toEqual([502, true]);
+    expect(await prisma.ontDevice.count({ where: { id: `${T}-ont` } })).toBe(1);
+    expect((await remove('?recordOnly=1')).status).toBe(200);
+    expect(await prisma.ontDevice.count({ where: { id: `${T}-ont` } })).toBe(0);
+    expect(olt.deleted).toEqual([]);
   });
 
   it('takes a half registered ONT off the OLT, but not one the OLT refused', async () => {

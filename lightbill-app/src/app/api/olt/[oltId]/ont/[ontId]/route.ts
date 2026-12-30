@@ -94,21 +94,23 @@ export async function DELETE(
     return Response.json({ error: 'ONT not found' }, { status: 404 });
   }
 
-  // Delete physical registration on OLT
-  const client = getOltClient(ont.olt);
-  try {
-    await client.connect();
-    await client.deleteOnt(ont.ponPort, ont.onuId || 0);
-    await client.disconnect();
-  } catch (error) {
+  // `recordOnly=1`: the OLT is gone or no longer knows this ONT. Without it the
+  // record would stay for good, and block the customer from getting a new ONT.
+  const recordOnly = req.nextUrl.searchParams.get('recordOnly') === '1';
+  if (!recordOnly) {
+    let client;
     try {
+      client = getOltClient(ont.olt);
+      await client.connect();
+      await client.deleteOnt(ont.ponPort, ont.onuId || 0);
       await client.disconnect();
-    } catch {}
-    // If the physical OLT is offline or deletion fails, we still allow deleting from DB if requested,
-    // but standard behavior is to notify the user.
-    return Response.json({
-      error: `Gagal menghapus ONT di perangkat OLT fisik: ${errorMessage(error)}`
-    }, { status: 500 });
+    } catch (error) {
+      await client?.disconnect().catch(() => {});
+      return Response.json({
+        error: `Gagal menghapus ONT di perangkat OLT fisik: ${errorMessage(error)}`,
+        canRemoveRecord: true,
+      }, { status: 502 });
+    }
   }
 
   // Delete from database
@@ -121,7 +123,7 @@ export async function DELETE(
       tenantId: user.tenantId,
       staffId: user.id,
       action: 'ont_delete',
-      detail: `Menghapus ONT ${ont.sn} dari OLT ${ont.olt.name} (${ont.ponPort}:${ont.onuId})`,
+      detail: `Menghapus ONT ${ont.sn} dari OLT ${ont.olt.name} (${ont.ponPort}:${ont.onuId})${recordOnly ? '. Hanya dari database; registrasi di OLT tidak disentuh' : ''}`,
     },
   });
 

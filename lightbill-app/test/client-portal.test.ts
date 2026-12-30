@@ -53,6 +53,19 @@ describe('portal chat polling', () => {
   });
 });
 
+describe('portal bills', () => {
+  it('leave out what staff wrote for themselves', async () => {
+    const bill = await prisma.invoice.create({ data: { tenantId: FX.tenantId, customerId: C, period: '2026-01', amount: 1000, status: 'terbit', dueDate: new Date(), notes: 'janji bayar, sering telat' } });
+    try {
+      const r = await call(dashboardApi.GET, '/x', { token });
+      expect(r.json.invoices).toHaveLength(1);
+      expect(JSON.stringify(r.json)).not.toContain('sering telat');
+    } finally {
+      await prisma.invoice.delete({ where: { id: bill.id } });
+    }
+  });
+});
+
 describe('portal tickets', () => {
   const ticket = (status: string) =>
     prisma.ticket.create({ data: { id: 'tk-portal', tenantId: FX.tenantId, customerId: C, staffId: FX.staffId('teknisi'), subject: 'Mati', category: 'GANGGUAN', status, priority: 'NORMAL' } });
