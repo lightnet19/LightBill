@@ -705,7 +705,7 @@ export default function StaffPage() {
                           </button>
                         )}
                         {job.status === 'in_progress' && (
-                          <button className="btn btn-success btn-sm" onClick={() => setCompletionModalJob(job)}>
+                          <button className="btn btn-success btn-sm" onClick={() => { setClosingNotes(''); setCompletionModalJob(job); }}>
                             ✓ Tandai Selesai
                           </button>
                         )}

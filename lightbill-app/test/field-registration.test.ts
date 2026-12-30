@@ -87,6 +87,13 @@ describe('approveRegistration', () => {
     expect(notify.calls[0].text).toContain('/client/login');
   });
 
+  it('gives staff the text the customer received, with the package and the ISP', async () => {
+    const res = await approve((await registration()).id);
+    expect(res.activationText).toBe(notify.calls[0].text);
+    expect(res.activationText).toContain('*Paket:* Paket 20M (20M)');
+    expect(res.activationText).toContain('*ISP Lapangan*');
+  });
+
   it('approves only once, also when two admins click at the same time', async () => {
     const reg = await registration();
     const results = await Promise.allSettled([approve(reg.id), approve(reg.id)]);

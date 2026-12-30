@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useEffectEvent } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 
@@ -39,13 +39,16 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
   const [showCash, setShowCash] = useState(true);
   const [showTransfer, setShowTransfer] = useState(true);
 
+  const latestLoad = useRef(0); // an earlier period's answer can arrive last
   const fetchMonthlyData = async (y: number, m: number) => {
+    const load = ++latestLoad.current;
     setLoading(true);
     try {
       const monthStr = `${y}-${String(m).padStart(2, '0')}`;
       const res = await apiFetch(`/api/finance/report/monthly?month=${monthStr}`);
       if (res.ok) {
         const json = await res.json();
+        if (load !== latestLoad.current) return;
         setData(json.data || []);
         setSummary(json.summary || {
           total_income_cash: 0,
@@ -57,7 +60,7 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
     } catch (err) {
       console.error('Error fetching monthly report:', err);
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   };
 

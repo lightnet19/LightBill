@@ -225,7 +225,10 @@ export default function ClientDashboardPage() {
   const [newTicketMessage, setNewTicketMessage] = useState('');
   const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
-  const [replyMessage, setReplyMessage] = useState('');
+  // One draft per ticket, so that it is never sent to another one.
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const replyMessage = selectedTicket ? replyDrafts[selectedTicket.id] ?? '' : '';
+  const setReplyMessage = (ticketId: string, text: string) => setReplyDrafts((all) => ({ ...all, [ticketId]: text }));
   const [isSendingReply, setIsSendingReply] = useState(false);
 
   // Global notice
@@ -699,7 +702,7 @@ export default function ClientDashboardPage() {
         setIsSendingReply(false);
         return;
       }
-      setReplyMessage('');
+      setReplyMessage(selectedTicket.id, '');
       fetchDashboardData(token!);
     } catch (err) {
       console.error(err);
@@ -1277,7 +1280,7 @@ export default function ClientDashboardPage() {
                         className="form-input flex-1" 
                         placeholder="Ketik balasan Anda..."
                         value={replyMessage}
-                        onChange={e => setReplyMessage(e.target.value)}
+                        onChange={e => setReplyMessage(selectedTicket.id, e.target.value)}
                         required
                         disabled={isSendingReply}
                       />

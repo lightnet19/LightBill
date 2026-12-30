@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Formulir registrasi teknisi menampilkan password PPPoE yang sama dengan username, padahal password dibuat acak. Sekarang formulir menjelaskan hal itu dan tidak menampilkan password karangan.
+- Pratinjau username PPPoE di pendaftaran mandiri dan formulir teknisi berbeda dari username yang benar-benar dibuat. Keduanya kini memakai rumus yang sama dengan server.
+- "Salin Teks" setelah menyetujui pendaftaran menulis username sebagai nama paket dan "Light.Bill" sebagai nama ISP. Teksnya kini sama dengan pesan WhatsApp ke pelanggan.
+- Halaman beli voucher hotspot bisa menampilkan "Pembayaran berhasil" dengan kode kosong dan berhenti memeriksa. Sekarang halaman menunggu sampai kodenya terbit.
+- Pencarian di Analitik membuat halaman crash bila ada pelanggan tanpa username PPPoE.
+- "Live Check" ONT yang gagal menghubungi OLT tidak memberi tahu, sehingga data lama tampak seperti hasil terbaru.
+- Laporan keuangan bisa menampilkan angka bulan lain bila bulan diganti dengan cepat; berlaku juga untuk laporan harian dan tahunan.
+- Balasan tiket yang sedang diketik di portal, dan catatan penyelesaian tugas teknisi, terbawa ke tiket atau tugas lain.
+
 ## [5.20.6] - 2026-12-30
 
 ### Fixed
