@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.8] - 2026-12-30
+
 ### Fixed
 - Pada database PostgreSQL, pencarian pelanggan, tagihan, registrasi, log aktivitas, dan inventaris membedakan huruf besar dan kecil, sehingga "budi" tidak menemukan "Budi". Sekarang keduanya ditemukan, sama seperti di SQLite.
 - Mengubah pengaturan potongan gaji (tanpa potongan atau 5%) tidak berlaku pada slip yang sudah dihitung, walau dihitung ulang. Slip yang belum dibayar kini ikut disesuaikan; potongan yang diketik sendiri dan slip yang sudah dibayar tidak berubah.
