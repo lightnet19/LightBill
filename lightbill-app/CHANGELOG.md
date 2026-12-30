@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.19.4] - 2026-12-30
+
 ### Fixed
 
 - **Balasan staf tidak sampai ke WhatsApp** bila percakapannya dimulai di portal pelanggan lalu dilanjutkan lewat WhatsApp. Balasan kini mengikuti kanal yang terakhir dipakai pelanggan.
