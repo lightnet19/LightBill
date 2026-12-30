@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.9] - 2026-12-31
+
 ### Fixed
 - **Daftar yang gagal dimuat tampak seperti daftar kosong** (mis. "Belum ada data tagihan") di hampir semua halaman dashboard. Kini muncul peringatan dengan tombol muat ulang.
 - **Klik ganda mengirim perubahan dua kali** pada absensi, hapus, simpan perangkat, pengaturan HR, dan berhenti sementara. Kini permintaan yang sama hanya dikirim sekali selama yang pertama belum selesai, di seluruh dashboard.
