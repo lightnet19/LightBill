@@ -11,6 +11,7 @@ import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
+import { alertPhones } from '@/lib/phone';
 import { generatePppoePassword } from '@/lib/pppoe-generator';
 
 export const dynamic = 'force-dynamic';
@@ -212,20 +213,7 @@ async function runJob(req: NextRequest) {
             const alertText = `🌐 *ZTP ENGINE: REGISTERED ONT* 🌐\n\nONT baru telah berhasil didaftarkan secara otomatis!\n\n• *Serial Number:* \`${ont.sn}\`\n• *OLT:* *${olt.name}*\n• *Port PON:* \`${ont.ponPort}\`\n• *ONU ID:* \`${nextOnuId}\`\n• *PPPoE User:* \`${pppoeUser}\`\n• *VLAN:* \`${profile.vlanId}\`\n• *Hotspot:* ${profile.enableHotspot ? `🟢 Aktif (${profile.hotspotSsid}, VLAN ${profile.hotspotVlanId})` : '🔴 Nonaktif'}\n• *Waktu:* ${timestampStr}\n\nPendaftaran di MikroTik router *${profile.router.name}* sukses. Silakan lakukan aktivasi pelanggan melalui dashboard.`;
 
             // WhatsApp notifications
-            const phones: string[] = [];
-            if (olt.tenant.phone) phones.push(olt.tenant.phone);
-            if (olt.tenant.oltAlertAdminPhones) {
-              try {
-                const parsed = JSON.parse(olt.tenant.oltAlertAdminPhones);
-                if (Array.isArray(parsed)) {
-                  for (const num of parsed) {
-                    if (num && !phones.includes(num)) {
-                      phones.push(num);
-                    }
-                  }
-                }
-              } catch {}
-            }
+            const phones = alertPhones(olt.tenant);
 
             for (const phone of phones) {
               try {

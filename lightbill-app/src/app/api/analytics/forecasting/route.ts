@@ -62,6 +62,7 @@ async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHisto
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -105,6 +106,7 @@ async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHisto
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
     const response = await fetch(url, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,

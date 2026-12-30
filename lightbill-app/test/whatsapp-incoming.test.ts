@@ -42,7 +42,7 @@ const other = 'tenant-aaa-first';
 
 beforeEach(async () => {
   sockets.length = 0;
-  Object.assign(waEngine, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', settingsLoaded: true, botEnabled: true });
+  Object.assign(waEngine, { sock: null, status: 'disconnected', gatewayMode: 'local', settingsLoaded: true, botEnabled: true });
   await prisma.customer.create({
     data: { id: 'cust-lid', tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packageId, name: 'Pelanggan Lid', phone: '0859-1111-2222', status: 'active' },
   });

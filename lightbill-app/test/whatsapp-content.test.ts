@@ -51,7 +51,7 @@ const jid = '6285933334444@s.whatsapp.net';
 beforeEach(async () => {
   sockets.length = 0;
   ocr.amount = null;
-  Object.assign(waEngine, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', settingsLoaded: true, botEnabled: true });
+  Object.assign(waEngine, { sock: null, status: 'disconnected', gatewayMode: 'local', settingsLoaded: true, botEnabled: true });
   await prisma.customer.create({ data: { id: ID, tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packageId, name: 'Pelanggan Konten', phone: '085933334444', status: 'active' } });
   await startWhatsAppEngine(FX.tenantId);
 });

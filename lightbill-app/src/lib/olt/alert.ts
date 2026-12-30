@@ -1,5 +1,6 @@
 import { sendDirectNotification } from '../notification-service';
 import { appTimezone } from '../time';
+import { uniquePhones } from '../phone';
 
 export type AlertLevel = 'normal' | 'warning' | 'critical' | 'offline';
 
@@ -46,25 +47,13 @@ export async function sendOltAlert(
 *Waktu*: ${new Date().toLocaleString('id-ID', { timeZone: appTimezone() })}
 `;
 
-  const recipients = new Set<string>();
+  // Admins get all alerts, technicians only critical/offline.
+  const recipients = uniquePhones([
+    ...adminPhones,
+    ...(currentLevel === 'critical' || currentLevel === 'offline' ? techPhones : []),
+  ]);
 
-  // Admin gets all alerts
-  if (Array.isArray(adminPhones)) {
-    adminPhones.forEach(p => {
-      if (p) recipients.add(p);
-    });
-  }
-
-  // Tech gets only critical/offline
-  if (currentLevel === 'critical' || currentLevel === 'offline') {
-    if (Array.isArray(techPhones)) {
-      techPhones.forEach(p => {
-        if (p) recipients.add(p);
-      });
-    }
-  }
-
-  for (const phone of Array.from(recipients)) {
+  for (const phone of recipients) {
     try {
       await sendDirectNotification(tenantId, { phone }, {
         subject: `OLT ONT ALERT - ${levelText}`,

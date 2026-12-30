@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
-import { Action } from '@/lib/permissions';
+import { Action, can } from '@/lib/permissions';
 import { sendNotification } from '@/lib/notification-service';
 
 export async function POST(
@@ -74,6 +74,9 @@ export async function POST(
       
       if (!targetStaff) {
         return NextResponse.json({ error: 'Teknisi tidak ditemukan.' }, { status: 404 });
+      }
+      if (!targetStaff.isActive || targetStaff.role === 'reseller' || !can(targetStaff.role, Action.MANAGE_TICKETS)) {
+        return NextResponse.json({ error: `${targetStaff.name} tidak bisa menangani tiket (akun nonaktif atau bukan petugas tiket).` }, { status: 400 });
       }
 
       updatedStatus = 'IN_PROGRESS';
@@ -158,7 +161,8 @@ export async function POST(
       where: { id: ticket.id },
       data: {
         status: updatedStatus,
-        staffId: updatedStaffId,
+        // Only what this action decided: a colleague may have changed the assignee meanwhile.
+        ...(updatedStaffId !== ticket.staffId ? { staffId: updatedStaffId } : {}),
         resolvedAt: updatedResolvedAt,
         updatedAt: new Date()
       },

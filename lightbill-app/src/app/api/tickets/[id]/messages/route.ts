@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { sendNotification } from '@/lib/notification-service';
 
 export async function POST(
   req: NextRequest,
@@ -23,7 +24,8 @@ export async function POST(
 
     // Verify ticket exists in same tenant
     const ticket = await prisma.ticket.findFirst({
-      where: { id: ticketId, tenantId: user.tenantId }
+      where: { id: ticketId, tenantId: user.tenantId },
+      include: { customer: { select: { name: true } } }
     });
 
     if (!ticket) {
@@ -46,8 +48,15 @@ export async function POST(
       data: { updatedAt: new Date() }
     });
 
+    // Otherwise the customer only finds the answer by opening the portal.
+    const { success: notified } = await sendNotification(ticket.customerId, {
+      subject: 'Balasan untuk Laporan Anda',
+      text: `💬 *BALASAN LAPORAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nPetugas kami (${user.name || 'Staf'}) membalas laporan Anda *"${ticket.subject}"*:\n\n${msg.message}\n\n_Untuk membalas, buka laporan ini di Portal Pelanggan._`,
+    });
+
     return NextResponse.json({
       success: true,
+      notified,
       message: msg
     });
 

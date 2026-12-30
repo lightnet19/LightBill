@@ -61,7 +61,8 @@ export async function sendEmail({
           to: [to],
           subject,
           html
-        })
+        }),
+        signal: AbortSignal.timeout(15_000)
       });
 
       const data = await response.json();
@@ -84,6 +85,10 @@ export async function sendEmail({
         host: emailSmtpHost,
         port: emailSmtpPort,
         secure: emailSmtpPort === 465,
+        // The defaults wait minutes for a server that does not answer.
+        connectionTimeout: 15_000,
+        greetingTimeout: 15_000,
+        socketTimeout: 30_000,
         auth: {
           user: emailSmtpUser,
           pass: emailSmtpPass

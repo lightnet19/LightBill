@@ -58,7 +58,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(dir, FX.tenantId, 'creds.json'), '{}');
   sockets.length = 0;
   makeSock.mockClear();
-  Object.assign(waEngine, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', blastJob: null, settingsLoaded: true });
+  Object.assign(waEngine, { sock: null, status: 'disconnected', gatewayMode: 'local', blastJob: null, settingsLoaded: true });
 });
 afterEach(async () => {
   vi.useRealTimers();
@@ -113,11 +113,51 @@ describe('disconnect on purpose', () => {
   it('connects again from the saved login, no QR needed', async () => {
     await startWhatsAppEngine(FX.tenantId);
     await disconnectWhatsAppEngine(FX.tenantId);
-    expect(waEngine.manualStop).toBe(true);
     await startWhatsAppEngine(FX.tenantId);
-    expect(waEngine.manualStop).toBe(false);
     expect(makeSock).toHaveBeenCalledTimes(2);
     expect(hasSavedWhatsAppSession(whatsappSessionDir(FX.tenantId))).toBe(true);
+  });
+});
+
+describe('staff decide while a connection is changing', () => {
+  it('a disconnect during the reconnect pause is respected', async () => {
+    vi.useFakeTimers();
+    await startWhatsAppEngine(FX.tenantId);
+    await closeWith(DisconnectReason.connectionLost); // reconnects in 3 seconds
+    await disconnectWhatsAppEngine(FX.tenantId);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(makeSock).toHaveBeenCalledTimes(1);
+    expect(waEngine.status).toBe('disconnected');
+  });
+
+  it('a log-out during the reconnect pause does not start a new pairing', async () => {
+    vi.useFakeTimers();
+    await startWhatsAppEngine(FX.tenantId);
+    await closeWith(DisconnectReason.connectionLost);
+    await stopWhatsAppEngine(FX.tenantId);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(makeSock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a disconnect while the engine is still starting is respected', async () => {
+    const starting = startWhatsAppEngine(FX.tenantId);
+    await disconnectWhatsAppEngine(FX.tenantId);
+    await starting;
+    expect(makeSock).not.toHaveBeenCalled();
+    expect(waEngine.status).toBe('disconnected');
+  });
+
+  it('the late end of an old connection leaves the new one alone', async () => {
+    vi.useFakeTimers();
+    await startWhatsAppEngine(FX.tenantId);
+    await disconnectWhatsAppEngine(FX.tenantId);
+    await startWhatsAppEngine(FX.tenantId);
+    await sockets[1].ev.emit('connection.update', { connection: 'open' });
+    await sockets[0].ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: DisconnectReason.connectionClosed } } } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(waEngine.status).toBe('connected');
+    expect(waEngine.sock).toBe(sockets[1]);
+    expect(makeSock).toHaveBeenCalledTimes(2);
   });
 });
 

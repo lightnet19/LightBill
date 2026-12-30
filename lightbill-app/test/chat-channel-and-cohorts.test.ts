@@ -45,7 +45,7 @@ const base = { tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packa
 
 beforeEach(async () => {
   sockets.length = 0;
-  Object.assign(wa, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', settingsLoaded: true, botEnabled: true, blastJob: null });
+  Object.assign(wa, { sock: null, status: 'disconnected', gatewayMode: 'local', settingsLoaded: true, botEnabled: true, blastJob: null });
   await prisma.customer.createMany({ data: [
     { ...base, id: ID, name: 'Pelanggan Kanal', phone: '085944445555', status: 'active' },
     { ...base, id: `${ID}-stop`, name: 'Kanal Berhenti', phone: '085944445556', status: 'isolir', suspendType: 'sementara' },

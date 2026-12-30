@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
 
       const response = await fetch(midtransUrl, {
         method: 'POST',
+        signal: AbortSignal.timeout(15_000),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -122,6 +123,7 @@ export async function POST(req: NextRequest) {
 
       const response = await fetch('https://api.xendit.co/v2/invoices', {
         method: 'POST',
+        signal: AbortSignal.timeout(15_000),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Basic ${authHeader}`

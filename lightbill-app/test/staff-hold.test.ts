@@ -49,7 +49,7 @@ const ID = 'cust-hold';
 beforeEach(async () => {
   sockets.length = 0;
   ocr.amount = null;
-  Object.assign(wa, { sock: null, status: 'disconnected', manualStop: false, gatewayMode: 'local', settingsLoaded: true, botEnabled: true });
+  Object.assign(wa, { sock: null, status: 'disconnected', gatewayMode: 'local', settingsLoaded: true, botEnabled: true });
   await prisma.customer.create({ data: { id: ID, tenantId: FX.tenantId, routerId: FX.routerId, packageId: FX.packageId, name: 'Pelanggan Tunggu', phone: '085955556666', status: 'active' } });
   await startWhatsAppEngine(FX.tenantId);
   Object.assign(wa, { status: 'connected' });

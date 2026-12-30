@@ -4,6 +4,7 @@ import { getServerBaseUrl } from '@/lib/server-url';
 import { limitByIp } from '@/lib/rate-limit';
 import { generatePppoeCredentials } from '@/lib/pppoe-generator';
 import { sendDirectNotification } from '@/lib/notification-service';
+import { alertPhones } from '@/lib/phone';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(
@@ -174,17 +175,7 @@ export async function POST(
     });
 
     // Notify admins of new pending registration via WhatsApp
-    const notifyNumbers: string[] = [];
-    if (tenant.phone) notifyNumbers.push(tenant.phone);
-    if (tenant.oltAlertAdminPhones) {
-      try {
-        const adminPhones = JSON.parse(tenant.oltAlertAdminPhones);
-        if (Array.isArray(adminPhones)) {
-          notifyNumbers.push(...adminPhones);
-        }
-      } catch {}
-    }
-    const uniqueNotify = Array.from(new Set(notifyNumbers.filter(Boolean)));
+    const uniqueNotify = alertPhones(tenant);
 
     if (uniqueNotify.length > 0) {
       // Configured address only: a Host header must not decide where an admin is sent.

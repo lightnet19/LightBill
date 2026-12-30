@@ -290,7 +290,8 @@ export default function SettingsPage() {
       if (data.error) {
         setError(data.error);
       } else {
-        setSuccess('Pengaturan ISP & Payment Gateway berhasil diperbarui!');
+        if (data.warning) setError(data.warning);
+        else setSuccess('Pengaturan ISP & Payment Gateway berhasil diperbarui!');
         if (settings.midtransServerKey && !settings.midtransServerKey.includes('DIKUNCI')) {
           setSettings(prev => ({ ...prev, midtransServerKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
         }

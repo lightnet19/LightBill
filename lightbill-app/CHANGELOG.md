@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **WhatsApp yang diputus atau dikeluarkan staf tidak lagi tersambung sendiri** bila tombolnya ditekan saat sistem sedang menyambung ulang. Menyambungkan lagi segera setelah memutus juga tidak lagi membuat dua koneksi.
+- **Bot Telegram yang gagal didaftarkan kini diberitahukan** saat Pengaturan disimpan, dan dicoba lagi pada penyimpanan berikutnya. Dulu tersimpan seolah berhasil, padahal pelanggan tidak bisa menautkan akun.
+- Balasan staf pada tiket kini dikabarkan ke pelanggan lewat WhatsApp, Telegram, atau email; dulu hanya terlihat bila pelanggan membuka portal.
+- Tiket tidak bisa lagi ditugaskan ke akun nonaktif atau akun mitra, dan menyelesaikan tiket tidak mengembalikan penugasan yang baru saja diganti rekan.
+- Pemberitahuan ke admin ISP dikirim sekali per nomor, walau nomor yang sama ditulis `08…` dan `62…`.
+- Perangkat yang masih terpasang di pelanggan atau dibawa teknisi tidak bisa dihapus dari inventaris, dan pengembalian ganda ditolak.
+- Permintaan ke gateway pembayaran, Telegram, email, dan layanan AI dibatasi waktunya, sehingga halaman tidak menggantung bila layanan itu tidak menjawab.
+- Memberi penangguhan kepada pelanggan yang sudah dihapus dijawab dengan pesan yang jelas.
+
 ## [5.20.3] - 2026-12-30
 
 ### Fixed

@@ -71,6 +71,7 @@ export async function setupTelegramWebhook(
         url: webhookUrl,
         secret_token: secretToken,
       }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
 
     const data = await response.json();

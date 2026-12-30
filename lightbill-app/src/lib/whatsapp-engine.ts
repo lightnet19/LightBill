@@ -100,8 +100,8 @@ interface GlobalWhatsAppState {
   defaultBlastConfig: BlastConfig;
   /** Gateway settings were read from the database (see loadWhatsAppSettings). */
   settingsLoaded: boolean;
-  /** Set while staff disconnect the engine on purpose, so it does not reconnect by itself. */
-  manualStop: boolean;
+  /** Incremented by every start, disconnect and log-out; a start or timer from before that gives up. */
+  startRun: number;
 }
 
 const globalObject = global as typeof globalThis & { whatsappEngines?: Map<string, GlobalWhatsAppState> };
@@ -145,7 +145,7 @@ function newEngine(tenantId: string): GlobalWhatsAppState {
     dailyCountResetDate: todayKey(),
     defaultBlastConfig: { ...DEFAULT_BLAST_CONFIG },
     settingsLoaded: false,
-    manualStop: false,
+    startRun: 0,
   };
 }
 
@@ -391,7 +391,7 @@ export async function startWhatsAppEngine(tenantId: string) {
     return;
   }
 
-  waEngine.manualStop = false;
+  const run = ++waEngine.startRun;
   waEngine.status = 'initializing';
   addEngineLog(tenantId, '[ENGINE] Memulai embedded Baileys WhatsApp client (Multi-Device)...');
 
@@ -417,6 +417,9 @@ export async function startWhatsAppEngine(tenantId: string) {
       addEngineLog(tenantId, '[ENGINE] Gagal fetch versi terbaru, pakai fallback [2,3000,1043857760].');
     }
 
+    // Staff disconnected or logged out while this was being prepared.
+    if (waEngine.startRun !== run) return;
+
     const sock = makeWASocket({
       auth: state,
       logger: pino({ level: 'silent' }),
@@ -429,6 +432,9 @@ export async function startWhatsAppEngine(tenantId: string) {
 
     sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
+      // A connection that was already replaced or closed on purpose reports its
+      // end late; it must not touch the one in use now.
+      if (waEngine.sock !== sock) return;
 
       if (qr) {
         waEngine.status = 'pairing';
@@ -457,18 +463,16 @@ export async function startWhatsAppEngine(tenantId: string) {
         waEngine.uptime = null;
         const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         const loggedOut = code === DisconnectReason.loggedOut;
-        const shouldReconnect = !loggedOut && !waEngine.manualStop;
+        const shouldReconnect = !loggedOut;
         addEngineLog(tenantId, `[ENGINE] Koneksi terputus (kode: ${code}). Reconnect: ${shouldReconnect}`);
         waEngine.status = 'disconnected';
 
         if (shouldReconnect) {
-          setTimeout(() => startWhatsAppEngine(tenantId), 3000);
+          setTimeout(() => { if (waEngine.startRun === run) startWhatsAppEngine(tenantId); }, 3000);
         } else if (loggedOut) {
           // WhatsApp itself ended this login (device removed on the phone, or revoked by WhatsApp).
           try { fs.rmSync(whatsappSessionDir(tenantId), { recursive: true, force: true }); } catch { /* ignore */ }
           addEngineLog(tenantId, '[ENGINE] WhatsApp mengakhiri tautan perangkat ini (dikeluarkan dari ponsel atau dicabut WhatsApp). Sesi dihapus; pairing ulang diperlukan.');
-        } else {
-          addEngineLog(tenantId, '[ENGINE] Diputus sementara. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
         }
       }
     });
@@ -560,6 +564,7 @@ export async function startWhatsAppEngine(tenantId: string) {
     });
 
   } catch (err) {
+    if (waEngine.startRun !== run) return;
     waEngine.status = 'disconnected';
     addEngineLog(tenantId, `[FATAL] Engine gagal start: ${errorMessage(err)}`);
   }
@@ -568,6 +573,7 @@ export async function startWhatsAppEngine(tenantId: string) {
 export async function stopWhatsAppEngine(tenantId: string) {
   const waEngine = getWaEngine(tenantId);
   addEngineLog(tenantId, '[ENGINE] Menghentikan engine...');
+  waEngine.startRun++; // no pending reconnect may bring it back
 
   // Stop blast if running
   if (waEngine.blastJob && waEngine.blastJob.status === 'running') {
@@ -576,7 +582,9 @@ export async function stopWhatsAppEngine(tenantId: string) {
   }
 
   if (waEngine.sock) {
-    try { await waEngine.sock.logout(); } catch { /* ignore */ }
+    const sock = waEngine.sock;
+    // Without a connection it cannot log out; close it all the same.
+    try { await sock.logout(); } catch { try { sock.end(undefined); } catch { /* already closed */ } }
     waEngine.sock = null;
   }
   waEngine.status = 'disconnected';
@@ -595,7 +603,7 @@ export async function stopWhatsAppEngine(tenantId: string) {
 export async function disconnectWhatsAppEngine(tenantId: string) {
   const waEngine = getWaEngine(tenantId);
   addEngineLog(tenantId, '[ENGINE] Memutus koneksi sementara (login tetap tersimpan)...');
-  waEngine.manualStop = true;
+  waEngine.startRun++;
 
   if (waEngine.blastJob && waEngine.blastJob.status === 'running') {
     waEngine.blastJob.status = 'paused';
@@ -610,6 +618,7 @@ export async function disconnectWhatsAppEngine(tenantId: string) {
   waEngine.status = 'disconnected';
   waEngine.qrCode = null;
   waEngine.uptime = null;
+  addEngineLog(tenantId, '[ENGINE] Diputus sementara. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
 }
 
 // ─────────────────────────────────────────────

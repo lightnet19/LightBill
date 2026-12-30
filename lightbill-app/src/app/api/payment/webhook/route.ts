@@ -65,7 +65,7 @@ async function handleMidtrans(body: Json) {
   const auth = Buffer.from(tenant.midtransServerKey + ':').toString('base64');
   let status: Json;
   try {
-    const res = await fetch(`${base}/v2/${encodeURIComponent(orderId)}/status`, { headers: { Authorization: `Basic ${auth}` } });
+    const res = await fetch(`${base}/v2/${encodeURIComponent(orderId)}/status`, { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(15_000) });
     status = ((await res.json()) ?? {}) as Json;
   } catch (err) {
     console.error('[Webhook Verification Exception]', err);
@@ -114,6 +114,7 @@ async function handleXendit(req: NextRequest, body: Json) {
   try {
     const res = await fetch(`https://api.xendit.co/v2/invoices?external_id=${encodeURIComponent(externalId)}`, {
       headers: { Authorization: `Basic ${auth}` },
+      signal: AbortSignal.timeout(15_000),
     });
     const data = await res.json();
     // An error (expired API key, outage) is not "unpaid": Xendit must send this again.
