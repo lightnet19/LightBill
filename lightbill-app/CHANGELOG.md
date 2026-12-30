@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Tombol **Ambil Alih** di Live Chat kini benar-benar menghentikan bot; sebelumnya hanya mencatat nama staf.
+- Balasan staf ke percakapan yang sudah **selesai** membukanya kembali, jadi jawaban pelanggan masuk ke percakapan yang sama, bukan ke bot di percakapan baru.
+- Jawaban bot WhatsApp (menu, bukti transfer, kiriman yang tidak terbaca) kini tampil di Live Chat; sebelumnya staf hanya melihat pesan pelanggan.
+- Live Chat tidak lagi menggulung ke bawah setiap 3 detik saat staf membaca pesan lama.
+- Halaman Live Chat di ponsel menampilkan daftar dan percakapan bergantian; sebelumnya keduanya bertumpuk dan masing-masing hanya setengah layar.
+- Pelanggan dengan dua nomor di satu kolom kini dapat masuk portal, memeriksa tagihan, dan membuka halaman isolir dengan salah satu nomornya, serta menerima pemberitahuan gangguan.
+- Agen AI tidak lagi menyebut pesanan voucher yang tidak jadi dibayar sebagai tagihan.
+
 ## [5.20.0] - 2026-12-30
 
 ### Added

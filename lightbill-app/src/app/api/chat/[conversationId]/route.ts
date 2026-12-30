@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
+import { heldByStaff, openConversationKey } from '@/lib/chat-conversation';
+import { isUniqueViolation } from '@/lib/prisma-errors';
 import { sendMessage, markAsRead, closeConversation } from '@/lib/chat-service';
 
 export async function GET(
@@ -70,7 +72,7 @@ export async function POST(
 
   const { conversationId } = await params;
 
-  const owned = await prisma.chatConversation.findFirst({ where: { id: conversationId, tenantId: user.tenantId }, select: { id: true } });
+  const owned = await prisma.chatConversation.findFirst({ where: { id: conversationId, tenantId: user.tenantId }, select: { id: true, status: true, customerId: true } });
   if (!owned) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
 
   try {
@@ -79,6 +81,17 @@ export async function POST(
 
     if (!content) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 });
+    }
+
+    // A reply to a closed chat reopens it. Left closed, the customer's answer
+    // would start a new one, with the bot, and without this reply.
+    if (owned.status !== 'open') {
+      try {
+        await prisma.chatConversation.update({ where: { id: conversationId }, data: { status: 'open', openKey: openConversationKey(user.tenantId, owned.customerId) } });
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+        return NextResponse.json({ error: 'Pelanggan ini sudah punya percakapan baru yang masih aktif. Balas di percakapan itu.' }, { status: 409 });
+      }
     }
 
     const message = await sendMessage(
@@ -120,7 +133,8 @@ export async function PUT(
     } else if (action === 'assign') {
       const updated = await prisma.chatConversation.update({
         where: { id: conversationId, tenantId: user.tenantId },
-        data: { assignedTo: user.id }
+        // Taking a chat over also silences the bot.
+        data: { assignedTo: user.id, ...heldByStaff() }
       });
       return NextResponse.json(updated);
     }

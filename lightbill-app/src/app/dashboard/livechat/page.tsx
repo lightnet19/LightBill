@@ -115,16 +115,24 @@ export default function LiveChatPage() {
     };
   }, [selectedId, loadConversations, loadChatDetails]);
 
-  // Auto scroll to bottom when new messages arrive
+  // Scroll down for a new message only: every poll brings a new array, and
+  // following that would pull staff away from the older messages they read.
+  const lastMessageId = selectedChat?.messages?.at(-1)?.id;
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [selectedChat?.messages]);
+  }, [lastMessageId]);
 
   const handleSelectChat = (id: string) => {
     setSelectedId(id);
     if (openChat.current !== id) setReplyText(''); // never send a draft to the wrong customer
     openChat.current = id;
     loadChatDetails(id);
+  };
+
+  const closeChat = () => {
+    openChat.current = null; // a load still under way must not reopen it
+    setSelectedId(null);
+    setSelectedChat(null);
   };
 
   const handleSendMessage = async (e?: React.FormEvent) => {
@@ -168,9 +176,10 @@ export default function LiveChatPage() {
       });
 
       if (res.ok) {
-        setSelectedId(null);
-        setSelectedChat(null);
+        closeChat();
         loadConversations();
+      } else {
+        alert('Gagal menutup percakapan. Coba lagi.');
       }
     } catch (err) {
       alert(`Gagal meresolusi chat: ${errorMessage(err)}`);
@@ -188,6 +197,8 @@ export default function LiveChatPage() {
       if (res.ok) {
         loadChatDetails(selectedId);
         loadConversations(true);
+      } else {
+        alert('Gagal mengambil alih percakapan. Coba lagi.');
       }
     } catch (err) {
       alert(`Gagal mengambil alih chat: ${errorMessage(err)}`);
@@ -222,9 +233,7 @@ export default function LiveChatPage() {
   useEffect(() => afterEffect(reloadOnLoadConversations), [loadConversations]);
 
   return (
-    <div className="animate-in" style={{
-      display: 'grid',
-      gridTemplateColumns: '350px 1fr',
+    <div className="animate-in grid grid-cols-1 md:grid-cols-[350px_1fr]" style={{
       height: 'calc(100vh - 120px)',
       background: 'rgba(20, 20, 25, 0.4)',
       backdropFilter: 'blur(20px)',
@@ -234,10 +243,9 @@ export default function LiveChatPage() {
     }}>
       
       {/* LEFT COLUMN: CONVERSATION LIST */}
-      <div style={{
+      {/* On a phone one column shows at a time: the list, or the opened chat. */}
+      <div className={`${selectedId ? 'hidden md:flex' : 'flex'} flex-col min-w-0 min-h-0`} style={{
         borderRight: '1px solid var(--border)',
-        display: 'flex',
-        flexDirection: 'column',
         height: '100%',
         background: 'rgba(255, 255, 255, 0.02)',
       }}>
@@ -396,9 +404,7 @@ export default function LiveChatPage() {
       </div>
 
       {/* RIGHT COLUMN: ACTIVE CONVERSATION */}
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
+      <div className={`${selectedId ? 'flex' : 'hidden md:flex'} flex-col min-w-0 min-h-0`} style={{
         height: '100%',
         background: 'rgba(0, 0, 0, 0.1)',
       }}>
@@ -411,8 +417,11 @@ export default function LiveChatPage() {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px',
               background: 'rgba(255,255,255,0.01)',
             }}>
+              <button type="button" className="btn btn-ghost btn-sm md:hidden" onClick={closeChat}>← Daftar chat</button>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>{selectedChat.customer.name}</h4>
@@ -436,14 +445,14 @@ export default function LiveChatPage() {
                     ✓ Selesaikan Chat
                   </button>
                 )}
-                {!selectedChat.assignedTo ? (
+                {selectedChat.status === 'open' && (!selectedChat.assignedTo || selectedChat.subject !== 'livechat') ? (
                   <button
                     onClick={handleAssignChat}
                     className="btn btn-sm btn-primary"
                   >
                     Ambil Alih
                   </button>
-                ) : (
+                ) : selectedChat.assignedTo && (
                   <span style={{ fontSize: '12px', color: 'var(--muted)', display: 'flex', alignItems: 'center' }}>
                     Dipegang: {selectedChat.staff?.name || 'Staf'}
                   </span>

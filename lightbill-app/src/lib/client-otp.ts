@@ -97,7 +97,7 @@ export async function verifyLoginOtp(customerId: string, submitted: string): Pro
 
 /** "0812****7890" style hint so the customer knows where the code went. */
 export function maskDestination(phone: string | null | undefined): string {
-  const digits = (phone || '').replace(/\D/g, '');
+  const digits = (phone || '').split(/[,;/|]/)[0].replace(/\D/g, '');
   if (digits.length < 6) return '';
   return `${digits.slice(0, 4)}****${digits.slice(-3)}`;
 }

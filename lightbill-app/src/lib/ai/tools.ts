@@ -7,6 +7,7 @@
  */
 import prisma from '@/lib/prisma';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
 import { appTimezone } from '@/lib/time';
 import { classifyOnt, type OntLevel } from '@/lib/olt/classify';
 import { getRouterClient } from '@/lib/mikrotik';
@@ -101,7 +102,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
 
     case 'lihat_tagihan': {
       const unpaid = await prisma.invoice.findMany({
-        where: { tenantId: ctx.tenantId, customerId: ctx.customerId, status: { in: [...PAYABLE_STATUSES] } },
+        where: { tenantId: ctx.tenantId, customerId: ctx.customerId, status: { in: [...PAYABLE_STATUSES] }, ...notVoucherOrderWhere },
         orderBy: { period: 'asc' },
       });
       const paid = await prisma.invoice.findMany({
@@ -122,7 +123,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         return { result: json({ error: 'Pembayaran online belum diaktifkan ISP. Arahkan pelanggan membayar manual atau hubungi staf.' }) };
       }
       const unpaid = await prisma.invoice.findMany({
-        where: { tenantId: ctx.tenantId, customerId: ctx.customerId, status: { in: [...PAYABLE_STATUSES] } },
+        where: { tenantId: ctx.tenantId, customerId: ctx.customerId, status: { in: [...PAYABLE_STATUSES] }, ...notVoucherOrderWhere },
         orderBy: { period: 'asc' },
       });
       if (unpaid.length === 0) return { result: json({ error: 'Tidak ada tagihan yang perlu dibayar.' }) };
