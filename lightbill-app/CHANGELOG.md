@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.19.3] - 2026-12-30
+
 ### Fixed
+
 - Bot dan kotak masuk WhatsApp mengabaikan semua pesan dari chat yang memakai **pesan sementara** (disappearing messages), termasuk bukti transfer. Sekarang pesan itu dibaca seperti biasa.
 - Teks di bawah foto hilang, dan foto bukti yang dikirim sebagai dokumen diabaikan. PDF, pesan suara, video, dan lokasi kini tercatat di Live Chat, dan pelanggan diberi tahu apa yang perlu dikirim.
 - Foto tanpa nominal dari pelanggan yang tidak punya tagihan (misalnya foto modem) tidak lagi dijawab "bukti pembayaran diterima" dan tidak masuk antrean verifikasi.
 - Nomor rekening pada bukti transfer tidak lagi terbaca sebagai nominal.
 - ODP tanpa ODC beserta pelanggannya kini tampil di topologi jaringan.
 - Port ODP tidak lagi dikosongkan bila penugasannya gagal, dan nama pelanggan yang dilepas dari port dicatat di log aktivitas.
-
 
 ## [5.19.2] - 2026-12-30
 
