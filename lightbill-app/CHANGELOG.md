@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.11] - 2026-12-31
+
 ### Fixed
 - **"Pendapatan Bulan Ini" di halaman depan dashboard berisi pendapatan sepanjang masa**, begitu juga jumlah tagihan lunas di bawahnya. Kini hanya bulan berjalan dan sama dengan laporan bulanan, termasuk pembelian voucher oleh mitra.
 - Teknisi dan NOC melihat total pendapatan dan tunggakan di halaman depan, padahal tidak boleh membuka laporan keuangan. Kini hanya tampil bagi yang berhak.
