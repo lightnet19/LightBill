@@ -33,7 +33,7 @@ export async function GET(
       tenantId: user.tenantId
     },
     orderBy: {
-      recordedAt: 'asc'
+      recordedAt: 'desc'
     },
     take: 100 // Last 100 records
   });
@@ -48,7 +48,7 @@ export async function GET(
   });
 
   return NextResponse.json({
-    history: history.map((h) => ({
+    history: history.reverse().map((h) => ({
       rxPower: h.rxPower,
       txPower: h.txPower,
       status: h.status,

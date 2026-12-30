@@ -2,7 +2,7 @@ import { OltClient, OltSystemInfo, UnconfiguredOnt, OntRegisterParams, OntStatus
 import { TelnetSession } from '../TelnetSession';
 import { SshSession } from '../SshSession';
 import { BridgeSession } from '../BridgeSession';
-import { assertCommandOk, splitFrameSlotPort } from '../cli';
+import { assertCommandOk, isNumberTaken, splitFrameSlotPort } from '../cli';
 
 const USER_MODE = />\s*$/;
 
@@ -232,7 +232,7 @@ export class HuaweiOltClient implements OltClient {
     return parseHuaweiAutofind(await this.execute('display ont autofind all'));
   }
 
-  async registerOnt(params: OntRegisterParams): Promise<void> {
+  async registerOnt(params: OntRegisterParams, onAdded?: () => void): Promise<void> {
     const lp = params.lineProfile || 'default';
     const sp = params.srvProfile || 'default';
 
@@ -240,15 +240,23 @@ export class HuaweiOltClient implements OltClient {
 
     await this.inGponInterface(frame, slot, () => this.execute(
       `ont add ${port} ${params.onuId} sn-auth ${params.sn} omci ont-lineprofile-id ${lp} ont-srvprofile-id ${sp}`,
-    ));
+    ).then(() => onAdded?.()));
 
     // Configure service port for VLAN
     // service-port vlan {vlan} gpon {f/s/p} ont {onuId} gemport 1 rx-ctag {vlan} tx-ctag {vlan}
-    const servicePortIndex = Math.floor(Math.random() * 10000) + 1000; // Generate dummy / random free service port index
-    await this.execute(
-      `service-port ${servicePortIndex} vlan ${params.vlan} gpon ${frame}/${slot}/${port} ont ${params.onuId} gemport 1 rx-ctag ${params.vlan} tx-ctag ${params.vlan}`
-    );
-    
+    // The index is a random free one: draw again when it is in use.
+    for (let attempt = 1; ; attempt++) {
+      const index = Math.floor(Math.random() * 10000) + 1000;
+      try {
+        await this.execute(
+          `service-port ${index} vlan ${params.vlan} gpon ${frame}/${slot}/${port} ont ${params.onuId} gemport 1 rx-ctag ${params.vlan} tx-ctag ${params.vlan}`
+        );
+        break;
+      } catch (err) {
+        if (attempt >= 5 || !isNumberTaken(err)) throw err;
+      }
+    }
+
     await this.execute('save');
   }
 

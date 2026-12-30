@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **ZTP tidak lagi bisa menghapus ONU pelanggan lain.** Bila OLT menolak ONT baru karena nomor ONU-nya sudah dipakai perangkat yang tidak tercatat di aplikasi, pembersihan otomatis dulu tetap menghapus nomor itu. Kini hanya ONU yang baru ditambahkan yang dihapus, dan nomor berikutnya dicoba otomatis.
+- ZTP: satu OLT dengan pengaturan rusak tidak lagi menghentikan OLT lainnya.
+- Registrasi ONT manual yang gagal di tengah jalan dibersihkan dari OLT, sehingga bisa langsung diulang.
+- OLT ZTE: perintah yang ditolak tidak lagi membuat perintah berikutnya gagal, dan ONU yang tidak mendukung pengaturan jarak jauh tetap bisa didaftarkan.
+- OLT Huawei: nomor service-port yang sudah terpakai diganti otomatis.
+- Grafik riwayat ONT menampilkan 100 data terbaru; sebelumnya 100 data terlama.
+- Mengganti PON port profil ZTP ke port yang sudah punya profil kini ditolak dengan pesan yang jelas.
+- Webhook Xendit: bila pemeriksaan ke Xendit gagal, notifikasi diminta dikirim ulang; sebelumnya dijawab berhasil dan tagihan tetap belum lunas.
+- Tagihan yang pembayaran online-nya masih terbuka tidak bisa dihapus; uang yang masuk sesudahnya dulu tidak tercatat di mana pun.
+- Kabar gangguan dan jumlah pelanggan terdampak tidak lagi mencakup pembeli voucher.
+- Kabar gangguan tidak lagi menyebut perkiraan selesai yang sudah lewat.
+
 ## [5.20.2] - 2026-12-30
 
 ### Fixed

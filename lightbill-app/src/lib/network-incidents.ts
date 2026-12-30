@@ -6,6 +6,7 @@
  * staff confirmed it, and the automatic detection below only SUGGESTS.
  */
 import prisma from '@/lib/prisma';
+import { subscriberWhere } from '@/lib/hotspot-customer';
 
 export const INCIDENT_SCOPES = ['router', 'odc', 'odp'] as const;
 export type IncidentScope = (typeof INCIDENT_SCOPES)[number];
@@ -25,9 +26,10 @@ export function targetWhere(t: IncidentTarget) {
   return t.scope === 'router' ? { routerId: t.id } : t.scope === 'odc' ? { odcId: t.id } : { odpId: t.id };
 }
 
-/** Customers below a target (all of them, whatever their status). */
+/** Subscribers below a target (whatever their status); a voucher buyer from last month is not affected. */
 export function affectedWhere(tenantId: string, t: IncidentTarget) {
-  return t.scope === 'router' ? { tenantId, routerId: t.id } : t.scope === 'odc' ? { tenantId, odp: { odcId: t.id } } : { tenantId, odpId: t.id };
+  const below = t.scope === 'router' ? { routerId: t.id } : t.scope === 'odc' ? { odp: { odcId: t.id } } : { odpId: t.id };
+  return { ...subscriberWhere, tenantId, ...below };
 }
 
 /** Does this ISP own the target? Used before an incident is recorded. */
@@ -87,7 +89,7 @@ export async function suggestIncidents(tenantId: string): Promise<IncidentSugges
 
   const routers = await prisma.router.findMany({
     where: { tenantId, isOnline: false, lastCheck: { not: null } },
-    select: { id: true, name: true, _count: { select: { customers: true } } },
+    select: { id: true, name: true, _count: { select: { customers: { where: subscriberWhere } } } },
   });
   for (const r of routers) {
     if (covered.has(`router:${r.id}`) || r._count.customers === 0) continue;

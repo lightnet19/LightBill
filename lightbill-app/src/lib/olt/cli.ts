@@ -23,6 +23,16 @@ function firstErrorLine(output: string): string {
   return output.slice(start, end === -1 ? undefined : end).trim();
 }
 
+/**
+ * True when the OLT refused a number (ONU ID, service port) because it is in
+ * use. A serial number that is already registered is another matter.
+ */
+export function isNumberTaken(err: unknown): boolean {
+  if (!(err instanceof OltCommandError)) return false;
+  const line = firstErrorLine(err.output);
+  return /exist|in use|used|occupied|conflict|already/i.test(line) && !/\bsn\b|serial|\bnot\b/i.test(line);
+}
+
 /** True when the output of a command contains a CLI error message. */
 export function hasCliError(output: string): boolean {
   return ERROR_LINE.test(output);

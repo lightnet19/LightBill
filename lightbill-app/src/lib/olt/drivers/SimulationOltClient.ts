@@ -72,8 +72,9 @@ export class SimulationOltClient implements OltClient {
     return unconfiguredOnts;
   }
 
-  async registerOnt(params: OntRegisterParams): Promise<void> {
+  async registerOnt(params: OntRegisterParams, onAdded?: () => void): Promise<void> {
     await new Promise((r) => setTimeout(r, 1500));
+    onAdded?.();
     
     // Remove from unconfigured list
     unconfiguredOnts = unconfiguredOnts.filter((o) => o.sn !== params.sn);

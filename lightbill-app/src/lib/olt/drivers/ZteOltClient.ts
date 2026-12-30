@@ -202,14 +202,37 @@ export class ZteOltClient implements OltClient {
     return parseZteUncfg(await this.execute('show gpon onu uncfg'));
   }
 
-  async registerOnt(params: OntRegisterParams): Promise<void> {
+  /** Back to exec mode from any configuration level, so the next command starts clean. */
+  private async leaveConfig(): Promise<void> {
+    let out = await this.execute('');
+    for (let i = 0; i < 4 && !EXEC_PROMPT.test(out); i++) out = await this.execute('exit');
+  }
+
+  /** Runs configuration commands; a refused one must not leave the session in a sub-mode. */
+  private async configure(fn: () => Promise<void>): Promise<void> {
+    await this.execute('conf t', CONFIG_PROMPT);
+    try {
+      await fn();
+    } catch (err) {
+      await this.leaveConfig().catch(() => {});
+      throw err;
+    }
+    await this.leaveConfig();
+  }
+
+  async registerOnt(params: OntRegisterParams, onAdded?: () => void): Promise<void> {
+    await this.configure(() => this.provision(params, onAdded));
+    await this.execute('write');
+  }
+
+  private async provision(params: OntRegisterParams, onAdded?: () => void): Promise<void> {
     const lp = params.lineProfile || 'default';
     const sp = params.srvProfile || 'default';
     const hasHotspot = params.enableHotspot && params.hotspotVlan;
 
-    await this.execute('conf t', CONFIG_PROMPT);
     await this.execute(`interface gpon-olt_${params.ponPort}`, IF_PROMPT);
     await this.execute(`onu ${params.onuId} type ${params.onuType} sn ${params.sn}`, IF_PROMPT);
+    onAdded?.();
     await this.execute('exit', CONFIG_PROMPT);
     
     // Register profiles
@@ -264,25 +287,17 @@ export class ZteOltClient implements OltClient {
         await this.execute(`wan-connection 2 vlan-tag-mode tag vlan ${params.hotspotVlan}`, MNG_PROMPT);
       }
 
-      await this.execute('exit', CONFIG_PROMPT);
     } catch (omciError) {
+      // Not every ONU type can be managed by the OLT; the line itself works.
       console.warn('OMCI provisioning failed or partially supported:', omciError);
-      // Ensure we exit pon-onu-mng if we are stuck there
-      try {
-        await this.execute('exit', CONFIG_PROMPT);
-      } catch {}
     }
-
-    await this.execute('exit', EXEC_PROMPT);
-    await this.execute('write');
   }
 
   async deleteOnt(ponPort: string, onuId: number): Promise<void> {
-    await this.execute('conf t', CONFIG_PROMPT);
-    await this.execute(`interface gpon-olt_${ponPort}`, IF_PROMPT);
-    await this.execute(`no onu ${onuId}`, IF_PROMPT);
-    await this.execute('exit', CONFIG_PROMPT);
-    await this.execute('exit', EXEC_PROMPT);
+    await this.configure(async () => {
+      await this.execute(`interface gpon-olt_${ponPort}`, IF_PROMPT);
+      await this.execute(`no onu ${onuId}`, IF_PROMPT);
+    });
     await this.execute('write');
   }
 
@@ -300,12 +315,10 @@ export class ZteOltClient implements OltClient {
   }
 
   async rebootOnt(ponPort: string, onuId: number): Promise<void> {
-    // Escalate management config
     // pon-onu-mng is a configuration-mode command.
-    await this.execute('conf t', CONFIG_PROMPT);
-    await this.execute(`pon-onu-mng gpon-onu_${ponPort}:${onuId}`, MNG_PROMPT);
-    await this.execute('reboot', MNG_PROMPT);
-    await this.execute('exit', CONFIG_PROMPT);
-    await this.execute('exit', EXEC_PROMPT);
+    await this.configure(async () => {
+      await this.execute(`pon-onu-mng gpon-onu_${ponPort}:${onuId}`, MNG_PROMPT);
+      await this.execute('reboot', MNG_PROMPT);
+    });
   }
 }

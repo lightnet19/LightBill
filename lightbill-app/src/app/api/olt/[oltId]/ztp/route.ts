@@ -102,6 +102,15 @@ export async function POST(
     return NextResponse.json({ error: 'Router atau paket tidak ditemukan.' }, { status: 400 });
   }
 
+  if (id) {
+    if (!(await prisma.oltZtpProfile.findFirst({ where: { id, oltId, tenantId: user.tenantId }, select: { id: true } }))) {
+      return NextResponse.json({ error: 'Profil ZTP tidak ditemukan.' }, { status: 404 });
+    }
+    if (await prisma.oltZtpProfile.findFirst({ where: { oltId, ponPort, id: { not: id } }, select: { id: true } })) {
+      return NextResponse.json({ error: 'PON port ini sudah punya profil ZTP.' }, { status: 409 });
+    }
+  }
+
   let profile;
   if (id) {
     profile = await prisma.oltZtpProfile.update({

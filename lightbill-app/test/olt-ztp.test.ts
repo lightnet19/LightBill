@@ -10,20 +10,28 @@ const sim = vi.hoisted(() => ({
   registered: [] as { sn: string; onuId: number; pppoeUser: string }[],
   deletedOnts: [] as string[],
   secrets: new Map<string, string>(),
-  fail: '' as '' | 'router' | 'register',
+  fail: '' as '' | 'router' | 'register' | 'refused',
+  taken: [] as number[], // ONU IDs on the OLT that this application does not know
+  factoryFails: '',
 }));
 
 vi.mock('@/lib/olt/OltClientFactory', () => ({
-  getOltClient: () => ({
+  getOltClient: (olt: { id: string }) => {
+    if (olt.id === sim.factoryFails) throw new Error('Unsupported OLT vendor');
+    return ({
     connect: async () => {},
     disconnect: async () => {},
     getUnconfiguredOnts: async () => sim.unconfigured,
-    registerOnt: async (p: { sn: string; onuId: number; pppoeUser: string }) => {
+    registerOnt: async (p: { sn: string; onuId: number; pppoeUser: string }, onAdded?: () => void) => {
+      if (sim.fail === 'refused') throw new OltCommandError('onu', '%Error 20201: ONU type does not exist');
+      if (sim.taken.includes(p.onuId)) throw new OltCommandError(`onu ${p.onuId} sn ${p.sn}`, `onu ${p.onuId} sn ${p.sn}\r\n%Error 20202: The ONU ID already exists`);
+      onAdded?.();
       if (sim.fail === 'register') throw new Error('OLT menolak perintah');
       sim.registered.push({ sn: p.sn, onuId: p.onuId, pppoeUser: p.pppoeUser });
     },
     deleteOnt: async (port: string, onuId: number) => { sim.deletedOnts.push(`${port}:${onuId}`); },
-  }),
+    });
+  },
 }));
 vi.mock('@/lib/mikrotik', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mikrotik')>()),
@@ -42,6 +50,7 @@ vi.mock('@/lib/whatsapp-engine', async (importOriginal) => ({
 }));
 
 import prisma from '@/lib/prisma';
+import { OltCommandError } from '@/lib/olt/cli';
 import { signToken } from '@/lib/jwt';
 import { call } from './helpers/request';
 import { TEST_CRON_SECRET } from './setup/constants';
@@ -70,6 +79,8 @@ beforeEach(async () => {
   sim.deletedOnts = [];
   sim.secrets.clear();
   sim.fail = '';
+  sim.taken = [];
+  sim.factoryFails = '';
   await prisma.tenant.upsert({ where: { id: T }, update: {}, create: { id: T, name: 'ISP ZTP', slug: T } });
   await prisma.router.create({ data: { id: `${T}-r`, tenantId: T, name: 'R-ZTP', host: '192.0.2.60', username: 'a', password: 'b' } });
   await prisma.package.create({ data: { id: `${T}-p`, tenantId: T, name: 'Paket ZTP', price: 1, speed: '10M', profileName: 'ztp-10m' } });
@@ -112,6 +123,29 @@ describe('ZTP provisioning', () => {
     expect(sim.deletedOnts).toEqual(step === 'register' ? ['1/1/2:1'] : []);
   });
 
+  it('never removes an ONU it did not add, and takes the next number when one is in use on the OLT', async () => {
+    sim.unconfigured = [{ sn: 'NEW3', ponPort: '1/1/1' }];
+    sim.fail = 'refused';
+    await run();
+    expect(sim.deletedOnts).toEqual([]);
+    expect(await prisma.customer.count({ where: { tenantId: T } })).toBe(0);
+
+    sim.fail = '';
+    sim.taken = [1, 2];
+    await run();
+    expect(sim.deletedOnts).toEqual([]);
+    expect(sim.registered.map((r) => r.onuId)).toEqual([3]);
+    expect(await prisma.ontDevice.findFirst({ where: { oltId: OLT } })).toMatchObject({ sn: 'NEW3', onuId: 3 });
+  });
+
+  it('goes on with the other OLTs when one has unusable settings', async () => {
+    await prisma.oltDevice.create({ data: { id: `${T}-olt0`, tenantId: T, name: 'A-rusak', vendor: 'lain', host: '192.0.2.62', username: 'u', password: 'p', createdAt: new Date(0) } });
+    sim.factoryFails = `${T}-olt0`;
+    sim.unconfigured = [{ sn: 'NEW4', ponPort: '1/1/1' }];
+    expect((await run()).status).toBe(200);
+    expect(sim.registered.map((r) => r.sn)).toContain('NEW4');
+  });
+
   it('skips a full PON port instead of trying ONU ID 129', async () => {
     const owner = await prisma.customer.create({ data: { tenantId: T, routerId: `${T}-r`, packageId: `${T}-p`, name: 'Isi', status: 'active' } });
     await prisma.ontDevice.createMany({ data: Array.from({ length: 128 }, (_, i) => ({ oltId: OLT, sn: `F${i}`, ponPort: '1/1/3', onuId: i + 1, customerId: i === 0 ? owner.id : null })) });
@@ -134,5 +168,13 @@ describe('ZTP profile', () => {
     expect((await save({ routerId: FX.routerId, packageId: `${T}-p` })).status).toBe(400);
     expect((await save({ routerId: `${T}-r`, packageId: FX.packageId })).status).toBe(400);
     expect((await save({ routerId: `${T}-r`, packageId: `${T}-p` })).status).toBe(200);
+  });
+
+  it('explains that a port already has a profile instead of failing', async () => {
+    const own = { routerId: `${T}-r`, packageId: `${T}-p` };
+    const { profile } = (await save({ ...own, ponPort: '1/1/5' })).json;
+    expect((await save({ ...own, id: profile.id, ponPort: 'ALL' })).status).toBe(409);
+    expect((await save({ ...own, id: 'tidak-ada' })).status).toBe(404);
+    expect((await save({ ...own, id: profile.id, ponPort: '1/1/6' })).status).toBe(200);
   });
 });

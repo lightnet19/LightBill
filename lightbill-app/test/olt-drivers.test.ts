@@ -118,10 +118,36 @@ describe('ZTE driver', () => {
       .rejects.toThrow(OltCommandError);
   });
 
+  it('tells when the ONU was added, and leaves configuration mode after a refusal', async () => {
+    const p = { sn: 'ZTEGC1234567', ponPort: '1/2/1', onuId: 5, onuType: 'ZTE-F660', vlan: 100 };
+    let s = zte((cmd) => (cmd.startsWith('onu 5 type') ? { out: '%Error 20202: The ONU ID already exists.' } : {}));
+    const added = vi.fn();
+    await expect(new ZteOltClient(config).registerOnt(p, added)).rejects.toThrow(OltCommandError);
+    expect(added).not.toHaveBeenCalled();
+    expect(s.mode()).toBe('exec');
+
+    s = zte((cmd) => (cmd.startsWith('tcont') ? { out: '%Error 20205: Profile does not exist.' } : {}));
+    await expect(new ZteOltClient(config).registerOnt(p, added)).rejects.toThrow(OltCommandError);
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(s.mode()).toBe('exec');
+  });
+
+  it('registers an ONU that the OLT cannot manage (OMCI refused)', async () => {
+    const s = simulate({
+      host: 'OLT-JEMBER', start: 'exec', prompts: { ...ZTE_PROMPTS, pw: 'Password:', out: 'Username:' },
+      // Refused: the prompt stays. "exit" in exec mode logs out.
+      transitions: (cmd, mode) => (cmd.startsWith('pon-onu-mng') ? undefined : cmd === 'exit' && mode === 'exec' ? 'out' : zteTransitions(cmd, mode)),
+      outputs: (cmd) => (cmd.startsWith('pon-onu-mng') ? { out: '%Error 20209: Not supported.' } : {}),
+    });
+    await new ZteOltClient(config).registerOnt({ sn: 'ZTEGC1234567', ponPort: '1/2/1', onuId: 5, onuType: 'ZTE-F660', vlan: 100 });
+    expect(sim.state.commands.at(-1)).toBe('write');
+    expect(s.mode()).toBe('exec');
+  });
+
   it('reboots from configuration mode and returns to exec mode', async () => {
     const s = zte();
     await new ZteOltClient(config).rebootOnt('1/2/1', 5);
-    expect(sim.state.commands).toEqual(['', 'terminal length 0', 'conf t', 'pon-onu-mng gpon-onu_1/2/1:5', 'reboot', 'exit', 'exit']);
+    expect(sim.state.commands).toEqual(['', 'terminal length 0', 'conf t', 'pon-onu-mng gpon-onu_1/2/1:5', 'reboot', '', 'exit', 'exit']);
     expect(s.mode()).toBe('exec');
   });
 
@@ -198,6 +224,14 @@ describe('Huawei driver', () => {
     expect(cmds.some((c) => /^service-port \d+ vlan 200 gpon 0\/1\/3 ont 7 gemport 1 rx-ctag 200 tx-ctag 200$/.test(c))).toBe(true);
     expect(cmds[cmds.length - 1]).toBe('save');
     expect(s.mode()).toBe('config');
+  });
+
+  it('draws another service port number when one is in use', async () => {
+    let tries = 0;
+    hw((cmd) => (cmd.startsWith('service-port') && ++tries < 3 ? { out: 'Failure: Service virtual port has existed already' } : {}));
+    await new HuaweiOltClient(config).registerOnt({ sn: '48575443A1B2C3D4', ponPort: '0/1/3', onuId: 7, onuType: 'HG8245H', vlan: 200 });
+    expect(tries).toBe(3);
+    expect(sim.state.commands.at(-1)).toBe('save');
   });
 
   it('leaves interface mode when the OLT refuses an ONT', async () => {

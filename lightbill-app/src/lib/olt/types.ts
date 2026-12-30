@@ -43,7 +43,11 @@ export interface OltClient {
   ping(): Promise<boolean>;
   getSystemInfo(): Promise<OltSystemInfo>;
   getUnconfiguredOnts(): Promise<UnconfiguredOnt[]>;
-  registerOnt(params: OntRegisterParams): Promise<void>;
+  /**
+   * `onAdded` runs once the OLT accepted the ONU itself. A failure before that
+   * leaves nothing to undo: the ONU number may belong to another customer.
+   */
+  registerOnt(params: OntRegisterParams, onAdded?: () => void): Promise<void>;
   deleteOnt(ponPort: string, onuId: number): Promise<void>;
   getOntStatus(ponPort: string, onuId: number): Promise<OntStatusInfo>;
   getOntStatusBulk?(onts: { ponPort: string; onuId: number }[]): Promise<Record<string, OntStatusInfo>>;
