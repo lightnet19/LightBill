@@ -56,7 +56,7 @@ export async function PUT(
       // In the warehouse nobody holds it.
       ...(status === 'AVAILABLE' ? { customerId: null, staffId: null } : {}),
       supplier: supplier !== undefined ? supplier : existingDevice.supplier,
-      purchaseDate: purchaseDate ? new Date(purchaseDate) : existingDevice.purchaseDate,
+      purchaseDate: purchaseDate !== undefined ? (purchaseDate ? new Date(purchaseDate) : null) : existingDevice.purchaseDate,
       warrantyExpiry: warrantyExpiry !== undefined ? (warrantyExpiry ? new Date(warrantyExpiry) : null) : existingDevice.warrantyExpiry,
       notes: notes !== undefined ? notes : existingDevice.notes,
     },

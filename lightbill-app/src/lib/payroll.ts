@@ -53,6 +53,9 @@ async function earned(profile: PayrollProfile, period: string, mode: string, aft
   return { allowance: days * profile.dailyAllowance, incentive: incentives._sum.amount ?? 0 };
 }
 
+/** The automatic deduction: 5% of the base salary, or nothing. */
+export const automaticDeduction = (setting: string, baseSalary: number) => (setting === 'PERCENTAGE' ? Math.round(baseSalary * 0.05) : 0);
+
 /**
  * The slip's amounts as of now. Salaries are often paid before the month is
  * over: what was earned after that (`carried`) is part of the next slip.

@@ -2,6 +2,7 @@ import { cutOffOverdue, isolateOnRouter } from '@/lib/isolir-overdue';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { contains } from '@/lib/text-search';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { PAYABLE_STATUSES, reactivateIfClear, settleInvoices } from '@/lib/payment/settle-invoice';
@@ -27,9 +28,9 @@ export async function GET(req: NextRequest) {
   if (search) {
     where.customer = {
       OR: [
-        { name: { contains: search } },
-        { pppoeUser: { contains: search } },
-        { phone: { contains: search } },
+        { name: contains(search) },
+        { pppoeUser: contains(search) },
+        { phone: contains(search) },
       ],
     };
   }

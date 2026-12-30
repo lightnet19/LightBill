@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useEffectEvent } from 'react';
+import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, hasSession } from '@/lib/api';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
@@ -65,23 +65,26 @@ export default function TrafficMonitorPage() {
   }, []);
 
   // Load top consumers for selected router
+  const consumersOf = useRef(''); // the selected router; answers for another are ignored
   const loadTopConsumers = useCallback(async (routerId: string) => {
     if (!routerId) return;
+    consumersOf.current = routerId;
     setLoadingConsumers(true);
     setErrorMsg(null);
+    let consumers: TopConsumer[] = [];
+    let failure: string | null = null;
     try {
       const res = await apiFetch(`/api/routers/${routerId}/top-consumers`);
       const data = await res.json();
-      if (res.ok && data.success) {
-        setTopConsumers(data.topConsumers || []);
-      } else {
-        setErrorMsg(data.error || 'Gagal memuat data konsumen teratas.');
-      }
+      if (res.ok && data.success) consumers = data.topConsumers || [];
+      else failure = data.error || 'Gagal memuat data konsumen teratas.';
     } catch (err) {
-      setErrorMsg(errorMessage(err) || 'Terjadi kesalahan saat memuat data konsumen.');
-    } finally {
-      setLoadingConsumers(false);
+      failure = errorMessage(err) || 'Terjadi kesalahan saat memuat data konsumen.';
     }
+    if (consumersOf.current !== routerId) return;
+    setTopConsumers(consumers);
+    setErrorMsg(failure);
+    setLoadingConsumers(false);
   }, []);
 
   const activeInterface = showCustomInput ? customInterface : selectedInterface;

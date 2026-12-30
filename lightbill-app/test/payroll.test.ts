@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vites
 import prisma from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
 import { call } from './helpers/request';
+import * as settingsApi from '@/app/api/hr/settings/route';
 import * as payrollApi from '@/app/api/hr/payrolls/generate/route';
 
 const T = 'tenant-payroll';
@@ -133,6 +134,37 @@ describe('generating again with a deduction entered by hand', () => {
     await generate();
     await prisma.payrollProfile.update({ where: { staffId: TEK }, data: { baseSalary: 4000000 } });
     expect(await generate()).toMatchObject({ totalDeduction: 200000, netSalary: 3800000 });
+  });
+});
+
+describe('generating again after the deduction setting was changed', () => {
+  const setting = async (payrollTaxDeduction: string) => {
+    const res = await call(settingsApi.PUT, '/x', { method: 'PUT', token: await token(ADMIN, 'admin'), body: { payrollTaxDeduction } });
+    expect(res.status).toBe(200);
+    return res.json.slipsUpdated;
+  };
+
+  it('applies the 5% to drafts made before it was switched on', async () => {
+    expect(await generate()).toMatchObject({ totalDeduction: 0 });
+    await setting('PERCENTAGE');
+    expect(await generate()).toMatchObject({ totalDeduction: 150000, netSalary: 2850000 });
+  });
+
+  it('drops the 5% from drafts once it is switched off', async () => {
+    await setting('PERCENTAGE');
+    expect(await generate()).toMatchObject({ totalDeduction: 150000 });
+    await setting('NONE');
+    expect(await generate()).toMatchObject({ totalDeduction: 0, netSalary: 3000000 });
+  });
+
+  it('leaves amounts typed by hand and paid slips alone', async () => {
+    const slip = (await generate())!;
+    await prisma.payroll.update({ where: { id: slip.id }, data: { totalDeduction: 200000, netSalary: 2800000 } });
+    expect(await setting('PERCENTAGE')).toBe(0);
+    expect(await generate()).toMatchObject({ totalDeduction: 200000, netSalary: 2800000 });
+    await prisma.payroll.update({ where: { id: slip.id }, data: { totalDeduction: 150000, netSalary: 2850000, status: 'PAID' } });
+    expect(await setting('NONE')).toBe(0);
+    expect(await generate()).toMatchObject({ totalDeduction: 150000, status: 'PAID' });
   });
 });
 

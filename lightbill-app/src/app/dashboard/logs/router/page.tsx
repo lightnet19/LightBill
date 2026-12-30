@@ -49,6 +49,7 @@ export default function RouterSyslogPage() {
     fetchRouters();
   }, []);
 
+  const logsOf = useRef(''); // the router whose log is on screen
   const fetchSyslog = async (routerId: string) => {
     if (isPaused) return;
     try {
@@ -60,6 +61,7 @@ export default function RouterSyslogPage() {
         throw new Error(errData.error || 'Gagal mengambil syslog dari router');
       }
       const data = await res.json();
+      if (logsOf.current !== routerId) return; // another router was selected meanwhile
       setLogs(Array.isArray(data.logs) ? data.logs : []);
       
       // Auto scroll to bottom
@@ -68,9 +70,9 @@ export default function RouterSyslogPage() {
       if (box) requestAnimationFrame(() => box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }));
     } catch (err) {
       console.error(err);
-      setError(errorMessage(err));
+      if (logsOf.current === routerId) setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (logsOf.current === routerId) setLoading(false);
     }
   };
 
@@ -94,7 +96,13 @@ export default function RouterSyslogPage() {
 
   const reloadOnSelectedRouterIsPaused = useEffectEvent(() => {
     if (!selectedRouter) return;
-    
+    if (logsOf.current !== selectedRouter) {
+      logsOf.current = selectedRouter;
+      setLogs([]);
+      setError(null);
+      setLoading(false);
+    }
+
     // Initial fetch
     fetchSyslog(selectedRouter);
 

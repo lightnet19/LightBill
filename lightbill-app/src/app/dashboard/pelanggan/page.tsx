@@ -181,12 +181,16 @@ export default function PelangganPage() {
   const [sessionTotalPages, setSessionTotalPages] = useState(1);
   const [sessionTotal, setSessionTotal] = useState(0);
 
+  // Whose profile is open; answers for another customer are ignored.
+  const openCustomer = useRef('');
+
   const loadSessions = async (customerId: string, page: number) => {
     setSessionLoading(true);
     try {
       const res = await apiFetch(`/api/customers/${customerId}/sessions?page=${page}&limit=10`);
       if (res.ok) {
         const data = await res.json();
+        if (openCustomer.current !== customerId) return;
         setSessionHistory(data.sessions || []);
         setSessionTotalPages(data.pagination?.totalPages || 1);
         setSessionTotal(data.pagination?.total || 0);
@@ -194,11 +198,15 @@ export default function PelangganPage() {
     } catch (err) {
       console.error('Gagal mengambil data riwayat sesi:', err);
     } finally {
-      setSessionLoading(false);
+      if (openCustomer.current === customerId) setSessionLoading(false);
     }
   };
 
   const openDetail = async (c: Customer) => {
+    openCustomer.current = c.id;
+    setSessionHistory([]);
+    setSessionTotal(0);
+    setSessionTotalPages(1);
     setDetailCustomer(c);
     setActiveProfileTab('profile');
     setPingResult({ active: false, output: null, loading: false });
@@ -213,6 +221,7 @@ export default function PelangganPage() {
       const res = await apiFetch(`/api/customers/${c.id}/usage`);
       if (res.ok) {
         const data = await res.json();
+        if (openCustomer.current !== c.id) return;
         if (data.success) {
           setUsageHistory(data.usage || []);
         }
@@ -220,8 +229,9 @@ export default function PelangganPage() {
     } catch (err) {
       console.error('Gagal mengambil data penggunaan bulanan:', err);
     } finally {
-      setUsageLoading(false);
+      if (openCustomer.current === c.id) setUsageLoading(false);
     }
+    if (openCustomer.current !== c.id) return;
 
     // Load first page of sessions
     setSessionPage(1);
@@ -637,7 +647,7 @@ export default function PelangganPage() {
     } catch (err) {
       output = `Tidak bisa diperiksa: ${errorMessage(err)}`;
     }
-    setPingResult({ active: true, output, loading: false });
+    if (openCustomer.current === id) setPingResult({ active: true, output, loading: false });
   };
 
   const statusCounts = {

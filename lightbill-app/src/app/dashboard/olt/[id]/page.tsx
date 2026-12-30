@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, useCallback, use, useEffectEvent } from 'react';
+import { useEffect, useRef, useState, useCallback, use, useEffectEvent } from 'react';
 import { useIsClient } from '@/lib/use-is-client';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -242,21 +242,27 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
   useEffect(() => afterEffect(loadOltAndOnts), [loadOltAndOnts]);
 
+  // The ONT whose graph is wanted; an answer for another one is ignored.
+  const historyOf = useRef<string | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const loadHistory = useCallback(async (ontId: string) => {
     setLoadingHistory(true);
+    setHistoryData(null);
+    let data = null;
     try {
       const res = await apiFetch(`/api/olt/${oltId}/ont/${ontId}/history`);
-      if (res.ok) {
-        setHistoryData(await res.json());
-      }
+      if (res.ok) data = await res.json();
     } catch (err) {
       console.error('Failed to load ONT history:', err);
-    } finally {
-      setLoadingHistory(false);
     }
+    if (historyOf.current !== ontId) return;
+    setHistoryData(data);
+    setHistoryFailed(!data);
+    setLoadingHistory(false);
   }, [oltId]);
 
   useEffect(() => afterEffect(() => {
+    historyOf.current = selectedOntId;
     if (selectedOntId) loadHistory(selectedOntId);
     else setHistoryData(null);
   }), [selectedOntId, loadHistory]);
@@ -747,6 +753,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
           ) : loadingHistory ? (
             <div className="text-center text-muted" style={{ padding: '40px 20px' }}>
               Memuat histori sinyal dari database...
+            </div>
+          ) : historyFailed ? (
+            <div className="text-center text-danger" style={{ padding: '40px 20px' }}>
+              Histori sinyal ONT ini gagal dimuat. Pilih ulang ONT-nya untuk mencoba lagi.
             </div>
           ) : !historyData || !historyData.history || historyData.history.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '40px 20px', background: 'rgba(255,255,255,0.01)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)' }}>
