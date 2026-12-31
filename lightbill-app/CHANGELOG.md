@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.24.0] - 2026-12-31
+
 ### Added
 - **Pesan dalam bahasa Inggris**: untuk ISP yang memilih English, pesan WhatsApp, email, Telegram, bot menu, live chat, agen AI, kabar gangguan, peringatan admin, variabel blast, dan nama tagihan di halaman gateway kini berbahasa Inggris. Perintah bot juga bisa diketik dalam bahasa Inggris (misalnya `bill`, `pay`, `!buy 2`). Pilihan di Pengaturan kini bernama "Bahasa untuk Pelanggan". Template blast yang Anda tulis sendiri tidak diterjemahkan, dan dashboard staf masih berbahasa Indonesia.
 
