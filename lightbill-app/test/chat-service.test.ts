@@ -13,6 +13,7 @@ vi.mock('@/lib/whatsapp-engine', async (importOriginal) => ({
 
 import prisma from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
+import { ticketCode } from '@/lib/codes';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply } from '@/lib/chat-service';
 import * as convApi from '@/app/api/chat/[conversationId]/route';
 import * as clientChatApi from '@/app/api/client/chat/route';
@@ -154,7 +155,7 @@ describe('web chat bot', () => {
     const reply = await ask('4');
     const t = await prisma.ticket.findFirst({ where: { customerId: C } });
     expect(t).toMatchObject({ tenantId: FX.tenantId, status: 'OPEN', category: 'GANGGUAN' });
-    expect(reply).toContain(t!.id);
+    expect(reply).toContain(ticketCode(t!.id));
   });
 
   it('looks only at hotspot packages of the customer\'s own ISP', async () => {

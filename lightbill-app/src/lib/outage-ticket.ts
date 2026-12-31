@@ -1,4 +1,5 @@
 import prisma from './prisma';
+import { ticketCode } from './codes';
 
 /**
  * A customer's outage report from a chat bot. While an earlier report is still
@@ -7,7 +8,7 @@ import prisma from './prisma';
  */
 export async function reportOutage(customer: { id: string; tenantId: string }, text: string, via: 'WA Bot' | 'Web Chat') {
   const existing = await prisma.ticket.findFirst({
-    where: { tenantId: customer.tenantId, customerId: customer.id, category: 'GANGGUAN', status: { in: ['OPEN', 'IN_PROGRESS'] } },
+    where: { tenantId: customer.tenantId, customerId: customer.id, category: 'GANGGUAN', status: { in: ['OPEN', 'IN_PROGRESS', 'PENDING'] } },
     orderBy: { createdAt: 'desc' },
   });
   if (existing) {
@@ -30,8 +31,8 @@ export async function reportOutage(customer: { id: string; tenantId: string }, t
 
 /** The bot's answer to such a report. */
 export const outageReply = (name: string, t: { id: string; isNew: boolean }) => t.isNew
-  ? `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${name}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* #${t.id}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`
-  : `🛠️ *LAPORAN SEDANG DITANGANI*\n\nHalo Kak *${name}*,\n\nLaporan gangguan Anda sebelumnya masih kami tangani, dan pesan ini sudah ditambahkan ke tiket itu:\n• *Nomor Tiket:* #${t.id}\n\nKetik *5* bila ingin berbicara dengan CS/Teknisi.`;
+  ? `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${name}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* ${ticketCode(t.id)}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`
+  : `🛠️ *LAPORAN SEDANG DITANGANI*\n\nHalo Kak *${name}*,\n\nLaporan gangguan Anda sebelumnya masih kami tangani, dan pesan ini sudah ditambahkan ke tiket itu:\n• *Nomor Tiket:* ${ticketCode(t.id)}\n\nKetik *5* bila ingin berbicara dengan CS/Teknisi.`;
 
 /** What the status answer may promise: the database knows the service, not the connection. */
 export const statusNote = (status: string) =>

@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { ispName } from '@/lib/isp-name';
+import { ticketCode } from '@/lib/codes';
 import { NextResponse } from 'next/server';
 import { createHotspotOrder } from '@/lib/payment/hotspot-order';
 import { prisma } from '@/lib/prisma';
@@ -559,7 +560,7 @@ export async function POST(request: Request) {
               updatedAt: new Date(),
             }
           });
-          reply = `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${custName}*,\n\nTiket #${ticket.id} dibuat!\n• Status: 🟡 OPEN\n\nTeknisi kami segera menghubungi Anda.`;
+          reply = `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${custName}*,\n\nTiket ${ticketCode(ticket.id)} dibuat!\n• Status: 🟡 OPEN\n\nTeknisi kami segera menghubungi Anda.`;
         } else {
           reply = `Nomor tidak terdaftar. Tiket tidak bisa dibuat.`;
         }

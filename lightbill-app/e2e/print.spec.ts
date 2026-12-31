@@ -31,7 +31,7 @@ test('receipts and bills', async ({ browser }, info) => {
   ] }));
   await page.goto('/dashboard/billing');
   await page.locator('tr', { hasText: '2026-11' }).getByRole('button', { name: /Kwitansi|Cetak|🖨/ }).first().click();
-  await printed(page, 'kwitansi', ['Kwitansi Pembayaran', 'Diskon:', '-Rp 10.000', 'Rp 50.000', 'Total Pembayaran:'], 1);
+  await printed(page, 'kwitansi', ['Kwitansi Pembayaran', 'November 2026', 'Diskon:', '-Rp 10.000', 'Rp 50.000', 'Total Pembayaran:'], 1);
   await page.locator('.modal-close').click();
   await page.locator('tr', { hasText: '2026-10' }).getByRole('button', { name: /Kwitansi|Cetak|🖨/ }).first().click();
   await printed(page, 'tagihan', ['Tagihan (Belum Dibayar)', 'Total Tagihan:'], 1);

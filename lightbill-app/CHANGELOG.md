@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Nomor tagihan "INV-…" kembar pada banyak pelanggan**, karena diambil dari bagian id yang berisi waktu pembuatan. Kini setiap tagihan punya nomor sendiri, dan nomornya sama di halaman bayar, portal pelanggan, Billing, kwitansi, dan Verifikasi Bukti Bayar.
+- Nomor tiket berbeda antara bot, portal pelanggan, dan halaman tiket staf, dan di daftar tiket staf hampir semuanya tampak sama. Kini satu nomor pendek di semua tempat.
+- Billing kini bisa dicari dengan nomor invoice.
+- Pelanggan yang melapor lagi lewat bot saat tiketnya di-pending membuat tiket baru. Kini masuk ke tiket yang sama.
+- Kwitansi, e-receipt, dan slip gaji menulis periode sebagai "2026-12". Kini "Desember 2026".
+
 ## [5.20.12] - 2026-12-31
 
 ### Fixed

@@ -1,5 +1,6 @@
 'use client';
 import { billLines, isProrated } from '@/lib/bill-lines';
+import { invoiceCode } from '@/lib/codes';
 import { EXTRA_BILL_NOTE, isExtraBill } from '@/lib/billing';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
@@ -460,7 +461,7 @@ export default function BillingPage() {
             <input
               className="form-input"
               style={{ width: '240px', padding: '8px 12px', fontSize: '13px' }}
-              placeholder="Cari Pelanggan..."
+              placeholder="Cari pelanggan atau no. invoice..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -493,7 +494,7 @@ export default function BillingPage() {
                     <tr key={inv.id} style={{ borderBottom: '1px solid var(--border)' }} className="hover-trigger">
                       <td style={{ padding: '16px 20px' }}>
                         <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 'bold', fontSize: '12px', color: 'var(--text-muted)' }}>
-                          LNB-{inv.id.substring(inv.id.length - 6).toUpperCase()}
+                          {invoiceCode(inv.id)}
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px' }}>
@@ -595,7 +596,7 @@ export default function BillingPage() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <span className="text-muted">Periode Tagihan:</span>
-                  <span>{selectedInvoice.period}</span>
+                  <span>{formatPeriodIndonesian(selectedInvoice.period)}</span>
                 </div>
                 
                 {/* Breakdown details */}
@@ -896,7 +897,7 @@ export default function BillingPage() {
                 <div style={{ textAlign: 'right' }}>
                   <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 800 }}>{selectedInvoice.status === 'lunas' ? 'Kwitansi Pembayaran' : 'Tagihan (Belum Dibayar)'}</h2>
                   <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748b' }}>
-                    No: LNB-{selectedInvoice.id.substring(selectedInvoice.id.length - 8).toUpperCase()}
+                    No: {invoiceCode(selectedInvoice.id)}
                   </span>
                 </div>
               </div>
@@ -910,7 +911,7 @@ export default function BillingPage() {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', fontWeight: 600 }}>Rincian Tagihan:</span>
-                  <div style={{ marginTop: '4px' }}>Periode: <strong>{selectedInvoice.period}</strong></div>
+                  <div style={{ marginTop: '4px' }}>Periode: <strong>{formatPeriodIndonesian(selectedInvoice.period)}</strong></div>
                   <div>Jatuh Tempo: <strong>{formatDate(selectedInvoice.dueDate)}</strong></div>
                   {selectedInvoice.status === 'lunas' && (
                     <div style={{ color: '#16a34a', fontWeight: 'bold', marginTop: '4px' }}>

@@ -12,6 +12,7 @@ import {
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { billLines } from '@/lib/bill-lines';
+import { invoiceCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
 
 interface InvoiceDetails {
@@ -371,7 +372,7 @@ export default function InvoicePaymentPage() {
             <div className="space-y-2 text-left text-xs bg-dark p-4 rounded-lg font-mono">
               <div className="flex justify-between">
                 <span className="text-muted">No. Invoice:</span>
-                <span className="font-bold">INV-{invoice?.id.slice(0, 8).toUpperCase()}</span>
+                <span className="font-bold">{invoice ? invoiceCode(invoice.id) : '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Pelanggan:</span>
