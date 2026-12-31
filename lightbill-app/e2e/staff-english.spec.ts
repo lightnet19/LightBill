@@ -73,3 +73,27 @@ test('the customer cards keep counting everyone while the list is filtered', asy
   await expect(page.getByText('Tidak ada data pelanggan yang cocok.')).toBeVisible();
   await expect(total).toHaveText(before);
 });
+
+test('tickets, live chat, WhatsApp and templates read in English', async ({ browser }, info) => {
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.getByRole('button', { name: 'English' }).click();
+  for (const [url, expected] of [['/dashboard/tickets', 'Choose a ticket'], ['/dashboard/livechat', 'Choose a chat'], ['/dashboard/whatsapp', 'WhatsApp gateway manager'], ['/dashboard/templates', 'Add new template']]) {
+    await page.goto(url);
+    await expect(page.getByText(expected).first()).toBeVisible();
+    await expect(page.getByText(/Memuat/)).toHaveCount(0);
+    expect((await auditPage(page, url)).issues, url).toEqual([]);
+  }
+  await page.goto('/dashboard/whatsapp');
+  const main = page.locator('main');
+  for (const tab of ['Message templates', 'Bot chat simulator', 'Bot console log', 'AI agent', 'WhatsApp blast']) {
+    await main.getByRole('button', { name: tab, exact: true }).first().click();
+    if (tab === 'AI agent') await expect(main.getByRole('button', { name: 'Save AI agent settings' })).toBeVisible();
+    // The log quotes what was written when it happened; templates are the ISP's own words.
+    if (tab === 'Bot console log' || tab === 'Message templates') continue;
+    // The template list in the form holds titles the ISP typed.
+    await main.locator('select option').evaluateAll((all) => all.forEach((o) => { if ((o as HTMLOptionElement).value.length > 15) o.textContent = ''; }));
+    const text = await main.innerText();
+    expect(text.match(/\b(Pelanggan|Tagihan|Semua|Gagal|Memuat|Hapus|Simpan|Pilih|Kirim|Pesan)\b/g), tab).toBeNull();
+  }
+});

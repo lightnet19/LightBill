@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
+import { translate } from '@/lib/i18n';
 import { sampleBill } from '@/lib/isp-money';
 import { useEffect, useState, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
@@ -37,6 +39,7 @@ const TEMPLATE_TYPES = [
 ];
 
 export default function TemplatesPage() {
+  const { t, ispLanguage } = useLanguage();
   const [user, setUser] = useState<Record<string, string> | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +72,7 @@ export default function TemplatesPage() {
       const res = await apiFetch('/api/templates');
       const data = await res.json();
       if (data.error) {
-        setError(data.error);
+        setError(t(data.error));
       } else {
         setTemplates(data);
         if (data.length > 0) {
@@ -77,7 +80,7 @@ export default function TemplatesPage() {
         }
       }
     } catch {
-      setError('Gagal menghubungkan ke server.');
+      setError(t('Gagal menghubungkan ke server.'));
     } finally {
       setLoading(false);
     }
@@ -90,7 +93,7 @@ export default function TemplatesPage() {
 
   const handleCopyTag = async (tag: string) => {
     if (!(await copyText(tag))) return;
-    setCopyToast(`Tersalin: ${tag}`);
+    setCopyToast(t('Tersalin: {tag}', { tag }));
     setTimeout(() => setCopyToast(''), 2000);
   };
 
@@ -100,7 +103,8 @@ export default function TemplatesPage() {
     setForm({
       id: '',
       title: '',
-      content: 'Halo {nama},\n\nTerima kasih telah menggunakan layanan {isp_name}. Kami informasikan tagihan periode {periode} untuk paket {paket} sebesar {tagihan} jatuh tempo pada tanggal {jatuh_tempo}.\n\nSilakan lakukan pembayaran melalui tautan berikut: {link_bayar}\n\nHormat kami,\n{isp_name}',
+      // It goes to customers, so it starts in the ISP's language.
+      content: translate('Halo {nama},\n\nTerima kasih telah menggunakan layanan {isp_name}. Kami informasikan tagihan periode {periode} untuk paket {paket} sebesar {tagihan} jatuh tempo pada tanggal {jatuh_tempo}.\n\nSilakan lakukan pembayaran melalui tautan berikut: {link_bayar}\n\nHormat kami,\n{isp_name}', ispLanguage),
       type: 'reminder'
     });
     setShowModal(true);
@@ -120,7 +124,7 @@ export default function TemplatesPage() {
 
   const handleDelete = async (id: string, title: string) => {
     if (!canEdit) return;
-    if (!confirm(`Apakah Anda yakin ingin menghapus template "${title}"?`)) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus template "{title}"?', { title }))) return;
 
     try {
       const res = await apiFetch('/api/templates', {
@@ -129,7 +133,7 @@ export default function TemplatesPage() {
       });
       const data = await res.json();
       if (data.error) {
-        setError(data.error);
+        setError(t(data.error));
       } else {
         triggerToast(`Template "${title}" berhasil dihapus.`);
         const updated = templates.filter(t => t.id !== id);
@@ -139,7 +143,7 @@ export default function TemplatesPage() {
         }
       }
     } catch {
-      setError('Gagal menghapus template.');
+      setError(t('Gagal menghapus template.'));
     }
   };
 
@@ -150,7 +154,7 @@ export default function TemplatesPage() {
     setError('');
 
     if (!form.title || !form.content) {
-      setError('Harap lengkapi semua kolom.');
+      setError(t('Harap lengkapi semua kolom.'));
       return;
     }
 
@@ -166,14 +170,14 @@ export default function TemplatesPage() {
       const data = await res.json();
 
       if (data.error) {
-        setError(data.error);
+        setError(t(data.error));
       } else {
         triggerToast(modalMode === 'create' ? 'Template berhasil dibuat!' : 'Template berhasil diperbarui!');
         setShowModal(false);
         fetchTemplates();
       }
     } catch {
-      setError('Terjadi kesalahan sistem saat menyimpan.');
+      setError(t('Terjadi kesalahan sistem saat menyimpan.'));
     } finally {
       saving.current = false;
     }
@@ -202,19 +206,19 @@ export default function TemplatesPage() {
       <div className="flex flex-wrap justify-between items-start gap-4">
         <div>
           <h3 className="text-xl font-bold flex items-center gap-2 text-foreground">
-            <FileText className="text-primary" size={24} /> Template Notifikasi WhatsApp
+            <FileText className="text-primary" size={24} />{' '}{t('Template Notifikasi WhatsApp')}
           </h3>
           <p className="text-sm text-muted">
-            Kelola template pesan otomatis untuk Invoice, Notifikasi Pengingat, Tagihan, Isolir, dan Aktivasi Baru.
+            {t('Kelola template pesan otomatis untuk Invoice, Notifikasi Pengingat, Tagihan, Isolir, dan Aktivasi Baru.')}
           </p>
         </div>
         {canEdit ? (
           <button onClick={handleOpenCreate} className="btn btn-primary flex items-center gap-2 shadow-lg shadow-primary/10">
-            <Plus size={16} /> Tambah Template Baru
+            <Plus size={16} />{' '}{t('Tambah Template Baru')}
           </button>
         ) : (
           <div className="badge badge-warning flex items-center gap-1.5 text-xs" style={{ padding: '6px 12px', borderRadius: 'var(--radius-lg)' }}>
-            <AlertTriangle size={14} className="text-yellow-500" /> Read-Only (Teknisi)
+            <AlertTriangle size={14} className="text-yellow-500" />{' '}{t('Read-Only (Teknisi)')}
           </div>
         )}
       </div>
@@ -224,7 +228,7 @@ export default function TemplatesPage() {
         <div className="note-panel flex items-start gap-3 text-sm" style={{ color: 'var(--warning)', borderRadius: 'var(--radius-lg)' }}>
           <Info size={18} className="text-yellow-500 mt-0.5 shrink-0" />
           <div>
-            <span className="font-bold">Akses Terbatas:</span> Anda login sebagai <strong>{user?.role === 'teknisi' ? 'Teknisi' : user?.role || 'Karyawan'}</strong>. Anda hanya diizinkan untuk melihat template yang telah dikonfigurasi oleh Administrator. Perubahan tidak dapat disimpan.
+            <span className="font-bold">{t('Akses Terbatas:')}</span>{' '}{t('Anda login sebagai')}{' '}<strong>{user?.role === 'teknisi' ? t('Teknisi') : user?.role || t('Karyawan')}</strong>{t('. Anda hanya diizinkan untuk melihat template yang telah dikonfigurasi oleh Administrator. Perubahan tidak dapat disimpan.')}
           </div>
         </div>
       )}
@@ -245,7 +249,7 @@ export default function TemplatesPage() {
                 <Search className="text-muted" size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
                 <input
                   type="text"
-                  placeholder="Cari template..."
+                  placeholder={t('Cari template...')}
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   className="form-control w-full text-sm" style={{ paddingLeft: 36 }}
@@ -256,7 +260,7 @@ export default function TemplatesPage() {
                   onClick={() => setSelectedFilter('all')}
                   className={`btn btn-sm ${selectedFilter === 'all' ? 'btn-primary' : 'btn-ghost'}`}
                 >
-                  Semua
+                  {t('Semua')}
                 </button>
                 {TEMPLATE_TYPES.map(type => (
                   <button
@@ -264,7 +268,7 @@ export default function TemplatesPage() {
                     onClick={() => setSelectedFilter(type.value)}
                     className={`btn btn-sm ${selectedFilter === type.value ? 'btn-primary' : 'btn-ghost'}`}
                   >
-                    {type.label.split(' ')[0]}
+                    {t(type.label).split(' ')[0]}
                   </button>
                 ))}
               </div>
@@ -275,14 +279,14 @@ export default function TemplatesPage() {
           {loading ? (
             <div className="card flex flex-col items-center justify-center" style={{ padding: 40, minHeight: 300 }}>
               <div className="spinner spinner-lg mb-4" />
-              <p className="text-sm text-muted">Memuat data template...</p>
+              <p className="text-sm text-muted">{t('Memuat data template...')}</p>
             </div>
           ) : filteredTemplates.length === 0 ? (
             <div className="card flex flex-col items-center justify-center text-center" style={{ padding: 40, minHeight: 300 }}>
               <div style={{ width:48, height:48, borderRadius:'50%', background:'var(--bg-input)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:16, fontSize:20 }}>📝</div>
-              <div className="font-bold mb-1">Belum ada Template</div>
-              <p className="text-xs text-muted" style={{ maxWidth: 280 }}>Tidak ada template yang cocok dengan filter Anda.</p>
-              {canEdit && <button onClick={handleOpenCreate} className="btn btn-primary btn-sm mt-4 flex items-center gap-1.5"><Plus size={14}/> Buat Template</button>}
+              <div className="font-bold mb-1">{t('Belum ada Template')}</div>
+              <p className="text-xs text-muted" style={{ maxWidth: 280 }}>{t('Tidak ada template yang cocok dengan filter Anda.')}</p>
+              {canEdit && <button onClick={handleOpenCreate} className="btn btn-primary btn-sm mt-4 flex items-center gap-1.5"><Plus size={14}/>{' '}{t('Buat Template')}</button>}
             </div>
           ) : (
             <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
@@ -306,14 +310,14 @@ export default function TemplatesPage() {
                       </div>
                     </div>
                     <div className="flex justify-between items-center mt-3 pt-2.5 border-t">
-                      <span className="text-xs text-muted flex items-center gap-1"><Eye size={11}/> Klik preview</span>
+                      <span className="text-xs text-muted flex items-center gap-1"><Eye size={11}/>{' '}{t('Klik preview')}</span>
                       <div className="flex gap-1">
                         {canEdit ? (
                           <>
-                            <button onClick={e => { e.stopPropagation(); handleOpenEdit(tmpl); }} className="btn btn-ghost btn-sm btn-icon" title="Edit"><Edit size={13}/></button>
-                            <button onClick={e => { e.stopPropagation(); handleDelete(tmpl.id, tmpl.title); }} className="btn btn-ghost btn-sm btn-icon" title="Hapus" style={{ color:'var(--danger)' }}><Trash2 size={13}/></button>
+                            <button onClick={e => { e.stopPropagation(); handleOpenEdit(tmpl); }} className="btn btn-ghost btn-sm btn-icon" title={t('Edit')}><Edit size={13}/></button>
+                            <button onClick={e => { e.stopPropagation(); handleDelete(tmpl.id, tmpl.title); }} className="btn btn-ghost btn-sm btn-icon" title={t('Hapus')} style={{ color:'var(--danger)' }}><Trash2 size={13}/></button>
                           </>
-                        ) : <span className="text-xs text-muted italic">Read-Only</span>}
+                        ) : <span className="text-xs text-muted italic">{t('Read-Only')}</span>}
                       </div>
                     </div>
                   </div>
@@ -327,9 +331,9 @@ export default function TemplatesPage() {
           {/* Variables Card */}
           <div className="card" style={{ padding: 16 }}>
             <div className="font-bold text-sm mb-3 flex items-center gap-1.5 border-b pb-2">
-              <Sparkles size={14} style={{ color:'var(--primary)' }}/> Variabel Template
+              <Sparkles size={14} style={{ color:'var(--primary)' }}/>{' '}{t('Variabel Template')}
             </div>
-            <p className="text-xs text-muted mb-3 leading-relaxed">Klik variabel untuk menyalin ke clipboard.</p>
+            <p className="text-xs text-muted mb-3 leading-relaxed">{t('Klik variabel untuk menyalin ke clipboard.')}</p>
             <div className="space-y-1.5">
               {TEMPLATE_VARIABLES.map(item => (
                 <div
@@ -339,7 +343,7 @@ export default function TemplatesPage() {
                   style={{ padding: '8px 10px', background: 'var(--bg-input)', border: '1px solid var(--border-color)', transition: 'border-color 0.2s' }}
                 >
                   <code className="text-xs font-mono font-bold" style={{ color: 'var(--primary)' }}>{item.code}</code>
-                  <span className="text-xs text-muted">{item.desc}</span>
+                  <span className="text-xs text-muted">{t(item.desc)}</span>
                 </div>
               ))}
             </div>
@@ -351,14 +355,14 @@ export default function TemplatesPage() {
             {/* Header Simulator */}
             <div className="bg-[#075e54] p-3 flex items-center gap-3 text-white border-b border-[#054c43]">
               <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs text-white shadow">
-                LN
+                {t('LN')}
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-bold text-xs leading-none">{getUser()?.tenantName || 'ISP Anda'}</h4>
-                <span className="text-[9px] text-emerald-200/80 mt-0.5 block">Online (Simulasi Penerima)</span>
+                <h4 className="font-bold text-xs leading-none">{getUser()?.tenantName || t('ISP Anda')}</h4>
+                <span className="text-[9px] text-emerald-200/80 mt-0.5 block">{t('Online (Simulasi Penerima)')}</span>
               </div>
               <span className="text-[10px] bg-emerald-700/40 px-2 py-0.5 rounded-full border border-emerald-400/20 text-emerald-300 font-bold">
-                PREVIEW
+                {t('PREVIEW')}
               </span>
             </div>
 
@@ -372,18 +376,18 @@ export default function TemplatesPage() {
                       {getRenderedContent(hoveredOrSelectedTemplate.content)}
                     </p>
                     <span className="text-[9px] text-[#667781] block text-right mt-1.5">
-                      12:00 PM ✔✔
+                      {t('12:00 PM ✔✔')}
                     </span>
                   </div>
                   <span className="text-[10px] text-muted text-right pr-1 italic">
-                    Mensimulasikan template: <strong>{hoveredOrSelectedTemplate.title}</strong>
+                    {t('Mensimulasikan template:')}{' '}<strong>{hoveredOrSelectedTemplate.title}</strong>
                   </span>
                 </div>
               ) : (
                 <div className="h-full flex flex-col items-center justify-center py-10 text-center">
                   <div className="w-10 h-10 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center mb-3 text-sm">💬</div>
                   <p className="text-xs text-muted max-w-[200px]">
-                    Silakan pilih template untuk melihat pratinjau pesan di WhatsApp
+                    {t('Silakan pilih template untuk melihat pratinjau pesan di WhatsApp')}
                   </p>
                 </div>
               )}
@@ -392,7 +396,7 @@ export default function TemplatesPage() {
             {/* Footer Input simulation */}
             <div className="bg-[#f0f2f5] p-2 flex items-center gap-2 border-t border-[#e3e5e9]">
               <div className="flex-1 bg-white rounded-lg px-3 py-1.5 text-xs text-slate-400 border border-slate-200">
-                Pesan WhatsApp otomatis terkirim
+                {t('Pesan WhatsApp otomatis terkirim')}
               </div>
               <div className="w-7 h-7 rounded-full bg-[#128c7e] text-white flex items-center justify-center text-xs">
                 ➤
@@ -412,7 +416,7 @@ export default function TemplatesPage() {
             <div className="flex justify-between items-center border-b" style={{ padding:'12px 16px', background:'var(--bg-input)' }}>
               <div className="font-bold text-sm flex items-center gap-1.5">
                 <FileText size={15} style={{ color:'var(--primary)' }} />
-                {modalMode === 'create' ? 'Tambah Template Baru' : 'Edit Template'}
+                {modalMode === 'create' ? t('Tambah Template Baru') : t('Edit Template')}
               </div>
               <button onClick={() => setShowModal(false)} className="btn btn-ghost btn-sm btn-icon">✕</button>
             </div>
@@ -422,38 +426,38 @@ export default function TemplatesPage() {
                 <FormError message={error} />
                 
                 <div className="form-group">
-                  <label className="form-label block mb-1.5">Nama / Judul Template</label>
-                  <input type="text" required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Contoh: Tagihan Reminder" className="form-control w-full" />
+                  <label className="form-label block mb-1.5">{t('Nama / Judul Template')}</label>
+                  <input type="text" required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder={t('Contoh: Tagihan Reminder')} className="form-control w-full" />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label block mb-1.5">Tipe Notifikasi</label>
+                  <label className="form-label block mb-1.5">{t('Tipe Notifikasi')}</label>
                   <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className="form-control w-full">
-                      <option value="reminder">Reminder Tagihan (Jatuh Tempo)</option>
-                      <option value="invoice">Invoice Baru (Penerbitan Tagihan)</option>
-                      <option value="isolir">Notifikasi Isolir (Pemberhentian Sementara)</option>
-                      <option value="aktivasi">Aktivasi Layanan (Pelanggan Baru)</option>
-                      <option value="custom">Kustom / Broadcast Bebas</option>
+                      <option value="reminder">{t('Reminder Tagihan (Jatuh Tempo)')}</option>
+                      <option value="invoice">{t('Invoice Baru (Penerbitan Tagihan)')}</option>
+                      <option value="isolir">{t('Notifikasi Isolir (Pemberhentian Sementara)')}</option>
+                      <option value="aktivasi">{t('Aktivasi Layanan (Pelanggan Baru)')}</option>
+                      <option value="custom">{t('Kustom / Broadcast Bebas')}</option>
                   </select>
                 </div>
 
                 <div className="form-group">
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="form-label block">Isi Pesan</label>
-                    <span className="text-xs text-muted">Mendukung format WhatsApp</span>
+                    <label className="form-label block">{t('Isi Pesan')}</label>
+                    <span className="text-xs text-muted">{t('Mendukung format WhatsApp')}</span>
                   </div>
-                  <textarea required rows={8} value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} placeholder="Tulis pesan dengan {nama}, {tagihan}, dll..." className="form-control w-full" style={{ fontFamily:'monospace', whiteSpace:'pre-wrap' }} />
+                  <textarea required rows={8} value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} placeholder={t('Tulis pesan dengan {nama}, {tagihan}, dll...')} className="form-control w-full" style={{ fontFamily:'monospace', whiteSpace:'pre-wrap' }} />
                 </div>
 
                 <div className="note-panel text-xs space-y-1.5">
-                  <span className="font-bold" style={{ color:'var(--primary)' }}>💡 Petunjuk Variabel:</span>
-                  <p className="text-muted leading-relaxed">Sisipkan variabel seperti <code style={{ color:'var(--primary)' }}>{'{nama}'}</code>, <code style={{ color:'var(--primary)' }}>{'{tagihan}'}</code> agar otomatis diganti saat pengiriman.</p>
+                  <span className="font-bold" style={{ color:'var(--primary)' }}>{t('💡 Petunjuk Variabel:')}</span>
+                  <p className="text-muted leading-relaxed">{t('Sisipkan variabel seperti')}{' '}<code style={{ color:'var(--primary)' }}>{t('{nama}')}</code>, <code style={{ color:'var(--primary)' }}>{t('{tagihan}')}</code>{' '}{t('agar otomatis diganti saat pengiriman.')}</p>
                 </div>
               </div>
 
               <div className="flex justify-end gap-3 border-t" style={{ padding:'12px 16px', background:'var(--bg-input)' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-ghost btn-sm">Batal</button>
-                <button type="submit" className="btn btn-primary btn-sm">💾 Simpan</button>
+                <button type="button" onClick={() => setShowModal(false)} className="btn btn-ghost btn-sm">{t('Batal')}</button>
+                <button type="submit" className="btn btn-primary btn-sm">{t('💾 Simpan')}</button>
               </div>
             </form>
           </div>

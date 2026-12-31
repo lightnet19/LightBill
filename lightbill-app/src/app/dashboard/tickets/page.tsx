@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
@@ -15,7 +16,6 @@ import {
   Inbox, 
   MessageSquare, 
 } from 'lucide-react';
-import { zoned } from '@/lib/isp-zone';
 
 interface TicketMessage {
   id: string;
@@ -58,6 +58,7 @@ interface Ticket {
 }
 
 export default function TicketsDashboardPage() {
+  const { lang, t, date } = useLanguage();
   const [currentUser, setCurrentUser] = useState<StoredUser | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -167,11 +168,11 @@ export default function TicketsDashboardPage() {
         setPendingNote('');
         setSelectedStaffId('');
       } else {
-        alert(data.error || 'Gagal mengeksekusi tindakan.');
+        alert(t(data.error || 'Gagal mengeksekusi tindakan.'));
       }
     } catch (err) {
       console.error('Action error:', err);
-      alert('Terjadi kesalahan saat memproses permintaan.');
+      alert(t('Terjadi kesalahan saat memproses permintaan.'));
     }
   };
 
@@ -192,11 +193,11 @@ export default function TicketsDashboardPage() {
         setReply(id, '');
         loadTickets();
       } else {
-        alert(data.error || 'Gagal mengirim pesan.');
+        alert(t(data.error || 'Gagal mengirim pesan.'));
       }
     } catch (err) {
       console.error('Reply error:', err);
-      alert('Gagal mengirim pesan.');
+      alert(t('Gagal mengirim pesan.'));
     } finally {
       setIsSendingReply(false);
     }
@@ -226,8 +227,8 @@ export default function TicketsDashboardPage() {
       {/* Header and Toolbar */}
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Helpdesk & SLA Tickets</h2>
-          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>Pantau aduan gangguan, tagihan, mutasi, dan tanggapi kendala pelanggan.</p>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Helpdesk & SLA Tickets')}</h2>
+          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>{t('Pantau aduan gangguan, tagihan, mutasi, dan tanggapi kendala pelanggan.')}</p>
         </div>
       </div>
 
@@ -242,7 +243,7 @@ export default function TicketsDashboardPage() {
               <input 
                 className="form-input" 
                 style={{ paddingLeft: '38px', width: '100%' }}
-                placeholder="Cari ID, subjek, nama..." 
+                placeholder={t('Cari ID, subjek, nama...')} 
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
@@ -254,12 +255,12 @@ export default function TicketsDashboardPage() {
                 value={statusFilter}
                 onChange={e => { setStatusFilter(e.target.value); setLoading(true); }}
               >
-                <option value="">Semua Status</option>
-                <option value="OPEN">OPEN</option>
-                <option value="IN_PROGRESS">IN PROGRESS</option>
-                <option value="PENDING">PENDING</option>
-                <option value="RESOLVED">RESOLVED</option>
-                <option value="CLOSED">CLOSED</option>
+                <option value="">{t('Semua Status')}</option>
+                <option value="OPEN">{t('OPEN')}</option>
+                <option value="IN_PROGRESS">{t('IN PROGRESS')}</option>
+                <option value="PENDING">{t('PENDING')}</option>
+                <option value="RESOLVED">{t('RESOLVED')}</option>
+                <option value="CLOSED">{t('CLOSED')}</option>
               </select>
 
               <select 
@@ -267,12 +268,12 @@ export default function TicketsDashboardPage() {
                 value={categoryFilter}
                 onChange={e => { setCategoryFilter(e.target.value); setLoading(true); }}
               >
-                <option value="">Semua Kategori</option>
-                <option value="GANGGUAN">GANGGUAN</option>
-                <option value="TAGIHAN">TAGIHAN</option>
-                <option value="MUTASI">MUTASI</option>
-                <option value="GANTI_PASSWORD">GANTI PASSWORD</option>
-                <option value="LAINNYA">LAINNYA</option>
+                <option value="">{t('Semua Kategori')}</option>
+                <option value="GANGGUAN">{t('GANGGUAN')}</option>
+                <option value="TAGIHAN">{t('TAGIHAN')}</option>
+                <option value="MUTASI">{t('MUTASI')}</option>
+                <option value="GANTI_PASSWORD">{t('GANTI PASSWORD')}</option>
+                <option value="LAINNYA">{t('LAINNYA')}</option>
               </select>
             </div>
           </div>
@@ -280,19 +281,19 @@ export default function TicketsDashboardPage() {
           {/* Scrollable list */}
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {loading ? (
-              <div className="text-center text-muted py-6 text-xs">Memuat tiket...</div>
+              <div className="text-center text-muted py-6 text-xs">{t('Memuat tiket...')}</div>
             ) : filteredTickets.length === 0 ? (
               <div className="text-center text-muted py-6 text-xs flex flex-col items-center gap-2">
                 <Inbox size={24} style={{ opacity: 0.4 }} />
-                Tidak ada tiket ditemukan.
+                {t('Tidak ada tiket ditemukan.')}
               </div>
             ) : (
-              filteredTickets.map(t => {
-                const isSelected = selectedTicket?.id === t.id;
+              filteredTickets.map(ticket => {
+                const isSelected = selectedTicket?.id === ticket.id;
                 return (
                   <div 
-                    key={t.id}
-                    onClick={() => { setSelectedTicket(t); setSelectedStaffId(''); }}
+                    key={ticket.id}
+                    onClick={() => { setSelectedTicket(ticket); setSelectedStaffId(''); }}
                     style={{
                       padding: '12px',
                       borderRadius: 'var(--radius-md)',
@@ -305,7 +306,7 @@ export default function TicketsDashboardPage() {
                     className="hover-trigger"
                   >
                     {/* SLA Warning Indicator */}
-                    {t.isSlaBreached && (
+                    {ticket.isSlaBreached && (
                       <span style={{
                         position: 'absolute',
                         top: '12px',
@@ -317,43 +318,43 @@ export default function TicketsDashboardPage() {
                         padding: '1px 5px',
                         borderRadius: '3px',
                         animation: 'pulse 1.5s infinite'
-                      }} title="SLA Terlampaui (>24 Jam)">
-                        ⚠️ SLA
+                      }} title={t('SLA Terlampaui (>24 Jam)')}>
+                        {t('⚠️ SLA')}
                       </span>
                     )}
 
                     <div style={{ display: 'flex', justifyContent: 'between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span className="font-mono text-xs text-muted" style={{ fontSize: '10px' }}>{ticketCode(t.id)}</span>
+                      <span className="font-mono text-xs text-muted" style={{ fontSize: '10px' }}>{ticketCode(ticket.id)}</span>
                       <span className="text-xs text-muted">
-                        {new Date(t.createdAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short' }))}
+                        {date(ticket.createdAt, { day: 'numeric', month: 'short' })}
                       </span>
                     </div>
 
                     <div className="font-semibold text-sm truncate" style={{ color: isSelected ? 'var(--foreground)' : 'var(--text-primary)', maxWidth: '280px' }}>
-                      {t.subject}
+                      {ticket.subject}
                     </div>
 
                     <div className="text-xs text-muted mt-1 truncate" style={{ maxWidth: '280px' }}>
-                      Pelanggan: <strong>{t.customer.name}</strong>
+                      {t('Pelanggan:')}{' '}<strong>{ticket.customer.name}</strong>
                     </div>
 
                     <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
                       <span className="badge text-xs" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--text-secondary)' }}>
-                        {t.category}
+                        {t(ticket.category)}
                       </span>
 
                       <span className={`badge text-xs ${
-                        t.status === 'OPEN' ? 'badge-isolir' : 
-                        t.status === 'IN_PROGRESS' ? 'badge-active' :
-                        t.status === 'PENDING' ? 'badge-draft' :
-                        t.status === 'RESOLVED' ? 'badge-lunas' : 'badge-nonaktif'
+                        ticket.status === 'OPEN' ? 'badge-isolir' : 
+                        ticket.status === 'IN_PROGRESS' ? 'badge-active' :
+                        ticket.status === 'PENDING' ? 'badge-draft' :
+                        ticket.status === 'RESOLVED' ? 'badge-lunas' : 'badge-nonaktif'
                       }`}>
-                        {t.status}
+                        {t(ticket.status)}
                       </span>
 
-                      {t.staff && (
+                      {ticket.staff && (
                         <span className="badge text-xs badge-info" style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
-                          <User size={10} /> {t.staff.name.split(' ')[0]}
+                          <User size={10} /> {ticket.staff.name.split(' ')[0]}
                         </span>
                       )}
                     </div>
@@ -374,21 +375,21 @@ export default function TicketsDashboardPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', flexWrap: 'wrap', gap: '12px' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span className="font-mono text-xs text-muted">TIKET {ticketCode(selectedTicket.id)}</span>
+                      <span className="font-mono text-xs text-muted">{t('TIKET {id}', { id: ticketCode(selectedTicket.id) })}</span>
                       <span className={`badge ${
                         selectedTicket.status === 'OPEN' ? 'badge-isolir' : 
                         selectedTicket.status === 'IN_PROGRESS' ? 'badge-active' :
                         selectedTicket.status === 'PENDING' ? 'badge-draft' :
                         selectedTicket.status === 'RESOLVED' ? 'badge-lunas' : 'badge-nonaktif'
                       }`}>
-                        {selectedTicket.status}
+                        {t(selectedTicket.status)}
                       </span>
                       <span className="badge" style={{ background: 'rgba(99, 132, 255, 0.15)', color: 'var(--primary-clr)' }}>
-                        {selectedTicket.category}
+                        {t(selectedTicket.category)}
                       </span>
                       {selectedTicket.isSlaBreached && (
                         <span className="badge badge-danger" style={{ animation: 'pulse 1.5s infinite', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <AlertTriangle size={12} /> SLA Terlampaui ({selectedTicket.elapsedHours} jam)
+                          <AlertTriangle size={12} />{' '}{t('SLA Terlampaui (')}{selectedTicket.elapsedHours}{' '}{t('jam)')}
                         </span>
                       )}
                     </div>
@@ -397,14 +398,14 @@ export default function TicketsDashboardPage() {
 
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'end', gap: '4px', textAlign: 'right' }}>
                     <div className="text-sm font-semibold">{selectedTicket.customer.name}</div>
-                    <div className="text-xs text-muted">PPPoE: {selectedTicket.customer.pppoeUser || '-'} | Phone: {selectedTicket.customer.phone || '-'}</div>
+                    <div className="text-xs text-muted">{t('PPPoE: {pppoeUser} | Phone: {phone}', { pppoeUser: selectedTicket.customer.pppoeUser || '-', phone: selectedTicket.customer.phone || '-' })}</div>
                     {selectedTicket.staff ? (
                       <div className="text-xs text-muted" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                        <UserCheck size={12} className="text-success" /> Ditangani oleh: <strong>{selectedTicket.staff.name}</strong>
+                        <UserCheck size={12} className="text-success" />{' '}{t('Ditangani oleh:')}{' '}<strong>{selectedTicket.staff.name}</strong>
                       </div>
                     ) : (
                       <div className="text-xs text-danger" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                        <Clock size={12} /> Belum ada penanganan
+                        <Clock size={12} />{' '}{t('Belum ada penanganan')}
                       </div>
                     )}
                   </div>
@@ -419,7 +420,7 @@ export default function TicketsDashboardPage() {
                       className="btn btn-primary btn-sm"
                       onClick={() => handleAction('CLAIM')}
                     >
-                      🛠️ Tangani Laporan (Claim)
+                      {t('🛠️ Tangani Laporan (Claim)')}
                     </button>
                   )}
 
@@ -432,9 +433,9 @@ export default function TicketsDashboardPage() {
                         value={selectedStaffId}
                         onChange={e => setSelectedStaffId(e.target.value)}
                       >
-                        <option value="">-- Pilih Staf Teknisi --</option>
+                        <option value="">{t('-- Pilih Staf Teknisi --')}</option>
                         {staffList.map(s => (
-                          <option key={s.id} value={s.id}>{s.name} ({s.role})</option>
+                          <option key={s.id} value={s.id}>{s.name} ({t(s.role)})</option>
                         ))}
                       </select>
                       <button 
@@ -443,7 +444,7 @@ export default function TicketsDashboardPage() {
                         onClick={() => handleAction('ASSIGN', { staffId: selectedStaffId })}
                         disabled={!selectedStaffId}
                       >
-                        Tugaskan
+                        {t('Tugaskan')}
                       </button>
                     </div>
                   )}
@@ -455,13 +456,13 @@ export default function TicketsDashboardPage() {
                         className="btn btn-success btn-sm ml-auto"
                         onClick={() => handleAction('RESOLVE')}
                       >
-                        ✅ Selesaikan Tiket (RESOLVED)
+                        {t('✅ Selesaikan Tiket (RESOLVED)')}
                       </button>
                       <button 
                         className="btn btn-warning btn-sm"
                         onClick={() => { setPendingNote(''); setShowPendingModal(true); }}
                       >
-                        ⏳ Pending Pekerjaan
+                        {t('⏳ Pending Pekerjaan')}
                       </button>
                     </>
                   )}
@@ -472,7 +473,7 @@ export default function TicketsDashboardPage() {
                       className="btn btn-ghost btn-sm ml-auto"
                       onClick={() => handleAction('CLOSE')}
                     >
-                      🔒 Tutup Tiket Permanen (CLOSE)
+                      {t('🔒 Tutup Tiket Permanen (CLOSE)')}
                     </button>
                   )}
                 </div>
@@ -481,7 +482,7 @@ export default function TicketsDashboardPage() {
               {/* Chat Thread Area */}
               <div style={{ flex: 1, padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', background: 'rgba(0, 0, 0, 0.15)' }}>
                 {selectedTicket.messages.length === 0 ? (
-                  <div className="text-center text-muted text-xs py-6">Belum ada percakapan.</div>
+                  <div className="text-center text-muted text-xs py-6">{t('Belum ada percakapan.')}</div>
                 ) : (
                   selectedTicket.messages.map((m) => {
                     const isSystem = m.sender === 'Sistem';
@@ -500,7 +501,7 @@ export default function TicketsDashboardPage() {
                             textAlign: 'center',
                             maxWidth: '80%'
                           }}>
-                            ⚙️ {m.message} ({clockTime(m.createdAt)})
+                            ⚙️ {m.message} ({clockTime(m.createdAt, lang)})
                           </span>
                         </div>
                       );
@@ -518,7 +519,7 @@ export default function TicketsDashboardPage() {
                         }}
                       >
                         <div className="text-xs text-muted mb-0.5" style={{ fontSize: '10px' }}>
-                          {isCustomer ? `👤 Pelanggan` : `👷 ${m.sender}`}
+                          {isCustomer ? t('👤 Pelanggan') : `👷 ${m.sender}`}
                         </div>
                         <div style={{
                           padding: '10px 14px',
@@ -533,7 +534,7 @@ export default function TicketsDashboardPage() {
                           {m.message}
                         </div>
                         <div className="text-xs text-muted mt-0.5" style={{ fontSize: '9px' }}>
-                          {clockTime(m.createdAt)}
+                          {clockTime(m.createdAt, lang)}
                         </div>
                       </div>
                     );
@@ -547,7 +548,7 @@ export default function TicketsDashboardPage() {
                 <form className="p-4 flex gap-2.5 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--border)', background: 'rgba(255, 255, 255, 0.01)' }}>
                   <input 
                     className="form-input flex-1 animate-in"
-                    placeholder="Balas pesan ke pelanggan..."
+                    placeholder={t('Balas pesan ke pelanggan...')}
                     value={replyMessage}
                     onChange={e => setReply(ticketId, e.target.value)}
                     disabled={isSendingReply}
@@ -558,7 +559,7 @@ export default function TicketsDashboardPage() {
                 </form>
               ) : (
                 <div className="p-4 text-center text-xs text-muted" style={{ background: 'rgba(0, 0, 0, 0.2)' }}>
-                  🔒 Tiket ini telah ditutup secara permanen. Percakapan dinonaktifkan.
+                  {t('🔒 Tiket ini telah ditutup secara permanen. Percakapan dinonaktifkan.')}
                 </div>
               )}
 
@@ -566,8 +567,8 @@ export default function TicketsDashboardPage() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)' }}>
               <MessageSquare size={48} style={{ opacity: 0.2, marginBottom: '16px' }} />
-              <h3>Pilih Tiket Laporan</h3>
-              <p className="text-xs">Klik salah satu tiket di sebelah kiri untuk melihat detail penanganan dan riwayat aduan pelanggan.</p>
+              <h3>{t('Pilih Tiket Laporan')}</h3>
+              <p className="text-xs">{t('Klik salah satu tiket di sebelah kiri untuk melihat detail penanganan dan riwayat aduan pelanggan.')}</p>
             </div>
           )}
         </div>
@@ -579,27 +580,27 @@ export default function TicketsDashboardPage() {
         <div className="modal-overlay" onClick={() => setShowPendingModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '440px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Pending Penanganan Tiket</h3>
+              <h3>{t('Pending Penanganan Tiket')}</h3>
               <button className="modal-close" onClick={() => setShowPendingModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <p className="text-xs text-muted">Berikan alasan pending (misal: menunggu material, cuaca buruk, atau pelanggan tidak ada di rumah).</p>
+              <p className="text-xs text-muted">{t('Berikan alasan pending (misal: menunggu material, cuaca buruk, atau pelanggan tidak ada di rumah).')}</p>
               <textarea 
                 className="form-input" 
                 style={{ minHeight: '80px' }}
-                placeholder="Tulis alasan penundaan..."
+                placeholder={t('Tulis alasan penundaan...')}
                 value={pendingNote}
                 onChange={e => setPendingNote(e.target.value)}
               />
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowPendingModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowPendingModal(false)}>{t('Batal')}</button>
               <button 
                 className="btn btn-warning" 
                 disabled={!pendingNote.trim()}
                 onClick={() => handleAction('PENDING', { note: pendingNote.trim() })}
               >
-                Simpan & Pending
+                {t('Simpan & Pending')}
               </button>
             </div>
           </div>

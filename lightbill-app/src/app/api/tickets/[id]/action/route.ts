@@ -63,7 +63,7 @@ export async function POST(
       updatedStatus = 'IN_PROGRESS';
       updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = user.id;
-      logDetail = `Teknisi ${user.name} mengklaim tiket ini secara mandiri.`;
+      logDetail = say(lang, `Teknisi ${user.name} mengklaim tiket ini secara mandiri.`, `${user.name} took this ticket.`);
       notificationSubject = say(lang, 'Laporan Anda Sedang Diproses', 'Your report is being handled');
       notificationText = say(lang,
         `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${user.name}).\n\nTerima kasih atas kesabaran Anda.`,
@@ -88,7 +88,7 @@ export async function POST(
       updatedStatus = 'IN_PROGRESS';
       updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = staffId;
-      logDetail = `Admin ${user.name} menugaskan tiket ini kepada teknisi ${targetStaff.name}.`;
+      logDetail = say(lang, `Admin ${user.name} menugaskan tiket ini kepada teknisi ${targetStaff.name}.`, `${user.name} assigned this ticket to ${targetStaff.name}.`);
       notificationSubject = say(lang, 'Laporan Anda Sedang Diproses', 'Your report is being handled');
       notificationText = say(lang,
         `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${targetStaff.name}).\n\nTerima kasih atas kesabaran Anda.`,
@@ -106,7 +106,7 @@ export async function POST(
       if (claimed.count === 0) {
         return NextResponse.json({ error: 'Tiket sudah diselesaikan atau ditutup.' }, { status: 409 });
       }
-      logDetail = `Tiket ditandai selesai (RESOLVED) oleh ${user.name}.`;
+      logDetail = say(lang, `Tiket ditandai selesai (RESOLVED) oleh ${user.name}.`, `${user.name} marked this ticket as resolved.`);
       notificationSubject = say(lang, 'Laporan Anda Telah Selesai', 'Your report is resolved');
       notificationText = say(lang,
         `✅ *LAPORAN SELESAI DITANGANI*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* telah dinyatakan SELESAI/RESOLVED oleh tim teknisi kami.\n\nSilakan cek kembali koneksi internet Anda. Terima kasih.`,
@@ -155,12 +155,12 @@ export async function POST(
     else if (action === 'PENDING') {
       updatedStatus = 'PENDING';
       updatedResolvedAt = null;
-      logDetail = `Tiket diubah ke status PENDING oleh ${user.name}. Alasan: ${note || '-'}`;
+      logDetail = say(lang, `Tiket diubah ke status PENDING oleh ${user.name}. Alasan: ${note || '-'}`, `${user.name} put this ticket on hold. Reason: ${note || '-'}`);
     } 
     else if (action === 'CLOSE') {
       updatedStatus = 'CLOSED';
       updatedResolvedAt = ticket.resolvedAt ?? new Date();
-      logDetail = `Tiket ditutup (CLOSED) oleh ${user.name}.`;
+      logDetail = say(lang, `Tiket ditutup (CLOSED) oleh ${user.name}.`, `${user.name} closed this ticket.`);
     }
     else {
       return NextResponse.json({ error: `Aksi tidak dikenal: ${action}` }, { status: 400 });

@@ -181,6 +181,9 @@ describe('notifications', () => {
       expect((await run()).status).toBeLessThan(300);
       english((await lastSent()).text);
     }
+    // The portal shows these notes to the customer.
+    const notes = await prisma.ticketMessage.findMany({ where: { ticketId: ticket.id, sender: 'Sistem' } });
+    expect(notes.map((n) => n.message).sort()).toEqual(['Admin marked this ticket as resolved.', 'Admin took this ticket.']);
   });
 
   it('account details sent by staff, outage notices, template variables and OLT alerts are in English', async () => {
