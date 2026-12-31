@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { zoned } from '@/lib/isp-zone';
+import { setIspZone, zoned } from '@/lib/isp-zone';
 
 interface CustomerInfo {
   id: string;
@@ -105,6 +105,7 @@ export default function PublicBillingPortal() {
         return;
       }
 
+      setIspZone(data.tenant?.timezone);
       setCustomer(data.customer);
       setInvoices(data.invoices);
       setTenant(data.tenant);

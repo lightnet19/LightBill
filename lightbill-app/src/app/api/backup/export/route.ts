@@ -58,12 +58,12 @@ export async function POST(request: Request) {
     // Filter range for date-specific tables
     const dateRangeQuery: { gte?: Date; lte?: Date } = {};
     // Dates cover whole days in the ISP's time zone, the last one included.
-    const from = startDate ? parseDeadline(startDate) : null;
-    const until = endDate ? parseDeadline(endDate) : null;
+    const from = startDate ? parseDeadline(startDate, user.timezone) : null;
+    const until = endDate ? parseDeadline(endDate, user.timezone) : null;
     if ((startDate && !from) || (endDate && !until)) {
       return NextResponse.json({ error: 'Rentang tanggal tidak valid.' }, { status: 400 });
     }
-    if (from) dateRangeQuery.gte = startOfZonedDay(zonedParts(from));
+    if (from) dateRangeQuery.gte = startOfZonedDay(zonedParts(from, user.timezone), user.timezone);
     if (until) dateRangeQuery.lte = until;
 
     const hasDateFilter = Object.keys(dateRangeQuery).length > 0;

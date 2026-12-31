@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { signToken, verifyToken } from '@/lib/jwt';
 
@@ -7,6 +8,8 @@ export interface AuthClient {
   pppoeUser: string;
   phone: string;
   tenantId: string;
+  /** The ISP's timezone. */
+  timezone: string;
 }
 
 const CLIENT_TOKEN_TYPE = 'client';
@@ -31,6 +34,7 @@ export async function getAuthClient(request: Request): Promise<AuthClient | null
 
     const customer = await prisma.customer.findFirst({
       where: { id: payload.cid, tenantId: payload.tid },
+      include: { tenant: { select: { timezone: true } } },
     });
     if (!customer) return null;
     // Revoked by bumping Customer.clientTokenVersion (e.g. phone number changed).
@@ -41,7 +45,8 @@ export async function getAuthClient(request: Request): Promise<AuthClient | null
       name: customer.name,
       pppoeUser: customer.pppoeUser || '',
       phone: customer.phone || '',
-      tenantId: customer.tenantId
+      tenantId: customer.tenantId,
+      timezone: zoneOf(customer.tenant),
     };
   } catch {
     return null;

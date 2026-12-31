@@ -1,5 +1,5 @@
+import { tenantZone } from '@/lib/tenant-zone';
 import { sendDirectNotification } from '../notification-service';
-import { appTimezone } from '../time';
 import { uniquePhones } from '../phone';
 
 export type AlertLevel = 'normal' | 'warning' | 'critical' | 'offline';
@@ -44,7 +44,7 @@ export async function sendOltAlert(
 *Status Lama*: ${previousLevel.toUpperCase()}
 *RX Power*: ${rxPower !== null ? rxPower + ' dBm' : '-'}
 *TX Power*: ${txPower !== null ? txPower + ' dBm' : '-'}
-*Waktu*: ${new Date().toLocaleString('id-ID', { timeZone: appTimezone() })}
+*Waktu*: ${new Date().toLocaleString('id-ID', { timeZone: await tenantZone(tenantId) })}
 `;
 
   // Admins get all alerts, technicians only critical/offline.

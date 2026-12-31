@@ -34,11 +34,11 @@ describe('on a device set to another timezone', () => {
   it.each([['Asia/Jakarta', -420], ['Asia/Makassar', -480], ['Asia/Jayapura', -540], ['UTC', 0]])('%s: a deadline keeps its day', (tz, offset) => {
     process.env.TZ = tz;
     expect(new Date().getTimezoneOffset()).toBe(offset);
-    const due = parseDeadline('2031-05-20')!;
+    const due = parseDeadline('2031-05-20', 'Asia/Jakarta')!;
     expect(formatDate(due)).toBe('20 Mei 2031');
     expect(due.toLocaleDateString('id-ID', zoned())).toBe('20/5/2031');
     // Opening a form and saving it again must not move the date.
-    expect(parseDeadline(dateInputValue(due))).toEqual(due);
+    expect(parseDeadline(dateInputValue(due), 'Asia/Jakarta')).toEqual(due);
     expect(clockTime(due)).toContain('20 Mei 2031');
     expect(manualDueDate(new Date('2031-05-19T16:59:00Z'))).toBe('2031-05-20');
     expect(manualDueDate(new Date('2031-05-19T17:00:00Z'))).toBe('2031-05-27');

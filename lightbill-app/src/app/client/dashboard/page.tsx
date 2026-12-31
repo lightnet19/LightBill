@@ -31,7 +31,7 @@ import { billLines } from '@/lib/bill-lines';
 import { invoiceCode, ticketCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
 import { addMonths } from '@/lib/time';
-import { ispDate, zoned } from '@/lib/isp-zone';
+import { ispDate, setIspZone, zoned } from '@/lib/isp-zone';
 
 interface CustomerPackage {
   id: string;
@@ -380,6 +380,7 @@ export default function ClientDashboardPage() {
         return;
       }
       setErrorMsg('');
+      setIspZone(data.customer?.tenant?.timezone);
       setCustomer(data.customer);
       setEmailInput(data.customer?.email || '');
       setInvoices(data.invoices);

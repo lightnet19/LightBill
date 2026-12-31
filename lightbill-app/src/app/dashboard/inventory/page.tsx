@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatDate, formatDateTime, getUser, timeAgo } from '@/lib/api';
+import { apiFetch, dateInputValue, formatDate, formatDateTime, getUser, timeAgo } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 
 interface Device {
@@ -536,8 +536,8 @@ export default function InventoryPage() {
       macAddress: dev.macAddress || '',
       status: dev.status,
       supplier: dev.supplier || '',
-      purchaseDate: dev.purchaseDate ? dev.purchaseDate.substring(0, 10) : '',
-      warrantyExpiry: dev.warrantyExpiry ? dev.warrantyExpiry.substring(0, 10) : '',
+      purchaseDate: dev.purchaseDate ? dateInputValue(dev.purchaseDate) : '',
+      warrantyExpiry: dev.warrantyExpiry ? dateInputValue(dev.warrantyExpiry) : '',
       notes: dev.notes || '',
     });
     setShowEditDeviceModal(true);

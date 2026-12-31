@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
@@ -93,6 +94,7 @@ export async function GET(req: NextRequest) {
       },
       tenant: {
         name: customer.tenant.name,
+        timezone: zoneOf(customer.tenant),
         phone: customer.tenant.phone,
       },
       invoices: invoices.map((inv) => ({

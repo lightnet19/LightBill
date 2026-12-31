@@ -6,6 +6,7 @@
  * The bill is always the OLDEST unpaid one: customers must pay in order (see
  * computeInvoicePriority). Drafts and cancelled invoices are never shown.
  */
+import { tenantZone } from '@/lib/tenant-zone';
 import { prisma } from '@/lib/prisma';
 import { ispName } from '@/lib/isp-name';
 import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
@@ -51,7 +52,7 @@ export async function billReply(customer: BotCustomer): Promise<string> {
 
   const paid = inv.status === 'lunas';
   const status = paid ? '✅ LUNAS' : inv.status === 'jatuh_tempo' ? '❌ BELUM BAYAR (lewat jatuh tempo)' : '❌ BELUM BAYAR';
-  return `📢 *INFO TAGIHAN ${(await ispName(customer.tenantId)).toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\n• ID Pelanggan: *${customer.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *${rp(invoiceTotal(inv))}*\n• Status Pembayaran: *${status}*\n• Tanggal Jatuh Tempo: *${formatDateIndonesian(inv.dueDate)}*\n${arrearsLine(unpaid)}\n${paid ? 'Terima kasih banyak! Semua tagihan Anda sudah lunas.' : 'Silakan ketik *3* atau *!bayar* untuk link pembayaran instan.'}`;
+  return `📢 *INFO TAGIHAN ${(await ispName(customer.tenantId)).toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\n• ID Pelanggan: *${customer.id}*\n• Periode Tagihan: *${formatPeriodIndonesian(inv.period)}*\n• Total Tagihan: *${rp(invoiceTotal(inv))}*\n• Status Pembayaran: *${status}*\n• Tanggal Jatuh Tempo: *${formatDateIndonesian(inv.dueDate, await tenantZone(customer.tenantId))}*\n${arrearsLine(unpaid)}\n${paid ? 'Terima kasih banyak! Semua tagihan Anda sudah lunas.' : 'Silakan ketik *3* atau *!bayar* untuk link pembayaran instan.'}`;
 }
 
 /** Menu 3: how to pay the oldest unpaid bill. */

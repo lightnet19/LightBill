@@ -1,3 +1,4 @@
+import { tenantZone } from '@/lib/tenant-zone';
 import type { Prisma, Router } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -171,7 +172,8 @@ export async function POST(req: NextRequest) {
           },
         });
       }
-      const newMonth = periodOf(zonedParts(existing.updatedAt)) !== periodOf(zonedParts(new Date()));
+      const tz = await tenantZone(customer.tenantId);
+      const newMonth = periodOf(zonedParts(existing.updatedAt, tz)) !== periodOf(zonedParts(new Date(), tz));
       await prisma.radiusSession.update({
         where: { id: existing.id },
         data: { bytesIn: bIn, bytesOut: bOut, ...(framedIp ? { framedIp } : {}), updatedAt: new Date() },

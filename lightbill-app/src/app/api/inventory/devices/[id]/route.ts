@@ -1,3 +1,4 @@
+import { parseDay } from '@/lib/time';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -35,6 +36,10 @@ export async function PUT(
     return Response.json({ error: 'Device not found' }, { status: 404 });
   }
 
+  if ([purchaseDate, warrantyExpiry].some((d) => d && !parseDay(d, user.timezone))) {
+    return Response.json({ error: 'Tanggal tidak valid.' }, { status: 400 });
+  }
+
   if (sn && sn.trim() !== existingDevice.sn) {
     const snConflict = await prisma.deviceAsset.findFirst({
       where: { tenantId: user.tenantId, sn: sn.trim(), NOT: { id } },
@@ -56,8 +61,8 @@ export async function PUT(
       // In the warehouse nobody holds it.
       ...(status === 'AVAILABLE' ? { customerId: null, staffId: null } : {}),
       supplier: supplier !== undefined ? supplier : existingDevice.supplier,
-      purchaseDate: purchaseDate !== undefined ? (purchaseDate ? new Date(purchaseDate) : null) : existingDevice.purchaseDate,
-      warrantyExpiry: warrantyExpiry !== undefined ? (warrantyExpiry ? new Date(warrantyExpiry) : null) : existingDevice.warrantyExpiry,
+      purchaseDate: purchaseDate !== undefined ? (purchaseDate ? parseDay(purchaseDate, user.timezone) : null) : existingDevice.purchaseDate,
+      warrantyExpiry: warrantyExpiry !== undefined ? (warrantyExpiry ? parseDay(warrantyExpiry, user.timezone) : null) : existingDevice.warrantyExpiry,
       notes: notes !== undefined ? notes : existingDevice.notes,
     },
   });

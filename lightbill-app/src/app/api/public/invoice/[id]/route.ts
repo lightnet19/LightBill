@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
@@ -65,6 +66,7 @@ export async function GET(
             chargeFeeToCustomer: true,
             midtransClientKey: true,
             midtransIsProduction: true,
+            timezone: true,
             enablePPN: true, ppnRate: true, ppnType: true,
             enableAdminFee: true, adminFeeType: true, adminFeeValue: true
           }
@@ -149,7 +151,7 @@ export async function GET(
       },
       customer: { id: customerId, name, status: customerStatus },
       tenant: {
-        id: t.id, name: t.name, slug: t.slug, paymentGateway: t.paymentGateway, chargeFeeToCustomer: t.chargeFeeToCustomer,
+        id: t.id, name: t.name, slug: t.slug, timezone: zoneOf(t), paymentGateway: t.paymentGateway, chargeFeeToCustomer: t.chargeFeeToCustomer,
         midtransClientKey: t.midtransClientKey, midtransIsProduction: t.midtransIsProduction
       },
       transaction: mappedTransaction

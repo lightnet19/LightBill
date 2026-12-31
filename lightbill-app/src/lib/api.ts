@@ -5,7 +5,7 @@
  */
 import { noteLoad } from '@/lib/load-failures';
 import { addDays, type DateParts } from '@/lib/time';
-import { ispDate, zoned } from '@/lib/isp-zone';
+import { ispDate, setIspZone, zoned } from '@/lib/isp-zone';
 
 const USER_KEY = 'lnb_user';
 const LAST_REFRESH_KEY = 'lnb_last_refresh';
@@ -39,7 +39,8 @@ function clearLocalSession() {
 let refreshing: Promise<unknown> | null = null;
 
 /** Note who just signed in: a fresh session needs no renewal for an hour. */
-export function rememberSession(user: unknown) {
+export function rememberSession(user: { role?: string; timezone?: string } | undefined) {
+  setIspZone(user?.timezone); // the page was rendered before anyone was signed in
   localStorage.setItem(USER_KEY, JSON.stringify(user));
   localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
 }

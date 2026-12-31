@@ -3,7 +3,7 @@ import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { waNumber } from '@/lib/phone';
-import { zoned } from '@/lib/isp-zone';
+import { setIspZone, zoned } from '@/lib/isp-zone';
 
 interface CustomerData {
   id: string;
@@ -55,6 +55,7 @@ export default function IsolirPage() {
       const data = await res.json();
 
       if (res.ok && data.found) {
+        setIspZone(data.tenant?.timezone);
         setCustomer(data.customer);
         setTenant(data.tenant);
         setInvoices(data.invoices);

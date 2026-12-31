@@ -141,7 +141,7 @@ NEXTAUTH_URL="https://billing.isp-anda.id"
 NEXT_PUBLIC_APP_URL="https://billing.isp-anda.id"
 NEXT_PUBLIC_DEMO_MODE="false"
 MIKROTIK_SIMULATION="false"
-APP_TIMEZONE="Asia/Jakarta"
+APP_TIMEZONE="Asia/Jakarta"   # bawaan; tiap ISP memilih zonanya sendiri di Pengaturan
 TRUSTED_PROXY_HOPS="1"
 RECEIPT_STORAGE_DIR="/var/lib/lightbill/receipts"
 WHATSAPP_SESSION_DIR="/var/lib/lightbill/whatsapp_session"   # login WhatsApp tersimpan di luar folder aplikasi
@@ -286,6 +286,8 @@ Tambahkan (ganti domain):
 */10 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://billing.isp-anda.id/api/cron/ont-health > /dev/null
 0 * * * * . /etc/lightbill/cron.env; curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://billing.isp-anda.id/api/cron/olt-ztp > /dev/null
 ```
+
+Untuk ISP di luar WIB, ubah jam cron `invoices` menjadi tepat setelah tengah malam di zona ISP itu. Bila satu server melayani beberapa zona, jalankan tiap jam (`5 * * * *`); setiap ISP tetap dihitung menurut tanggalnya sendiri.
 
 Cron yang masih berjalan tidak dijalankan ganda (respons 409); tagihan tidak bisa terbit dua kali untuk periode yang sama.
 

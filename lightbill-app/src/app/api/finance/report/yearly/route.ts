@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const yearParam = searchParams.get('year'); // e.g. "2026"
-    let year = zonedParts(new Date()).year;
+    let year = zonedParts(new Date(), user.timezone).year;
 
     if (yearParam && /^\d{4}$/.test(yearParam)) {
       year = parseInt(yearParam);
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     ];
 
     // Fetch all paid invoices for the entire year
-    const startDate = startOfZonedDay({ year, month: 1, day: 1 });
-    const endDate = endOfZonedDay({ year, month: 12, day: 31 });
+    const startDate = startOfZonedDay({ year, month: 1, day: 1 }, user.timezone);
+    const endDate = endOfZonedDay({ year, month: 12, day: 31 }, user.timezone);
 
     const paidInvoices = await prisma.invoice.findMany({
       where: {
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
       },
     });
 
-    const getMonthIndex = (date: Date) => zonedParts(date).month - 1;
+    const getMonthIndex = (date: Date) => zonedParts(date, user.timezone).month - 1;
 
     // Initialize 12 months array
     for (let i = 0; i < 12; i++) {

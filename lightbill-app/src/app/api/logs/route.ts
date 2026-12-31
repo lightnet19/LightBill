@@ -1,3 +1,4 @@
+import { parseDay, parseDeadline, startOfZonedDay, zonedParts } from '@/lib/time';
 import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -38,18 +39,18 @@ export async function GET(request: NextRequest) {
       whereClause.detail = contains(searchParam);
     }
 
-    if ([startDate, endDate].some((d) => d && Number.isNaN(Date.parse(d)))) {
+    // Dates cover whole days where the ISP is.
+    const until = endDate ? parseDeadline(endDate, user.timezone) : null;
+    const first = startDate ? parseDay(startDate, user.timezone) : null;
+    const from = first && /^\d{4}-\d{2}-\d{2}$/.test(startDate!) ? startOfZonedDay(zonedParts(first, user.timezone), user.timezone) : first;
+    if ((startDate && !from) || (endDate && !until)) {
       return NextResponse.json({ error: 'Rentang tanggal tidak valid.' }, { status: 400 });
     }
 
-    if (startDate || endDate) {
+    if (from || until) {
       whereClause.createdAt = {};
-      if (startDate) {
-        whereClause.createdAt.gte = new Date(startDate);
-      }
-      if (endDate) {
-        whereClause.createdAt.lte = new Date(endDate);
-      }
+      if (from) whereClause.createdAt.gte = from;
+      if (until) whereClause.createdAt.lte = until;
     }
 
     const [logs, total, actions] = await prisma.$transaction([

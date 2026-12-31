@@ -44,7 +44,7 @@ Skema menyimpan `tenantId` di hampir semua tabel. Satu instalasi melayani satu I
 ### 2.3 Integritas tagihan
 
 - `Invoice.periodKey` unik per pelanggan: satu tagihan langganan per periode. Tagihan hotspot dan manual tidak memakai kunci ini.
-- Tanggal tagihan, jatuh tempo, prorata, dan batas laporan dihitung dalam zona waktu ISP (`APP_TIMEZONE`, default `Asia/Jakarta`) lewat `src/lib/time.ts`.
+- Tanggal tagihan, jatuh tempo, prorata, dan batas laporan dihitung dalam zona waktu tiap ISP (`Tenant.timezone`, dipilih di Pengaturan; bila kosong memakai `APP_TIMEZONE`, default `Asia/Jakarta`) lewat `src/lib/time.ts`. Zona adalah argumen wajib; ambil dari `user.timezone`, `zoneOf(tenant)`, atau `tenantZone(tenantId)`. Di browser pakai `src/lib/isp-zone.ts`.
 - Cron dijalankan di bawah `CronLock` (`src/lib/cron-lock.ts`), sehingga job yang sama tidak berjalan ganda.
 
 ### 2.4 Enkripsi data sensitif

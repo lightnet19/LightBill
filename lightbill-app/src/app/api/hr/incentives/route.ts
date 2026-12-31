@@ -23,8 +23,8 @@ export async function GET(req: NextRequest) {
   }
   // Same month boundaries as payroll: the ISP's timezone.
   const [year, month] = period.split('-').map(Number);
-  const startDate = startOfZonedDay({ year, month, day: 1 });
-  const endDate = endOfZonedDay({ year, month, day: daysInMonth(year, month) });
+  const startDate = startOfZonedDay({ year, month, day: 1 }, user.timezone);
+  const endDate = endOfZonedDay({ year, month, day: daysInMonth(year, month) }, user.timezone);
 
   const whereClause: Prisma.IncentiveLogWhereInput = {
     tenantId: user.tenantId,

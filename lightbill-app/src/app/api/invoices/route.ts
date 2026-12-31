@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Periode harus berformat YYYY-MM.' }, { status: 400 });
       }
 
-      const parsedDueDate = parseDeadline(dueDate);
+      const parsedDueDate = parseDeadline(dueDate, user.timezone);
       if (!parsedDueDate) {
         return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
       }
@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
 
       const isTaxEnabled = enableTax !== undefined ? enableTax : tenant.enablePPN;
       const options = {
+        timezone: user.timezone,
         enableProrata: enableProrata === true,
         enableTax: isTaxEnabled,
         taxRate: tenant.ppnRate,
@@ -231,7 +232,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Status tagihan tidak valid.' }, { status: 400 });
     }
 
-    const parsedDueDate = parseDeadline(dueDate);
+    const parsedDueDate = parseDeadline(dueDate, user.timezone);
     if (!parsedDueDate) {
       return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
     }
@@ -259,6 +260,7 @@ export async function POST(req: NextRequest) {
       customer.activatedAt || customer.installDate,
       period,
       {
+        timezone: user.timezone,
         enableProrata: enableProrata === true && !extra,
         enableTax: isTaxEnabled,
         taxRate: tenant.ppnRate,

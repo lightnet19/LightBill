@@ -5,9 +5,16 @@
  */
 import { appTimezone, zonedParts } from '@/lib/time';
 
-/** The ISP's timezone. The browser gets it from the root layout (data-tz). */
+/**
+ * The ISP's timezone. For staff the root layout sets it (data-tz); pages that
+ * learn the ISP from their data call setIspZone before showing it.
+ */
 export function ispZone(): string {
   return (typeof document === 'undefined' ? undefined : document.documentElement.dataset.tz) || appTimezone();
+}
+
+export function setIspZone(tz: string | undefined | null): void {
+  if (tz && typeof document !== 'undefined') document.documentElement.dataset.tz = tz;
 }
 
 /** Options for toLocaleDateString and its siblings, set to the ISP's timezone. */

@@ -1,5 +1,7 @@
 'use client';
 
+import TimezoneField from './TimezoneField';
+import { setIspZone } from '@/lib/isp-zone';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { 
@@ -49,6 +51,7 @@ interface TenantSettings {
   ppnRate: number;
   ppnType: 'inclusive' | 'exclusive';
   manualTransferInfo: string;
+  timezone: string;
   billUsageOnStop: boolean;
   graceReconnects: boolean;
   enableAdminFee: boolean;
@@ -109,6 +112,7 @@ export default function SettingsPage() {
     ppnRate: 11,
     ppnType: 'exclusive',
     manualTransferInfo: '',
+    timezone: '',
     billUsageOnStop: true,
     graceReconnects: true,
     enableAdminFee: false,
@@ -182,6 +186,7 @@ export default function SettingsPage() {
             ppnRate: data.ppnRate !== undefined ? Number(data.ppnRate) : 11,
             ppnType: data.ppnType || 'exclusive',
             manualTransferInfo: data.manualTransferInfo || '',
+            timezone: data.timezone,
             billUsageOnStop: data.billUsageOnStop !== false,
             graceReconnects: data.graceReconnects !== false,
             enableAdminFee: !!data.enableAdminFee,
@@ -291,6 +296,7 @@ export default function SettingsPage() {
       if (data.error) {
         setError(data.error);
       } else {
+        setIspZone(settings.timezone);
         if (data.warning) setError(data.warning);
         else setSuccess('Pengaturan ISP & Payment Gateway berhasil diperbarui!');
         if (settings.midtransServerKey && !settings.midtransServerKey.includes('DIKUNCI')) {
@@ -426,6 +432,7 @@ export default function SettingsPage() {
                   />
                 </div>
               </div>
+              <TimezoneField value={settings.timezone} onChange={(timezone) => setSettings({ ...settings, timezone })} />
             </div>
           </div>
         </div>

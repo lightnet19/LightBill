@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import "./globals.css";
 import "./tw.css";
 import { ThemeProvider } from "./theme-provider";
+import { verifyToken } from '@/lib/jwt';
+import { STAFF_COOKIE } from '@/lib/staff-session';
+import { tenantZone } from '@/lib/tenant-zone';
 import { appTimezone } from '@/lib/time';
 
 export const metadata: Metadata = {
@@ -15,12 +18,20 @@ export const metadata: Metadata = {
   },
 };
 
+/** The timezone of the signed-in staff member's ISP, else the server's default. */
+async function staffZone(): Promise<string> {
+  const token = (await cookies()).get(STAFF_COOKIE)?.value;
+  const session = token ? await verifyToken(token) : null;
+  if (session?.type !== 'staff' || typeof session.tenantId !== 'string') return appTimezone();
+  return tenantZone(session.tenantId).catch(() => appTimezone());
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Reading request headers renders every page per request, which the CSP
   // nonce (set in src/proxy.ts) requires. The theme script needs it too.
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="id" data-tz={appTimezone()} suppressHydrationWarning>
+    <html lang="id" data-tz={await staffZone()} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem nonce={nonce}>
           {children}

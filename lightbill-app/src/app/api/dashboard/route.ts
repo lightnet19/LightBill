@@ -12,8 +12,8 @@ export async function GET(req: NextRequest) {
   const user = guard.user;
   // Money only for those who may open the finance reports.
   const showMoney = can(user, Action.VIEW_FINANCIALS);
-  const now = zonedParts(new Date());
-  const thisMonth = { gte: startOfZonedDay({ ...now, day: 1 }), lt: startOfZonedDay({ ...addMonths(now, 1), day: 1 }) };
+  const now = zonedParts(new Date(), user.timezone);
+  const thisMonth = { gte: startOfZonedDay({ ...now, day: 1 }, user.timezone), lt: startOfZonedDay({ ...addMonths(now, 1), day: 1 }, user.timezone) };
 
   const [
     totalCustomers,

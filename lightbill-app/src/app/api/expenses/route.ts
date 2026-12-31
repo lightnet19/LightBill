@@ -1,3 +1,4 @@
+import { parseDay } from '@/lib/time';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action = 'create', id, category, description, date } = body;
     const amount = Number(body.amount);
-    const parsedDate = date ? new Date(date) : null;
+    const parsedDate = date ? parseDay(date, user.timezone) ?? new Date(NaN) : null;
     if (action === 'create' || action === 'update') {
       if (!category || typeof category !== 'string' || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) {
         return NextResponse.json({ success: false, error: 'Isi kategori dan nominal pengeluaran (bilangan bulat lebih dari 0).' }, { status: 400 });

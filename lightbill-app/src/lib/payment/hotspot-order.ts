@@ -4,6 +4,7 @@
  * Payment settles the invoice; lib/payment/fulfillment.ts then issues the
  * voucher from the HOTSPOT_VOUCHER note.
  */
+import { zoneOf } from '@/lib/tenant-zone';
 import { randomUUID } from 'crypto';
 import type { Package, Tenant } from '@prisma/client';
 import prisma from '@/lib/prisma';
@@ -76,7 +77,7 @@ export async function createHotspotOrder(input: {
     data: {
       tenantId: tenant.id,
       customerId: customer.id,
-      period: periodOf(zonedParts(new Date())),
+      period: periodOf(zonedParts(new Date(), zoneOf(tenant))),
       amount: pkg.price,
       status: 'terbit',
       dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000),

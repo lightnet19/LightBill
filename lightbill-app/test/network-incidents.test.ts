@@ -47,7 +47,7 @@ beforeEach(async () => { await wipe(); await seed(A); await seed(B); });
 afterAll(wipe);
 
 const create = async (body: Record<string, unknown>, t = A, role = 'owner') => call(api.POST, '/api/network/incidents', { token: await token(t, role), body });
-const ctx = (n: number, t = A): ToolContext => ({ tenantId: t, customerId: `${t}-cust${n}`, baseUrl: 'https://x.example', paymentGateway: 'none' });
+const ctx = (n: number, t = A): ToolContext => ({ tenantId: t, customerId: `${t}-cust${n}`, timezone: 'Asia/Jakarta', baseUrl: 'https://x.example', paymentGateway: 'none' });
 const area = async (n: number, t = A) => JSON.parse((await runTool(ctx(n, t), 'cek_gangguan_area', {})).result);
 
 describe('recording incidents', () => {

@@ -248,7 +248,7 @@ export default function ResellerDepositPage() {
               <textarea
                 className="form-input"
                 rows={3}
-                placeholder="Misal: Sudah ditransfer jam 10:15 WIB"
+                placeholder="Misal: Sudah ditransfer jam 10:15"
                 value={form.notes}
                 onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
               />

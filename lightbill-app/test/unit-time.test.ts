@@ -4,11 +4,11 @@ import { zonedParts, startOfZonedDay, endOfZonedDay, addDays, addMonths, daysInM
 describe('lib/time (Asia/Jakarta)', () => {
   it('reads the local calendar date regardless of server timezone', () => {
     // 2026-03-01 00:30 WIB = 2026-02-28 17:30 UTC
-    expect(zonedParts(new Date('2026-02-28T17:30:00Z'))).toEqual({ year: 2026, month: 3, day: 1 });
+    expect(zonedParts(new Date('2026-02-28T17:30:00Z'), 'Asia/Jakarta')).toEqual({ year: 2026, month: 3, day: 1 });
   });
   it('computes local day boundaries as UTC instants', () => {
-    expect(startOfZonedDay({ year: 2026, month: 3, day: 1 }).toISOString()).toBe('2026-02-28T17:00:00.000Z');
-    expect(endOfZonedDay({ year: 2026, month: 3, day: 1 }).toISOString()).toBe('2026-03-01T16:59:59.999Z');
+    expect(startOfZonedDay({ year: 2026, month: 3, day: 1 }, 'Asia/Jakarta').toISOString()).toBe('2026-02-28T17:00:00.000Z');
+    expect(endOfZonedDay({ year: 2026, month: 3, day: 1 }, 'Asia/Jakarta').toISOString()).toBe('2026-03-01T16:59:59.999Z');
   });
   it('does calendar arithmetic', () => {
     expect(addDays({ year: 2026, month: 2, day: 27 }, 3)).toEqual({ year: 2026, month: 3, day: 2 });

@@ -6,7 +6,6 @@
  */
 import { phoneNumbers } from '@/lib/phone';
 import prisma from '@/lib/prisma';
-import { appTimezone } from '@/lib/time';
 import { affectedWhere, type IncidentScope } from '@/lib/network-incidents';
 
 export type NoticeKind = 'start' | 'resolved';
@@ -60,11 +59,11 @@ export async function noticeRecipients(
 /** Free text from staff goes into a customer's chat: one line, no control characters. */
 export const oneLine = (s: string) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-const clock = (d: Date) => d.toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: appTimezone() });
+const clock = (d: Date, tz: string) => d.toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
 
 export function noticeMessage(
   kind: NoticeKind,
-  p: { isp: string; customerName: string; title: string; estimatedEnd: Date | null },
+  p: { isp: string; timezone: string; customerName: string; title: string; estimatedEnd: Date | null },
 ): string {
   const name = oneLine(p.customerName) || 'Pelanggan';
   const title = oneLine(p.title);
@@ -78,7 +77,7 @@ export function noticeMessage(
     ].join('\n');
   }
   // An estimate that has passed would tell customers the outage is over.
-  const eta = p.estimatedEnd && p.estimatedEnd.getTime() > Date.now() ? `Perkiraan selesai: ${clock(p.estimatedEnd)}.` : 'Perkiraan selesai belum dapat kami pastikan.';
+  const eta = p.estimatedEnd && p.estimatedEnd.getTime() > Date.now() ? `Perkiraan selesai: ${clock(p.estimatedEnd, p.timezone)}.` : 'Perkiraan selesai belum dapat kami pastikan.';
   return [
     `Halo ${name}, ini pesan otomatis dari ${isp}.`,
     '',

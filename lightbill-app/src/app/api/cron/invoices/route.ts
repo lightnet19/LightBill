@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import { cutOffOverdue, isolateOnRouter } from '@/lib/isolir-overdue';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -23,27 +24,28 @@ async function runJob(req: NextRequest) {
   const summary: Record<string, unknown>[] = [];
 
   try {
-    // 1. Today's calendar date in the ISP's timezone (lib/time.ts)
     const now = new Date();
-    const today = zonedParts(now);
-
-    // Every day since the last run, so customers whose billing day fell while
-    // the server was down are still billed. The first run bills today only.
     const lastRun = await prisma.cronLock.findUnique({ where: { name: LAST_RUN } });
-    const days = [today];
-    if (lastRun) {
-      const last = startOfZonedDay(zonedParts(lastRun.lockedUntil));
-      for (let back = 1; back <= MAX_CATCH_UP_DAYS; back++) {
-        const day = addDays(today, -back);
-        if (startOfZonedDay(day) <= last) break;
-        days.unshift(day);
-      }
-    }
 
-    // 2. Fetch all tenants
     const tenants = await prisma.tenant.findMany();
 
     for (const tenant of tenants) {
+      // 1. Today's calendar date where the ISP is.
+      const tz = zoneOf(tenant);
+      const today = zonedParts(now, tz);
+
+      // 2. Every day since the last run, so customers whose billing day fell while
+      // the server was down are still billed. The first run bills today only.
+      const days = [today];
+      if (lastRun) {
+        const last = startOfZonedDay(zonedParts(lastRun.lockedUntil, tz), tz);
+        for (let back = 1; back <= MAX_CATCH_UP_DAYS; back++) {
+          const day = addDays(today, -back);
+          if (startOfZonedDay(day, tz) <= last) break;
+          days.unshift(day);
+        }
+      }
+
       let generatedCount = 0;
       let isolatedCount = 0;
       let routerFailed = 0;
@@ -68,7 +70,7 @@ async function runJob(req: NextRequest) {
       for (const cust of customers) {
         if (!cust.package) continue;
 
-        const billDay = billingDay(cust);
+        const billDay = billingDay(cust, tz);
 
         for (const day of days) {
           // On the billing day, or the last day of a month that is too short for it
@@ -81,7 +83,7 @@ async function runJob(req: NextRequest) {
           // Due Date: Prepaid has 3 days to pay, Postpaid has 5 days to pay
           const dueDays = isPrepaid ? 3 : 5;
           // Due at the end of the local day, dueDays from today.
-          const dueDate = endOfZonedDay(addDays(today, dueDays));
+          const dueDate = endOfZonedDay(addDays(today, dueDays), tz);
 
           // Days of a temporary stop are not billed (lib/monthly-invoice.ts)
           // One customer's problem must not leave the rest unbilled.

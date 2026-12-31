@@ -194,8 +194,8 @@ export async function GET(req: NextRequest) {
 
     // Base customer counting by installation date
     customers.forEach((c) => {
-      // Month of the ISP's time zone (APP_TIMEZONE, default WIB), like invoice periods.
-      const key = periodOf(zonedParts(c.installDate || c.createdAt));
+      // Month of the ISP's time zone, like invoice periods.
+      const key = periodOf(zonedParts(c.installDate || c.createdAt, user.timezone));
       if (!monthlyActuals[key]) {
         monthlyActuals[key] = { revenue: 0, customers: 0 };
       }
@@ -213,7 +213,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Bills paid in advance belong to months that have not happened yet.
-    const thisMonth = periodOf(zonedParts(new Date()));
+    const thisMonth = periodOf(zonedParts(new Date(), user.timezone));
     const sortedPeriods = Object.keys(monthlyActuals).filter((p) => p <= thisMonth).sort();
     
     // Convert customer counts from monthly registration delta to cumulative count

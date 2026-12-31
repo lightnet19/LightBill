@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import type { Customer, Package } from '@prisma/client';
 import { restartSession } from '@/lib/router-account';
 import { outageReply, reportOutage, statusNote } from '@/lib/outage-ticket';
@@ -83,6 +84,8 @@ export interface BlastJob {
 interface GlobalWhatsAppState {
   /** Each ISP has its own engine: number, login, gateway, queue, bot and log. */
   tenantId: string;
+  /** The ISP's timezone, read with the settings. */
+  timezone: string;
   sock: WASocket | null;
   status: 'disconnected' | 'initializing' | 'pairing' | 'connected';
   qrCode: string | null;
@@ -106,9 +109,9 @@ interface GlobalWhatsAppState {
 
 const globalObject = global as typeof globalThis & { whatsappEngines?: Map<string, GlobalWhatsAppState> };
 
-/** Calendar day in the ISP's time zone (APP_TIMEZONE, default WIB). */
-function todayKey(): string {
-  const p = zonedParts(new Date());
+/** Calendar day in the ISP's time zone. */
+function todayKey(tz: string): string {
+  const p = zonedParts(new Date(), tz);
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
@@ -127,6 +130,7 @@ const engines = (globalObject.whatsappEngines ??= new Map<string, GlobalWhatsApp
 function newEngine(tenantId: string): GlobalWhatsAppState {
   return {
     tenantId,
+    timezone: appTimezone(),
     sock: null,
     status: 'disconnected',
     qrCode: null,
@@ -142,7 +146,7 @@ function newEngine(tenantId: string): GlobalWhatsAppState {
     phoneNumber: '',
     blastJob: null,
     dailySentCount: 0,
-    dailyCountResetDate: todayKey(),
+    dailyCountResetDate: todayKey(appTimezone()),
     defaultBlastConfig: { ...DEFAULT_BLAST_CONFIG },
     settingsLoaded: false,
     startRun: 0,
@@ -162,7 +166,7 @@ export function getWaEngine(tenantId: string): GlobalWhatsAppState {
 // ─────────────────────────────────────────────
 export function addEngineLog(tenantId: string, message: string) {
   const waEngine = getWaEngine(tenantId);
-  const time = new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() });
+  const time = new Date().toLocaleTimeString('id-ID', { timeZone: waEngine.timezone });
   const line = `[${time}] ${message}`;
   waEngine.logs.push(line);
   if (waEngine.logs.length > 80) waEngine.logs.shift();
@@ -170,7 +174,7 @@ export function addEngineLog(tenantId: string, message: string) {
 
 function addBlastLog(waEngine: GlobalWhatsAppState, message: string) {
   if (!waEngine.blastJob) return;
-  const time = new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() });
+  const time = new Date().toLocaleTimeString('id-ID', { timeZone: waEngine.timezone });
   waEngine.blastJob.logs.push(`[${time}] ${message}`);
   if (waEngine.blastJob.logs.length > 200) waEngine.blastJob.logs.shift();
   addEngineLog(waEngine.tenantId, message); // mirror to engine log
@@ -211,7 +215,7 @@ async function humanDelay(waEngine: GlobalWhatsAppState, min: number, max: numbe
 /** Reset daily counter if date has changed */
 function checkDailyReset(waEngine: GlobalWhatsAppState) {
   // The daily limit resets at local midnight, not at 07:00 WIB (UTC midnight).
-  const today = todayKey();
+  const today = todayKey(waEngine.timezone);
   if (waEngine.dailyCountResetDate !== today) {
     waEngine.dailySentCount = 0;
     waEngine.dailyCountResetDate = today;
@@ -251,9 +255,10 @@ export interface WhatsAppSettings {
 }
 
 function applySettings(waEngine: GlobalWhatsAppState, t: {
-  waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
+  timezone: string | null; waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
   waBotEnabled: boolean; waBlastConfig: string | null;
 }) {
+  waEngine.timezone = zoneOf(t);
   waEngine.gatewayMode = t.waGatewayMode === 'cloud' ? 'cloud' : 'local';
   waEngine.apiUrl = t.waApiUrl || 'https://api.fonnte.com';
   waEngine.apiKey = t.waApiKey || '';
@@ -265,7 +270,7 @@ function applySettings(waEngine: GlobalWhatsAppState, t: {
 }
 
 const SETTINGS_SELECT = {
-  waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
+  timezone: true, waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
 } as const;
 
 /** Loads the gateway settings an ISP saved into its engine. */

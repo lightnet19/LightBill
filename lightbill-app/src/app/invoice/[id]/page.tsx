@@ -14,7 +14,7 @@ import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { billLines } from '@/lib/bill-lines';
 import { invoiceCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
-import { zoned } from '@/lib/isp-zone';
+import { setIspZone, zoned } from '@/lib/isp-zone';
 
 interface InvoiceDetails {
   id: string;
@@ -134,6 +134,7 @@ export default function InvoicePaymentPage() {
         return;
       }
 
+      setIspZone(data.tenant?.timezone);
       setInvoice(data.invoice);
       setCustomer(data.customer);
       setTenant(data.tenant);

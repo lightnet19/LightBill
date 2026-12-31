@@ -106,7 +106,7 @@ describe('how the text is typed', () => {
 
 describe('the editor', () => {
   it('has a preview value and a real value for every listed variable', () => {
-    const real = templateValues({ customerId: 'x', ispName: 'y', baseUrl: 'https://z' });
+    const real = templateValues({ customerId: 'x', ispName: 'y', timezone: 'Asia/Jakarta', baseUrl: 'https://z' });
     const listed = TEMPLATE_VARIABLES.map((v) => v.code.slice(1, -1)).sort();
     expect(Object.keys(real).sort()).toEqual(listed);
     expect(Object.keys(SAMPLE_VALUES).sort()).toEqual(listed);

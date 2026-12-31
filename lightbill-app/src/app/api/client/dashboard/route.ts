@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
         odpPort: customer.odpPort,
         odp: customer.odp,
         package: customer.package,
-        tenant: customer.tenant,
+        tenant: { ...customer.tenant, timezone: client.timezone },
         gracePeriodUntil: customer.gracePeriodUntil,
         gracePeriodReason: customer.gracePeriodReason,
         email: customer.email,
