@@ -1,4 +1,6 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
+import { translate } from '@/lib/i18n';
 import { ispCountry } from '@/lib/isp-money';
 import { useEffect, useState, useRef, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
@@ -52,6 +54,7 @@ interface Conversation {
 }
 
 export default function LiveChatPage() {
+  const { lang, t, ispLanguage } = useLanguage();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedChat, setSelectedChat] = useState<Conversation | null>(null);
@@ -158,10 +161,10 @@ export default function LiveChatPage() {
         loadConversations(true);
       } else {
         const data = await res.json();
-        alert(`Gagal mengirim pesan: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal mengirim pesan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal mengirim: ${errorMessage(err)}`);
+      alert(t('Gagal mengirim: {err}', { err: errorMessage(err) }));
     } finally {
       setSending(false);
     }
@@ -169,7 +172,7 @@ export default function LiveChatPage() {
 
   const handleResolveChat = async () => {
     if (!selectedId) return;
-    if (!confirm('Tandai percakapan ini selesai? Bot otomatis akan mengambil alih kembali.')) return;
+    if (!confirm(t('Tandai percakapan ini selesai? Bot otomatis akan mengambil alih kembali.'))) return;
 
     try {
       const res = await apiFetch(`/api/chat/${selectedId}`, {
@@ -181,10 +184,10 @@ export default function LiveChatPage() {
         closeChat();
         loadConversations();
       } else {
-        alert('Gagal menutup percakapan. Coba lagi.');
+        alert(t('Gagal menutup percakapan. Coba lagi.'));
       }
     } catch (err) {
-      alert(`Gagal meresolusi chat: ${errorMessage(err)}`);
+      alert(t('Gagal meresolusi chat: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -200,20 +203,23 @@ export default function LiveChatPage() {
         loadChatDetails(selectedId);
         loadConversations(true);
       } else {
-        alert('Gagal mengambil alih percakapan. Coba lagi.');
+        alert(t('Gagal mengambil alih percakapan. Coba lagi.'));
       }
     } catch (err) {
-      alert(`Gagal mengambil alih chat: ${errorMessage(err)}`);
+      alert(t('Gagal mengambil alih chat: {err}', { err: errorMessage(err) }));
     }
   };
 
   // Predefined quick replies
   const quickReplies = [
     { label: 'Sapaan Pelanggan', text: 'Halo, terima kasih telah menghubungi kami. Ada yang bisa kami bantu hari ini?' },
-    { label: 'Panduan Pembayaran', text: 'Berikut adalah panduan pembayaran tagihan Anda. Anda dapat membayar menggunakan QRIS atau Virtual Account melalui tautan ini: ' },
+    { label: 'Panduan Pembayaran', text: 'Anda dapat melihat dan membayar tagihan di portal pelanggan: {link}' },
     { label: 'Instruksi Restart Modem', text: 'Mohon coba matikan modem/router Anda selama 1-2 menit, lalu nyalakan kembali. Informasikan kembali jika indikator lampu sudah menyala stabil.' },
     { label: 'Konfirmasi Lunas', text: 'Pembayaran Anda telah kami verifikasi dan layanan Anda sudah aktif kembali. Silakan coba koneksi Anda.' },
   ];
+
+  // Sent to the customer, so in the ISP's language; the link is this server's customer portal.
+  const quickText = (text: string) => translate(text, ispLanguage, { link: `${window.location.origin}/client/login` });
 
   const handleQuickReply = (text: string) => {
     setReplyText((prev) => prev + text);
@@ -254,7 +260,7 @@ export default function LiveChatPage() {
         
         {/* Header/Search bar */}
         <div style={{ padding: '16px', borderBottom: '1px solid var(--border)' }}>
-          <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', fontWeight: 800 }}>Live Chat Portal</h3>
+          <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', fontWeight: 800 }}>{t('Live Chat Portal')}</h3>
           
           {/* Status Tabs */}
           <div style={{
@@ -282,7 +288,7 @@ export default function LiveChatPage() {
                   transition: 'all 0.2s',
                 }}
               >
-                {status === 'open' ? 'Aktif' : status === 'resolved' ? 'Selesai' : 'Semua'}
+                {status === 'open' ? t('Aktif') : status === 'resolved' ? t('Selesai') : t('Semua')}
               </button>
             ))}
           </div>
@@ -291,7 +297,7 @@ export default function LiveChatPage() {
             <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }}>🔍</span>
             <input
               type="text"
-              placeholder="Cari pelanggan..."
+              placeholder={t('Cari pelanggan...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="form-input"
@@ -310,10 +316,10 @@ export default function LiveChatPage() {
         {/* List items */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
           {loadingList && conversations.length === 0 ? (
-            <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat percakapan...</div>
+            <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Memuat percakapan...')}</div>
           ) : filteredConversations.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '40px' }}>
-              Tidak ada percakapan ditemukan
+              {t('Tidak ada percakapan ditemukan')}
             </div>
           ) : (
             filteredConversations.map((c) => {
@@ -348,22 +354,22 @@ export default function LiveChatPage() {
                       {c.customer.name}
                     </div>
                     <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                      {timeAgo(c.lastMessageAt)}
+                      {timeAgo(c.lastMessageAt, lang)}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '12px' }} title={c.channel === 'whatsapp' ? 'WhatsApp' : 'Web'}>
-                      {c.channel === 'whatsapp' ? '🚀 WA' : '🌐 Web'}
+                    <span style={{ fontSize: '12px' }} title={c.channel === 'whatsapp' ? t('WhatsApp') : t('Web')}>
+                      {c.channel === 'whatsapp' ? t('🚀 WA') : t('🌐 Web')}
                     </span>
                     {c.subject === 'livechat' && (
                       <span className="badge badge-online" style={{ fontSize: '9px', padding: '1px 5px' }}>
-                        Live
+                        {t('Live')}
                       </span>
                     )}
                     {c.status === 'resolved' && (
                       <span className="badge badge-nonaktif" style={{ fontSize: '9px', padding: '1px 5px' }}>
-                        Selesai
+                        {t('Selesai')}
                       </span>
                     )}
                   </div>
@@ -378,7 +384,7 @@ export default function LiveChatPage() {
                     fontWeight: hasUnread ? 'bold' : 'normal',
                   }}>
                     {isBot ? '🤖 ' : ''}
-                    {c.messages?.[0]?.content || 'Belum ada pesan'}
+                    {c.messages?.[0]?.content || t('Belum ada pesan')}
                   </div>
 
                   {/* Unread badge */}
@@ -423,17 +429,17 @@ export default function LiveChatPage() {
               gap: '8px',
               background: 'rgba(255,255,255,0.01)',
             }}>
-              <button type="button" className="btn btn-ghost btn-sm md:hidden" onClick={closeChat}>← Daftar chat</button>
+              <button type="button" className="btn btn-ghost btn-sm md:hidden" onClick={closeChat}>{t('← Daftar chat')}</button>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>{selectedChat.customer.name}</h4>
-                  <span className={`badge badge-${selectedChat.customer.status === 'active' ? 'online' : 'nonaktif'}`} style={{ fontSize: '10px' }}>
-                    {selectedChat.customer.status}
+                  <span className={`badge badge-${selectedChat.customer.status === 'active' ? 'online' : selectedChat.customer.status}`} style={{ fontSize: '10px' }}>
+                    {t(selectedChat.customer.status)}
                   </span>
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px', display: 'flex', gap: '12px' }}>
                   {selectedChat.customer.phone && <span>📞 {selectedChat.customer.phone}</span>}
-                  {selectedChat.customer.pppoeUser && <span>🌐 PPPoE: <strong>{selectedChat.customer.pppoeUser}</strong></span>}
+                  {selectedChat.customer.pppoeUser && <span>{t('🌐 PPPoE:')}{' '}<strong>{selectedChat.customer.pppoeUser}</strong></span>}
                 </div>
               </div>
 
@@ -444,7 +450,7 @@ export default function LiveChatPage() {
                     className="btn btn-sm btn-success"
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
-                    ✓ Selesaikan Chat
+                    {t('✓ Selesaikan Chat')}
                   </button>
                 )}
                 {selectedChat.status === 'open' && (!selectedChat.assignedTo || selectedChat.subject !== 'livechat') ? (
@@ -452,11 +458,10 @@ export default function LiveChatPage() {
                     onClick={handleAssignChat}
                     className="btn btn-sm btn-primary"
                   >
-                    Ambil Alih
+                    {t('Ambil Alih')}
                   </button>
                 ) : selectedChat.assignedTo && (
-                  <span style={{ fontSize: '12px', color: 'var(--muted)', display: 'flex', alignItems: 'center' }}>
-                    Dipegang: {selectedChat.staff?.name || 'Staf'}
+                  <span style={{ fontSize: '12px', color: 'var(--muted)', display: 'flex', alignItems: 'center' }}>{t('Dipegang: {Staf}', { Staf: selectedChat.staff?.name || t('Staf') })}
                   </span>
                 )}
               </div>
@@ -512,7 +517,7 @@ export default function LiveChatPage() {
                     {/* Sender Label */}
                     {!isSelf && (
                       <span style={{ fontSize: '10px', color: 'var(--muted)', marginBottom: '2px', marginLeft: '4px' }}>
-                        {isBot ? '🤖 Bot Otomatis' : msg.senderName || 'Pelanggan'}
+                        {isBot ? t('🤖 Bot Otomatis') : msg.senderName || t('Pelanggan')}
                       </span>
                     )}
 
@@ -543,7 +548,7 @@ export default function LiveChatPage() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <AuthImage
                             src={msg.content}
-                            alt="Attachment"
+                            alt={t('Attachment')}
                             style={{
                               maxWidth: '100%',
                               maxHeight: '200px',
@@ -554,8 +559,7 @@ export default function LiveChatPage() {
                             onClick={(e) => window.open(e.currentTarget.src, '_blank')}
                           />
                           {msg.metadata && (
-                            <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', fontStyle: 'italic' }}>
-                              OCR Result: {msg.content.includes('receipt') ? 'Payment Receipt Image' : 'Image attachment'}
+                            <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', fontStyle: 'italic' }}>{t('OCR Result: {attachment}', { attachment: msg.content.includes('receipt') ? t('Payment Receipt Image') : t('Image attachment') })}
                             </span>
                           )}
                         </div>
@@ -566,7 +570,7 @@ export default function LiveChatPage() {
 
                     {/* Timestamp */}
                     <span style={{ fontSize: '10px', color: 'var(--muted)', marginTop: '4px', padding: '0 4px' }}>
-                      {formatDateTime(msg.createdAt)}
+                      {formatDateTime(msg.createdAt, lang)}
                     </span>
                   </div>
                 );
@@ -590,12 +594,12 @@ export default function LiveChatPage() {
                 borderBottom: '1px solid rgba(255,255,255,0.05)',
               }}>
                 <span style={{ fontSize: '11px', color: 'var(--muted)', alignSelf: 'center', whiteSpace: 'nowrap', marginRight: '4px' }}>
-                  Balasan Cepat:
+                  {t('Balasan Cepat:')}
                 </span>
                 {quickReplies.map((reply, idx) => (
                   <button
                     key={idx}
-                    onClick={() => handleQuickReply(reply.text)}
+                    onClick={() => handleQuickReply(quickText(reply.text))}
                     className="btn btn-ghost btn-xs"
                     style={{
                       whiteSpace: 'nowrap',
@@ -605,9 +609,9 @@ export default function LiveChatPage() {
                       background: 'rgba(255,255,255,0.03)',
                       border: '1px solid var(--border)',
                     }}
-                    title={reply.text}
+                    title={translate(reply.text, ispLanguage)}
                   >
-                    {reply.label}
+                    {t(reply.label)}
                   </button>
                 ))}
               </div>
@@ -616,7 +620,7 @@ export default function LiveChatPage() {
               <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: '10px' }}>
                 <input
                   type="text"
-                  placeholder="Ketik pesan balasan..."
+                  placeholder={t('Ketik pesan balasan...')}
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   className="form-input"
@@ -634,7 +638,7 @@ export default function LiveChatPage() {
                   style={{ minWidth: '80px', height: '42px' }}
                   disabled={sending || !replyText.trim()}
                 >
-                  {sending ? '...' : 'Kirim'}
+                  {sending ? '...' : t('Kirim')}
                 </button>
               </form>
             </div>
@@ -649,9 +653,9 @@ export default function LiveChatPage() {
             opacity: 0.6,
           }}>
             <div style={{ fontSize: '64px', marginBottom: '16px' }}>💬</div>
-            <h4 style={{ margin: '0 0 8px 0', fontWeight: 800 }}>Pilih Percakapan</h4>
+            <h4 style={{ margin: '0 0 8px 0', fontWeight: 800 }}>{t('Pilih Percakapan')}</h4>
             <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
-              Silakan pilih percakapan di kolom kiri untuk mulai membalas pesan.
+              {t('Silakan pilih percakapan di kolom kiri untuk mulai membalas pesan.')}
             </p>
           </div>
         )}

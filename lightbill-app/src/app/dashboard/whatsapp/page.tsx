@@ -1,6 +1,8 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
+import { translate } from '@/lib/i18n';
 import { sampleBill } from '@/lib/isp-money';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { apiFetch, clockTime, getUser } from '@/lib/api';
 import { Bot,
   MessageSquare,
@@ -46,7 +48,10 @@ interface BlastJobView {
 }
 interface BlastCustomer { id: string; name: string; phone: string | null; pppoeUser: string | null }
 
+const BOT_GREETING = '🤖 *ASISTEN OTOMATIS LIGHT.BILL* 🤖\n\nHalo Kak, Selamat datang di Bot WhatsApp Gateway kami. Ketik perintah berikut untuk mengakses layanan:\n\n• *!tagihan* : Cek info tagihan bulanan terbaru Anda.\n• *!status* : Cek profil paket & status koneksi internet Anda.\n• *!gangguan* : Laporkan kendala koneksi & buat tiket perbaikan otomatis.';
+
 export default function WhatsAppDashboard() {
+  const { lang, t, time, ispLanguage } = useLanguage();
   const [activeTab, setActiveTab] = useState<'blast' | 'templates' | 'bot' | 'simulator' | 'ai'>('blast');
   
   // Data state
@@ -141,9 +146,7 @@ export default function WhatsAppDashboard() {
   // Bot Chat Simulator State
   const [simulatorSender, setSimulatorSender] = useState('');
   const [chatInput, setChatInput] = useState('');
-  const [chatMessages, setChatMessages] = useState<Array<{ sender: 'client' | 'bot'; text: string; time: string }>>([
-    { sender: 'bot', text: '🤖 *ASISTEN OTOMATIS LIGHT.BILL* 🤖\n\nHalo Kak, Selamat datang di Bot WhatsApp Gateway kami. Ketik perintah berikut untuk mengakses layanan:\n\n• *!tagihan* : Cek info tagihan bulanan terbaru Anda.\n• *!status* : Cek profil paket & status koneksi internet Anda.\n• *!gangguan* : Laporkan kendala koneksi & buat tiket perbaikan otomatis.', time: '14:00' }
-  ]);
+  const [chatMessages, setChatMessages] = useState<Array<{ sender: 'client' | 'bot'; text: string; time: string }>>([]);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const localLogsEndRef = useRef<HTMLDivElement>(null);
   const [sendingChat, setSendingChat] = useState(false);
@@ -191,19 +194,21 @@ export default function WhatsAppDashboard() {
           }
         }
       } else {
-        setError(data.error || 'Gagal memuat data WhatsApp.');
+        setError(t(data.error || 'Gagal memuat data WhatsApp.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      setError(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
 
     }
   };
 
+  // Through an effect event, so each poll reads today's language.
+  const poll = useEffectEvent(() => { fetchData(); });
   useEffect(() => {
     // Poll console logs and settings every 2.5 seconds to track local status transitions
-    const first = setTimeout(fetchData, 0);
-    const interval = setInterval(fetchData, 2500);
+    const first = setTimeout(poll, 0);
+    const interval = setInterval(poll, 2500);
     return () => { clearTimeout(first); clearInterval(interval); };
   }, []);
 
@@ -234,20 +239,20 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess(`Gateway dialihkan ke mode ${gatewayModeInput === 'local' ? 'Self-Hosted WAHA' : 'Cloud Fonnte'}.`);
+        setSuccess(t('Gateway dialihkan ke mode {mode}.', { mode: gatewayModeInput === 'local' ? 'Self-Hosted' : 'Cloud Fonnte' }));
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Gagal memperbarui pengaturan.');
+        setError(t(data.error || 'Gagal memperbarui pengaturan.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Kesalahan sistem.');
+      setError(errorMessage(err) || t('Kesalahan sistem.'));
     } finally {
       setSavingSettings(false);
     }
   };
 
-  // Start local server (WAHA) container
+  // Connect the built-in gateway
   const handleStartLocalServer = async () => {
     setStartingLocal(true);
     try {
@@ -257,12 +262,14 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess('Menginisialisasi container docker lokal WAHA...');
+        setSuccess(t('Menyambungkan gateway lokal...'));
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
+      } else {
+        setError(t(data.error || 'Gagal menyalakan gateway lokal.'));
       }
     } catch {
-      setError('Gagal menyalakan local server.');
+      setError(t('Gagal menyalakan gateway lokal.'));
     } finally {
       setStartingLocal(false);
     }
@@ -278,12 +285,14 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess('Koneksi diputus. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.');
+        setSuccess(t('Koneksi diputus. Login tersimpan; tekan Sambungkan untuk memakainya lagi tanpa scan.'));
         fetchData();
         setTimeout(() => setSuccess(null), 5000);
+      } else {
+        setError(t(data.error || 'Gagal memutus koneksi.'));
       }
     } catch {
-      setError('Gagal memutus koneksi.');
+      setError(t('Gagal memutus koneksi.'));
     } finally {
       setStoppingLocal(false);
     }
@@ -291,7 +300,7 @@ export default function WhatsAppDashboard() {
 
   // Log out and delete the saved login: the next connection needs a new QR scan
   const handleStopLocalServer = async () => {
-    if (!window.confirm('Keluar dan hapus login WhatsApp? Nomor ini harus di-scan ulang dari ponsel untuk tersambung lagi.')) return;
+    if (!window.confirm(t('Keluar dan hapus login WhatsApp? Nomor ini harus di-scan ulang dari ponsel untuk tersambung lagi.'))) return;
     setStoppingLocal(true);
     try {
       const res = await apiFetch('/api/whatsapp', {
@@ -300,32 +309,16 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess('Server lokal WAHA berhasil dihentikan.');
+        setSuccess(t('Gateway lokal dihentikan dan login dihapus.'));
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
+      } else {
+        setError(t(data.error || 'Gagal mematikan gateway lokal.'));
       }
     } catch {
-      setError('Gagal mematikan server.');
+      setError(t('Gagal mematikan gateway lokal.'));
     } finally {
       setStoppingLocal(false);
-    }
-  };
-
-  // Simulate scanning QR Code
-  const handleSimulateScan = async () => {
-    try {
-      const res = await apiFetch('/api/whatsapp', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'local_scan_success' })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setSuccess('Ponsel berhasil dihubungkan ke Server Lokal!');
-        fetchData();
-        setTimeout(() => setSuccess(null), 3000);
-      }
-    } catch {
-      setError('Gagal pairing.');
     }
   };
 
@@ -341,10 +334,10 @@ export default function WhatsAppDashboard() {
       if (data.success) {
         await fetchData();
       } else {
-        setError(data.error || 'Gagal menghapus log.');
+        setError(t(data.error || 'Gagal menghapus log.'));
       }
     } catch {
-      setError('Gagal menghapus log.');
+      setError(t('Gagal menghapus log.'));
     } finally {
       setClearingLogs(false);
     }
@@ -372,16 +365,16 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess('Template pesan berhasil disimpan.');
+        setSuccess(t('Template pesan berhasil disimpan.'));
         setShowTemplateModal(false);
         setTemplateForm({ id: '', title: '', content: '', type: 'reminder' });
         fetchData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Gagal menyimpan template.');
+        setError(t(data.error || 'Gagal menyimpan template.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     } finally {
       saving.current = false;
     }
@@ -411,10 +404,10 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (!data.success) {
-        setError(data.error || 'Gagal menyimpan konfigurasi Anti-Ban.');
+        setError(t(data.error || 'Gagal menyimpan konfigurasi Anti-Ban.'));
         return;
       }
-      setSuccess('Konfigurasi Anti-Ban disimpan.');
+      setSuccess(t('Konfigurasi Anti-Ban disimpan.'));
       setShowAntiBanPanel(false);
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -428,9 +421,9 @@ export default function WhatsAppDashboard() {
       const res = await apiFetch('/api/whatsapp', { method: 'POST', body: JSON.stringify({ action }) });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success !== false) return true;
-      setError(data?.error || 'Perintah blast gagal dijalankan.');
+      setError(t(data?.error || 'Perintah blast gagal dijalankan.'));
     } catch (err) {
-      setError(errorMessage(err) || 'Perintah blast gagal dijalankan.');
+      setError(errorMessage(err) || t('Perintah blast gagal dijalankan.'));
     }
     return false;
   };
@@ -460,11 +453,11 @@ export default function WhatsAppDashboard() {
     if (!customText) return;
 
     if (cohort === 'custom' && customCustomerIds.length === 0) {
-      setError('Pilih minimal satu target kontak untuk pengiriman kustom.');
+      setError(t('Pilih minimal satu target kontak untuk pengiriman kustom.'));
       return;
     }
 
-    if (!confirm('Apakah Anda yakin ingin mengirim pesan Blast WhatsApp?\n\nSistem Anti-Ban akan mengatur kecepatan pengiriman secara otomatis untuk melindungi nomor Anda.')) return;
+    if (!confirm(t("Apakah Anda yakin ingin mengirim pesan Blast WhatsApp?\n\nSistem Anti-Ban akan mengatur kecepatan pengiriman secara otomatis untuk melindungi nomor Anda."))) return;
 
     setSendingBlast(true);
     setError(null);
@@ -483,14 +476,14 @@ export default function WhatsAppDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess(`Blast dimulai untuk ${data.totalTargets} kontak. Anti-ban aktif — pengiriman berjalan bertahap di latar belakang.`);
+        setSuccess(t('Blast dimulai untuk {totalTargets} kontak. Anti-ban aktif — pengiriman berjalan bertahap di latar belakang.', { totalTargets: data.totalTargets }));
         fetchData();
         setTimeout(() => setSuccess(null), 5000);
       } else {
-        setError(data.error || 'Gagal mengirim blast.');
+        setError(t(data.error || 'Gagal mengirim blast.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     } finally {
       setSendingBlast(false);
     }
@@ -508,7 +501,7 @@ export default function WhatsAppDashboard() {
     setSendingChat(true);
 
     const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const timeStr = time(now);
 
     setChatMessages(prev => [...prev, { sender: 'client', text: userText, time: timeStr }]);
 
@@ -526,10 +519,10 @@ export default function WhatsAppDashboard() {
       if (data.success && data.reply) {
         setChatMessages(prev => [...prev, { sender: 'bot', text: data.reply, time: timeStr }]);
       } else {
-        setChatMessages(prev => [...prev, { sender: 'bot', text: '⚠️ Gagal terhubung ke modul Auto-Reply Bot.', time: timeStr }]);
+        setChatMessages(prev => [...prev, { sender: 'bot', text: data.error ? `⚠️ ${t(data.error)}` : t('⚠️ Gagal terhubung ke modul Auto-Reply Bot.'), time: timeStr }]);
       }
     } catch {
-      setChatMessages(prev => [...prev, { sender: 'bot', text: '⚠️ Kesalahan jaringan dalam simulator.', time: timeStr }]);
+      setChatMessages(prev => [...prev, { sender: 'bot', text: t('⚠️ Kesalahan jaringan dalam simulator.'), time: timeStr }]);
     } finally {
       setSendingChat(false);
       fetchData();
@@ -560,21 +553,21 @@ export default function WhatsAppDashboard() {
             <MessageSquare size={22} />
           </div>
           <div className="flex-1">
-            <div className="font-bold" style={{ fontSize: 15 }}>WhatsApp Gateway Manager</div>
-            <div className="text-xs text-muted mt-1">Dual-engine: Cloud (Fonnte) &amp; Self-Hosted WAHA — tanpa batas kuota.</div>
+            <div className="font-bold" style={{ fontSize: 15 }}>{t('WhatsApp Gateway Manager')}</div>
+            <div className="text-xs text-muted mt-1">{t('Dua mode: Cloud (Fonnte) atau Self-Hosted di server sendiri.')}</div>
           </div>
           <div className="flex items-center gap-5">
             <div>
-              <div className="text-xs text-muted mb-1">Mode</div>
+              <div className="text-xs text-muted mb-1">{t('Mode')}</div>
               <div className="flex items-center gap-1.5 font-bold text-xs" style={{ color: 'var(--primary)' }}>
-                {settings.gatewayMode === 'local' ? <><Database size={13}/> SELF-HOSTED</> : <><Layers size={13}/> CLOUD API</>}
+                {settings.gatewayMode === 'local' ? <><Database size={13}/>{' '}{t('SELF-HOSTED')}</> : <><Layers size={13}/>{' '}{t('CLOUD API')}</>}
               </div>
             </div>
             <div>
-              <div className="text-xs text-muted mb-1">Status</div>
+              <div className="text-xs text-muted mb-1">{t('Status')}</div>
               <div className="flex items-center gap-1.5">
                 <span style={{ width:8, height:8, borderRadius:'50%', display:'inline-block', background: settings.gatewayMode === 'local' ? (settings.localStatus === 'connected' ? 'var(--success)' : settings.localStatus === 'pairing' ? 'var(--warning)' : 'var(--danger)') : 'var(--success)', animation:'pulse 2s infinite' }} />
-                <span className="font-bold text-xs">{settings.gatewayMode === 'local' ? settings.localStatus.toUpperCase() : 'CONNECTED'}</span>
+                <span className="font-bold text-xs">{t(settings.gatewayMode === 'local' ? settings.localStatus : settings.apiKey ? 'siap' : 'belum diatur').toUpperCase()}</span>
               </div>
             </div>
           </div>
@@ -594,31 +587,31 @@ export default function WhatsAppDashboard() {
                   className={`tab-btn flex items-center gap-1.5 ${activeTab === 'blast' ? 'active' : ''}`}
                   onClick={() => setActiveTab('blast')}
                 >
-                  <Send size={16} /> WhatsApp Blast
+                  <Send size={16} />{' '}{t('WhatsApp Blast')}
                 </button>
                 <button
                   className={`tab-btn flex items-center gap-1.5 ${activeTab === 'templates' ? 'active' : ''}`}
                   onClick={() => setActiveTab('templates')}
                 >
-                  <FileText size={16} /> Template Notifikasi
+                  <FileText size={16} />{' '}{t('Template Notifikasi')}
                 </button>
                 <button
                   className={`tab-btn flex items-center gap-1.5 ${activeTab === 'simulator' ? 'active' : ''}`}
                   onClick={() => setActiveTab('simulator')}
                 >
-                  <Smartphone size={16} /> Bot Chat Simulator
+                  <Smartphone size={16} />{' '}{t('Bot Chat Simulator')}
                 </button>
                 <button
                   className={`tab-btn flex items-center gap-1.5 ${activeTab === 'bot' ? 'active' : ''}`}
                   onClick={() => setActiveTab('bot')}
                 >
-                  <Terminal size={16} /> Bot Console Log
+                  <Terminal size={16} />{' '}{t('Bot Console Log')}
                 </button>
                 <button
                   className={`tab-btn flex items-center gap-1.5 ${activeTab === 'ai' ? 'active' : ''}`}
                   onClick={() => setActiveTab('ai')}
                 >
-                  <Bot size={16} /> Agen AI
+                  <Bot size={16} />{' '}{t('Agen AI')}
                 </button>
               </div>
             </div>
@@ -635,24 +628,24 @@ export default function WhatsAppDashboard() {
                 {/* Blast Form */}
                 <form onSubmit={handleSendBlast} className="space-y-4">
                   <div className="form-group">
-                    <label className="form-label block mb-1.5 font-semibold text-xs text-muted uppercase">1. Pilih Target Kontak (Cohort)</label>
+                    <label className="form-label block mb-1.5 font-semibold text-xs text-muted uppercase">{t('1. Pilih Target Kontak (Cohort)')}</label>
                     <select
                       value={cohort}
                       onChange={(e) => setCohort(e.target.value)}
                       className="form-control w-full"
                     >
-                      <option value="all">Seluruh Pelanggan Aktif dan Terisolir</option>
-                      <option value="isolir">Hanya Pelanggan Terisolir (tanpa yang berhenti sementara)</option>
-                      <option value="unpaid">Pelanggan Tunggakan Belum Bayar</option>
-                      <option value="custom">Pilih Target Manual (Checkbox Kontak)</option>
-                      <option value="mitra">Mitra Reseller/Voucher</option>
+                      <option value="all">{t('Seluruh Pelanggan Aktif dan Terisolir')}</option>
+                      <option value="isolir">{t('Hanya Pelanggan Terisolir (tanpa yang berhenti sementara)')}</option>
+                      <option value="unpaid">{t('Pelanggan Tunggakan Belum Bayar')}</option>
+                      <option value="custom">{t('Pilih Target Manual (Checkbox Kontak)')}</option>
+                      <option value="mitra">{t('Mitra Reseller/Voucher')}</option>
                     </select>
                   </div>
 
                   {cohort === 'custom' && (
                     <div className="note-panel space-y-2.5 animate-fade-in">
                       <div className="flex justify-between items-center">
-                        <label className="form-label block font-semibold text-xxs text-muted uppercase">Pilih Pelanggan ({customCustomerIds.length} Terpilih)</label>
+                        <label className="form-label block font-semibold text-xxs text-muted uppercase">{t('Pilih Pelanggan ({n} Terpilih)', { n: customCustomerIds.length })}</label>
                         <button
                           type="button"
                           className="btn btn-ghost btn-xs text-xxs text-primary"
@@ -664,21 +657,21 @@ export default function WhatsAppDashboard() {
                             }
                           }}
                         >
-                          {customCustomerIds.length === customers.filter(c => c.phone).length ? '✕ Kosongkan' : '✓ Pilih Semua'}
+                          {customCustomerIds.length === customers.filter(c => c.phone).length ? t('✕ Kosongkan') : t('✓ Pilih Semua')}
                         </button>
                       </div>
                       
                       <input
                         type="text"
                         className="form-control w-full text-xs"
-                        placeholder="Cari nama atau username..."
+                        placeholder={t('Cari nama atau username...')}
                         value={searchCustomerQuery}
                         onChange={e => setSearchCustomerQuery(e.target.value)}
                       />
                       
                       <div className="space-y-1.5 max-h-45 overflow-y-auto pr-1">
                         {customers.filter(c => c.phone && (c.name?.toLowerCase().includes(searchCustomerQuery.toLowerCase()) || c.pppoeUser?.toLowerCase().includes(searchCustomerQuery.toLowerCase()))).length === 0 ? (
-                          <p className="text-xxs text-muted italic text-center py-2.5">Tidak ada pelanggan dengan WhatsApp yang cocok.</p>
+                          <p className="text-xxs text-muted italic text-center py-2.5">{t('Tidak ada pelanggan dengan WhatsApp yang cocok.')}</p>
                         ) : (
                           customers
                             .filter(c => c.phone && (c.name?.toLowerCase().includes(searchCustomerQuery.toLowerCase()) || c.pppoeUser?.toLowerCase().includes(searchCustomerQuery.toLowerCase())))
@@ -716,11 +709,11 @@ export default function WhatsAppDashboard() {
                     <div className="grid gap-2.5 animate-fade-in" style={{ gridTemplateColumns:'1fr 1fr', background:'var(--bg-input)', border:'1px solid var(--border-color)', padding:12, borderRadius:'var(--radius-md)' }}>
                       <div className="form-group col-span-2">
                         <label className="form-label block text-xxs font-semibold text-amber-500 uppercase flex items-center gap-1">
-                          ⚠️ Filter Jatuh Tempo (Opsional)
+                          {t('⚠️ Filter Jatuh Tempo (Opsional)')}
                         </label>
                       </div>
                       <div className="form-group">
-                        <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Dari Tanggal</label>
+                        <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Dari Tanggal')}</label>
                         <input
                           type="date"
                           className="form-control w-full text-xs"
@@ -729,7 +722,7 @@ export default function WhatsAppDashboard() {
                         />
                       </div>
                       <div className="form-group">
-                        <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Sampai Tanggal</label>
+                        <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Sampai Tanggal')}</label>
                         <input
                           type="date"
                           className="form-control w-full text-xs"
@@ -741,42 +734,42 @@ export default function WhatsAppDashboard() {
                   )}
 
                   <div className="form-group">
-                    <label className="form-label block mb-1.5 font-semibold text-xs text-muted uppercase">2. Pilih Template Acuan (Optional)</label>
+                    <label className="form-label block mb-1.5 font-semibold text-xs text-muted uppercase">{t('2. Pilih Template Acuan (Optional)')}</label>
                     <select
                       value={selectedTemplateForBlast}
                       onChange={(e) => selectTemplateForBlast(e.target.value)}
                       className="form-control w-full"
                     >
-                      <option value="">-- Tulis Kustom Manual / Pilih Template --</option>
-                      {templates.map(t => (
-                        <option key={t.id} value={t.id}>{t.title} ({t.type})</option>
+                      <option value="">{t('-- Tulis Kustom Manual / Pilih Template --')}</option>
+                      {templates.map(tmpl => (
+                        <option key={tmpl.id} value={tmpl.id}>{tmpl.title} ({t(tmpl.type)})</option>
                       ))}
                     </select>
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label block mb-1.5 font-semibold text-xs text-muted uppercase">3. Teks Pesan Notifikasi Blast</label>
+                    <label className="form-label block mb-1.5 font-semibold text-xs text-muted uppercase">{t('3. Teks Pesan Notifikasi Blast')}</label>
                     <textarea
                       required
                       rows={6}
-                      placeholder="Tulis pesan blast WhatsApp di sini... Gunakan variabel seperti {nama}, {tagihan}, {jatuh_tempo} untuk personalisasi otomatis."
+                      placeholder={t('Tulis pesan blast WhatsApp di sini... Gunakan variabel seperti {nama}, {tagihan}, {jatuh_tempo} untuk personalisasi otomatis.')}
                       value={customText}
                       onChange={(e) => setCustomText(e.target.value)}
                       className="form-control w-full text-sm font-mono"
                     />
 
                     <div className="flex flex-wrap gap-1 mt-1.5 text-xxs font-mono text-muted">
-                      <span>Variabel: </span>
+                      <span>{t('Variabel:')}{' '}</span>
                       {TEMPLATE_VARIABLES.map((v) => (
-                        <span key={v.code} title={v.desc} className="bg-dark px-1 py-0.5 rounded text-foreground font-bold">{v.code}</span>
+                        <span key={v.code} title={t(v.desc)} className="bg-dark px-1 py-0.5 rounded text-foreground font-bold">{v.code}</span>
                       ))}
                     </div>
                   </div>
 
                   <div className="info-panel text-xs space-y-1.5">
                     <div className="flex justify-between items-center">
-                      <span className="text-muted font-semibold flex items-center gap-1"><Info size={12} /> Kuota Harian</span>
-                      <span className="font-bold text-foreground">{settings.dailySentCount} / {settings.dailyLimit} pesan</span>
+                      <span className="text-muted font-semibold flex items-center gap-1"><Info size={12} />{' '}{t('Kuota Harian')}</span>
+                      <span className="font-bold text-foreground">{t('{dailySentCount} / {dailyLimit} pesan', { dailySentCount: settings.dailySentCount, dailyLimit: settings.dailyLimit })}</span>
                     </div>
                     <div style={{ width:'100%', background:'var(--bg-input)', borderRadius:9999, height:6, overflow:'hidden' }}>
                       <div style={{ height:'100%', borderRadius:9999, transition:'all 0.3s', background: settings.dailySentCount / settings.dailyLimit > 0.8 ? 'var(--danger)' : settings.dailySentCount / settings.dailyLimit > 0.5 ? 'var(--warning)' : 'var(--success)', width:`${Math.min(100,(settings.dailySentCount/settings.dailyLimit)*100)}%` }} />
@@ -785,51 +778,51 @@ export default function WhatsAppDashboard() {
 
                   <div className="pt-1 space-y-2">
                     <button type="submit" className="btn btn-primary w-full flex items-center justify-center gap-2" disabled={sendingBlast || !customText || (blastJob?.status === 'running')}>
-                      <Send size={16} /> {sendingBlast ? 'Menjadwalkan...' : blastJob?.status === 'running' ? 'Blast Sedang Berjalan...' : 'Kirim Blast (Anti-Ban Aktif)'}
+                      <Send size={16} /> {sendingBlast ? t('Menjadwalkan...') : blastJob?.status === 'running' ? t('Blast Sedang Berjalan...') : t('Kirim Blast (Anti-Ban Aktif)')}
                     </button>
                     <button type="button" className="btn btn-ghost btn-sm w-full flex items-center justify-center gap-1.5 text-muted border" onClick={() => setShowAntiBanPanel(p => !p)}>
-                      <Sliders size={14} /> {showAntiBanPanel ? 'Tutup' : 'Konfigurasi Anti-Ban'}
+                      <Sliders size={14} /> {showAntiBanPanel ? t('Tutup') : t('Konfigurasi Anti-Ban')}
                     </button>
                   </div>
 
                   {/* Anti-Ban Config Panel */}
                   {showAntiBanPanel && (
                     <div className="bg-dark border border-amber-500/30 rounded-lg p-4 space-y-3 animate-fade-in">
-                      <h5 className="font-bold text-xs text-amber-400 flex items-center gap-1.5"><AlertTriangle size={14} /> Konfigurasi Anti-Ban</h5>
-                      <p className="text-xxs text-muted leading-relaxed">Jeda acak mencegah deteksi pola spam. Batch cooldown memberi jeda panjang antar kelompok pengiriman. Simulation pengetikan meniru perilaku manusia.</p>
+                      <h5 className="font-bold text-xs text-amber-400 flex items-center gap-1.5"><AlertTriangle size={14} />{' '}{t('Konfigurasi Anti-Ban')}</h5>
+                      <p className="text-xxs text-muted leading-relaxed">{t('Jeda acak mencegah deteksi pola spam. Batch cooldown memberi jeda panjang antar kelompok pengiriman. Simulation pengetikan meniru perilaku manusia.')}</p>
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="form-group">
-                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Delay Min (detik)</label>
+                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Delay Min (detik)')}</label>
                           <input type="number" min={3} max={60} value={antiBanConfig.minDelayMs / 1000}
                             onChange={e => setAntiBanConfig(p => ({ ...p, minDelayMs: Number(e.target.value) * 1000 }))}
                             className="form-control w-full text-xs" />
                         </div>
                         <div className="form-group">
-                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Delay Maks (detik)</label>
+                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Delay Maks (detik)')}</label>
                           <input type="number" min={5} max={120} value={antiBanConfig.maxDelayMs / 1000}
                             onChange={e => setAntiBanConfig(p => ({ ...p, maxDelayMs: Number(e.target.value) * 1000 }))}
                             className="form-control w-full text-xs" />
                         </div>
                         <div className="form-group">
-                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Ukuran Batch</label>
+                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Ukuran Batch')}</label>
                           <input type="number" min={1} max={20} value={antiBanConfig.batchSize}
                             onChange={e => setAntiBanConfig(p => ({ ...p, batchSize: Number(e.target.value) }))}
                             className="form-control w-full text-xs" />
                         </div>
                         <div className="form-group">
-                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Cooldown Batch (menit)</label>
+                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Cooldown Batch (menit)')}</label>
                           <input type="number" min={1} max={60} value={antiBanConfig.batchCooldownMs / 60000}
                             onChange={e => setAntiBanConfig(p => ({ ...p, batchCooldownMs: Number(e.target.value) * 60000 }))}
                             className="form-control w-full text-xs" />
                         </div>
                         <div className="form-group">
-                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">Limit Harian</label>
+                          <label className="form-label block mb-1 text-xxs font-bold text-muted-foreground">{t('Limit Harian')}</label>
                           <input type="number" min={10} max={500} value={antiBanConfig.dailyLimit}
                             onChange={e => setAntiBanConfig(p => ({ ...p, dailyLimit: Number(e.target.value) }))}
                             className="form-control w-full text-xs" />
                         </div>
                         <div className="form-group flex items-center justify-between col-span-2 bg-surface p-2 rounded border">
-                          <span className="text-xxs text-foreground font-bold">Simulasi Mengetik (Typing...)</span>
+                          <span className="text-xxs text-foreground font-bold">{t('Simulasi Mengetik (Typing...)')}</span>
                           <label className="toggle-switch relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" checked={antiBanConfig.typingSimulation}
                               onChange={e => setAntiBanConfig(p => ({ ...p, typingSimulation: e.target.checked }))}
@@ -838,7 +831,7 @@ export default function WhatsAppDashboard() {
                           </label>
                         </div>
                       </div>
-                      <button type="button" onClick={handleSaveAntiBanConfig} className="btn btn-primary btn-sm w-full">Simpan Konfigurasi</button>
+                      <button type="button" onClick={handleSaveAntiBanConfig} className="btn btn-primary btn-sm w-full">{t('Simpan Konfigurasi')}</button>
                     </div>
                   )}
                 </form>
@@ -846,14 +839,14 @@ export default function WhatsAppDashboard() {
                 {/* Right: Preview + Blast Job Progress */}
                 <div className="space-y-4">
                   <div className="flex flex-col items-center" style={{ background:'var(--bg-input)', padding:16, borderRadius:'var(--radius-md)', border:'1px solid var(--border-color)' }}>
-                    <span className="text-xs text-muted uppercase font-bold tracking-wider mb-3 flex items-center gap-1.5"><Smartphone size={14} /> WhatsApp Live Preview</span>
+                    <span className="text-xs text-muted uppercase font-bold tracking-wider mb-3 flex items-center gap-1.5"><Smartphone size={14} />{' '}{t('WhatsApp Live Preview')}</span>
                     <div className="iphone-frame bg-slate-950 p-4 rounded-[40px] border-4 border-border shadow-2xl relative w-67.5 max-w-full">
                       <div className="iphone-screen bg-[#0b141a] rounded-[28px] overflow-hidden min-h-87.5 flex flex-col justify-between">
                         <div className="wa-header bg-[#075e54] p-2 flex items-center gap-2 text-white">
                           <div className="wa-avatar w-6 h-6 rounded-full bg-slate-600 flex items-center justify-center font-bold text-xxs">L</div>
                           <div className="wa-header-text">
-                            <p className="font-bold text-xxs leading-none">{getUser()?.tenantName || 'ISP Anda'}</p>
-                            <p className="text-[8px] text-slate-300 leading-none">Online</p>
+                            <p className="font-bold text-xxs leading-none">{getUser()?.tenantName || t('ISP Anda')}</p>
+                            <p className="text-[8px] text-slate-300 leading-none">{t('Online')}</p>
                           </div>
                         </div>
                         
@@ -862,7 +855,7 @@ export default function WhatsAppDashboard() {
                             {customText ? (
                               renderTemplate(customText, { ...SAMPLE_VALUES, tagihan: sampleBill(), isp_name: getUser()?.tenantName || SAMPLE_VALUES.isp_name })
                             ) : (
-                              <span className="text-slate-500 italic">Isi teks pada formulir blast untuk melihat pratinjau live di layar ponsel.</span>
+                              <span className="text-slate-500 italic">{t('Isi teks pada formulir blast untuk melihat pratinjau live di layar ponsel.')}</span>
                             )}
                           </div>
                         </div>
@@ -876,7 +869,7 @@ export default function WhatsAppDashboard() {
                       <div className="flex justify-between items-center">
                         <h5 className="font-bold text-sm flex items-center gap-1.5">
                           <span className={`w-2 h-2 rounded-full ${blastJob.status === 'running' ? 'bg-success animate-pulse' : blastJob.status === 'paused' ? 'bg-warning' : blastJob.status === 'done' ? 'bg-info' : 'bg-danger'}`}></span>
-                          Blast Job — {blastJob.status.toUpperCase()}
+                          {t('Blast Job —')}{' '}{t(blastJob.status).toUpperCase()}
                         </h5>
                         <button onClick={handleBlastClear} className="btn btn-ghost btn-xs text-danger"><Trash2 size={12} /></button>
                       </div>
@@ -894,19 +887,19 @@ export default function WhatsAppDashboard() {
 
                       <div className="grid grid-cols-4 gap-2 text-center">
                         <div className="bg-dark p-2 rounded border">
-                          <span className="text-[9px] text-muted block">Terkirim</span>
+                          <span className="text-[9px] text-muted block">{t('Terkirim')}</span>
                           <span className="font-bold text-success text-xs">{blastJob.sentCount}</span>
                         </div>
                         <div className="bg-dark p-2 rounded border">
-                          <span className="text-[9px] text-muted block">Gagal</span>
+                          <span className="text-[9px] text-muted block">{t('Gagal')}</span>
                           <span className="font-bold text-danger text-xs">{blastJob.failedCount}</span>
                         </div>
-                        <div className="bg-dark p-2 rounded border" title="Sudah membayar atau sudah aktif kembali saat gilirannya tiba">
-                          <span className="text-[9px] text-muted block">Dilewati</span>
+                        <div className="bg-dark p-2 rounded border" title={t('Sudah membayar atau sudah aktif kembali saat gilirannya tiba')}>
+                          <span className="text-[9px] text-muted block">{t('Dilewati')}</span>
                           <span className="font-bold text-foreground text-xs">{blastJob.skippedCount}</span>
                         </div>
                         <div className="bg-dark p-2 rounded border">
-                          <span className="text-[9px] text-muted block">Total</span>
+                          <span className="text-[9px] text-muted block">{t('Total')}</span>
                           <span className="font-bold text-foreground text-xs">{blastJob.totalTargets}</span>
                         </div>
                       </div>
@@ -922,12 +915,12 @@ export default function WhatsAppDashboard() {
                       <div className="flex gap-2">
                         {blastJob.status === 'running' && (
                           <button onClick={handleBlastPause} className="btn btn-warning btn-sm flex-1 flex items-center justify-center gap-1.5" disabled={blastAction !== 'idle'}>
-                            ⏸ Jeda Blast
+                            {t('⏸ Jeda Blast')}
                           </button>
                         )}
                         {blastJob.status === 'paused' && (
                           <button onClick={handleBlastResume} className="btn btn-success btn-sm flex-1 flex items-center justify-center gap-1.5" disabled={blastAction !== 'idle'}>
-                            ▶ Lanjutkan Blast
+                            {t('▶ Lanjutkan Blast')}
                           </button>
                         )}
                       </div>
@@ -943,9 +936,9 @@ export default function WhatsAppDashboard() {
             {activeTab === 'templates' && (
               <div className="tab-content templates-tab space-y-4 animate-fade-in">
                 <div className="flex justify-between items-center mb-3">
-                  <h4 className="font-bold text-[13px] flex items-center gap-2"><FileText size={18} className="text-primary" /> Template Notifikasi WhatsApp</h4>
+                  <h4 className="font-bold text-[13px] flex items-center gap-2"><FileText size={18} className="text-primary" />{' '}{t('Template Notifikasi WhatsApp')}</h4>
                   <button className="btn btn-primary btn-sm flex items-center gap-1.5" onClick={() => { setTemplateForm({ id: '', title: '', content: '', type: 'reminder' }); setEditingTemplate(null); setShowTemplateModal(true); }}>
-                    <Plus size={14} /> Tambah Template
+                    <Plus size={14} />{' '}{t('Tambah Template')}
                   </button>
                 </div>
 
@@ -957,7 +950,7 @@ export default function WhatsAppDashboard() {
                           <h5 className="font-bold text-sm text-foreground">{tmpl.title}</h5>
                           <span className={`badge text-xxs ${
                             tmpl.type === 'reminder' ? 'badge-info' : tmpl.type === 'isolir' ? 'badge-danger' : 'badge-success'
-                          }`}>{tmpl.type.toUpperCase()}</span>
+                          }`}>{t(tmpl.type).toUpperCase()}</span>
                         </div>
                         <div className="font-mono text-xs" style={{ background:'var(--bg-input)', padding:12, borderRadius:'var(--radius-sm)', border:'1px solid var(--border-color)', minHeight:100, maxHeight:150, overflowY:'auto', whiteSpace:'pre-wrap', color:'var(--text-muted)', marginBottom:12 }}>
                           {tmpl.content}
@@ -965,7 +958,7 @@ export default function WhatsAppDashboard() {
                       </div>
                       <div className="flex justify-end gap-2 pt-2.5 border-t">
                         <button className="btn btn-ghost btn-xs text-muted flex items-center gap-1" onClick={() => handleEditTemplate(tmpl)}>
-                          <Edit size={12} /> Edit
+                          <Edit size={12} />{' '}{t('Edit')}
                         </button>
                       </div>
                     </div>
@@ -981,27 +974,27 @@ export default function WhatsAppDashboard() {
                 {/* Left simulator controller */}
                 <div className="lg:col-span-1 space-y-4">
                   <div className="card bg-darker p-4 rounded-lg border">
-                    <h5 className="font-bold text-sm mb-3 flex items-center gap-1.5 text-primary"><Zap size={14} /> Simulator Controller</h5>
-                    <p className="text-xs text-muted mb-4">Ketik nomor WhatsApp salah satu pelanggan Anda. Jawabannya sama dengan jawaban bot asli.</p>
+                    <h5 className="font-bold text-sm mb-3 flex items-center gap-1.5 text-primary"><Zap size={14} />{' '}{t('Simulator Controller')}</h5>
+                    <p className="text-xs text-muted mb-4">{t('Ketik nomor WhatsApp salah satu pelanggan Anda. Jawabannya sama dengan jawaban bot asli.')}</p>
 
                     <div className="form-group">
-                      <label className="form-label block font-semibold text-xs" htmlFor="simulator-sender">Kirim sebagai nomor:</label>
+                      <label className="form-label block font-semibold text-xs" htmlFor="simulator-sender">{t('Kirim sebagai nomor:')}</label>
                       <input
                         id="simulator-sender"
                         type="tel"
                         className="form-control text-xs"
-                        placeholder="Nomor WhatsApp pelanggan"
+                        placeholder={t('Nomor WhatsApp pelanggan')}
                         value={simulatorSender}
                         onChange={(e) => setSimulatorSender(e.target.value)}
                       />
                     </div>
 
                     <div className="mt-4 pt-3 border-t text-xs text-muted space-y-1.5">
-                      <p className="font-bold text-foreground">💡 Contoh Triger Perintah:</p>
+                      <p className="font-bold text-foreground">{t('💡 Contoh Triger Perintah:')}</p>
                       <ul className="list-disc pl-4 space-y-1">
-                        <li>Ketik <strong className="text-primary font-mono">!tagihan</strong> untuk cek info tagihan dari DB.</li>
-                        <li>Ketik <strong className="text-primary font-mono">!status</strong> untuk cek paket & status layanan.</li>
-                        <li>Ketik <strong className="text-primary font-mono">!gangguan</strong> + keluhan untuk membuat tiket. Tiketnya sungguhan.</li>
+                        <li>{t('Ketik')}{' '}<strong className="text-primary font-mono">{t('!tagihan')}</strong>{' '}{t('untuk cek info tagihan dari DB.')}</li>
+                        <li>{t('Ketik')}{' '}<strong className="text-primary font-mono">{t('!status')}</strong>{' '}{t('untuk cek paket & status layanan.')}</li>
+                        <li>{t('Ketik')}{' '}<strong className="text-primary font-mono">{t('!gangguan')}</strong>{' '}{t('+ keluhan untuk membuat tiket. Tiketnya sungguhan.')}</li>
                       </ul>
                     </div>
                   </div>
@@ -1014,13 +1007,13 @@ export default function WhatsAppDashboard() {
                     <div className="bg-[#075e54] p-3 flex items-center gap-3 text-white border-b border-slate-800">
                       <div className="wa-avatar w-8 h-8 rounded-full bg-slate-600 flex items-center justify-center font-bold text-sm">L</div>
                       <div>
-                        <h4 className="font-bold text-sm">Light.Bill Auto-Reply Bot</h4>
-                        <span className="text-xxs text-slate-300 flex items-center gap-1"><Zap size={8} className="fill-current animate-pulse text-success" /> Bot Asisten Aktif</span>
+                        <h4 className="font-bold text-sm">{t('Light.Bill Auto-Reply Bot')}</h4>
+                        <span className="text-xxs text-slate-300 flex items-center gap-1"><Zap size={8} className="fill-current animate-pulse text-success" />{' '}{t('Bot Asisten Aktif')}</span>
                       </div>
                     </div>
 
                     <div className="flex-1 p-4 overflow-y-auto space-y-3 flex flex-col bg-[#0b141a]/95">
-                      {chatMessages.map((msg, idx) => (
+                      {[{ sender: 'bot' as const, text: translate(BOT_GREETING, ispLanguage), time: '' }, ...chatMessages].map((msg, idx) => (
                         <div
                           key={idx}
                           className={`wa-bubble p-2.5 rounded-lg text-xs max-w-[70%] shadow-md border ${
@@ -1039,7 +1032,7 @@ export default function WhatsAppDashboard() {
                     <form onSubmit={handleSendChat} className="bg-[#1e2428] p-3 border-t border-slate-800 flex gap-2">
                       <input
                         type="text"
-                        placeholder="Simulasikan ketik pesan ke bot (e.g. !tagihan, !status)..."
+                        placeholder={t('Simulasikan ketik pesan ke bot (e.g. !tagihan, !status)...')}
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
                         className="form-control flex-1 text-xs bg-[#2a2f32] border-[#2a2f32] text-white placeholder-slate-500 rounded-full px-4 h-9"
@@ -1060,8 +1053,8 @@ export default function WhatsAppDashboard() {
             {activeTab === 'bot' && (
               <div className="tab-content bot-tab space-y-3 animate-fade-in">
                 <div className="flex justify-between items-center mb-2">
-                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Terminal size={18} className="text-info" /> Console Log Aktivitas WhatsApp Bot</h4>
-                  <span className="text-xs text-muted">Aktivitas penanganan pesan pelanggan real-time</span>
+                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Terminal size={18} className="text-info" />{' '}{t('Console Log Aktivitas WhatsApp Bot')}</h4>
+                  <span className="text-xs text-muted">{t('Aktivitas penanganan pesan pelanggan real-time')}</span>
                 </div>
 
                 <div className="console-panel rounded-lg p-4 font-mono text-xs border bg-black text-slate-300 max-h-100 overflow-y-auto space-y-1.5">
@@ -1074,14 +1067,14 @@ export default function WhatsAppDashboard() {
 
                       return (
                         <div key={index} className="console-line border-b border-slate-900 pb-1">
-                          <span className="text-slate-600">[{clockTime(log.createdAt)}]</span>{' '}
+                          <span className="text-slate-600">[{clockTime(log.createdAt, lang)}]</span>{' '}
                           <span className={`${colorClass} font-bold`}>{log.action.toUpperCase()}</span>:{' '}
                           <span className="text-slate-300">{log.detail}</span>
                         </div>
                       );
                     })
                   ) : (
-                    <div className="text-slate-600 text-center py-5">Konsol log kosong. Gunakan simulator untuk men-trigger aktivitas bot!</div>
+                    <div className="text-slate-600 text-center py-5">{t('Konsol log kosong. Gunakan simulator untuk men-trigger aktivitas bot!')}</div>
                   )}
                 </div>
               </div>
@@ -1096,13 +1089,13 @@ export default function WhatsAppDashboard() {
           <div className="card space-y-4" style={{ padding: 16 }}>
             
             <div className="border-b pb-3">
-              <div className="text-xs text-muted font-bold mb-2" style={{ textTransform:'uppercase', letterSpacing:'0.05em' }}>Mode Gateway</div>
+              <div className="text-xs text-muted font-bold mb-2" style={{ textTransform:'uppercase', letterSpacing:'0.05em' }}>{t('Mode Gateway')}</div>
               <div className="flex gap-1 p-1 rounded-lg" style={{ background:'var(--bg-input)', border:'1px solid var(--border-color)' }}>
                 <button className={`flex-1 btn btn-sm ${settings.gatewayMode === 'cloud' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setGatewayModeInput('cloud'); setSettings(prev => ({ ...prev, gatewayMode: 'cloud' })); }}>
-                  Cloud
+                  {t('Cloud')}
                 </button>
                 <button className={`flex-1 btn btn-sm ${settings.gatewayMode === 'local' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setGatewayModeInput('local'); setSettings(prev => ({ ...prev, gatewayMode: 'local' })); }}>
-                  Self-Hosted
+                  {t('Self-Hosted')}
                 </button>
               </div>
             </div>
@@ -1115,11 +1108,11 @@ export default function WhatsAppDashboard() {
               <form onSubmit={handleSaveSettings} className="space-y-3">
                 <div className="border-b pb-3 flex items-center gap-2">
                   <Settings size={16} className="text-muted" />
-                  <span className="font-bold text-xs text-foreground">Pengaturan Cloud</span>
+                  <span className="font-bold text-xs text-foreground">{t('Pengaturan Cloud')}</span>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs text-foreground">Base API URL</label>
+                  <label className="form-label block mb-1 font-semibold text-xs text-foreground">{t('Base API URL')}</label>
                   <input
                     type="url"
                     required
@@ -1130,11 +1123,11 @@ export default function WhatsAppDashboard() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs text-foreground">API Key / Token</label>
+                  <label className="form-label block mb-1 font-semibold text-xs text-foreground">{t('API Key / Token')}</label>
                   <input
                     type="password"
                     required
-                    placeholder="Fonnte API Token..."
+                    placeholder={t('Fonnte API Token...')}
                     value={apiKeyInput}
                     onChange={(e) => setApiKeyInput(e.target.value)}
                     className="form-control w-full text-xs font-mono"
@@ -1142,11 +1135,11 @@ export default function WhatsAppDashboard() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs text-foreground">Nomor WhatsApp ISP</label>
+                  <label className="form-label block mb-1 font-semibold text-xs text-foreground">{t('Nomor WhatsApp ISP')}</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 081234567890"
+                    placeholder={SAMPLE_VALUES.isp_phone}
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
                     className="form-control w-full text-xs"
@@ -1155,7 +1148,7 @@ export default function WhatsAppDashboard() {
 
                 <div className="form-group flex items-center justify-between bg-dark p-2 rounded-lg border">
                   <div className="min-w-0">
-                    <span className="font-bold text-xs text-foreground block">Auto-Reply Bot</span>
+                    <span className="font-bold text-xs text-foreground block">{t('Auto-Reply Bot')}</span>
                   </div>
                   <label className="toggle-switch relative inline-flex items-center cursor-pointer">
                     <input
@@ -1169,26 +1162,26 @@ export default function WhatsAppDashboard() {
                 </div>
 
                 <button type="submit" className="btn btn-primary btn-sm w-full" disabled={savingSettings}>
-                  {savingSettings ? 'Menyimpan...' : 'Simpan Kredensial'}
+                  {savingSettings ? t('Menyimpan...') : t('Simpan Kredensial')}
                 </button>
               </form>
             )}
 
-            {/* IF MODE: Self-Hosted Local (WAHA Node Puppeteer Engine) */}
+            {/* IF MODE: Self-Hosted Local */}
             {settings.gatewayMode === 'local' && (
               <div className="space-y-4 animate-fade-in">
                 <div className="border-b pb-3 flex items-center gap-2">
                   <Cpu size={16} className="text-primary animate-pulse" />
-                  <span className="font-bold text-xs text-foreground">WAHA Engine (Local)</span>
+                  <span className="font-bold text-xs text-foreground">{t('Gateway Lokal (Baileys)')}</span>
                 </div>
 
                 <div className="grid gap-2 text-center" style={{ gridTemplateColumns:'1fr 1fr', background:'var(--bg-input)', padding:8, borderRadius:'var(--radius-sm)', border:'1px solid var(--border-color)' }}>
                   <div>
-                    <span className="text-[9px] text-muted uppercase block">Uptime Session</span>
-                    <span className="font-bold text-xs text-foreground">{settings.localStatus === 'connected' ? 'Connected' : '0m'}</span>
+                    <span className="text-[9px] text-muted uppercase block">{t('Uptime Session')}</span>
+                    <span className="font-bold text-xs text-foreground">{settings.localStatus === 'connected' ? t('Connected') : '0m'}</span>
                   </div>
                   <div>
-                    <span className="text-[9px] text-muted uppercase block">Memory Limit</span>
+                    <span className="text-[9px] text-muted uppercase block">{t('Memory Limit')}</span>
                     <span className="font-bold text-xs text-foreground">{settings.localMemoryUsage}</span>
                   </div>
                 </div>
@@ -1197,16 +1190,16 @@ export default function WhatsAppDashboard() {
                 <div className="space-y-2">
                   {settings.localStatus === 'disconnected' && (
                     <button onClick={handleStartLocalServer} className="btn btn-primary btn-sm w-full flex items-center justify-center gap-1.5" disabled={startingLocal}>
-                      <Power size={14} /> {settings.localHasSavedSession ? 'Sambungkan (tanpa scan ulang)' : 'Inisialisasi Server Lokal'}
+                      <Power size={14} /> {settings.localHasSavedSession ? t('Sambungkan (tanpa scan ulang)') : t('Inisialisasi Server Lokal')}
                     </button>
                   )}
                   {settings.localStatus === 'disconnected' && settings.localHasSavedSession && (
-                    <p className="text-[9px] text-muted-foreground leading-tight">Login WhatsApp tersimpan di server. Scan QR hanya diperlukan bila ponsel mengeluarkan perangkat ini.</p>
+                    <p className="text-[9px] text-muted-foreground leading-tight">{t('Login WhatsApp tersimpan di server. Scan QR hanya diperlukan bila ponsel mengeluarkan perangkat ini.')}</p>
                   )}
 
                   {settings.localStatus === 'initializing' && (
                     <button className="btn btn-primary btn-sm w-full flex items-center justify-center gap-1.5" disabled>
-                      <RefreshCw className="animate-spin" size={14} /> Booting Container...
+                      <RefreshCw className="animate-spin" size={14} />{' '}{t('Menyambungkan...')}
                     </button>
                   )}
 
@@ -1215,7 +1208,7 @@ export default function WhatsAppDashboard() {
                       {settings.localQrCode ? (
                         <div className="w-32.5 h-32.5 bg-white p-1.5 rounded flex items-center justify-center border border-primary">
                           {/* eslint-disable-next-line @next/next/no-img-element -- data: URL generated by the server */}
-                          <img src={settings.localQrCode} alt="Scan QR Code" className="w-full h-full object-contain" />
+                          <img src={settings.localQrCode} alt={t('Scan QR Code')} className="w-full h-full object-contain" />
                         </div>
                       ) : (
                         <div className="w-32.5 h-32.5 bg-slate-100 p-1.5 rounded flex items-center justify-center border border-dashed border-primary">
@@ -1223,24 +1216,21 @@ export default function WhatsAppDashboard() {
                             {Array.from({ length: 4 }).map((_, i) => (
                               <div key={i} className="w-6 h-6 bg-slate-900 rounded border-2 border-white m-0.5"></div>
                             ))}
-                            <span className="text-[8px] font-mono text-foreground font-bold block text-center w-full">GENERATING QR...</span>
+                            <span className="text-[8px] font-mono text-foreground font-bold block text-center w-full">{t('GENERATING QR...')}</span>
                           </div>
                         </div>
                       )}
-                      <p className="text-[9px] text-muted-foreground leading-tight">Buka WhatsApp ponsel Anda -&gt; Tautkan Perangkat -&gt; Arahkan kamera ke QR Code di atas.</p>
-                      <button onClick={handleSimulateScan} className="btn btn-primary btn-xs w-full">
-                        Hubungkan Ponsel (Simulasi Scan)
-                      </button>
+                      <p className="text-[9px] text-muted-foreground leading-tight">{t('Buka WhatsApp ponsel Anda → Tautkan Perangkat → Arahkan kamera ke QR Code di atas.')}</p>
                     </div>
                   )}
 
                   {settings.localStatus === 'connected' && (
                     <>
                       <button onClick={handleDisconnectLocalServer} className="btn btn-ghost btn-sm w-full flex items-center justify-center gap-1.5" disabled={stoppingLocal}>
-                        <Power size={14} /> Putuskan Sementara (login tetap tersimpan)
+                        <Power size={14} />{' '}{t('Putuskan Sementara (login tetap tersimpan)')}
                       </button>
                       <button onClick={handleStopLocalServer} className="btn btn-danger btn-sm w-full flex items-center justify-center gap-1.5" disabled={stoppingLocal}>
-                        <Power size={14} /> Keluar &amp; Hapus Login
+                        <Power size={14} />{' '}{t('Keluar & Hapus Login')}
                       </button>
                     </>
                   )}
@@ -1249,7 +1239,7 @@ export default function WhatsAppDashboard() {
                 {/* Real-time self-hosted logs stream terminal */}
                 <div className="space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-xxs font-bold text-muted-foreground flex items-center gap-1"><Terminal size={10} /> Container logs stream</span>
+                    <span className="text-xxs font-bold text-muted-foreground flex items-center gap-1"><Terminal size={10} />{' '}{t('Log gateway')}</span>
                     <button onClick={handleClearServerLogs} className="btn btn-ghost btn-xs text-danger btn-icon" disabled={clearingLogs}><Trash2 size={10} /></button>
                   </div>
                   <div className="bg-black p-2 rounded border font-mono text-[9px] text-[#4af626] h-30 overflow-y-auto space-y-1">
@@ -1261,8 +1251,8 @@ export default function WhatsAppDashboard() {
                 </div>
 
                 <div className="bg-dark p-3 rounded border text-xxs text-muted space-y-1">
-                  <span className="font-bold text-foreground flex items-center gap-1"><Info size={12} /> Kelebihan Self-Hosted</span>
-                  <p>Server lokal menggunakan Baileys/whatsapp-web.js untuk bertindak sebagai gateway langsung dari hardware local server Anda. Tanpa batasan limit kuota pengiriman pesan & gratis selamanya.</p>
+                  <span className="font-bold text-foreground flex items-center gap-1"><Info size={12} />{' '}{t('Kelebihan Self-Hosted')}</span>
+                  <p>{t('Gateway lokal memakai Baileys di server Anda sendiri, tanpa biaya per pesan. Batas harian Anti-Ban tetap berlaku.')}</p>
                 </div>
 
               </div>
@@ -1281,17 +1271,17 @@ export default function WhatsAppDashboard() {
         <div className="modal-overlay flex items-center justify-center">
           <div className="modal-content card max-w-md w-full animate-scale-up">
             <div className="flex justify-between items-center border-b pb-3 mb-4">
-              <h3 className="font-bold text-[13px]">{editingTemplate ? '✏️ Edit Template WhatsApp' : '💬 Tambah Template WhatsApp'}</h3>
+              <h3 className="font-bold text-[13px]">{editingTemplate ? t('✏️ Edit Template WhatsApp') : t('💬 Tambah Template WhatsApp')}</h3>
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowTemplateModal(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleSaveTemplate} className="space-y-3">
               <FormError message={error} />
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Judul Template <span className="text-danger">*</span></label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Judul Template')}{' '}<span className="text-danger">*</span></label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Broadcast Tagihan Bulanan"
+                  placeholder={t('e.g. Broadcast Tagihan Bulanan')}
                   value={templateForm.title}
                   onChange={(e) => setTemplateForm({ ...templateForm, title: e.target.value })}
                   className="form-control w-full text-sm"
@@ -1299,24 +1289,25 @@ export default function WhatsAppDashboard() {
               </div>
 
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Tipe Notifikasi</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Tipe Notifikasi')}</label>
                 <select
                   value={templateForm.type}
                   onChange={(e) => setTemplateForm({ ...templateForm, type: e.target.value })}
                   className="form-control w-full text-sm"
                 >
-                  <option value="reminder">Reminder Tagihan (Reminder)</option>
-                  <option value="isolir">Pemberitahuan Isolir (Isolir)</option>
-                  <option value="aktivasi">Kwitansi Pembayaran (Aktivasi)</option>
-                  <option value="custom">Broadcast Umum (Custom)</option>
+                  <option value="invoice">{t('Invoice Baru')}</option>
+                  <option value="reminder">{t('Reminder Tagihan (Reminder)')}</option>
+                  <option value="isolir">{t('Pemberitahuan Isolir (Isolir)')}</option>
+                  <option value="aktivasi">{t('Kwitansi Pembayaran (Aktivasi)')}</option>
+                  <option value="custom">{t('Broadcast Umum (Custom)')}</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Isi Pesan WhatsApp <span className="text-danger">*</span></label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Isi Pesan WhatsApp')}{' '}<span className="text-danger">*</span></label>
                 <textarea
                   required
-                  placeholder="Tulis format isi pesan..."
+                  placeholder={t('Tulis format isi pesan...')}
                   value={templateForm.content}
                   onChange={(e) => setTemplateForm({ ...templateForm, content: e.target.value })}
                   className="form-control w-full text-sm font-mono"
@@ -1325,14 +1316,14 @@ export default function WhatsAppDashboard() {
                 
                 <div className="flex flex-wrap gap-1 mt-1.5">
                   {TEMPLATE_VARIABLES.map((v) => (
-                    <button key={v.code} type="button" title={v.desc} className="btn btn-ghost btn-xs bg-surface font-mono text-[9px] px-1.5 py-0.5 rounded text-foreground hover:bg-surface" onClick={() => injectVariable(v.code)}>+ {v.code}</button>
+                    <button key={v.code} type="button" title={t(v.desc)} className="btn btn-ghost btn-xs bg-surface font-mono text-[9px] px-1.5 py-0.5 rounded text-foreground hover:bg-surface" onClick={() => injectVariable(v.code)}>+ {v.code}</button>
                   ))}
                 </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t mt-4">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowTemplateModal(false)}>Batal</button>
-                <button type="submit" className="btn btn-primary btn-sm">Simpan</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowTemplateModal(false)}>{t('Batal')}</button>
+                <button type="submit" className="btn btn-primary btn-sm">{t('Simpan')}</button>
               </div>
             </form>
           </div>

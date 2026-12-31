@@ -8,10 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Halaman Tiket, Live Chat, WhatsApp, dan Template Pesan dalam bahasa Inggris.** Yang dikirim ke pelanggan (balasan cepat, catatan riwayat tiket, template baru) mengikuti bahasa ISP, bukan bahasa staf.
 - **Halaman Pelanggan, Tagihan, Verifikasi Bukti Bayar, dan Registrasi Lapangan dalam bahasa Inggris.** Tautan bayar yang dikirim dari halaman Tagihan memakai bahasa ISP.
 - **Login, menu, dan beranda dashboard dalam bahasa Inggris**, mengikuti bahasa ISP; tiap staf bisa menggantinya dengan tombol ID/EN. Halaman dashboard lainnya masih berbahasa Indonesia.
 
 ### Fixed
+- Catatan riwayat tiket yang dibaca pelanggan di portal tetap berbahasa Indonesia pada ISP berbahasa Inggris.
+- Tombol "Simulasi Scan" di halaman WhatsApp memanggil perintah yang tidak ada di server. Tombol dihapus.
+- Gagal menyambung, memutus, atau keluar dari gateway WhatsApp lokal tidak menampilkan pesan apa pun.
+- Balasan cepat "Panduan Pembayaran" berakhir pada "tautan ini:" tanpa tautan. Kini berisi alamat portal pelanggan dan tidak lagi menjanjikan QRIS atau Virtual Account.
+- Live Chat menampilkan pelanggan terisolir sebagai nonaktif.
+- Simulator bot memakai jam perangkat, bukan zona waktu ISP, dan tidak menampilkan alasan bila server menolak.
+- Template bertipe "Invoice Baru" tidak bisa dipilih di halaman WhatsApp.
+- Halaman WhatsApp menyebut WAHA dan Docker, padahal gateway lokal memakai Baileys, serta mengklaim "tanpa batas kuota" walau ada batas harian Anti-Ban.
+- Status "CONNECTED" pada mode Cloud selalu tampil, juga saat API key belum diisi.
 - Grafik pemakaian pelanggan melabeli kedua batang "Upload", termasuk batang Download.
 - Kartu jumlah di halaman Pelanggan ikut berubah saat daftar dicari atau difilter, misalnya "Pelanggan Aktif 0" saat memfilter yang terisolir.
 - Status tagihan bisa tampil sebagai kode sistem "JATUH_TEMPO".

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -11,6 +12,7 @@ const OPTIONS = [
 
 /** How long the bot stays quiet after staff reply in a chat. Saved on change. */
 export default function StaffHoldSetting({ minutes, onSaved }: { minutes: number; onSaved: () => void }) {
+  const { t } = useLanguage();
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,9 +23,9 @@ export default function StaffHoldSetting({ minutes, onSaved }: { minutes: number
       const res = await apiFetch('/api/whatsapp', { method: 'POST', body: JSON.stringify({ action: 'save_settings', settings: { staffHoldMinutes: value } }) });
       const data = await res.json();
       if (data.success) await onSaved();
-      else setError(data.error || 'Gagal menyimpan.');
+      else setError(data.error || t('Gagal menyimpan.'));
     } catch (err) {
-      setError(errorMessage(err) || 'Kesalahan sistem.');
+      setError(errorMessage(err) || t('Kesalahan sistem.'));
     } finally {
       setPending(null);
     }
@@ -32,12 +34,12 @@ export default function StaffHoldSetting({ minutes, onSaved }: { minutes: number
   const value = pending ?? minutes;
   return (
     <div className="border-b pb-3">
-      <label htmlFor="staff-hold" className="font-bold text-xs text-foreground block mb-1">Bot aktif lagi setelah staf tidak membalas</label>
+      <label htmlFor="staff-hold" className="font-bold text-xs text-foreground block mb-1">{t('Bot aktif lagi setelah staf tidak membalas')}</label>
       <select id="staff-hold" className="form-control w-full text-xs" value={value} disabled={pending !== null} onChange={(e) => save(Number(e.target.value))}>
-        {!OPTIONS.some(([m]) => m === value) && <option value={value}>{value} menit</option>}
-        {OPTIONS.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+        {!OPTIONS.some(([m]) => m === value) && <option value={value}>{t('{value} menit', { value })}</option>}
+        {OPTIONS.map(([m, label]) => <option key={m} value={m}>{t(label)}</option>)}
       </select>
-      <p className="text-xxs text-muted mt-1">Bot berhenti menjawab begitu staf membalas di Live Chat. Waktu dihitung dari balasan staf terakhir.</p>
+      <p className="text-xxs text-muted mt-1">{t('Bot berhenti menjawab begitu staf membalas di Live Chat. Waktu dihitung dari balasan staf terakhir.')}</p>
       {error && <p className="text-xs text-danger mt-1">{error}</p>}
     </div>
   );
