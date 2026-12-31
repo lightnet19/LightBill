@@ -1,4 +1,4 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { localeOf } from '@/lib/tenant-zone';
 import { timingSafeEqual } from 'crypto';
 import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/jwt';
@@ -14,6 +14,9 @@ export interface AuthUser {
   tenantId: string;
   /** The ISP's timezone, for every date calculation. */
   timezone: string;
+  /** Where the ISP is, for phone numbers. */
+  country: string;
+  currency: string;
   tenantActive?: boolean;
   tenantSlug?: string;
   /** 'ai-agent' when authenticated with X-AI-Key. */
@@ -77,7 +80,7 @@ async function getAuthUserByApiKey(request: Request): Promise<AuthUser | null> {
     username: staff.username,
     role: staff.role,
     tenantId: staff.tenantId,
-    timezone: zoneOf(staff.tenant),
+    ...localeOf(staff.tenant),
     tenantActive: true,
     tenantSlug: staff.tenant.slug,
     actorType: 'ai-agent',
@@ -130,7 +133,7 @@ async function staffFromToken(token: string, request: Request): Promise<AuthUser
       username: staff.username,
       role: staff.role,
       tenantId: staff.tenantId,
-      timezone: zoneOf(staff.tenant),
+      ...localeOf(staff.tenant),
       tenantActive: true,
       tenantSlug: staff.tenant.slug,
       actorType: 'staff',

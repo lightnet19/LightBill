@@ -1,4 +1,5 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { formatMoney } from '@/lib/money';
+import { localeOf } from '@/lib/tenant-zone';
 import type { Customer, Package } from '@prisma/client';
 import { restartSession } from '@/lib/router-account';
 import { outageReply, reportOutage, statusNote } from '@/lib/outage-ticket';
@@ -27,7 +28,8 @@ import { appTimezone, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
 import { BOT_RESUMED, findOrOpenConversation, heldByStaff, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
-import { normalizeIdPhone } from '@/lib/phone';
+import { buyerPhone, waNumber } from '@/lib/phone-format';
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY } from '@/lib/countries';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
 import { readIncoming, type IncomingImage } from '@/lib/whatsapp-incoming';
 
@@ -86,6 +88,8 @@ interface GlobalWhatsAppState {
   tenantId: string;
   /** The ISP's timezone, read with the settings. */
   timezone: string;
+  country: string;
+  currency: string;
   sock: WASocket | null;
   status: 'disconnected' | 'initializing' | 'pairing' | 'connected';
   qrCode: string | null;
@@ -131,6 +135,8 @@ function newEngine(tenantId: string): GlobalWhatsAppState {
   return {
     tenantId,
     timezone: appTimezone(),
+    country: DEFAULT_COUNTRY,
+    currency: DEFAULT_CURRENCY,
     sock: null,
     status: 'disconnected',
     qrCode: null,
@@ -231,11 +237,10 @@ export function remainingDailyQuota(tenantId: string): number {
 }
 
 /** Format phone to WA JID */
-function toJid(phone: string): string {
+function toJid(phone: string, country: string): string {
   // Older records may hold two numbers ("0812... / 0813..."): the first one is used.
   const number = phone.split(/[,;/|]/).find((p) => /\d/.test(p)) ?? phone;
-  // Numbers from abroad are used as they are.
-  return `${normalizeIdPhone(number) ?? number.replace(/[^0-9]/g, '')}@s.whatsapp.net`;
+  return `${waNumber(number, country)}@s.whatsapp.net`;
 }
 
 // ─────────────────────────────────────────────
@@ -255,10 +260,10 @@ export interface WhatsAppSettings {
 }
 
 function applySettings(waEngine: GlobalWhatsAppState, t: {
-  timezone: string | null; waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
+  timezone: string | null; country: string; currency: string; waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
   waBotEnabled: boolean; waBlastConfig: string | null;
 }) {
-  waEngine.timezone = zoneOf(t);
+  Object.assign(waEngine, localeOf(t));
   waEngine.gatewayMode = t.waGatewayMode === 'cloud' ? 'cloud' : 'local';
   waEngine.apiUrl = t.waApiUrl || 'https://api.fonnte.com';
   waEngine.apiKey = t.waApiKey || '';
@@ -270,7 +275,7 @@ function applySettings(waEngine: GlobalWhatsAppState, t: {
 }
 
 const SETTINGS_SELECT = {
-  timezone: true, waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
+  timezone: true, country: true, currency: true, waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
 } as const;
 
 /** Loads the gateway settings an ISP saved into its engine. */
@@ -837,7 +842,7 @@ async function sendSingleMessageSafe(
   }
 
   try {
-    const jid = toJid(item.phone);
+    const jid = toJid(item.phone, waEngine.country);
 
     // Typing simulation — makes the account behave like a human
     if (config.typingSimulation) {
@@ -864,7 +869,7 @@ async function sendViaCloud(waEngine: GlobalWhatsAppState, item: BlastQueueItem)
     addEngineLog(waEngine.tenantId, `[CLOUD] API key belum diisi. Pesan ke ${item.phone} tidak dikirim.`);
     return false;
   }
-  const target = toJid(item.phone).split('@')[0];
+  const target = toJid(item.phone, waEngine.country).split('@')[0];
   const base = (waEngine.apiUrl || 'https://api.fonnte.com').replace(/\/+$/, '');
   try {
     const res = await fetch(`${base}/send`, {
@@ -1026,7 +1031,7 @@ async function handleBotReply(
         } else {
           let listStr = '';
           pkgs.forEach((p, idx: number) => {
-            listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
+            listStr += `*[${idx + 1}]* ${p.name} — *${formatMoney(p.price, getWaEngine(tenantId).currency)}* (${p.validDays} Hari)\n`;
           });
           
           reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
@@ -1055,11 +1060,11 @@ async function handleBotReply(
           if (!tenant || !router) {
             reply = `❌ Konfigurasi ISP belum lengkap. Hubungi admin.`;
           } else {
-            const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: senderNum.replace(/\D/g, '') });
+            const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: buyerPhone(senderNum.replace(/\D/g, ''), tenant.country) });
 
             if (order.ok) {
               const payUrl = order.paymentUrl.startsWith('/') ? `${getServerBaseUrl(null, tenant)}${order.paymentUrl}` : order.paymentUrl;
-              reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* Rp ${chosenPkg.price.toLocaleString('id-ID')}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
+              reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* ${formatMoney(chosenPkg.price, getWaEngine(tenantId).currency)}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
             } else {
               reply = '❌ Mohon maaf, pembelian voucher online sedang tidak tersedia. Ketik *5* untuk menghubungi admin.';
               addEngineLog(tenantId, `[BOT] Pembelian voucher gagal: ${order.error}`);
@@ -1180,8 +1185,8 @@ async function handleImageMessage(
 
     // 4. Perform OCR with tenant key
     addEngineLog(tenantId, `[BOT] Menjalankan OCR pada bukti bayar...`);
-    const { text: ocrText, amount: ocrAmount } = await performOcr(buffer, ocrApiKey);
-    addEngineLog(tenantId, `[BOT] OCR Selesai. Est. nominal: Rp ${ocrAmount?.toLocaleString('id-ID') || 'Tidak terdeteksi'}`);
+    const { text: ocrText, amount: ocrAmount } = await performOcr(buffer, matchedCust.tenant.currency, ocrApiKey);
+    addEngineLog(tenantId, `[BOT] OCR Selesai. Est. nominal: ${ocrAmount ? formatMoney(ocrAmount, matchedCust.tenant.currency) : 'Tidak terdeteksi'}`);
 
     // 5. The receipt pays the oldest unpaid invoice, overdue ones included
     const unpaidInvoice = await oldestUnpaidInvoice(matchedCust.id);
@@ -1203,7 +1208,7 @@ async function handleImageMessage(
         invoiceId: unpaidInvoice?.id || null,
         invoiceIds: unpaidInvoice ? JSON.stringify([unpaidInvoice.id]) : null,
         imageUrl: relativeUrl,
-        senderPhone: senderNum,
+        senderPhone: `+${senderNum}`,
         extractedText: ocrText,
         amount: ocrAmount,
         status: 'pending'
@@ -1222,7 +1227,7 @@ async function handleImageMessage(
     } catch { /* ignore */ }
 
     // 7. Send WhatsApp reply
-    const reply = `📑 *BUKTI PEMBAYARAN DITERIMA*\n\nHalo Kak *${matchedCust.name}*,\n\nTerima kasih! Bukti transfer Anda telah kami terima dan masuk ke dalam *antrean verifikasi manual*.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* Rp ${ocrAmount ? ocrAmount.toLocaleString('id-ID') : '-'}\n\n_Pemberitahuan peninjauan telah diteruskan ke Admin dan Kasir. Setelah diverifikasi sah, status tagihan Anda akan terupdate otomatis dan layanan diaktifkan. Mohon ditunggu._`;
+    const reply = `📑 *BUKTI PEMBAYARAN DITERIMA*\n\nHalo Kak *${matchedCust.name}*,\n\nTerima kasih! Bukti transfer Anda telah kami terima dan masuk ke dalam *antrean verifikasi manual*.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* ${ocrAmount ? formatMoney(ocrAmount, matchedCust.tenant.currency) : '-'}\n\n_Pemberitahuan peninjauan telah diteruskan ke Admin dan Kasir. Setelah diverifikasi sah, status tagihan Anda akan terupdate otomatis dan layanan diaktifkan. Mohon ditunggu._`;
 
     await sock.sendPresenceUpdate('composing', senderJid);
     await delay(2000);

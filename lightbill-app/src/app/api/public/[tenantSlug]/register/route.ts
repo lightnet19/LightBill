@@ -1,3 +1,4 @@
+import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getServerBaseUrl } from '@/lib/server-url';
@@ -43,6 +44,7 @@ export async function GET(
     return Response.json({
       success: true,
       tenantName: tenant.name,
+      locale: localeOf(tenant),
       packages
     });
   } catch (err) {
@@ -94,7 +96,7 @@ export async function POST(
     if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId) {
       return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
     }
-    const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
+    const invalid = customerInputError(validateCustomerInput(body, { country: tenant.country, required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
     if (invalid) return invalid;
 
     // Verify package exists

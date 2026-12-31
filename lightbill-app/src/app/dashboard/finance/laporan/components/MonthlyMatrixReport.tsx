@@ -1,4 +1,5 @@
 'use client';
+import { money } from '@/lib/isp-money';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -90,9 +91,6 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
   let startOffset = firstDay.getDay(); // 0 is Sun, 1 is Mon...
   startOffset = startOffset === 0 ? 6 : startOffset - 1; // Align to Mon-Sun
 
-  const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
 
   const monthNames = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -148,19 +146,19 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
         <div className="card" style={{ padding: '14px 18px', borderLeft: '4px solid var(--success)' }}>
           <div className="text-xs text-muted">Total Pendapatan</div>
           <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--success)', marginTop: '4px' }}>
-            {formatRupiah((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0))}
+            {money((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0))}
           </div>
           <div className="text-xs text-muted" style={{ marginTop: '4px', fontSize: '10px' }}>
-            {showCash && `Tunai: ${formatRupiah(summary.total_income_cash)}`}
+            {showCash && `Tunai: ${money(summary.total_income_cash)}`}
             {showCash && showTransfer && ' | '}
-            {showTransfer && `Transfer: ${formatRupiah(summary.total_income_transfer)}`}
+            {showTransfer && `Transfer: ${money(summary.total_income_transfer)}`}
           </div>
         </div>
         
         <div className="card" style={{ padding: '14px 18px', borderLeft: '4px solid var(--error)' }}>
           <div className="text-xs text-muted">Total Pengeluaran</div>
           <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--error)', marginTop: '4px' }}>
-            {formatRupiah(summary.total_expense)}
+            {money(summary.total_expense)}
           </div>
         </div>
 
@@ -168,7 +166,7 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
           <div className="text-xs text-muted">Laba Bersih (Net)</div>
           <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--foreground)', marginTop: '4px' }}>
             <span style={{ color: ((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0) - summary.total_expense) >= 0 ? 'var(--success)' : 'var(--error)' }}>
-              {formatRupiah((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0) - summary.total_expense)}
+              {money((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0) - summary.total_expense)}
             </span>
           </div>
         </div>
@@ -249,12 +247,12 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '6px' }}>
                       {income > 0 && (
                         <div style={{ fontSize: '10px', color: 'var(--success)', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          +{formatRupiah(income)}
+                          +{money(income)}
                         </div>
                       )}
                       {day.expense > 0 && (
                         <div style={{ fontSize: '10px', color: 'var(--error)', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          -{formatRupiah(day.expense)}
+                          -{money(day.expense)}
                         </div>
                       )}
                       {(income > 0 || day.expense > 0) && (
@@ -270,7 +268,7 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
                             fontWeight: '600'
                           }}
                         >
-                          = {formatRupiah(dayNet)}
+                          = {money(dayNet)}
                         </div>
                       )}
                     </div>

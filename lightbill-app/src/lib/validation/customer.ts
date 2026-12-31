@@ -1,6 +1,6 @@
 import { isIPv4 } from 'net';
 import { parseDay } from '@/lib/time';
-import { normalizeIdPhone } from '@/lib/phone';
+import { callingCode, normalizePhone } from '@/lib/phone-format';
 
 /**
  * Validation for customer data entered by staff, the public registration
@@ -14,18 +14,27 @@ const CONTROL = /[\x00-\x1F\x7F]/;
 export type FieldErrors = Record<string, string>;
 
 export interface CustomerInputRules {
+  /** Where the ISP is: decides what a phone or identity number looks like. */
+  country: string;
   /** Fields that must be present. */
   required?: string[];
 }
 
-const FIELD_RULES: Record<string, (v: unknown) => string | null> = {
+const FIELD_RULES: Record<string, (v: unknown, country: string) => string | null> = {
   name: (v) => text(v, 2, 80),
   nameKtp: (v) => text(v, 2, 80),
   nickname: (v) => text(v, 2, 40),
   address: (v) => text(v, 3, 255),
   notes: (v) => text(v, 0, 1000),
-  phone: (v) => (normalizeIdPhone(String(v)) ? null : 'Nomor HP tidak valid (gunakan format 08xx / 62xx).'),
-  idNumber: (v) => (/^\d{16}$/.test(String(v).replace(/\s/g, '')) ? null : 'NIK harus 16 digit angka.'),
+  phone: (v, country) => {
+    if (normalizePhone(String(v), country)) return null;
+    const example = country === 'ID' ? '08xx / 62xx' : `nomor lokal, atau dengan kode negara seperti +${callingCode(country)}`;
+    return `Nomor HP tidak valid (gunakan format ${example}).`;
+  },
+  idNumber: (v, country) => {
+    if (country === 'ID') return /^\d{16}$/.test(String(v).replace(/\s/g, '')) ? null : 'NIK harus 16 digit angka.';
+    return text(v, 3, 40);
+  },
   ipAddress: (v) => (isIPv4(String(v)) ? null : 'Alamat IP tidak valid.'),
   macAddress: (v) => (/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(v)) ? null : 'MAC address tidak valid.'),
   pppoeUser: (v) => (/^[A-Za-z0-9._@-]{1,64}$/.test(String(v)) ? null : 'Username PPPoE hanya boleh huruf, angka, ".", "_", "@", "-".'),
@@ -62,14 +71,14 @@ const isEmpty = (v: unknown) => v === undefined || v === null || v === '';
  * Validate the known customer fields present in `body`. Empty optional
  * fields are allowed; unknown fields are ignored.
  */
-export function validateCustomerInput(body: Record<string, unknown>, rules: CustomerInputRules = {}): FieldErrors {
+export function validateCustomerInput(body: Record<string, unknown>, rules: CustomerInputRules): FieldErrors {
   const errors: FieldErrors = {};
   for (const field of rules.required ?? []) {
     if (isEmpty(body[field])) errors[field] = 'Wajib diisi.';
   }
   for (const [field, rule] of Object.entries(FIELD_RULES)) {
     if (errors[field] || isEmpty(body[field])) continue;
-    const message = rule(body[field]);
+    const message = rule(body[field], rules.country);
     if (message) errors[field] = message;
   }
   // Names must be single-line (they end up in RouterOS comments and SSIDs).

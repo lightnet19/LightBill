@@ -41,7 +41,7 @@ const PLACEHOLDER = /\{\{\s*([A-Za-z_]+)\s*\}\}|\{\s*([A-Za-z_]+)\s*\}/g;
 /** Fills {variable} placeholders; an unknown {word} is left as typed. */
 export function renderTemplate(text: string, values: Record<string, string>): string {
   return text
-    // The amount already carries "Rp", so "Rp {tagihan}" must not repeat it.
+    // The amount already carries its currency, so "Rp {tagihan}" must not repeat it.
     .replace(/\bRp\.?[ \t]*(?=\{\{?\s*tagihan\s*\})/gi, '')
     .replace(PLACEHOLDER, (whole, double: string | undefined, single: string | undefined) => {
       const key = (double ?? single)!.toLowerCase();

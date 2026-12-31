@@ -1,3 +1,5 @@
+import { DEFAULT_CURRENCY } from '@/lib/countries';
+import { currencyDigits, currencySymbol, fromUnits } from '@/lib/money';
 import path from 'path';
 import Tesseract from 'tesseract.js';
 
@@ -29,19 +31,19 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * image never leaves the server. (The public demo key "helloworld" is no
  * longer used.)
  */
-export async function performOcr(imageBuffer: Buffer, ocrApiKey?: string | null): Promise<{ text: string; amount: number | null }> {
+export async function performOcr(imageBuffer: Buffer, currency: string, ocrApiKey?: string | null): Promise<{ text: string; amount: number | null }> {
   const apiKey = (ocrApiKey || process.env.OCR_SPACE_API_KEY || '').trim();
   if (apiKey) {
     try {
-      return await ocrSpace(imageBuffer, apiKey);
+      return await ocrSpace(imageBuffer, currency, apiKey);
     } catch (error) {
       console.warn('OCR.space API failed, falling back to local Tesseract.js...', error instanceof Error ? error.message : error);
     }
   }
-  return localOcr(imageBuffer);
+  return localOcr(imageBuffer, currency);
 }
 
-async function ocrSpace(imageBuffer: Buffer, apiKey: string) {
+async function ocrSpace(imageBuffer: Buffer, currency: string, apiKey: string) {
   const formData = new URLSearchParams();
   formData.append('apikey', apiKey);
   formData.append('language', 'eng');
@@ -61,17 +63,17 @@ async function ocrSpace(imageBuffer: Buffer, apiKey: string) {
     throw new Error(data.ErrorMessage ? data.ErrorMessage.join(', ') : 'Unknown OCR.space error');
   }
   const text = data.ParsedResults?.[0]?.ParsedText || '';
-  return { text, amount: extractAmount(text) };
+  return { text, amount: extractAmount(text, currency) };
 }
 
-async function localOcr(imageBuffer: Buffer): Promise<{ text: string; amount: number | null }> {
+async function localOcr(imageBuffer: Buffer, currency: string): Promise<{ text: string; amount: number | null }> {
   try {
     const { data: { text } } = await withTimeout(Tesseract.recognize(imageBuffer, 'ind', {
       langPath: OCR_LANG_PATH,
       // Read straight from the package; do not write ind.traineddata into the app folder.
       cacheMethod: 'none',
     }), OCR_LOCAL_TIMEOUT_MS);
-    return { text, amount: extractAmount(text) };
+    return { text, amount: extractAmount(text, currency) };
   } catch (err) {
     console.error('Local OCR (Tesseract.js) failed:', err instanceof Error ? err.message : err);
     // Empty result: the receipt still goes to manual review.
@@ -83,8 +85,9 @@ async function localOcr(imageBuffer: Buffer): Promise<{ text: string; amount: nu
  * Helper to extract potential Rupiah amounts from OCR text.
  * Searches for patterns like "Rp 150.000", "Rp. 100,000", "Total: 50.000", "Nominal: 75000", etc.
  */
-function extractAmount(text: string): number | null {
+function extractAmount(text: string, currency: string): number | null {
   if (!text) return null;
+  if (currency !== DEFAULT_CURRENCY) return extractForeignAmount(text, currency);
 
   // Clean lines for scanning
   const lines = text.split('\n');
@@ -135,4 +138,20 @@ function extractAmount(text: string): number | null {
   }
 
   return bestMatch;
+}
+
+/** The largest amount written next to the currency or a word for "total" ("USD 1,234.50", "Total: 29,99 €"). */
+export function extractForeignAmount(text: string, currency: string): number | null {
+  const marks = [currency, currencySymbol(currency), currencySymbol(currency).replace(/^[A-Z]+(?=\W)/, ''), 'total', 'amount', 'nominal', 'jumlah']
+    .map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const digits = currencyDigits(currency);
+  let best: number | null = null;
+  for (const [, before, after] of text.matchAll(new RegExp(`(?:${marks})[^\\d\\n]{0,5}(\\d[\\d.,]*)|(\\d[\\d.,]*)[^\\S\\n]?(?:${marks})`, 'gi'))) {
+    const figure = (before ?? after).replace(/[.,]+$/, '');
+    // Either separator may mark the decimals: they are the ones with as many digits as the currency has.
+    const [, whole, decimals] = new RegExp(`^(.*?)(?:[.,](\\d{1,${Math.max(digits, 1)}}))?$`).exec(figure)!;
+    const amount = fromUnits(Number(`${whole.replace(/\D/g, '')}.${digits ? decimals ?? 0 : 0}`), currency);
+    if (amount > 0 && amount < 100_000_000 && (best === null || amount > best)) best = amount;
+  }
+  return best;
 }

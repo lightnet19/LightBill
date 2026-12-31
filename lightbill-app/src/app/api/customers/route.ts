@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextRequest } from 'next/server';
 import { ispName } from '@/lib/isp-name';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     where.OR = [
       { name: contains(search) },
       { pppoeUser: contains(search) },
-      ...phoneContains(search),
+      ...phoneContains(search, user.country),
       { address: contains(search) },
     ];
   }
@@ -274,7 +275,7 @@ export async function POST(req: NextRequest) {
     return Response.json({ success: true, customer: redactCustomer(updatedCustomer, user), ...routerReport(push) });
   }
 
-  const invalid = customerInputError(validateCustomerInput(body, { required: ['name'] }));
+  const invalid = customerInputError(validateCustomerInput(body, { country: user.country, required: ['name'] }));
   if (invalid) return invalid;
   const foreign = await foreignReference(user.tenantId, { routerId: body.routerId ?? null, packageId: body.packageId ?? null });
   if (foreign) return foreign;
@@ -313,7 +314,7 @@ export async function POST(req: NextRequest) {
   // Send the credentials only once the account works on the router.
   if (customer.phone && push.ok) {
     const isp = await ispName(user.tenantId);
-    const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nSelamat datang di ${isp}! Akun internet Anda telah terdaftar.\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih atas kepercayaannya,\n*${isp}*`;
+    const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nSelamat datang di ${isp}! Akun internet Anda telah terdaftar.\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* ${formatMoney(customer.package?.price || 0, user.currency)}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih atas kepercayaannya,\n*${isp}*`;
     
     // Asynchronous fire-and-forget notification trigger (multi-channel routing / fallback)
     sendNotification(customer.id, {
@@ -350,7 +351,7 @@ export async function PUT(req: NextRequest) {
   for (const [k, v] of Object.entries(body)) {
     if ((existingCustomer as Record<string, unknown>)[k] !== v) changed[k] = v;
   }
-  const invalidUpdate = customerInputError(validateCustomerInput(changed));
+  const invalidUpdate = customerInputError(validateCustomerInput(changed, { country: user.country }));
   if (invalidUpdate) return invalidUpdate;
   const foreign = await foreignReference(user.tenantId, { routerId: changed.routerId, packageId: changed.packageId });
   if (foreign) return foreign;

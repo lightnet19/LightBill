@@ -1,7 +1,10 @@
+import { isCountry } from '@/lib/countries';
+import { isCurrency } from '@/lib/money';
+import { gatewayAccepts, hasAmounts } from '@/lib/tenant-currency';
 import { moveTimezone } from '@/lib/move-timezone';
 import { loadWhatsAppSettings } from '@/lib/whatsapp-engine';
 import { isTimezone } from '@/lib/time';
-import { zoneOf } from '@/lib/tenant-zone';
+import { localeOf } from '@/lib/tenant-zone';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -45,7 +48,8 @@ export async function GET(req: NextRequest) {
       name: tenant.name,
       address: tenant.address,
       phone: tenant.phone,
-      timezone: zoneOf(tenant),
+      ...localeOf(tenant),
+      currencyLocked: await hasAmounts(tenant.id),
       paymentGateway: tenant.paymentGateway,
       midtransClientKey: tenant.midtransClientKey,
       midtransServerKey: tenant.midtransServerKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
@@ -119,6 +123,8 @@ export async function PUT(req: NextRequest) {
       address,
       phone,
       timezone,
+      country,
+      currency,
       paymentGateway,
       midtransClientKey,
       midtransServerKey,
@@ -201,11 +207,28 @@ export async function PUT(req: NextRequest) {
       return Response.json({ error: 'Zona waktu tidak dikenal.' }, { status: 400 });
     }
 
+    if (country !== undefined && !isCountry(country)) {
+      return Response.json({ error: 'Negara tidak dikenal.' }, { status: 400 });
+    }
+    if (currency !== undefined && !isCurrency(currency)) {
+      return Response.json({ error: 'Mata uang tidak dikenal.' }, { status: 400 });
+    }
+    const newCurrency = currency !== undefined && currency !== user.currency;
+    if (newCurrency && await hasAmounts(user.tenantId)) {
+      return Response.json({ error: 'Mata uang tidak bisa diganti karena sudah ada paket atau transaksi dalam mata uang yang lama.' }, { status: 409 });
+    }
+    const gateway = paymentGateway ?? (await prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { paymentGateway: true } })).paymentGateway;
+    if (!gatewayAccepts(gateway, currency ?? user.currency)) {
+      return Response.json({ error: `Payment gateway online hanya menerima Rupiah. Untuk ${currency ?? user.currency}, pilih "Tidak Menggunakan".` }, { status: 400 });
+    }
+
     // Build update object dynamically to avoid wiping keys if not provided / unchanged
     const updateData: Prisma.TenantUpdateInput & Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
     if (address !== undefined) updateData.address = address;
     if (phone !== undefined) updateData.phone = phone;
+    if (country !== undefined) updateData.country = country;
+    if (newCurrency) updateData.currency = currency;
     // Saving the form as it is leaves an ISP on the server's default.
     const newZone = timezone !== undefined && timezone !== user.timezone;
     if (paymentGateway !== undefined) updateData.paymentGateway = paymentGateway;
@@ -368,17 +391,23 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    if (newCurrency) {
+      // Fixed amounts in the old currency mean something else in the new one.
+      if ((updateData.adminFeeType ?? before?.adminFeeType) !== 'percent') updateData.adminFeeValue = 0;
+      if ((updateData.referralRewardType ?? before?.referralRewardType) !== 'percentage') updateData.referralRewardValue = 0;
+      if ((updateData.referralRefereeRewardType ?? before?.referralRefereeRewardType) !== 'percentage') updateData.referralRefereeRewardValue = 0;
+    }
     if (newZone) await moveTimezone(user.tenantId, user.timezone, timezone);
     const updatedTenant = await prisma.tenant.update({
       where: { id: user.tenantId },
       data: updateData
     });
-    if (newZone) await loadWhatsAppSettings(user.tenantId); // its daily limit and log follow
+    if (newZone || newCurrency || updateData.country !== undefined) await loadWhatsAppSettings(user.tenantId); // its daily limit, numbers and prices follow
     if (totpRequirementChanged) {
       await auditSecurity(req, 'settings.require_totp', { tenantId: user.tenantId, staffId: user.id }, updateData.requireAdminTotp ? 'diwajibkan' : 'tidak diwajibkan');
     }
     await auditSecurity(req, paymentChanged ? 'settings.payment' : 'settings.tenant', { tenantId: user.tenantId, staffId: user.id },
-      `${newZone ? `zona waktu: ${user.timezone} -> ${timezone}; ` : ''}kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
+      `${newZone ? `zona waktu: ${user.timezone} -> ${timezone}; ` : ''}${newCurrency ? `mata uang: ${user.currency} -> ${currency}; ` : ''}${country !== undefined && country !== user.country ? `negara: ${user.country} -> ${country}; ` : ''}kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
 
     // A bot without a webhook secret is not registered yet: its token is new, an
     // earlier attempt failed, or it dates from before webhook verification.

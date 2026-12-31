@@ -1,10 +1,11 @@
 'use client';
 
+import { money, setIspLocale } from '@/lib/isp-money';
 import { useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { setIspZone, zoned } from '@/lib/isp-zone';
+import { zoned } from '@/lib/isp-zone';
 
 interface CustomerInfo {
   id: string;
@@ -105,7 +106,7 @@ export default function PublicBillingPortal() {
         return;
       }
 
-      setIspZone(data.tenant?.timezone);
+      setIspLocale(data.tenant);
       setCustomer(data.customer);
       setInvoices(data.invoices);
       setTenant(data.tenant);
@@ -450,7 +451,7 @@ export default function PublicBillingPortal() {
                             </div>
                             <div className="text-right">
                               <span className="font-bold text-xs">
-                                Rp {inv.totalAmount.toLocaleString('id-ID')}
+                                {money(inv.totalAmount)}
                               </span>
                             </div>
                           </div>
@@ -504,7 +505,7 @@ export default function PublicBillingPortal() {
                 Total ({selectedInvoiceIds.length} Tagihan) Terpilih
               </p>
               <p className="text-lg font-bold text-primary leading-none">
-                Rp {calculateTotal().toLocaleString('id-ID')}
+                {money(calculateTotal())}
               </p>
             </div>
             <button

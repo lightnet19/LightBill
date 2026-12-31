@@ -1,4 +1,5 @@
 'use client';
+import { money, setIspLocale } from '@/lib/isp-money';
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import s from './hotspot.module.css';
@@ -35,6 +36,7 @@ function HotspotBuyContent() {
   const [voucherPass, setVoucherPass] = useState<string>('');
   const [voucherPrice, setVoucherPrice] = useState<number>(0);
   const [tenantId, setTenantId] = useState<string>('');
+  const [callingCode, setCallingCode] = useState('62');
   const [ispName, setIspName] = useState<string>('');
 
   // Fetch Hotspot packages from public endpoint
@@ -45,6 +47,8 @@ function HotspotBuyContent() {
         const res = await fetch(`/api/payment/hotspot/packages${tenantSlug ? `?tenant=${encodeURIComponent(tenantSlug)}` : ''}`);
         if (res.ok) {
           const json = await res.json();
+          setIspLocale(json.tenant);
+          setCallingCode(json.tenant?.callingCode || '62');
           setTenantId(json.tenant?.id || '');
           setIspName(json.tenant?.name || '');
           const hotspotPkgs = json.packages || [];
@@ -95,7 +99,7 @@ function HotspotBuyContent() {
   // Handle Checkout Click
   const handleBuy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phone || phone.length < 9) {
+    if (!phone || phone.replace(/\D/g, '').length < 6) {
       setError('Masukkan nomor WhatsApp yang valid.');
       return;
     }
@@ -184,7 +188,7 @@ function HotspotBuyContent() {
                 </>
               )}
               <div className={s.voucherFoot}>
-                <span>Harga: <b>Rp {voucherPrice.toLocaleString('id-ID')}</b></span>
+                <span>Harga: <b>{money(voucherPrice)}</b></span>
                 <span>Status: <span className={s.ok}>Aktif</span></span>
               </div>
             </div>
@@ -223,14 +227,14 @@ function HotspotBuyContent() {
             <div className={s.field}>
               <label htmlFor="phone" className={s.label}>Nomor WhatsApp</label>
               <div className={s.phoneWrap}>
-                <span className={s.prefix}>+62</span>
+                <span className={s.prefix}>+{callingCode}</span>
                 <input
                   id="phone"
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
                   required
-                  placeholder="812 3456 7890"
+                  placeholder={callingCode === '62' ? '812 3456 7890' : ''}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className={s.phoneInput}
@@ -256,7 +260,7 @@ function HotspotBuyContent() {
                       <span className={s.pkgName}>{pkg.name}</span>
                       <span className={s.pkgMeta} style={{ display: 'block' }}>{pkgMeta(pkg)}</span>
                     </span>
-                    <span className={s.pkgPrice}>Rp {pkg.price.toLocaleString('id-ID')}</span>
+                    <span className={s.pkgPrice}>{money(pkg.price)}</span>
                   </label>
                 ))}
               </div>

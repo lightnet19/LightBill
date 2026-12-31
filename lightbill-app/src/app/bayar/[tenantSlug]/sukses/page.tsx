@@ -1,10 +1,11 @@
 'use client';
 
+import { money, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle, Clock, AlertTriangle, Printer, ArrowLeft, Phone, MapPin, ExternalLink } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { setIspZone, zoned } from '@/lib/isp-zone';
+import { zoned } from '@/lib/isp-zone';
 
 interface CustomerInfo {
   id: string;
@@ -65,7 +66,7 @@ export default function PaymentSuccessPortal() {
           setError(data.error || 'Gagal mengambil data tagihan.');
           return;
         }
-        setIspZone(data.tenant?.timezone);
+        setIspLocale(data.tenant);
         setCustomer(data.customer);
         setInvoices(data.invoices);
         setTenant(data.tenant);
@@ -264,7 +265,7 @@ export default function PaymentSuccessPortal() {
                       <span className="text-xs font-semibold">Tagihan Internet</span>
                       <span className="text-xxs text-muted block">Periode {formatPeriodIndonesian(inv.period)}</span>
                     </div>
-                    <span className="font-semibold text-xs">Rp {inv.totalAmount.toLocaleString('id-ID')}</span>
+                    <span className="font-semibold text-xs">{money(inv.totalAmount)}</span>
                   </div>
                 ))
               ) : (
@@ -286,7 +287,7 @@ export default function PaymentSuccessPortal() {
             <div className="flex justify-between items-center">
               <span className="text-xs font-bold">{isPaid ? 'TOTAL BAYAR' : 'TOTAL TAGIHAN'}</span>
               <span className="text-base font-bold text-primary">
-                Rp {totalPaid > 0 ? totalPaid.toLocaleString('id-ID') : 'Memproses...'}
+                {totalPaid > 0 ? money(totalPaid) : 'Memproses...'}
               </span>
             </div>
           </div>

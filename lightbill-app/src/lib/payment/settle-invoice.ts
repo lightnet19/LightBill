@@ -1,3 +1,5 @@
+import { formatMoney } from '@/lib/money';
+import { tenantLocale } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { pushAccount } from '@/lib/router-account';
 import { unlockReferralRewards } from '@/lib/referral-service';
@@ -81,8 +83,9 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
   const unpaid = invoices.filter((inv) => inv.status !== 'lunas');
   const owed = unpaid.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
   if (opts.receivedAmount !== undefined && unpaid.length > 0 && opts.receivedAmount < owed) {
+    const { currency } = await tenantLocale(opts.tenantId);
     throw new SettlementError(
-      `Nominal diterima (Rp ${opts.receivedAmount}) kurang dari tagihan (Rp ${owed}).`,
+      `Nominal diterima (${formatMoney(opts.receivedAmount, currency)}) kurang dari tagihan (${formatMoney(owed, currency)}).`,
       'AMOUNT_MISMATCH'
     );
   }

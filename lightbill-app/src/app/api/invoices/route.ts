@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { cutOffOverdue, isolateOnRouter } from '@/lib/isolir-overdue';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
       { customer: { OR: [
         { name: contains(search) },
         { pppoeUser: contains(search) },
-        ...phoneContains(search),
+        ...phoneContains(search, user.country),
       ] } },
       ...(code ? [{ id: { endsWith: code } }] : []), // the number printed on the bill
     ];
@@ -472,7 +473,7 @@ export async function DELETE(req: NextRequest) {
         const gone = await tx.invoice.deleteMany({ where: { id: invoice.id, tenantId: user.tenantId, status: { not: 'lunas' } } });
         if (gone.count === 0) throw stillPaid;
         await tx.activityLog.create({
-          data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_delete', detail: `Menghapus tagihan ${invoice.period} ${invoice.customer.name} (Rp ${(invoice.totalAmount ?? invoice.amount).toLocaleString('id-ID')})` },
+          data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_delete', detail: `Menghapus tagihan ${invoice.period} ${invoice.customer.name} (${formatMoney(invoice.totalAmount ?? invoice.amount, user.currency)})` },
         });
       });
     } catch (err) {

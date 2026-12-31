@@ -1,5 +1,6 @@
 'use client';
 
+import { ispCurrency, money, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -14,7 +15,7 @@ import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { billLines } from '@/lib/bill-lines';
 import { invoiceCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
-import { setIspZone, zoned } from '@/lib/isp-zone';
+import { zoned } from '@/lib/isp-zone';
 
 interface InvoiceDetails {
   id: string;
@@ -134,7 +135,7 @@ export default function InvoicePaymentPage() {
         return;
       }
 
-      setIspZone(data.tenant?.timezone);
+      setIspLocale(data.tenant);
       setInvoice(data.invoice);
       setCustomer(data.customer);
       setTenant(data.tenant);
@@ -386,7 +387,7 @@ export default function InvoicePaymentPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Total Bayar:</span>
-                <span className="font-bold text-success">Rp {(transaction?.status === 'paid' ? transaction.netAmount : invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
+                <span className="font-bold text-success">{money(transaction?.status === 'paid' ? transaction.netAmount : invoice?.totalAmount ?? invoice?.amount ?? 0)}</span>
               </div>
             </div>
 
@@ -413,7 +414,7 @@ export default function InvoicePaymentPage() {
                 <div>
                   <span className="text-xs text-muted block">Total Pembayaran</span>
                   <h2 className="text-2xl font-black text-primary">
-                    Rp {transaction.netAmount.toLocaleString('id-ID')}
+                    {money(transaction.netAmount)}
                   </h2>
                 </div>
                 <div className="text-right">
@@ -538,7 +539,7 @@ export default function InvoicePaymentPage() {
               <div className="divider" />
 
               <div className="space-y-1.5 text-xs">
-                {(invoice ? billLines(invoice) : []).map((line) => (
+                {(invoice ? billLines(invoice, ispCurrency()) : []).map((line) => (
                   <div key={line.label} className="flex justify-between">
                     <span className="text-muted">{line.label}:</span>
                     <span className="font-semibold">{line.text}</span>
@@ -547,12 +548,12 @@ export default function InvoicePaymentPage() {
                 {combined && combined.count > 1 ? (
                   <div className="flex justify-between">
                     <span className="text-muted">Bulan lain ({combined.count - 1} bulan):</span>
-                    <span className="font-semibold">+Rp {(combined.total - (invoice?.totalAmount ?? 0)).toLocaleString('id-ID')}</span>
+                    <span className="font-semibold">+{money(combined.total - (invoice?.totalAmount ?? 0))}</span>
                   </div>
                 ) : null}
                 <div className="flex justify-between border-t pt-2 font-bold text-sm text-secondary">
                   <span>Total Tagihan:</span>
-                  <span className="text-primary">Rp {(combined?.total ?? invoice?.totalAmount ?? invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
+                  <span className="text-primary">{money(combined?.total ?? invoice?.totalAmount ?? invoice?.amount ?? 0)}</span>
                 </div>
               </div>
             </div>

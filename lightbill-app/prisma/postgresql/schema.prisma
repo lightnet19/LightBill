@@ -17,6 +17,10 @@ model Tenant {
   address   String?
   phone     String?
   timezone  String? // nama IANA, mis. America/New_York; kosong = APP_TIMEZONE (bawaan Asia/Jakarta)
+  /// Where the ISP is: how phone numbers without a country code are read.
+  country   String  @default("ID")
+  /// Amounts are whole numbers in its smallest unit (lib/money.ts).
+  currency  String  @default("IDR")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

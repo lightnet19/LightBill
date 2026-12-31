@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { formatMoney } from '@/lib/money';
 import prisma from '../prisma';
 import { ispName } from '@/lib/isp-name';
 import { pendingFor, pushBatch } from '../voucher-push';
@@ -111,7 +113,7 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
       data: {
         tenantId: tenant.id,
         action: 'payment_duplicate',
-        detail: `PEMBAYARAN GANDA: ${invoice.customer.name} membayar lagi lewat ${gateway.toUpperCase()} (ref ${externalId}, Rp ${excess.toLocaleString('id-ID')}) untuk tagihan ${paidTwice.map((inv) => inv.period).join(', ')} yang sudah lunas. Periksa dan kembalikan dananya.`,
+        detail: `PEMBAYARAN GANDA: ${invoice.customer.name} membayar lagi lewat ${gateway.toUpperCase()} (ref ${externalId}, ${formatMoney(excess, tenant.currency)}) untuk tagihan ${paidTwice.map((inv) => inv.period).join(', ')} yang sudah lunas. Periksa dan kembalikan dananya.`,
       },
     });
   }
@@ -123,7 +125,7 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
       data: {
         tenantId: tenant.id,
         action: 'payment_excess',
-        detail: `KELEBIHAN BAYAR: ${invoice.customer.name} membayar lewat ${gateway.toUpperCase()} (ref ${externalId}) Rp ${excess.toLocaleString('id-ID')} lebih dari tagihan ${invoices.map((inv) => inv.period).join(', ')}. Periksa dan kembalikan dananya.`,
+        detail: `KELEBIHAN BAYAR: ${invoice.customer.name} membayar lewat ${gateway.toUpperCase()} (ref ${externalId}) ${formatMoney(excess, tenant.currency)} lebih dari tagihan ${invoices.map((inv) => inv.period).join(', ')}. Periksa dan kembalikan dananya.`,
       },
     });
   }
@@ -139,7 +141,7 @@ export async function fulfillPayment(params: FulfillPaymentParams): Promise<Fulf
     const paidInvoices = invoices.filter((inv: { id: string }) => settled.includes(inv.id));
     const periodNames = paidInvoices.map((inv: { period: string }) => formatPeriodIndonesian(inv.period)).join(', ');
     const totalAmountPaid = paidInvoices.reduce((sum: number, inv: { totalAmount: number | null; amount: number }) => sum + invoiceTotal(inv), 0);
-    const waMessage = `📢 *TANDA TERIMA PEMBAYARAN ${tenant.name.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nTerima kasih! Pembayaran online Anda telah terverifikasi sukses secara otomatis.\n\nBerikut adalah rincian kwitansi pembayaran Anda:\n\n• *Periode:* ${periodNames}\n• *Jumlah Bayar:* Rp ${totalAmountPaid.toLocaleString('id-ID')}\n• *Metode:* ${gateway.toUpperCase()} (${paymentType})\n• *Status:* *LUNAS*\n\n${reactivationNote(mikrotik as never)}\n\nTerima kasih telah menjadi pelanggan setia kami!\n*${tenant.name}*`;
+    const waMessage = `📢 *TANDA TERIMA PEMBAYARAN ${tenant.name.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nTerima kasih! Pembayaran online Anda telah terverifikasi sukses secara otomatis.\n\nBerikut adalah rincian kwitansi pembayaran Anda:\n\n• *Periode:* ${periodNames}\n• *Jumlah Bayar:* ${formatMoney(totalAmountPaid, tenant.currency)}\n• *Metode:* ${gateway.toUpperCase()} (${paymentType})\n• *Status:* *LUNAS*\n\n${reactivationNote(mikrotik as never)}\n\nTerima kasih telah menjadi pelanggan setia kami!\n*${tenant.name}*`;
     sendNotification(customer.id, { subject: `Tanda terima pembayaran ${tenant.name}`, text: waMessage })
       .catch((err: unknown) => console.error('[Fulfillment Auto-Notification Receipt Error]', err));
   }
@@ -223,14 +225,15 @@ async function issueHotspotVoucher(invoiceId: string, tenantId: string, purchase
         data: {
           tenantId,
           action: 'hotspot_voucher_router_failed',
-          detail: `Voucher ${username} sudah dibayar +${phone} tetapi BELUM masuk ke router ${router.name}. Pengirimannya diulang otomatis setiap router menjawab ping. Bila tetap gagal, periksa apakah profil ${pkg.profileName} ada di router.`,
+          detail: `Voucher ${username} sudah dibayar +${phone.replace('+', '')} tetapi BELUM masuk ke router ${router.name}. Pengirimannya diulang otomatis setiap router menjawab ping. Bila tetap gagal, periksa apakah profil ${pkg.profileName} ada di router.`,
         },
       });
     }
   }
 
   const isp = await ispName(tenantId);
-  const waMessage = `🎟️ *KODE VOUCHER HOTSPOT ${isp.toUpperCase()}*\n\nHalo Kak,\n\nTerima kasih! Pembayaran online Anda sebesar *Rp ${pkg.price.toLocaleString('id-ID')}* telah berhasil kami terima.\n\nBerikut rincian voucher internet Anda:\n\n• *KODE VOUCHER:* *${username}*\n• *Masa Aktif:* ${pkg.validDays || 1} Hari\n• *Kecepatan:* ${pkg.speed || 'Up to 10 Mbps'}\n• *Paket:* ${pkg.name}\n\n_Masukkan kode voucher di atas ke dalam halaman portal masuk hotspot Anda._${waiting ? '\n\n⏳ _Router hotspot sedang sulit dihubungi, jadi kode ini mungkin baru bisa dipakai beberapa menit lagi._' : ''}\n\nSelamat menikmati koneksi internet super cepat!\n*${isp}*`;
+  const { currency } = await tenantLocale(tenantId);
+  const waMessage = `🎟️ *KODE VOUCHER HOTSPOT ${isp.toUpperCase()}*\n\nHalo Kak,\n\nTerima kasih! Pembayaran online Anda sebesar *${formatMoney(pkg.price, currency)}* telah berhasil kami terima.\n\nBerikut rincian voucher internet Anda:\n\n• *KODE VOUCHER:* *${username}*\n• *Masa Aktif:* ${pkg.validDays || 1} Hari\n• *Kecepatan:* ${pkg.speed || 'Up to 10 Mbps'}\n• *Paket:* ${pkg.name}\n\n_Masukkan kode voucher di atas ke dalam halaman portal masuk hotspot Anda._${waiting ? '\n\n⏳ _Router hotspot sedang sulit dihubungi, jadi kode ini mungkin baru bisa dipakai beberapa menit lagi._' : ''}\n\nSelamat menikmati koneksi internet super cepat!\n*${isp}*`;
   sendDirectNotification(tenantId, { phone }, { subject: `Kode voucher hotspot ${isp}`, text: waMessage })
     .catch((err: unknown) => console.error('[Fulfillment Hotspot Notification Receipt Error]', err));
 

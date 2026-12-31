@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
       hotspotPackages,
       routers,
       mitras,
-      depositRequests: can(guard.user, Action.MANAGE_MITRA) ? await openDepositRequests(tenantId) : [],
+      depositRequests: can(guard.user, Action.MANAGE_MITRA) ? await openDepositRequests(tenantId, guard.user.currency) : [],
     });
   } catch (error) {
     console.error('Error fetching hotspot data:', error);
@@ -186,7 +187,7 @@ export async function POST(request: Request) {
       const now = await prisma.mitra.findUnique({ where: { id: mitra!.id }, select: { balance: true } });
       return NextResponse.json({
         success: false,
-        error: `Saldo ${mitra!.name} tidak mencukupi. Saldo saat ini: Rp ${(now?.balance ?? 0).toLocaleString('id-ID')}, dibutuhkan: Rp ${netPrice.toLocaleString('id-ID')}. Tambah deposit mitra terlebih dahulu.`,
+        error: `Saldo ${mitra!.name} tidak mencukupi. Saldo saat ini: ${formatMoney(now?.balance ?? 0, guard.user.currency)}, dibutuhkan: ${formatMoney(netPrice, guard.user.currency)}. Tambah deposit mitra terlebih dahulu.`,
       }, { status: 400 });
     }
 

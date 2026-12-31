@@ -1,8 +1,9 @@
 'use client';
+import { ispCountry, money, phoneExample } from '@/lib/isp-money';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { extractNikDigits, normalizeNickname, pppoeUsername } from '@/lib/pppoe-username';
-import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
+import { apiFetch, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
 import { copyText } from '@/lib/clipboard';
@@ -46,6 +47,9 @@ interface OdpOption {
   capacity: number;
   customers: { odpPort: number | null }[];
 }
+
+/** Letters and digits an identity number needs before the PPPoE name can be shown. */
+const minIdLength = () => (ispCountry() === 'ID' ? 12 : 3);
 
 export default function RegistrasiPage() {
   const [user, setUser] = useState<{ id: string; name: string; role: string; tenantId: string } | null>(null);
@@ -138,7 +142,7 @@ export default function RegistrasiPage() {
   };
 
   // Generate PPPoE credentials preview locally
-  const pppoePreviewUser = normalizeNickname(form.nickname) && form.idNumber.length >= 12
+  const pppoePreviewUser = normalizeNickname(form.nickname) && form.idNumber.length >= minIdLength()
     ? pppoeUsername(form.nickname, form.idNumber)
     : '[Isi nama panggilan & NIK KTP untuk melihat pratinjau]';
 
@@ -654,21 +658,23 @@ export default function RegistrasiPage() {
                   <option value="KTP">KTP (NIK)</option>
                   <option value="KK">Kartu Keluarga (KK)</option>
                   <option value="SIM">SIM</option>
+                  <option value="Paspor">Paspor</option>
+                  <option value="Lainnya">Identitas lain</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Nomor Identitas (Minimal 12 Karakter) *</label>
+                <label className="form-label">Nomor Identitas {ispCountry() === 'ID' && '(Minimal 12 Karakter) '}*</label>
                 <input
                   className="form-input"
                   required
-                  placeholder="Contoh: 3273010203040005"
+                  placeholder={ispCountry() === 'ID' ? 'Contoh: 3273010203040005' : 'Nomor identitas resmi'}
                   value={form.idNumber}
-                  onChange={e => setForm(prev => ({ ...prev, idNumber: e.target.value.replace(/[^0-9]/g, '') }))}
+                  onChange={e => setForm(prev => ({ ...prev, idNumber: ispCountry() === 'ID' ? e.target.value.replace(/[^0-9]/g, '') : e.target.value }))}
                 />
                 <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>
-                  Digit ke 5 s/d 12 akan diambil untuk PPPoE user: <strong style={{ color: 'var(--primary)' }}>
-                    {form.idNumber.length >= 12 ? extractNikDigits(form.idNumber) : 'Menunggu input...'}
+                  {ispCountry() === 'ID' ? 'Digit ke 5 s/d 12' : 'Angkanya'} akan diambil untuk PPPoE user: <strong style={{ color: 'var(--primary)' }}>
+                    {form.idNumber.length >= minIdLength() ? extractNikDigits(form.idNumber) : 'Menunggu input...'}
                   </strong>
                 </span>
               </div>
@@ -680,9 +686,9 @@ export default function RegistrasiPage() {
                 <input
                   className="form-input"
                   required
-                  placeholder="Contoh: 081234567890"
+                  placeholder={`Contoh: ${phoneExample()}`}
                   value={form.phone}
-                  onChange={e => setForm(prev => ({ ...prev, phone: e.target.value.replace(/[^0-9]/g, '') }))}
+                  onChange={e => setForm(prev => ({ ...prev, phone: e.target.value.replace(/[^0-9+]/g, '') }))}
                 />
               </div>
 
@@ -780,7 +786,7 @@ export default function RegistrasiPage() {
                 >
                   <option value="" disabled>Pilih paket...</option>
                   {packages.map(p => (
-                    <option key={p.id} value={p.id}>{p.name} - {p.speed} ({formatRupiah(p.price)})</option>
+                    <option key={p.id} value={p.id}>{p.name} - {p.speed} ({money(p.price)})</option>
                   ))}
                 </select>
               </div>
@@ -1023,7 +1029,7 @@ export default function RegistrasiPage() {
                 <div>
                   <span className="text-xs text-muted">Total Tagihan (Prorata)</span>
                   <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--success)' }}>
-                    {formatRupiah(approvedResult.invoice.totalAmount)}
+                    {money(approvedResult.invoice.totalAmount)}
                   </div>
                 </div>
                 <div>

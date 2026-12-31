@@ -45,6 +45,8 @@ Skema menyimpan `tenantId` di hampir semua tabel. Satu instalasi melayani satu I
 
 - `Invoice.periodKey` unik per pelanggan: satu tagihan langganan per periode. Tagihan hotspot dan manual tidak memakai kunci ini.
 - Tanggal tagihan, jatuh tempo, prorata, dan batas laporan dihitung dalam zona waktu tiap ISP (`Tenant.timezone`, dipilih di Pengaturan; bila kosong memakai `APP_TIMEZONE`, default `Asia/Jakarta`) lewat `src/lib/time.ts`. Zona adalah argumen wajib; ambil dari `user.timezone`, `zoneOf(tenant)`, atau `tenantZone(tenantId)`. Di browser pakai `src/lib/isp-zone.ts`.
+- Nominal disimpan sebagai bilangan bulat dalam satuan terkecil mata uang ISP (`Tenant.currency`): 2999 berarti US$29,99, sedangkan Rupiah tanpa sen. Hanya `src/lib/money.ts` yang mengubahnya menjadi teks, dan input harga memakai `src/components/MoneyInput.tsx`.
+- Nomor telepon dibaca menurut negara ISP (`Tenant.country`) lewat `src/lib/phone-format.ts`; nomor negara lain memakai `+`.
 - Cron dijalankan di bawah `CronLock` (`src/lib/cron-lock.ts`), sehingga job yang sama tidak berjalan ganda.
 
 ### 2.4 Enkripsi data sensitif

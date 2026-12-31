@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { zoneOf } from '@/lib/tenant-zone';
 import type { Customer, CustomerRegistration, Invoice } from '@prisma/client';
 import prisma from '@/lib/prisma';
@@ -244,7 +245,7 @@ export async function approveRegistration(
 
   // Also handed to staff, who may send it themselves.
   const loginLink = `${getServerBaseUrl(null, reg.tenant)}/client/login`;
-  const activationText = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* Rp ${(result.invoice.totalAmount ?? 0).toLocaleString('id-ID')} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate, zoneOf(reg.tenant))})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`;
+  const activationText = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* ${formatMoney(result.invoice.totalAmount ?? 0, reg.tenant.currency)} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate, zoneOf(reg.tenant))})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`;
 
   // 5. Tell the customer, but only once the account exists on the router:
   // credentials that do not work yet would only generate complaints.

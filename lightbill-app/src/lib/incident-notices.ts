@@ -4,7 +4,8 @@
  * and delivery goes through the existing blast queue, so the anti-ban limits
  * (random delays, batches and cooldowns, daily cap) apply unchanged.
  */
-import { phoneNumbers } from '@/lib/phone';
+import { phoneNumbers } from '@/lib/phone-format';
+import { tenantLocale } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { affectedWhere, type IncidentScope } from '@/lib/network-incidents';
 
@@ -18,13 +19,6 @@ export type NoticeKind = 'start' | 'resolved';
 export const MAX_NOTICE_RECIPIENTS = 500;
 
 export interface Recipient { customerId: string; name: string; phone: string }
-
-/** Digits only, local 0 prefix turned into 62, as the WhatsApp engine addresses numbers. */
-export function normalizePhone(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const p = phoneNumbers(raw)[0] ?? raw.replace(/[^0-9]/g, '');
-  return p.length >= 9 && p.length <= 15 ? p : null;
-}
 
 /**
  * Customers to tell: those under the incident's target whose service is
@@ -41,13 +35,14 @@ export async function noticeRecipients(
     select: { id: true, name: true, phone: true, status: true },
     orderBy: { name: 'asc' },
   });
+  const { country } = await tenantLocale(tenantId);
   const seen = new Set<string>();
   const recipients: Recipient[] = [];
   let skippedNoPhone = 0;
   let skippedInactive = 0;
   for (const c of customers) {
     if (c.status !== 'active') { skippedInactive++; continue; }
-    const phone = normalizePhone(c.phone);
+    const phone = phoneNumbers(c.phone, country)[0];
     if (!phone) { skippedNoPhone++; continue; }
     if (seen.has(phone)) continue;
     seen.add(phone);

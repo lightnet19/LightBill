@@ -39,7 +39,7 @@ export async function agentReply(
     const tenant = await prisma.tenant.findUnique({
       where: { id: customer.tenantId },
       select: {
-        name: true, timezone: true, lnbServerUrl: true, paymentGateway: true,
+        name: true, timezone: true, currency: true, lnbServerUrl: true, paymentGateway: true,
         aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true,
         aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true,
       },
@@ -82,6 +82,7 @@ export async function agentReply(
         tenantId: customer.tenantId,
         customerId: customer.id,
         timezone: zoneOf(tenant),
+        currency: tenant.currency,
         baseUrl: getServerBaseUrl(null, tenant),
         paymentGateway: tenant.paymentGateway,
       },

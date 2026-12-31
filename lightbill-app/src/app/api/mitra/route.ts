@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { hashSync } from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       mitras,
-      depositRequests: await openDepositRequests(tenantId),
+      depositRequests: await openDepositRequests(tenantId, user.currency),
     });
   } catch (error) {
     console.error('Error fetching mitras:', error);
@@ -165,13 +166,13 @@ export async function POST(request: Request) {
           tenantId,
           staffId: user.id,
           action: 'mitra_deposit',
-          detail: `Top Up saldo mitra ${mitra.name}: Rp ${depAmount.toLocaleString('id-ID')}`,
+          detail: `Top Up saldo mitra ${mitra.name}: ${formatMoney(depAmount, user.currency)}`,
         },
       });
 
       return NextResponse.json({
         success: true,
-        message: `Sukses menambahkan saldo deposit Rp ${depAmount.toLocaleString('id-ID')} ke mitra "${mitra.name}".`,
+        message: `Sukses menambahkan saldo deposit ${formatMoney(depAmount, user.currency)} ke mitra "${mitra.name}".`,
         mitra,
       });
     }
@@ -185,7 +186,7 @@ export async function POST(request: Request) {
       if (!report) {
         return NextResponse.json({ success: false, error: 'Konfirmasi deposit tidak ditemukan atau sudah diproses.' }, { status: 404 });
       }
-      const reported = requestedAmount(report.description);
+      const reported = requestedAmount(report.description, user.currency);
       if (approve && (reported === null || reported > MAX_DEPOSIT)) {
         return NextResponse.json({ success: false, error: 'Nominal konfirmasi tidak valid. Tolak, lalu isi saldo lewat Top Up.' }, { status: 400 });
       }
@@ -208,7 +209,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         message: approve
-          ? `Deposit Rp ${credit.toLocaleString('id-ID')} masuk ke saldo ${report.mitra.name}.`
+          ? `Deposit ${formatMoney(credit, user.currency)} masuk ke saldo ${report.mitra.name}.`
           : `Konfirmasi deposit ${report.mitra.name} ditolak.`,
       });
     }

@@ -1,3 +1,5 @@
+import { buyerPhone } from '@/lib/phone-format';
+import { formatMoney } from '@/lib/money';
 import type { Prisma } from '@prisma/client';
 import { ispName } from '@/lib/isp-name';
 import { ticketCode } from '@/lib/codes';
@@ -386,6 +388,7 @@ export async function POST(request: Request) {
         invoice: c.invoices?.[0] ?? null,
         ispName: tenant?.name ?? 'ISP Anda',
         timezone: user.timezone,
+        currency: user.currency,
         ispPhone: tenant?.phone || tenant?.waPhoneNumber,
         baseUrl,
       }));
@@ -470,7 +473,7 @@ export async function POST(request: Request) {
       }
 
       const isp = await ispName(user.tenantId);
-      const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* Rp ${(customer.package?.price || 0).toLocaleString('id-ID')}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih,\n*${isp}*`;
+      const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* ${formatMoney(customer.package?.price || 0, user.currency)}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih,\n*${isp}*`;
 
       const sent = await sendWhatsAppMessage(user.tenantId, customer.phone, msg);
       if (sent) {
@@ -577,7 +580,7 @@ export async function POST(request: Request) {
           } else {
             let listStr = '';
             pkgs.forEach((p, idx: number) => {
-              listStr += `*[${idx + 1}]* ${p.name} — *Rp ${p.price.toLocaleString('id-ID')}* (${p.validDays} Hari)\n`;
+              listStr += `*[${idx + 1}]* ${p.name} — *${formatMoney(p.price, user.currency)}* (${p.validDays} Hari)\n`;
             });
             
             reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
@@ -605,11 +608,11 @@ export async function POST(request: Request) {
             if (!tenant || !router) {
               reply = `❌ Konfigurasi ISP belum lengkap. Hubungi admin.`;
             } else {
-              const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: senderNum.replace(/\D/g, '') });
+              const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: buyerPhone(senderNum.replace(/\D/g, ''), tenant.country) });
 
               if (order.ok) {
                 const payUrl = order.paymentUrl.startsWith('/') ? `${getServerBaseUrl(null, tenant)}${order.paymentUrl}` : order.paymentUrl;
-                reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* Rp ${chosenPkg.price.toLocaleString('id-ID')}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
+                reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* ${formatMoney(chosenPkg.price, user.currency)}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
               } else {
                 reply = `❌ Gagal menghubungi gerbang pembayaran online. Pastikan konfigurasi gerbang pembayaran tenant aktif dan valid.`;
               }

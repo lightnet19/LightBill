@@ -23,8 +23,8 @@ export interface BillingBreakdown {
   baseAmount: number;     // Amount after prorata, excluding tax (net)
   taxRate: number;        // Tax percentage (e.g. 11%)
   taxType: 'inclusive' | 'exclusive' | 'none';
-  taxAmount: number;      // PPN amount in IDR
-  adminFee: number;       // Payment gateway fee in IDR
+  taxAmount: number;      // PPN amount in the ISP's currency
+  adminFee: number;       // Payment gateway fee in the ISP's currency
   totalAmount: number;    // Final payable amount (baseAmount + taxAmount + adminFee)
 }
 

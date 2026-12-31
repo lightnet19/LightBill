@@ -1,7 +1,8 @@
 'use client';
+import { money, phoneExample } from '@/lib/isp-money';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, clockTime, dateInputValue, formatDate, formatRupiah, getUser } from '@/lib/api';
+import { apiFetch, clockTime, dateInputValue, formatDate, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { errorMessage } from '@/lib/errors';
@@ -864,7 +865,7 @@ export default function PelangganPage() {
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: 'var(--foreground)', fontSize: '12px' }}>{c.package?.name}</div>
-                        <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{formatRupiah(c.package?.price || 0)}</div>
+                        <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{money(c.package?.price || 0)}</div>
                       </td>
                       <td className="text-sm">{c.router?.name}</td>
                       <td>
@@ -930,7 +931,7 @@ export default function PelangganPage() {
                     className="form-input"
                     value={form.phone}
                     onChange={e => setForm({ ...form, phone: e.target.value })}
-                    placeholder="Contoh: 081234567890"
+                    placeholder={`Contoh: ${phoneExample()}`}
                   />
                 </div>
               </div>
@@ -1007,7 +1008,7 @@ export default function PelangganPage() {
                     value={form.packageId}
                     onChange={e => setForm({ ...form, packageId: e.target.value })}
                   >
-                    {packages.map(p => <option key={p.id} value={p.id}>{p.name} — {formatRupiah(p.price)}</option>)}
+                    {packages.map(p => <option key={p.id} value={p.id}>{p.name} — {money(p.price)}</option>)}
                   </select>
                 </div>
               </div>
@@ -1267,7 +1268,7 @@ export default function PelangganPage() {
                         )}
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span className="text-muted">Harga Paket:</span>
-                          <strong style={{ color: 'var(--success)' }}>{formatRupiah(detailCustomer.package?.price || 0)}/bulan</strong>
+                          <strong style={{ color: 'var(--success)' }}>{money(detailCustomer.package?.price || 0)}/bulan</strong>
                         </div>
                       </div>
                     </div>

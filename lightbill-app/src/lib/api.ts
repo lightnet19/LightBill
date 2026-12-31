@@ -3,9 +3,10 @@
  * cannot read; same-origin fetch sends it automatically. Only the non-secret
  * profile (`lnb_user`) is kept in localStorage for rendering the UI.
  */
+import { setIspLocale, type IspLocale } from '@/lib/isp-money';
 import { noteLoad } from '@/lib/load-failures';
 import { addDays, type DateParts } from '@/lib/time';
-import { ispDate, setIspZone, zoned } from '@/lib/isp-zone';
+import { ispDate, zoned } from '@/lib/isp-zone';
 
 const USER_KEY = 'lnb_user';
 const LAST_REFRESH_KEY = 'lnb_last_refresh';
@@ -39,8 +40,8 @@ function clearLocalSession() {
 let refreshing: Promise<unknown> | null = null;
 
 /** Note who just signed in: a fresh session needs no renewal for an hour. */
-export function rememberSession(user: { role?: string; timezone?: string } | undefined) {
-  setIspZone(user?.timezone); // the page was rendered before anyone was signed in
+export function rememberSession(user: ({ role?: string } & IspLocale) | undefined) {
+  setIspLocale(user); // the page was rendered before anyone was signed in
   localStorage.setItem(USER_KEY, JSON.stringify(user));
   localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
 }
@@ -117,10 +118,6 @@ export async function logout(options: { everywhere?: boolean } = {}): Promise<vo
     // Ignore network errors; local state is cleared regardless.
   }
   clearLocalSession();
-}
-
-export function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(amount);
 }
 
 export function formatDate(date: string | Date): string {

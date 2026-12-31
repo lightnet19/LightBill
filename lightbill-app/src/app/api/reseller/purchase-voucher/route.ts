@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { 
           success: false, 
-          error: `Saldo tidak mencukupi. Saldo saat ini: Rp ${mitra.balance.toLocaleString('id-ID')}, Dibutuhkan: Rp ${netPrice.toLocaleString('id-ID')}` 
+          error: `Saldo tidak mencukupi. Saldo saat ini: ${formatMoney(mitra.balance, user.currency)}, Dibutuhkan: ${formatMoney(netPrice, user.currency)}` 
         },
         { status: 400 }
       );
@@ -234,7 +235,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Sukses membeli ${qty} voucher hotspot. Saldo terpotong: Rp ${netPrice.toLocaleString('id-ID')}${waiting > 0 ? `. PERHATIAN: ${waiting} voucher belum masuk ke router dan belum bisa dipakai. Pengirimannya diulang otomatis; jangan membeli batch pengganti.` : ''}`,
+      message: `Sukses membeli ${qty} voucher hotspot. Saldo terpotong: ${formatMoney(netPrice, user.currency)}${waiting > 0 ? `. PERHATIAN: ${waiting} voucher belum masuk ke router dan belum bisa dipakai. Pengirimannya diulang otomatis; jangan membeli batch pengganti.` : ''}`,
       batchId: result.batchId
     });
 

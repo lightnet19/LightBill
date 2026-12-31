@@ -1,9 +1,9 @@
 'use client';
+import { money, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { waNumber } from '@/lib/phone';
-import { setIspZone, zoned } from '@/lib/isp-zone';
+import { zoned } from '@/lib/isp-zone';
 
 interface CustomerData {
   id: string;
@@ -55,7 +55,7 @@ export default function IsolirPage() {
       const data = await res.json();
 
       if (res.ok && data.found) {
-        setIspZone(data.tenant?.timezone);
+        setIspLocale(data.tenant);
         setCustomer(data.customer);
         setTenant(data.tenant);
         setInvoices(data.invoices);
@@ -87,14 +87,6 @@ export default function IsolirPage() {
     fetchIsolirData(searchQuery.trim());
   };
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-    }).format(price);
-  };
-
   const formatPeriod = (period: string) => {
     const [year, month] = period.split('-');
     const months = [
@@ -110,7 +102,7 @@ export default function IsolirPage() {
       ? `Halo Admin ${tenant.name || ''}, saya ingin konfirmasi pembayaran internet untuk pelanggan atas nama ${customer.name} (ID: ${customer.id}).`
       : `Halo Admin ${tenant.name || ''}, saya ingin bertanya tentang status isolir internet saya.`;
     
-    return `https://wa.me/${waNumber(tenant.phone)}?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/${tenant.phone ?? ''}?text=${encodeURIComponent(message)}`;
   };
 
   const loadOnMount = useEffectEvent(() => {
@@ -210,7 +202,7 @@ export default function IsolirPage() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <span style={{ fontWeight: '700', color: 'var(--danger)', fontSize: '15px' }}>
-                          {formatPrice(inv.amount)}
+                          {money(inv.amount)}
                         </span>
                         {inv.paymentUrl && (
                           <div style={{ marginTop: '4px' }}>
@@ -248,7 +240,7 @@ export default function IsolirPage() {
                   }}>
                     <span style={{ fontWeight: '600' }}>Total Tagihan:</span>
                     <span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--danger)' }}>
-                      {formatPrice(totalUnpaid)}
+                      {money(totalUnpaid)}
                     </span>
                   </div>
                 </div>

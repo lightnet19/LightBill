@@ -134,6 +134,8 @@ export async function POST(request: Request) {
       version: 1,
       createdAt: new Date().toISOString(),
       includesStaffPasswords: includeStaffPasswords,
+      // Amounts are in this currency's smallest unit.
+      currency: user.currency,
       files: manifest,
     }, null, 2), { name: 'manifest.json' });
 

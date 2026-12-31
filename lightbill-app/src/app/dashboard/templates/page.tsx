@@ -1,5 +1,6 @@
 'use client';
 
+import { sampleBill } from '@/lib/isp-money';
 import { useEffect, useState, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser } from '@/lib/api';
@@ -179,7 +180,7 @@ export default function TemplatesPage() {
   };
 
   // Replace tags in dynamic preview bubble
-  const getRenderedContent = (content: string) => renderTemplate(content, SAMPLE_VALUES);
+  const getRenderedContent = (content: string) => renderTemplate(content, { ...SAMPLE_VALUES, tagihan: sampleBill() });
 
   const filteredTemplates = templates.filter(tmpl => {
     const matchesSearch = tmpl.title.toLowerCase().includes(searchQuery.toLowerCase()) || 

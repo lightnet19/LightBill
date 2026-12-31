@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -137,7 +138,7 @@ export async function POST(
               }
             });
             // Kept out of logDetail: the customer reads that in the ticket history.
-            incentiveNote = ` Insentif SLA Rp${profile.ticketIncentive.toLocaleString('id-ID')} ditambahkan.`;
+            incentiveNote = ` Insentif SLA ${formatMoney(profile.ticketIncentive, user.currency)} ditambahkan.`;
           }
         }
       }

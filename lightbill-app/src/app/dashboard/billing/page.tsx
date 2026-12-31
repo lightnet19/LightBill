@@ -1,4 +1,6 @@
 'use client';
+import MoneyInput from '@/components/MoneyInput';
+import { ispCurrency, money, moneySymbol } from '@/lib/isp-money';
 import { billLines, isProrated } from '@/lib/bill-lines';
 import { addMonths, periodOf } from '@/lib/time';
 import { ispDate } from '@/lib/isp-zone';
@@ -6,7 +8,7 @@ import { invoiceCode } from '@/lib/codes';
 import { EXTRA_BILL_NOTE, isExtraBill } from '@/lib/billing';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatRupiah, formatDate, manualDueDate } from '@/lib/api';
+import { apiFetch, formatDate, manualDueDate } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
@@ -179,7 +181,7 @@ export default function BillingPage() {
       
       // The invoice page starts a new payment each time; a gateway's own link expires within a day.
       const payUrl = new URL(`/invoice/${selectedInvoice.id}`, window.location.origin).href;
-      const message = `📢 *LINK PEMBAYARAN ONLINE${isp.name ? ` ${isp.name.toUpperCase()}` : ''}*\n\nHalo Kak *${selectedInvoice.customer.name}*,\n\nBerikut adalah rincian tagihan internet Anda untuk periode *${formatPeriodIndonesian(selectedInvoice.period)}* sebesar *${formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}*.\n\nAnda dapat membayar secara instan menggunakan Virtual Account, QRIS, ShopeePay, OVO, atau DANA melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* ${payUrl}\n\nSetelah pembayaran berhasil, layanan internet Anda akan aktif kembali secara otomatis dalam 2 menit!\n\nTerima kasih,\n*${isp.name || 'Tim Billing'}*`;
+      const message = `📢 *LINK PEMBAYARAN ONLINE${isp.name ? ` ${isp.name.toUpperCase()}` : ''}*\n\nHalo Kak *${selectedInvoice.customer.name}*,\n\nBerikut adalah rincian tagihan internet Anda untuk periode *${formatPeriodIndonesian(selectedInvoice.period)}* sebesar *${money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}*.\n\nAnda dapat membayar secara instan menggunakan Virtual Account, QRIS, ShopeePay, OVO, atau DANA melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* ${payUrl}\n\nSetelah pembayaran berhasil, layanan internet Anda akan aktif kembali secara otomatis dalam 2 menit!\n\nTerima kasih,\n*${isp.name || 'Tim Billing'}*`;
       
       const res = await apiFetch('/api/whatsapp', {
         method: 'POST',
@@ -391,7 +393,7 @@ export default function BillingPage() {
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>💰</div>
           <div>
             <div className="text-xs text-muted">Pendapatan Terbayar</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{formatRupiah(stats.totalRevenue)}</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{money(stats.totalRevenue)}</div>
           </div>
         </div>
 
@@ -399,7 +401,7 @@ export default function BillingPage() {
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>⏳</div>
           <div>
             <div className="text-xs text-muted">Total Tunggakan</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{formatRupiah(stats.totalUnpaid)}</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{money(stats.totalUnpaid)}</div>
           </div>
         </div>
 
@@ -511,10 +513,10 @@ export default function BillingPage() {
                       </td>
                       <td style={{ padding: '16px 20px', fontWeight: 800, color: 'var(--foreground)' }}>
                         <div>
-                          {formatRupiah(inv.totalAmount ?? inv.amount)}
+                          {money(inv.totalAmount ?? inv.amount)}
                           {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                             <div className="text-xs text-muted" style={{ fontWeight: 'normal', marginTop: '2px', lineHeight: '1.2' }}>
-                              {billLines(inv).map((line) => (
+                              {billLines(inv, ispCurrency()).map((line) => (
                                 <span key={line.label} style={{ display: 'block', fontSize: '10px' }}>{line.label}: {line.text}</span>
                               ))}
                             </div>
@@ -601,7 +603,7 @@ export default function BillingPage() {
                 
                 {/* Breakdown details */}
                 <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '6px', marginTop: '6px' }}>
-                  {billLines(selectedInvoice).map((line) => (
+                  {billLines(selectedInvoice, ispCurrency()).map((line) => (
                     <div key={line.label} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span className="text-muted">{line.label}:</span>
                       <span>{line.text}</span>
@@ -611,7 +613,7 @@ export default function BillingPage() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '14px', borderTop: '1px solid var(--border)', paddingTop: '6px', marginTop: '6px', color: 'var(--foreground)' }}>
                   <span>Total Bayar:</span>
-                  <span>{formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</span>
+                  <span>{money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</span>
                 </div>
               </div>
 
@@ -789,13 +791,12 @@ export default function BillingPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Jumlah Tagihan (Rp) *</label>
-                  <input
+                  <label className="form-label">Jumlah Tagihan ({moneySymbol()}) *</label>
+                  <MoneyInput
                     className="form-input"
-                    type="number"
                     placeholder="Contoh: 150000"
                     value={addForm.amount}
-                    onChange={e => setAddForm({ ...addForm, amount: e.target.value })}
+                    onChange={amount => setAddForm({ ...addForm, amount })}
                   />
                 </div>
               </div>
@@ -937,7 +938,7 @@ export default function BillingPage() {
                           <strong>{selectedInvoice.customer.package.name}</strong>
                           {selectedInvoice.prorataNote && (
                             <div style={{ fontSize: '11px', color: '#4f46e5', marginTop: '2px' }}>
-                              {selectedInvoice.prorataNote}{isProrated(selectedInvoice) ? ` (harga sebulan ${formatRupiah(selectedInvoice.amount)})` : ''}
+                              {selectedInvoice.prorataNote}{isProrated(selectedInvoice) ? ` (harga sebulan ${money(selectedInvoice.amount)})` : ''}
                             </div>
                           )}
                         </>
@@ -946,9 +947,9 @@ export default function BillingPage() {
                     <td style={{ padding: '12px 0', textAlign: 'center' }}>
                       {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? '-' : isProrated(selectedInvoice) ? 'Sebagian bulan' : '1 Bulan'}
                     </td>
-                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold' }}>{billLines(selectedInvoice)[0].text}</td>
+                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold' }}>{billLines(selectedInvoice, ispCurrency())[0].text}</td>
                   </tr>
-                  {billLines(selectedInvoice).slice(1).map((line) => (
+                  {billLines(selectedInvoice, ispCurrency()).slice(1).map((line) => (
                     <tr key={line.label} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td colSpan={2} style={{ padding: '8px 0', textAlign: 'right', color: '#475569' }}>{line.label}:</td>
                       <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: 'bold' }}>{line.text}</td>
@@ -956,7 +957,7 @@ export default function BillingPage() {
                   ))}
                   <tr>
                     <td colSpan={2} style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold', color: '#475569' }}>{selectedInvoice.status === 'lunas' ? 'Total Pembayaran' : 'Total Tagihan'}:</td>
-                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 900, fontSize: '14px', color: '#4f46e5' }}>{formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</td>
+                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 900, fontSize: '14px', color: '#4f46e5' }}>{money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</td>
                   </tr>
                 </tbody>
               </table>

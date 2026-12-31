@@ -62,6 +62,8 @@ function rowFor(table: string, side: Side): Row {
     else if (c.dflt_value !== null) continue;
     else if (/DATETIME/i.test(c.type)) row[c.name] = '2026-12-20T05:00:00.000+00:00';
     else if (/INT|REAL|FLOAT|DOUBLE|BOOL/i.test(c.type)) row[c.name] = 1;
+    else if (c.name === 'country') row[c.name] = 'ID';
+    else if (c.name === 'currency') row[c.name] = 'IDR';
     else if (c.name === 'timezone') row[c.name] = 'Asia/Jakarta'; // validated when it is set
     else row[c.name] = `rahasia-${side}-${table}-${c.name}`;
   }

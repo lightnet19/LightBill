@@ -1,4 +1,5 @@
 'use client';
+import { ispCurrency, money } from '@/lib/isp-money';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -73,9 +74,6 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
     }
   };
 
-  const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
 
   const formatDateIndo = (dateStr: string) => {
     try {
@@ -126,10 +124,10 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid var(--primary)' }}>
               <div className="text-xs text-muted">Laba Bersih Harian</div>
               <div style={{ fontSize: '20px', fontWeight: 900, color: summary.netProfit >= 0 ? 'var(--success)' : 'var(--error)' }}>
-                {formatRupiah(summary.netProfit)}
+                {money(summary.netProfit)}
               </div>
               <div style={{ fontSize: '10px', color: 'var(--muted)' }}>
-                Masuk: {formatRupiah(summary.totalIncome)} | Keluar: {formatRupiah(summary.totalExpense)}
+                Masuk: {money(summary.totalIncome)} | Keluar: {money(summary.totalExpense)}
               </div>
             </div>
 
@@ -137,10 +135,10 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid var(--success)' }}>
               <div className="text-xs text-muted">Pendapatan Masuk</div>
               <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)' }}>
-                {formatRupiah(summary.totalIncome)}
+                {money(summary.totalIncome)}
               </div>
               <div style={{ fontSize: '10px', color: 'var(--muted)' }}>
-                PPPoE: {formatRupiah(summary.totalInvoiceIncome)} | Hotspot: {formatRupiah(summary.totalHotspotIncome)}
+                PPPoE: {money(summary.totalInvoiceIncome)} | Hotspot: {money(summary.totalHotspotIncome)}
               </div>
             </div>
 
@@ -178,7 +176,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
                     <th>Sumber</th>
                     <th>Nama Kontak / Item</th>
                     <th>Metode</th>
-                    <th style={{ textAlign: 'right' }}>Jumlah (IDR)</th>
+                    <th style={{ textAlign: 'right' }}>Jumlah ({ispCurrency()})</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -213,7 +211,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
                           </td>
                           <td><span className="text-xs text-muted">💳 {tx.method}</span></td>
                           <td style={{ textAlign: 'right', fontWeight: 'bold', color: tx.type === 'income' ? 'var(--success)' : 'var(--error)' }}>
-                            {tx.type === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
+                            {tx.type === 'income' ? '+' : '-'}{money(tx.amount)}
                           </td>
                         </tr>
                       );

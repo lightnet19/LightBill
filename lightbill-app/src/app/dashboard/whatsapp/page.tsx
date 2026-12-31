@@ -1,4 +1,5 @@
 'use client';
+import { sampleBill } from '@/lib/isp-money';
 import { useState, useEffect, useRef } from 'react';
 import { apiFetch, clockTime, getUser } from '@/lib/api';
 import { Bot,
@@ -859,7 +860,7 @@ export default function WhatsAppDashboard() {
                         <div className="wa-body flex-1 p-3 flex flex-col justify-end">
                           <div className="wa-msg-balloon bg-[#dcf8c6] text-[#303030] p-2.5 rounded-lg text-[9px] max-w-50 self-start shadow-sm border border-[#e6e6e6]/30 font-mono whitespace-pre-wrap">
                             {customText ? (
-                              renderTemplate(customText, { ...SAMPLE_VALUES, isp_name: getUser()?.tenantName || SAMPLE_VALUES.isp_name })
+                              renderTemplate(customText, { ...SAMPLE_VALUES, tagihan: sampleBill(), isp_name: getUser()?.tenantName || SAMPLE_VALUES.isp_name })
                             ) : (
                               <span className="text-slate-500 italic">Isi teks pada formulir blast untuk melihat pratinjau live di layar ponsel.</span>
                             )}

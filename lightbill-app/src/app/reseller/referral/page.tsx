@@ -1,4 +1,5 @@
 'use client';
+import { money } from '@/lib/isp-money';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
@@ -300,7 +301,7 @@ export default function ResellerReferralPage() {
                       </td>
                       <td>
                         <div className="font-semibold text-xs">{cust.package.name}</div>
-                        <div className="text-xxs text-muted">Rp {cust.package.price.toLocaleString('id-ID')}</div>
+                        <div className="text-xxs text-muted">{money(cust.package.price)}</div>
                       </td>
                       <td className="text-xs text-muted">
                         {cust.reviewedAt ? new Date(cust.reviewedAt).toLocaleDateString('id-ID', zoned()) : '-'}
@@ -332,7 +333,7 @@ export default function ResellerReferralPage() {
                     <strong className="text-xs" style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '140px' }} title={tx.description || ''}>
                       {tx.description?.replace('Komisi referral: ', '')}
                     </strong>
-                    <span className="font-mono text-sm font-bold text-success">+Rp {tx.amount.toLocaleString('id-ID')}</span>
+                    <span className="font-mono text-sm font-bold text-success">+{money(tx.amount)}</span>
                   </div>
                   <div className="text-xxs text-muted text-right mt-1">
                     {new Date(tx.createdAt).toLocaleDateString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))}

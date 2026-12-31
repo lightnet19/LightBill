@@ -1,4 +1,7 @@
 'use client';
+import MoneyInput from '@/components/MoneyInput';
+import { toUnits } from '@/lib/money';
+import { ispCurrency, money, moneySymbol } from '@/lib/isp-money';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, dateInputValue } from '@/lib/api';
@@ -135,8 +138,8 @@ export default function FinancePage() {
   const exportToCSV = (type: 'incomes' | 'expenses') => {
     const date = (d: string) => new Date(d).toLocaleDateString('id-ID', zoned());
     const csv = type === 'incomes'
-      ? toCsv(['Sumber', 'Nama Pembayar', 'Jumlah (IDR)', 'Tanggal'], incomesList.map((i) => [i.source, i.name, i.amount, date(i.date)]))
-      : toCsv(['Kategori', 'Keterangan', 'Jumlah (IDR)', 'Tanggal'], expensesList.map((e) => [e.category, e.description, e.amount, date(e.date)]));
+      ? toCsv(['Sumber', 'Nama Pembayar', `Jumlah (${ispCurrency()})`, 'Tanggal'], incomesList.map((i) => [i.source, i.name, toUnits(i.amount, ispCurrency()), date(i.date)]))
+      : toCsv(['Kategori', 'Keterangan', `Jumlah (${ispCurrency()})`, 'Tanggal'], expensesList.map((e) => [e.category, e.description, toUnits(e.amount, ispCurrency()), date(e.date)]));
 
     // A Blob, not a data: URL, which ends at the first "#" in the text.
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -149,9 +152,6 @@ export default function FinancePage() {
     URL.revokeObjectURL(url);
   };
 
-  const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
 
   const loadOnMount = useEffectEvent(() => {
     loadData();
@@ -183,7 +183,7 @@ export default function FinancePage() {
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📈</div>
           <div>
             <div className="text-xs text-muted">Total Pendapatan (Gross)</div>
-            <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)', marginTop: '2px' }}>{formatRupiah(summary.totalIncome)}</div>
+            <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)', marginTop: '2px' }}>{money(summary.totalIncome)}</div>
           </div>
         </div>
 
@@ -191,7 +191,7 @@ export default function FinancePage() {
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.15)', color: 'var(--error)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📉</div>
           <div>
             <div className="text-xs text-muted">Total Pengeluaran Operasional</div>
-            <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--error)', marginTop: '2px' }}>{formatRupiah(summary.totalExpense)}</div>
+            <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--error)', marginTop: '2px' }}>{money(summary.totalExpense)}</div>
           </div>
         </div>
 
@@ -201,7 +201,7 @@ export default function FinancePage() {
             <div className="text-xs text-muted">Laba Bersih (Net Profit)</div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>
               <span style={{ color: summary.netProfit >= 0 ? 'var(--success)' : 'var(--error)' }}>
-                {formatRupiah(summary.netProfit)}
+                {money(summary.netProfit)}
               </span>
             </div>
           </div>
@@ -245,13 +245,13 @@ export default function FinancePage() {
                           <div style={{ flex: 1, background: 'rgba(255,255,255,0.05)', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
                             <div style={{ background: 'var(--success)', width: `${incomePct}%`, height: '100%', borderRadius: '4px' }}></div>
                           </div>
-                          <span className="text-xs text-muted" style={{ minWidth: '70px', textAlign: 'right' }}>{formatRupiah(item.income)}</span>
+                          <span className="text-xs text-muted" style={{ minWidth: '70px', textAlign: 'right' }}>{money(item.income)}</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <div style={{ flex: 1, background: 'rgba(255,255,255,0.05)', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
                             <div style={{ background: 'var(--error)', width: `${expensePct}%`, height: '100%', borderRadius: '4px' }}></div>
                           </div>
-                          <span className="text-xs text-muted" style={{ minWidth: '70px', textAlign: 'right' }}>{formatRupiah(item.expense)}</span>
+                          <span className="text-xs text-muted" style={{ minWidth: '70px', textAlign: 'right' }}>{money(item.expense)}</span>
                         </div>
                       </div>
                     </div>
@@ -278,8 +278,8 @@ export default function FinancePage() {
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Nominal Pengeluaran (IDR) *</label>
-              <input className="form-input" type="number" placeholder="misal: 250000" value={expenseForm.amount} onChange={e => setExpenseForm({ ...expenseForm, amount: e.target.value })} required />
+              <label className="form-label">Nominal Pengeluaran ({moneySymbol()}) *</label>
+              <MoneyInput className="form-input" placeholder="misal: 250000" value={expenseForm.amount} onChange={amount => setExpenseForm({ ...expenseForm, amount })} required />
             </div>
             <div className="form-group">
               <label className="form-label">Tanggal Transaksi *</label>
@@ -329,7 +329,7 @@ export default function FinancePage() {
                         <div style={{ fontWeight: 'bold' }}>👤 {inc.name}</div>
                         <span className="text-xs text-muted">🏷️ {inc.source}</span>
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: 'var(--success)' }}>+{formatRupiah(inc.amount)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: 'var(--success)' }}>+{money(inc.amount)}</td>
                     </tr>
                   ))
                 )}
@@ -368,7 +368,7 @@ export default function FinancePage() {
                         <div style={{ fontWeight: 'bold' }}>📂 {exp.category}</div>
                         {exp.description && <span className="text-xs text-muted">📝 {exp.description}</span>}
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: 'var(--error)' }}>-{formatRupiah(exp.amount)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: 'var(--error)' }}>-{money(exp.amount)}</td>
                       <td style={{ textAlign: 'right' }}>
                         <button className="btn btn-ghost btn-sm" style={{ color: 'var(--error)' }} onClick={() => handleExpenseDelete(exp.id)}>✕</button>
                       </td>
