@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { contains } from '@/lib/text-search';
+import { codeInSearch } from '@/lib/codes';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { PAYABLE_STATUSES, reactivateIfClear, settleInvoices } from '@/lib/payment/settle-invoice';
@@ -26,13 +27,15 @@ export async function GET(req: NextRequest) {
   if (status) where.status = status;
   if (period) where.period = period;
   if (search) {
-    where.customer = {
-      OR: [
+    const code = codeInSearch(search);
+    where.OR = [
+      { customer: { OR: [
         { name: contains(search) },
         { pppoeUser: contains(search) },
         { phone: contains(search) },
-      ],
-    };
+      ] } },
+      ...(code ? [{ id: { endsWith: code } }] : []), // the number printed on the bill
+    ];
   }
 
   try {

@@ -14,6 +14,7 @@ import { fulfillPayment } from '@/lib/payment/fulfillment';
 import { calculateDuitkuFee } from '@/lib/payment/duitku-engine';
 import { calculateTripayFee } from '@/lib/payment/tripay-engine';
 import { checkAndNotifySlaBreaches } from '@/lib/sla-monitor';
+import { ticketCode } from '@/lib/codes';
 import { toCsv } from '@/lib/csv';
 import { waNumber } from '@/lib/phone';
 import * as invoiceApi from '@/app/api/public/invoice/[id]/route';
@@ -175,7 +176,7 @@ describe('staff tools', () => {
     });
     const t = await prisma.ticket.create({ data: { tenantId: T, customerId: C, subject: 'mati', status: 'OPEN', category: 'GANGGUAN', createdAt: new Date(Date.now() - 48 * 3600 * 1000) } });
     await Promise.all([checkAndNotifySlaBreaches(), checkAndNotifySlaBreaches()]);
-    expect(send.mock.calls.filter((c) => JSON.stringify(c).includes(t.id))).toHaveLength(1);
+    expect(send.mock.calls.filter((c) => JSON.stringify(c).includes(ticketCode(t.id)))).toHaveLength(1);
   });
 
   it('a reopened job is no longer finished, and coordinate 0 is kept', async () => {

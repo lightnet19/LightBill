@@ -28,7 +28,7 @@ test('a late answer to an earlier search does not replace the newest one', async
     await route.continue();
     late = true;
   });
-  const box = page.getByPlaceholder('Cari Pelanggan...');
+  const box = page.getByPlaceholder('Cari pelanggan atau no. invoice...');
   await box.fill('zzz');
   await page.waitForTimeout(200);
   await box.fill('');

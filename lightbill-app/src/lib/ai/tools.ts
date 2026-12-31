@@ -10,6 +10,7 @@ import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
 import { appTimezone } from '@/lib/time';
 import { classifyOnt, type OntLevel } from '@/lib/olt/classify';
+import { ticketCode } from '@/lib/codes';
 import { getRouterClient } from '@/lib/mikrotik';
 import { rateLimitShared } from '@/lib/rate-limit';
 import { activeIncidentsForCustomer } from '@/lib/network-incidents';
@@ -164,7 +165,6 @@ const LEVEL_TEXT: Record<OntLevel, string> = {
 const TICKET_CATEGORIES = ['GANGGUAN', 'TAGIHAN', 'MUTASI', 'GANTI_PASSWORD', 'LAINNYA'];
 const OPEN_TICKET = ['OPEN', 'IN_PROGRESS', 'PENDING'];
 const TICKET_STATUS: Record<string, string> = { OPEN: 'menunggu ditangani', IN_PROGRESS: 'sedang dikerjakan', PENDING: 'menunggu informasi', RESOLVED: 'selesai', CLOSED: 'ditutup' };
-const shortId = (id: string) => id.slice(-6).toUpperCase();
 
 /** Live session checks reach out to a router, so they are capped per customer. */
 const LIVE_CHECKS = 3;
@@ -230,13 +230,13 @@ async function buatTiket(ctx: ToolContext, args: Record<string, unknown>): Promi
   if (existing) {
     await prisma.ticketMessage.create({ data: { ticketId: existing.id, sender: 'customer', message } });
     await prisma.ticket.update({ where: { id: existing.id }, data: { updatedAt: new Date() } });
-    return { result: json({ ok: true, tiket: shortId(existing.id), catatan: 'Pelanggan sudah punya tiket yang masih berjalan; laporan ini ditambahkan ke tiket itu.', status: TICKET_STATUS[existing.status] }) };
+    return { result: json({ ok: true, tiket: ticketCode(existing.id), catatan: 'Pelanggan sudah punya tiket yang masih berjalan; laporan ini ditambahkan ke tiket itu.', status: TICKET_STATUS[existing.status] }) };
   }
   const ticket = await prisma.ticket.create({
     data: { tenantId: ctx.tenantId, customerId: ctx.customerId, subject: subjek, category, messages: { create: { sender: 'customer', message } } },
   });
-  await prisma.activityLog.create({ data: { tenantId: ctx.tenantId, action: 'ai_agent_ticket', detail: `Tiket ${shortId(ticket.id)} dibuat agen AI untuk pelanggan ${ctx.customerId}` } }).catch(() => {});
-  return { result: json({ ok: true, tiket: shortId(ticket.id), catatan: 'Tiket dibuat; teknisi atau admin akan menindaklanjuti.' }) };
+  await prisma.activityLog.create({ data: { tenantId: ctx.tenantId, action: 'ai_agent_ticket', detail: `Tiket ${ticketCode(ticket.id)} dibuat agen AI untuk pelanggan ${ctx.customerId}` } }).catch(() => {});
+  return { result: json({ ok: true, tiket: ticketCode(ticket.id), catatan: 'Tiket dibuat; teknisi atau admin akan menindaklanjuti.' }) };
 }
 
 async function statusTiket(ctx: ToolContext): Promise<ToolOutcome> {
@@ -246,7 +246,7 @@ async function statusTiket(ctx: ToolContext): Promise<ToolOutcome> {
     include: { staff: { select: { name: true } } },
   });
   if (!t) return { result: json({ error: 'Pelanggan belum pernah membuat tiket.' }) };
-  return { result: json({ tiket: shortId(t.id), judul: t.subject, status: TICKET_STATUS[t.status] ?? t.status, ditangani_oleh: t.staff?.name ?? 'belum ada', diperbarui: day(t.updatedAt) }) };
+  return { result: json({ tiket: ticketCode(t.id), judul: t.subject, status: TICKET_STATUS[t.status] ?? t.status, ditangani_oleh: t.staff?.name ?? 'belum ada', diperbarui: day(t.updatedAt) }) };
 }
 
 const clock = (d: Date) => d.toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: appTimezone() });

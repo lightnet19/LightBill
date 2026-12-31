@@ -1,4 +1,5 @@
 import prisma from './prisma';
+import { ticketCode } from './codes';
 import { appTimezone } from './time';
 import { sendDirectNotification } from './notification-service';
 import { withCronLock } from './cron-lock';
@@ -72,13 +73,13 @@ async function notifySlaBreaches() {
           timeZone: appTimezone()
         });
 
-        const alertText = `🚨 *PERINGATAN SLA HELPDEK GANGGUAN*\n\nTiket Gangguan *#${ticket.id}* belum diselesaikan dalam 24 jam!\n\n• *Pelanggan:* ${ticket.customer.name}\n• *PPPoE:* ${ticket.customer.pppoeUser || '-'}\n• *Subjek:* ${ticket.subject}\n• *Tgl Lapor:* ${dateString}\n• *Status:* 🔴 ${ticket.status}\n\nMohon segera assign teknisi atau tindak lanjuti kendala pelanggan.`;
+        const alertText = `🚨 *PERINGATAN SLA HELPDEK GANGGUAN*\n\nTiket Gangguan *${ticketCode(ticket.id)}* belum diselesaikan dalam 24 jam!\n\n• *Pelanggan:* ${ticket.customer.name}\n• *PPPoE:* ${ticket.customer.pppoeUser || '-'}\n• *Subjek:* ${ticket.subject}\n• *Tgl Lapor:* ${dateString}\n• *Status:* 🔴 ${ticket.status}\n\nMohon segera assign teknisi atau tindak lanjuti kendala pelanggan.`;
 
         const sent = await sendDirectNotification(
           ticket.tenantId,
           { phone: adminPhone },
           {
-            subject: `Peringatan SLA Tiket #${ticket.id}`,
+            subject: `Peringatan SLA Tiket ${ticketCode(ticket.id)}`,
             text: alertText
           }
         );

@@ -3,6 +3,7 @@ import type { StoredUser } from '@/lib/use-stored-user';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, clockTime, getUser } from '@/lib/api';
+import { ticketCode } from '@/lib/codes';
 import { Action, can } from '@/lib/permissions';
 import { 
   Search, 
@@ -207,7 +208,7 @@ export default function TicketsDashboardPage() {
       t.subject.toLowerCase().includes(term) ||
       t.customer.name.toLowerCase().includes(term) ||
       (t.customer.pppoeUser && t.customer.pppoeUser.toLowerCase().includes(term)) ||
-      t.id.toLowerCase().includes(term)
+      t.id.toLowerCase().includes(term.replace('#', '').trim())
     );
   });
 
@@ -321,7 +322,7 @@ export default function TicketsDashboardPage() {
                     )}
 
                     <div style={{ display: 'flex', justifyContent: 'between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span className="font-mono text-xs text-muted" style={{ fontSize: '10px' }}>#{t.id.slice(0, 8)}</span>
+                      <span className="font-mono text-xs text-muted" style={{ fontSize: '10px' }}>{ticketCode(t.id)}</span>
                       <span className="text-xs text-muted">
                         {new Date(t.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
                       </span>
@@ -372,7 +373,7 @@ export default function TicketsDashboardPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', flexWrap: 'wrap', gap: '12px' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span className="font-mono text-xs text-muted">TIKET #{selectedTicket.id}</span>
+                      <span className="font-mono text-xs text-muted">TIKET {ticketCode(selectedTicket.id)}</span>
                       <span className={`badge ${
                         selectedTicket.status === 'OPEN' ? 'badge-isolir' : 
                         selectedTicket.status === 'IN_PROGRESS' ? 'badge-active' :

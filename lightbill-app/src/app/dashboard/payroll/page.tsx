@@ -4,6 +4,7 @@ import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser, hasSession } from '@/lib/api';
+import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { errorMessage } from '@/lib/errors';
 import FormError from '@/components/FormError';
 import { Action, can } from '@/lib/permissions';
@@ -719,7 +720,7 @@ export default function PayrollPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '16px', marginBottom: '20px' }}>
                   <div>
                     <h4 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold' }}>SLIP GAJI KARYAWAN</h4>
-                    <span className="text-xs text-muted">Periode: {myPayroll.period}</span>
+                    <span className="text-xs text-muted">Periode: {formatPeriodIndonesian(myPayroll.period)}</span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span className={`badge ${myPayroll.status === 'PAID' ? 'bg-success' : 'bg-warning'}`}>

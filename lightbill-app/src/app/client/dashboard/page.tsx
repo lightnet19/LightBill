@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { clockTime } from '@/lib/api';
 import { billLines } from '@/lib/bill-lines';
+import { invoiceCode, ticketCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
 
 interface CustomerPackage {
@@ -1184,7 +1185,7 @@ export default function ClientDashboardPage() {
                     <tbody>
                       {tickets.map((t) => (
                         <tr key={t.id} className={selectedTicket?.id === t.id ? 'active' : ''} style={selectedTicket?.id === t.id ? { background: 'rgba(59, 130, 246, 0.06)' } : {}}>
-                          <td className="font-bold text-xs">#{t.id}</td>
+                          <td className="font-bold text-xs">{ticketCode(t.id)}</td>
                           <td>
                             <div className="flex items-center gap-2">
                               <span className="font-semibold truncate" style={{ maxWidth: '180px' }}>{t.subject}</span>
@@ -1235,7 +1236,7 @@ export default function ClientDashboardPage() {
                   {/* Chat Header */}
                   <div className="card-header" style={{ padding: '12px 16px', background: 'var(--bg-card-hover)' }}>
                     <div>
-                      <span className="text-xs text-muted">TIKET #{selectedTicket.id}</span>
+                      <span className="text-xs text-muted">TIKET {ticketCode(selectedTicket.id)}</span>
                       <h4 className="font-bold truncate" style={{ maxWidth: '220px', fontSize: '13px' }}>{selectedTicket.subject}</h4>
                     </div>
                     <span className={`badge btn-sm ml-auto ${
@@ -1819,7 +1820,7 @@ export default function ClientDashboardPage() {
                <div className="bg-input p-3 rounded space-y-1.5" style={{ background: 'var(--bg-input)' }}>
                  <div className="flex justify-between items-center">
                    <div>
-                     <span className="text-xs text-muted">Tagihan Periode {selectedInvoice.period}</span>
+                     <span className="text-xs text-muted">Tagihan Periode {formatPeriodIndonesian(selectedInvoice.period)}</span>
                      <div className="font-bold text-primary text-lg">Rp {(selectedInvoice.totalAmount ?? selectedInvoice.amount).toLocaleString('id-ID')}</div>
                    </div>
                    <span className="badge badge-isolir">Belum Bayar</span>
@@ -2049,7 +2050,7 @@ export default function ClientDashboardPage() {
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
               <div className="space-y-1">
-                <div className="flex justify-between"><span>Tanda Bukti:</span><span>RECEIPT-{viewingReceipt.id.slice(0, 8).toUpperCase()}</span></div>
+                <div className="flex justify-between"><span>No. Invoice:</span><span>{invoiceCode(viewingReceipt.id)}</span></div>
                 <div className="flex justify-between"><span>Tanggal Bayar:</span><span>{viewingReceipt.paidDate ? new Date(viewingReceipt.paidDate).toLocaleString('id-ID') : '-'}</span></div>
                 <div className="flex justify-between"><span>Metode Bayar:</span><span style={{ textTransform: 'uppercase' }}>{viewingReceipt.method || 'TRANSFER'}</span></div>
               </div>
@@ -2061,7 +2062,7 @@ export default function ClientDashboardPage() {
                 <div className="flex justify-between"><span>ID Pelanggan:</span><span>{customer?.id}</span></div>
                 <div className="flex justify-between"><span>PPPoE User:</span><span>{customer?.pppoeUser}</span></div>
                 <div className="flex justify-between"><span>Paket Layanan:</span><span>{customer?.package?.name}</span></div>
-                <div className="flex justify-between"><span>Tagihan Periode:</span><span>{viewingReceipt.period}</span></div>
+                <div className="flex justify-between"><span>Tagihan Periode:</span><span>{formatPeriodIndonesian(viewingReceipt.period)}</span></div>
               </div>
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
