@@ -127,7 +127,7 @@ export default function OltPage() {
         alert(t('Gagal memicu polling: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal memicu polling: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal memicu polling: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setPollingAll(false);
     }
@@ -144,7 +144,7 @@ export default function OltPage() {
         alert(t('Gagal melakukan live check: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal melakukan live check: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal melakukan live check: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setPollingSingleId(null);
     }
@@ -223,7 +223,7 @@ export default function OltPage() {
         alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal menyimpan: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal menyimpan: {err}', { err: t(errorMessage(err)) }));
     } finally {
       busy.current = false;
     }
@@ -239,7 +239,7 @@ export default function OltPage() {
         load();
       } else {
         const err = await res.json();
-        alert(t('Gagal menghapus: {error}', { error: err.error }));
+        alert(t('Gagal menghapus: {error}', { error: t(err.error) }));
       }
     } catch (err) {
       console.error('Gagal menghapus OLT:', err);

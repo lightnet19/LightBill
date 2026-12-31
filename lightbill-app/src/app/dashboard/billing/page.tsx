@@ -208,10 +208,10 @@ export default function BillingPage() {
       if (data.success) {
         alert(t('Link pembayaran berhasil dikirim via WhatsApp!'));
       } else {
-        alert(data.error || t('Gagal mengirim pesan WhatsApp. Pastikan gateway terhubung.'));
+        alert(t(data.error || '') || t('Gagal mengirim pesan WhatsApp. Pastikan gateway terhubung.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setSendingPayLink(false);
     }
@@ -237,10 +237,10 @@ export default function BillingPage() {
         alert(t('Pembayaran sukses dicatat! Status pelanggan otomatis diaktifkan kembali jika sebelumnya terisolir.'));
         loadInvoices();
       } else {
-        alert(data.error || t('Gagal mencatat pembayaran.'));
+        alert(t(data.error || '') || t('Gagal mencatat pembayaran.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setActioningId(null);
     }
@@ -263,13 +263,13 @@ export default function BillingPage() {
       const data = await res.json();
       if (data.success) {
         setShowGenModal(false);
-        alert(data.message || t('Invoice berhasil di-generate.'));
+        alert(t(data.message || '') || t('Invoice berhasil di-generate.'));
         loadInvoices();
       } else {
-        alert(data.error || t('Gagal generate invoice.'));
+        alert(t(data.error || '') || t('Gagal generate invoice.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setGenerating(false);
     }
@@ -286,13 +286,13 @@ export default function BillingPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.message || t('Pemindaian jatuh tempo selesai.'));
+        alert(t(data.message || '') || t('Pemindaian jatuh tempo selesai.'));
         loadInvoices();
       } else {
-        alert(data.error || t('Gagal memproses isolir otomatis.'));
+        alert(t(data.error || '') || t('Gagal memproses isolir otomatis.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setIsolating(false);
     }
@@ -316,10 +316,10 @@ export default function BillingPage() {
         alert(t('Invoice manual berhasil dibuat.'));
         loadInvoices();
       } else {
-        alert(data.error || t('Gagal membuat invoice manual.'));
+        alert(t(data.error || '') || t('Gagal membuat invoice manual.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setCreating(false);
     }
@@ -337,10 +337,10 @@ export default function BillingPage() {
         loadInvoices();
       } else {
         const data = await res.json();
-        alert(data.error || t('Gagal menghapus tagihan.'));
+        alert(t(data.error || '') || t('Gagal menghapus tagihan.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     }
   };
 

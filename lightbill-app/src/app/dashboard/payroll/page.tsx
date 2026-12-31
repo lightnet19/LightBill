@@ -187,7 +187,7 @@ export default function PayrollPage() {
         alert(t(data.error || 'Gagal memperbarui pengaturan'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan sistem'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan sistem'));
     }
   };
 
@@ -225,7 +225,7 @@ export default function PayrollPage() {
         alert(t(data.error || 'Gagal menyimpan profil gaji'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan sistem'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan sistem'));
     }
   };
 
@@ -252,7 +252,7 @@ export default function PayrollPage() {
         alert(t(data.error || 'Gagal men-generate penggajian'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan'));
     } finally {
       setGenerating(false);
     }
@@ -278,7 +278,7 @@ export default function PayrollPage() {
         alert(t(data.error || 'Gagal mengubah status'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan'));
     }
   };
 
@@ -307,7 +307,7 @@ export default function PayrollPage() {
         alert(t(data.error || 'Gagal menyimpan potongan'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan'));
     }
   };
 

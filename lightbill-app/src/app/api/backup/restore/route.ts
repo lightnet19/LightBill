@@ -74,14 +74,14 @@ export async function POST(request: Request) {
     const keepStaffPasswords = formData.get('restoreStaffPasswords') === 'true';
 
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
+      return NextResponse.json({ error: 'Belum ada file yang diunggah.' }, { status: 400 });
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json({ error: 'File backup terlalu besar (maks. 20 MB).' }, { status: 413 });
     }
 
     if (!['add', 'overwrite', 'reset'].includes(mode)) {
-      return NextResponse.json({ error: 'Invalid restore mode' }, { status: 400 });
+      return NextResponse.json({ error: 'Mode restorasi tidak dikenal.' }, { status: 400 });
     }
 
     // Reset deletes existing data: require typing the ISP slug to confirm.
@@ -152,11 +152,11 @@ export async function POST(request: Request) {
       }
       filesToProcess.push({ name, content: buffer.toString('utf8') });
     } else {
-      return NextResponse.json({ error: 'Unsupported file format. Please upload .zip or .csv file' }, { status: 400 });
+      return NextResponse.json({ error: 'Format file tidak didukung. Unggah file .zip atau .csv.' }, { status: 400 });
     }
 
     if (filesToProcess.length === 0) {
-      return NextResponse.json({ error: 'No valid CSV files found to restore' }, { status: 400 });
+      return NextResponse.json({ error: 'Tidak ada file CSV yang dapat direstorasi.' }, { status: 400 });
     }
 
     // Sort files in dependency order
@@ -571,6 +571,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof RestoreError) return NextResponse.json({ error: error.message }, { status: 409 });
     console.error('Restore error:', error);
-    return serverError(error, 'api/backup/restore', 'Restore process failed');
+    return serverError(error, 'api/backup/restore', 'Proses restorasi gagal.');
   }
 }

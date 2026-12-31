@@ -19,7 +19,7 @@ export async function GET(
   });
 
   if (!olt) {
-    return Response.json({ error: 'OLT not found' }, { status: 404 });
+    return Response.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
 
   // Device credentials only for VIEW_DEVICE_CREDENTIALS.
@@ -77,7 +77,7 @@ export async function PUT(
   }
 
   if (!(await prisma.oltDevice.findFirst({ where: { id: oltId, tenantId: user.tenantId }, select: { id: true } }))) {
-    return Response.json({ error: 'OLT not found' }, { status: 404 });
+    return Response.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
   const olt = await prisma.oltDevice.update({
     where: { id: oltId, tenantId: user.tenantId },
@@ -119,7 +119,7 @@ export async function DELETE(
   });
 
   if (!olt) {
-    return Response.json({ error: 'OLT not found' }, { status: 404 });
+    return Response.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
 
   await prisma.oltDevice.delete({

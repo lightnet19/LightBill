@@ -180,7 +180,7 @@ export default function ConnectionMonitorPage() {
         alert(t(data.error || 'Gagal memutus koneksi aktif.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setActioningUser(null);
     }

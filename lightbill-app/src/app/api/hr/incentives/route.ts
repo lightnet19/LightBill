@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const period = searchParams.get('period'); // YYYY-MM
 
   if (!period) {
-    return NextResponse.json({ error: 'Period is required' }, { status: 400 });
+    return NextResponse.json({ error: 'Periode wajib diisi.' }, { status: 400 });
   }
 
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
@@ -52,6 +52,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(logs);
   } catch (error) {
-    return serverError(error, 'api/hr/incentives', 'Internal Server Error');
+    return serverError(error, 'api/hr/incentives', 'Terjadi kesalahan internal sistem.');
   }
 }

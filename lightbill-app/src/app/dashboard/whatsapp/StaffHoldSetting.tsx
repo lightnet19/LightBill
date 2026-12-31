@@ -40,7 +40,7 @@ export default function StaffHoldSetting({ minutes, onSaved }: { minutes: number
         {OPTIONS.map(([m, label]) => <option key={m} value={m}>{t(label)}</option>)}
       </select>
       <p className="text-xxs text-muted mt-1">{t('Bot berhenti menjawab begitu staf membalas di Live Chat. Waktu dihitung dari balasan staf terakhir.')}</p>
-      {error && <p className="text-xs text-danger mt-1">{error}</p>}
+      {error && <p className="text-xs text-danger mt-1">{t(error)}</p>}
     </div>
   );
 }

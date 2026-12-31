@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     const { staffId } = body;
 
     if (!staffId) {
-      return NextResponse.json({ error: 'Staff ID is required' }, { status: 400 });
+      return NextResponse.json({ error: 'ID karyawan harus diisi.' }, { status: 400 });
     }
 
     const amounts = { baseSalary: 0, dailyAllowance: 0, ticketIncentive: 0, installIncentive: 0 };
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!staff) {
-      return NextResponse.json({ error: 'Staff not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Karyawan tidak ditemukan.' }, { status: 404 });
     }
 
     const profile = await prisma.payrollProfile.upsert({
@@ -65,6 +65,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(profile);
   } catch (error) {
-    return serverError(error, 'api/hr/payroll-profiles', 'Internal Server Error');
+    return serverError(error, 'api/hr/payroll-profiles', 'Terjadi kesalahan internal sistem.');
   }
 }

@@ -534,7 +534,7 @@ export default function WhatsAppDashboard() {
       {error && (
         <div className="alert alert-error mb-5 animate-fade-in">
           <AlertTriangle size={16} />
-          <span className="flex-1">{error}</span>
+          <span className="flex-1">{t(error)}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => setError(null)}><X size={14} /></button>
         </div>
       )}

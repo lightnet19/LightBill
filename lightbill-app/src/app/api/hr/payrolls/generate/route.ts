@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const period = searchParams.get('period'); // YYYY-MM
 
   if (!period) {
-    return NextResponse.json({ error: 'Period is required' }, { status: 400 });
+    return NextResponse.json({ error: 'Periode wajib diisi.' }, { status: 400 });
   }
 
   // Allow admins to view all payrolls for the period, and technicians to view only their own
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     const { period } = body; // format YYYY-MM
 
     if (!period || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
-      return NextResponse.json({ error: 'Invalid or missing period (YYYY-MM)' }, { status: 400 });
+      return NextResponse.json({ error: 'Periode harus berformat YYYY-MM.' }, { status: 400 });
     }
 
     const tenant = await prisma.tenant.findUnique({
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!tenant) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
     }
 
     const { payrollAttendanceMode, payrollTaxDeduction } = tenant;
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, count: results.length, data: results, carried });
   } catch (error) {
-    return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
+    return serverError(error, 'api/hr/payrolls/generate', 'Terjadi kesalahan internal sistem.');
   }
 }
 
@@ -156,7 +156,7 @@ export async function PUT(req: NextRequest) {
     const { id, status, totalDeduction } = body;
 
     if (!id) {
-      return NextResponse.json({ error: 'Payroll ID is required' }, { status: 400 });
+      return NextResponse.json({ error: 'ID slip gaji wajib diisi.' }, { status: 400 });
     }
 
     // Verify payroll belongs to tenant
@@ -165,7 +165,7 @@ export async function PUT(req: NextRequest) {
     });
 
     if (!payroll) {
-      return NextResponse.json({ error: 'Payroll not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Slip gaji tidak ditemukan.' }, { status: 404 });
     }
 
     if (status !== undefined && !PAYROLL_STATUSES.includes(status)) {
@@ -211,6 +211,6 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json(updatedPayroll);
   } catch (error) {
-    return serverError(error, 'api/hr/payrolls/generate', 'Internal Server Error');
+    return serverError(error, 'api/hr/payrolls/generate', 'Terjadi kesalahan internal sistem.');
   }
 }

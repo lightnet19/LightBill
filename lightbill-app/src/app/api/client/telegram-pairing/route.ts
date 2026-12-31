@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!customer) {
-      return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
     }
 
     if (customer.telegramChatId) {
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
   } catch (error) {
     return serverError(error, 'api/client/telegram-pairing');
   }

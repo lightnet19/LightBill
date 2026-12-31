@@ -13,6 +13,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ unreadCount });
   } catch (err) {
     console.error('Error fetching unread count:', err);
-    return NextResponse.json({ error: 'Failed to fetch unread count' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal memuat jumlah pesan belum dibaca.' }, { status: 500 });
   }
 }

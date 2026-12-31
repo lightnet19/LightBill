@@ -326,7 +326,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         alert(t(updated.error || 'Gagal merefresh status ONT.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setPollingId(null);
     }
@@ -345,7 +345,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         alert(t(data.error || 'Gagal me-reboot ONT.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setRebootingId(null);
     }
@@ -366,7 +366,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       if (res.ok) setOnts(prev => prev.filter(o => o.id !== ontId));
       else alert(t(data?.error || 'Gagal menghapus registrasi ONT.'));
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setDeletingId(null);
     }

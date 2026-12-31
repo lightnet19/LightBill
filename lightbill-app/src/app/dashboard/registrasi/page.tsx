@@ -160,7 +160,7 @@ export default function RegistrasiPage() {
       const data = await res.json();
 
       if (res.ok) {
-        alert(data.message || t('Registrasi berhasil dikirim!'));
+        alert(t(data.message || '') || t('Registrasi berhasil dikirim!'));
         
         // Reset form
         setForm(prev => ({
@@ -189,7 +189,7 @@ export default function RegistrasiPage() {
         alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(false);
     }
@@ -213,13 +213,13 @@ export default function RegistrasiPage() {
           routerProvisioned: data.routerProvisioned !== false,
         });
         // Approved, but the router did not take the PPPoE account.
-        if (data.routerProvisioned === false) alert(data.message);
+        if (data.routerProvisioned === false) alert(t(data.message || ''));
         loadRegistrations();
       } else {
         alert(t('Gagal menyetujui: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(false);
     }
@@ -240,7 +240,7 @@ export default function RegistrasiPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message || t('Pendaftaran ditolak.'));
+        alert(t(data.message || '') || t('Pendaftaran ditolak.'));
         setRejectingReg(null);
         setRejectionReason('');
         loadRegistrations();
@@ -248,7 +248,7 @@ export default function RegistrasiPage() {
         alert(t('Gagal menolak: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(false);
     }
@@ -269,7 +269,7 @@ export default function RegistrasiPage() {
         alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setConfigSaving(false);
     }

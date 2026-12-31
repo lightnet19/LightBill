@@ -153,7 +153,7 @@ export default function AnalyticsPage() {
         alert(t('Recalculation failed: {error}', { error: t(error.error || '') }));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('System error during recalculation'));
+      alert(t(errorMessage(err)) || t('System error during recalculation'));
     } finally {
       setRecalculating(false);
     }
@@ -189,7 +189,7 @@ export default function AnalyticsPage() {
         alert(t(err.error || 'Failed to update settings'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Error saving settings'));
+      alert(t(errorMessage(err)) || t('Error saving settings'));
     } finally {
       setSavingSettings(false);
     }

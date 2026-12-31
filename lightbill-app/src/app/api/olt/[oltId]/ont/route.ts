@@ -47,7 +47,7 @@ export async function POST(
   const { sn, ponPort, onuId, onuType, vlan, lineProfile, srvProfile, customerId } = body;
 
   if (!sn || !ponPort || onuId === undefined || !onuType || !vlan) {
-    return Response.json({ error: 'Missing required registration parameters' }, { status: 400 });
+    return Response.json({ error: 'Parameter registrasi belum lengkap.' }, { status: 400 });
   }
   try {
     validateOntRegisterParams({ sn, ponPort, onuId, onuType, vlan, lineProfile, srvProfile });
@@ -62,11 +62,11 @@ export async function POST(
   });
 
   if (!olt) {
-    return Response.json({ error: 'OLT not found' }, { status: 404 });
+    return Response.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
   // Link only to this ISP's own customer, and check before touching the OLT.
   if (customerId && !(await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId }, select: { id: true } }))) {
-    return Response.json({ error: 'Customer not found' }, { status: 404 });
+    return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
   }
 
   // Checked before the OLT is touched: a refusal by the database afterwards

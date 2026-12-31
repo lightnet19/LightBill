@@ -188,7 +188,7 @@ export default function PelangganPage() {
 
   /** Said after a change that the router has not taken yet. */
   const routerNote = (data: { routerError?: string }) =>
-    data.routerError ? t('\nRouter belum berubah: {routerError}. Sistem akan mencoba lagi otomatis.', { routerError: data.routerError }) : '';
+    data.routerError ? t('\nRouter belum berubah: {routerError}. Sistem akan mencoba lagi otomatis.', { routerError: t(data.routerError || '') }) : '';
 
   const month = (u: UsageMonth, style: 'short' | 'long') => date(new Date(Date.UTC(u.year, u.month - 1, 15)), { month: style, year: 'numeric', timeZone: 'UTC' });
 
@@ -280,7 +280,7 @@ export default function PelangganPage() {
         alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(t('Error: {e}', { e: errorMessage(e) }));
+      alert(t('Error: {e}', { e: t(errorMessage(e)) }));
     } finally {
       setGraceSaving(false);
     }
@@ -318,7 +318,7 @@ export default function PelangganPage() {
         alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(t('Error: {e}', { e: errorMessage(e) }));
+      alert(t('Error: {e}', { e: t(errorMessage(e)) }));
     } finally {
       setGraceSaving(false);
     }
@@ -351,7 +351,7 @@ export default function PelangganPage() {
         alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(t('Error: {e}', { e: errorMessage(e) }));
+      alert(t('Error: {e}', { e: t(errorMessage(e)) }));
     }
   };
 
@@ -380,7 +380,7 @@ export default function PelangganPage() {
         alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(t('Error: {e}', { e: errorMessage(e) }));
+      alert(t('Error: {e}', { e: t(errorMessage(e)) }));
     }
   };
 
@@ -401,7 +401,7 @@ export default function PelangganPage() {
         alert(t('Gagal mengirim: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(t('Error: {e}', { e: errorMessage(e) }));
+      alert(t('Error: {e}', { e: t(errorMessage(e)) }));
     } finally {
       setSendingCredentialsId(null);
     }
@@ -546,7 +546,7 @@ export default function PelangganPage() {
       });
       if (res.ok) {
         const saved = await res.json();
-        if (saved.routerError) alert(t("Data tersimpan, tetapi akun PPPoE di router belum berubah: {routerError}\nPeriksa di halaman Router > Sinkronisasi.", { routerError: saved.routerError }));
+        if (saved.routerError) alert(t("Data tersimpan, tetapi akun PPPoE di router belum berubah: {routerError}\nPeriksa di halaman Router > Sinkronisasi.", { routerError: t(saved.routerError || '') }));
         if (saved.finalBills) alert(t('Pelanggan dinonaktifkan. Hari yang sudah dipakai ditagih pada tagihan {finalBills}. Hapus di halaman Tagihan bila tidak perlu ditagih.', { finalBills: saved.finalBills.join(', ') }));
         if (saved.billedNow) alert(t('Jadwal tagih berubah. Tagihan {billedNow} dibuat sekarang supaya bulan itu tidak terlewat. Hapus di halaman Tagihan bila memang tidak perlu ditagih.', { billedNow: saved.billedNow.join(', ') }));
         setShowModal(false);
@@ -556,7 +556,7 @@ export default function PelangganPage() {
         alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(err.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(t('Error: {e}', { e: errorMessage(e) }));
+      alert(t('Error: {e}', { e: t(errorMessage(e)) }));
     } finally {
       setSavingCustomer(false);
     }
@@ -575,9 +575,9 @@ export default function PelangganPage() {
       }
       const data = await res.json();
       if (!res.ok) alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
-      else if (data.routerError) alert(t('Pelanggan terhapus, tetapi akun PPPoE masih ada di router: {routerError}', { routerError: data.routerError }));
+      else if (data.routerError) alert(t('Pelanggan terhapus, tetapi akun PPPoE masih ada di router: {routerError}', { routerError: t(data.routerError || '') }));
     } catch (err) {
-      alert(t('Gagal menghapus: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal menghapus: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -586,7 +586,7 @@ export default function PelangganPage() {
     const data = await res.json().catch(() => ({}));
     if (res.ok) onSaved?.(data);
     if (!res.ok) return `${name}: ${t(data.error || 'gagal')}`;
-    return data.routerError ? t('{name}: tersimpan, tetapi router belum berubah ({routerError})', { name, routerError: data.routerError }) : null;
+    return data.routerError ? t('{name}: tersimpan, tetapi router belum berubah ({routerError})', { name, routerError: t(data.routerError || '') }) : null;
   };
   const reportBulkProblems = (results: (string | null)[]) => {
     const problems = results.filter((r): r is string => !!r);
@@ -659,7 +659,7 @@ export default function PelangganPage() {
       else if (data.connected) output = t('TERSAMBUNG\nIP       : {ip}\nMAC      : {mac}\nLama sesi: {uptime}', { ip: data.address || '-', mac: data.mac || '-', uptime: data.uptime || '-' });
       else output = t('TIDAK TERSAMBUNG\nTidak ada sesi PPPoE aktif untuk akun ini di router.');
     } catch (err) {
-      output = t('Tidak bisa diperiksa: {error}', { error: errorMessage(err) });
+      output = t('Tidak bisa diperiksa: {error}', { error: t(errorMessage(err)) });
     }
     if (openCustomer.current === id) setPingResult({ active: true, output, loading: false });
   };

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Pesan dari server dalam bahasa Inggris:** kesalahan dan hasil tindakan yang tampil di layar mengikuti bahasa pembaca, termasuk kesalahan isian pelanggan dan pesan di kotak peringatan.
+- **Dokumen berbahasa Inggris:** `README.en.md`, `docs/DEPLOYMENT.en.md`, dan `CONTRIBUTING.en.md`.
+
+### Fixed
+- **Panduan upgrade dari 4.x keliru** (`docs/DEPLOYMENT.md` 6.2): langkah `prisma db push` berhenti meminta `--accept-data-loss`, dan migrasi berikutnya gagal. Urutan yang benar: tandai `0001_init`, lalu `prisma migrate deploy`. Bagi yang sudah terlanjur, cara memulihkannya ada di panduan.
+- Puluhan pesan server hanya berbahasa Inggris (misalnya "Session disconnected successfully" dan "Cannot reduce stock below 0") tampil kepada pengguna berbahasa Indonesia.
+
 ## [5.26.0] - 2027-01-01
 
 ### Added

@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tenant) {
-    return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
   }
 
   // Obfuscate the API key when sending to frontend
@@ -77,6 +77,6 @@ export async function PUT(req: NextRequest) {
       hasApiKey: !!updated.churnAiApiKey,
     });
   } catch (error) {
-    return serverError(error, 'api/analytics/settings', 'Internal Server Error');
+    return serverError(error, 'api/analytics/settings', 'Terjadi kesalahan internal sistem.');
   }
 }

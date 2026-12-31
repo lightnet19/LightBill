@@ -19,7 +19,7 @@ export async function GET(
   });
 
   if (!olt) {
-    return Response.json({ error: 'OLT not found' }, { status: 404 });
+    return Response.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
 
   const client = getOltClient(olt);

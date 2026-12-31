@@ -30,7 +30,7 @@ export async function GET(
   });
 
   if (!ont) {
-    return Response.json({ error: 'ONT not found' }, { status: 404 });
+    return Response.json({ error: 'ONT tidak ditemukan.' }, { status: 404 });
   }
 
   // 2. Poll live status from OLT client
@@ -91,7 +91,7 @@ export async function DELETE(
   });
 
   if (!ont) {
-    return Response.json({ error: 'ONT not found' }, { status: 404 });
+    return Response.json({ error: 'ONT tidak ditemukan.' }, { status: 404 });
   }
 
   // `recordOnly=1`: the OLT is gone or no longer knows this ONT. Without it the

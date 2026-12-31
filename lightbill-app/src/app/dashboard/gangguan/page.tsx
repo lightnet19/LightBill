@@ -172,7 +172,7 @@ export default function GangguanPage() {
               <div key={`${s.scope}-${s.targetId}`} className="flex items-center justify-between gap-2 border rounded-lg p-2">
                 <div>
                   <p className="text-xs font-bold">{s.title}</p>
-                  <p className="text-[10px] text-muted">{t('{reason} Terdampak sekitar {affected} pelanggan.', { reason: s.reason, affected: s.affected })}</p>
+                  <p className="text-[10px] text-muted">{t('{reason} Terdampak sekitar {affected} pelanggan.', { reason: t(s.reason || ''), affected: s.affected })}</p>
                 </div>
                 {canManage && <button type="button" className="btn btn-ghost btn-sm" onClick={() => prefill(s)}>{t('Catat')}</button>}
               </div>

@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(conversations);
   } catch (err) {
     console.error('Error fetching conversations:', err);
-    return NextResponse.json({ error: 'Failed to fetch conversations' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal memuat daftar percakapan.' }, { status: 500 });
   }
 }
 
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     const { customerId, channel = 'web' } = body;
 
     if (!customerId) {
-      return NextResponse.json({ error: 'customerId is required' }, { status: 400 });
+      return NextResponse.json({ error: 'ID Pelanggan wajib diisi.' }, { status: 400 });
     }
 
     // Only this ISP's own customer: a conversation would expose their record.
@@ -82,6 +82,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(conversation, { status: 201 });
   } catch (err) {
     console.error('Error creating conversation:', err);
-    return NextResponse.json({ error: 'Failed to create conversation' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal membuat percakapan.' }, { status: 500 });
   }
 }

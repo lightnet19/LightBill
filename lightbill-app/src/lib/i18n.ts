@@ -42,10 +42,20 @@ const patterns = Object.entries(EN_PATTERNS).map(([id, en]) => {
   return { re: new RegExp(`^${source}$`, 's'), names, en };
 });
 
+const INVALID_DATA = 'Data tidak valid. ';
+
 export function translate(text: string, lang: Language, vars?: Vars): string {
   if (lang === DEFAULT_LANGUAGE) return fill(text, vars);
   const known = EN[text];
   if (known !== undefined) return fill(known, vars);
+  // Invalid customer data: a heading, then "Field: what is wrong" a line each.
+  if (text.startsWith(INVALID_DATA)) {
+    const lines = text.slice(INVALID_DATA.length).split('\n').map((line) => {
+      const [field, ...rest] = line.split(': ');
+      return `${translate(field, lang)}: ${translate(rest.join(': '), lang)}`;
+    });
+    return `${translate(INVALID_DATA.trim(), lang)} ${lines.join('\n')}`;
+  }
   for (const { re, names, en } of patterns) {
     const m = re.exec(text);
     if (m) return fill(en, Object.fromEntries(names.map((name, i) => [name, translate(m[i + 1], lang)])));

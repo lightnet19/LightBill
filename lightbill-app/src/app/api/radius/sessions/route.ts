@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     const { action, sessionId } = body;
 
     if (!sessionId || !action) {
-      return Response.json({ error: 'Missing sessionId or action' }, { status: 400 });
+      return Response.json({ error: 'ID sesi dan aksi wajib diisi.' }, { status: 400 });
     }
 
     const session = await prisma.radiusSession.findFirst({
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!session) {
-      return Response.json({ error: 'Session not found' }, { status: 404 });
+      return Response.json({ error: 'Sesi tidak ditemukan.' }, { status: 404 });
     }
 
     const routerClient = getRouterClient(session.router);
@@ -140,13 +140,13 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return Response.json({ success: true, message: 'Session disconnected successfully' });
+      return Response.json({ success: true, message: 'Sesi berhasil diputus.' });
     }
 
     if (action === 'enforce-fup') {
       const fupRateLimit = session.customer.package?.fupRateLimit;
       if (!fupRateLimit) {
-        return Response.json({ error: 'No FUP rate limit configured for this customer\'s package' }, { status: 400 });
+        return Response.json({ error: 'Paket pelanggan ini tidak punya kecepatan FUP.' }, { status: 400 });
       }
 
       console.log(`🚨 [RADIUS Admin] Manually enforcing FUP speed (${fupRateLimit}) for ${username}`);
@@ -181,13 +181,13 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return Response.json({ success: true, message: applied ? 'FUP speed limit enforced dynamically' : 'Session terminated to force FUP re-auth' });
+      return Response.json({ success: true, message: applied ? 'Batas kecepatan FUP diterapkan.' : 'Sesi diputus agar kecepatan FUP berlaku saat tersambung lagi.' });
     }
 
     if (action === 'reset-fup') {
       const normalSpeed = session.customer.package?.speed;
       if (!normalSpeed) {
-        return Response.json({ error: 'No speed limit configured for this customer\'s package' }, { status: 400 });
+        return Response.json({ error: 'Paket pelanggan ini tidak punya batas kecepatan.' }, { status: 400 });
       }
 
       console.log(`✅ [RADIUS Admin] Manually resetting FUP speed to normal (${normalSpeed}) for ${username}`);
@@ -222,12 +222,12 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return Response.json({ success: true, message: restored ? 'FUP speed limit reset to normal dynamically' : 'Session terminated to force normal speed re-auth' });
+      return Response.json({ success: true, message: restored ? 'Kecepatan dikembalikan ke normal.' : 'Sesi diputus agar kecepatan normal berlaku saat tersambung lagi.' });
     }
 
-    return Response.json({ error: 'Invalid action' }, { status: 400 });
+    return Response.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
   } catch (err) {
     console.error('RADIUS Sessions API error:', err);
-    return serverError(err, 'api/radius/sessions', 'Internal Server Error');
+    return serverError(err, 'api/radius/sessions', 'Terjadi kesalahan internal sistem.');
   }
 }

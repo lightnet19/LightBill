@@ -227,7 +227,7 @@ export default function RoutersPage() {
         alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal menyimpan: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal menyimpan: {err}', { err: t(errorMessage(err)) }));
     } finally {
       busy.current = false;
     }
@@ -240,7 +240,7 @@ export default function RoutersPage() {
       if (res.ok) load();
       else alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t((await res.json().catch(() => null))?.error || 'Terjadi kesalahan') }));
     } catch (err) {
-      alert(t('Gagal menghapus: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal menghapus: {err}', { err: t(errorMessage(err)) }));
     }
   };
 

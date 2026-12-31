@@ -164,7 +164,7 @@ export default function LiveChatPage() {
         alert(t('Gagal mengirim pesan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal mengirim: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal mengirim: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setSending(false);
     }
@@ -187,7 +187,7 @@ export default function LiveChatPage() {
         alert(t('Gagal menutup percakapan. Coba lagi.'));
       }
     } catch (err) {
-      alert(t('Gagal meresolusi chat: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal meresolusi chat: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -206,7 +206,7 @@ export default function LiveChatPage() {
         alert(t('Gagal mengambil alih percakapan. Coba lagi.'));
       }
     } catch (err) {
-      alert(t('Gagal mengambil alih chat: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal mengambil alih chat: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
