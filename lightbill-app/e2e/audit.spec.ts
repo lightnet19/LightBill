@@ -90,7 +90,7 @@ test('copying works without the Clipboard API, which exists on HTTPS only', asyn
   });
   await staffLogin(page, 'reseller', 'reseller123');
   await page.goto('/reseller/referral');
-  await page.getByRole('button', { name: 'Copy Link' }).click();
+  await page.getByRole('button', { name: 'Salin Link' }).click();
   await expect(page.getByRole('button', { name: /Disalin/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain('/ref/mitra-e2e');
   await ctx.close();

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Portal mitra dalam bahasa Inggris**: mengikuti bahasa ISP, dan mitra bisa menggantinya dengan tombol ID/EN. Pemberitahuan konfirmasi deposit ke ISP juga mengikuti bahasa ISP.
+- Halaman Top-Up Saldo mitra menampilkan **rekening transfer** ISP (dari Pengaturan).
+
+### Fixed
+- Konfirmasi deposit yang menunggu atau ditolak tampil di dashboard mitra sebagai transaksi merah "Rp 0"; kini tertulis Menunggu atau Ditolak.
+- Portal mitra menjanjikan "komisi bulanan", padahal komisi dibayar sekali, dari tagihan pertama pelanggan.
+- Setelah membeli voucher, pilihan router dan paket kembali ke yang pertama, sehingga pembelian berikutnya bisa salah router atau paket.
+- Voucher yang belum masuk router tampil "Aktif (Belum pakai)" di detail batch, dan voucher kedaluwarsa tampil "Sudah Terpakai".
+- Riwayat komisi menampilkan nomor internal pelanggan.
+
 ## [5.24.0] - 2026-12-31
 
 ### Added

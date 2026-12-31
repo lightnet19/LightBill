@@ -14,8 +14,11 @@ export const isLanguage = (v: unknown): v is Language => v === 'id' || v === 'en
 export const LANGUAGE_COOKIE = 'lb_lang';
 export const ISP_LANGUAGE_COOKIE = 'lb_isp_lang';
 
-/** Pages for customers. The dashboard and partner portal are Indonesian only for now. */
+/** Pages for customers. */
 export const isCustomerPage = (path: string): boolean => /^\/(client|invoice|isolir|bayar|daftar|hotspot|ref)(\/|$)/.test(path);
+
+/** Pages shown in the reader's language. The staff dashboard is Indonesian only for now. */
+export const isTranslatedPage = (path: string): boolean => isCustomerPage(path) || /^\/reseller(\/|$)/.test(path);
 
 /**
  * A message the server sends (WhatsApp, email, Telegram, bot), written in both

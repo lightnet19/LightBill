@@ -3,7 +3,8 @@ import { readFileSync } from 'fs';
 import ts from 'typescript';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signToken } from '@/lib/jwt';
-import { formatPeriod, isCustomerPage, translate } from '@/lib/i18n';
+import { formatPeriod, isCustomerPage, isTranslatedPage, translate } from '@/lib/i18n';
+import { ledgerState, ledgerText } from '@/lib/partner-ledger';
 import { formatMoney } from '@/lib/money';
 import { billLines } from '@/lib/bill-lines';
 import { EN } from '@/lib/en';
@@ -19,15 +20,16 @@ const FILES = [
   'app/client/login/page.tsx', 'app/client/dashboard/page.tsx', 'app/invoice/[id]/page.tsx', 'app/isolir/page.tsx',
   'app/bayar/[tenantSlug]/page.tsx', 'app/bayar/[tenantSlug]/sukses/page.tsx', 'app/hotspot/buy/page.tsx',
   'app/daftar/[tenantSlug]/page.tsx', 'app/ref/[resellerSlug]/page.tsx',
+  'app/reseller/layout.tsx', 'app/reseller/page.tsx', 'app/reseller/vouchers/page.tsx', 'app/reseller/deposit/page.tsx', 'app/reseller/referral/page.tsx',
   'components/BandwidthVisualizer.tsx', 'components/ThemeSwitcher.tsx', 'components/ManualTransfer.tsx',
 ];
 /** The same in both languages. */
-const SAME = new Set(['PPPoE', 'LN', 'Refresh', 'ID:', 'PPPoE:', 'WA:', 'Direct / LAN', 'Status', 'Status:', 'Transfer', ' • Admin', 'Admin', 'Receipt', 'NORMAL',
+const SAME = new Set(['Light.Bill Logo', '🟢 Reseller', 'PPPoE', 'LN', 'Refresh', 'ID:', 'PPPoE:', 'WA:', 'Direct / LAN', 'Status', 'Status:', 'Transfer', ' • Admin', 'Admin', 'Receipt', 'NORMAL',
   '/start', '(WhatsApp', 'ONLINE', 'OFFLINE', 'LIGHT.BILL ISP', '🤖 Bot', 'Pending', 'Invoice #', 'Password', 'KTP', 'Logo', 'Powered by', 'Light.Bill',
   'Normal (3s)', 'DOWNLOAD (RX)', 'UPLOAD (TX)', 'Download', 'Upload', 'Dashboard', '👤 Ahmad Fauzi (Active)', '🎟️ Voucher', '🔄 Restart PPPoE', 'QRIS', '']);
 const missing = (text: string) => !SAME.has(text) && !(text in EN) && translate(text, 'en') === text && !/Virtual Account/.test(text);
 
-describe('every text of a customer page', () => {
+describe('every text of a customer or partner page', () => {
   it.each(FILES)('%s is translated', (file) => {
     const sf = ts.createSourceFile(file, readFileSync(`src/${file}`, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const problems: string[] = [];
@@ -37,8 +39,8 @@ describe('every text of a customer page', () => {
       else if (ts.isBinaryExpression(e)) { check(e.left); check(e.right); }
     };
     const visit = (n: ts.Node) => {
-      if (ts.isJsxText(n) && /[a-z]{3,}/i.test(n.text.replace(/&\w+;/g, '')) && !/^\s*(GiB|Dl:|Ul:|WhatsApp:)\s*$/.test(n.text)) problems.push(`not in t(): ${n.text.trim()}`);
-      if (ts.isJsxAttribute(n) && /^(placeholder|title|aria-label|alt)$/.test(n.name.getText()) && n.initializer && ts.isStringLiteral(n.initializer)) problems.push(`not in t(): ${n.initializer.text}`);
+      if (ts.isJsxText(n) && !SAME.has(n.text.trim()) && /[a-z]{3,}/i.test(n.text.replace(/&\w+;/g, '')) && !/^\s*(GiB|Dl:|Ul:|WhatsApp:)\s*$/.test(n.text)) problems.push(`not in t(): ${n.text.trim()}`);
+      if (ts.isJsxAttribute(n) && /^(placeholder|title|aria-label|alt)$/.test(n.name.getText()) && n.initializer && ts.isStringLiteral(n.initializer) && !SAME.has(n.initializer.text)) problems.push(`not in t(): ${n.initializer.text}`);
       // Kept in state or a list, and translated where it is shown.
       if (ts.isPropertyAssignment(n) && /^(label|desc)$/.test(n.name.getText())) check(n.initializer);
       if (ts.isCallExpression(n) && /^(t|set\w*(Error|ErrorMsg|UploadSuccess))$/.test(n.expression.getText()) && n.arguments[0]) check(n.arguments[0]);
@@ -72,9 +74,18 @@ describe('the wording', () => {
     expect(billLines(bill as never, 'IDR', 'en').map((l) => l.label)).toEqual(['Plan price (prorated 50%)', 'VAT (11%)']);
   });
 
-  it('is for customers only', () => {
+  it('is for customers and partners, not yet for staff', () => {
     expect(['/invoice/x', '/client/login', '/isolir', '/ref/a'].every(isCustomerPage)).toBe(true);
-    expect(['/dashboard/billing', '/reseller', '/login', '/referral'].some(isCustomerPage)).toBe(false);
+    expect(['/invoice/x', '/reseller', '/reseller/deposit'].every(isTranslatedPage)).toBe(true);
+    expect(['/dashboard/billing', '/login', '/referral', '/resellers'].some(isTranslatedPage)).toBe(false);
+  });
+
+  it('reads what the server stored about a partner\'s money', () => {
+    expect(translate('[PENDING] Konfirmasi Rp 50.000 via BCA a/n Siti. Ket: -', 'en')).toBe('Reported Rp 50.000 via BCA from Siti. Note: -');
+    expect(translate(ledgerText('Komisi referral pelanggan baru: Budi (Ref: cust-9)'), 'en')).toBe('Referral commission, new customer: Budi');
+    expect(translate('Sukses membeli 5 voucher hotspot. Saldo terpotong: Rp 9.000. PERHATIAN: 2 voucher belum masuk ke router dan belum bisa dipakai. Pengirimannya diulang otomatis; jangan membeli batch pengganti.', 'en'))
+      .toBe('Bought 5 hotspot voucher(s) for Rp 9.000. NOTE: 2 are not on the router yet and cannot be used. Sending is retried automatically; do not buy a replacement batch.');
+    expect([ledgerState('[PENDING] x'), ledgerState('[DITOLAK] x'), ledgerState('[DISETUJUI] x'), ledgerState(null)]).toEqual(['pending', 'rejected', null, null]);
   });
 });
 
