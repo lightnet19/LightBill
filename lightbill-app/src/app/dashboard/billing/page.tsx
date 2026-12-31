@@ -1,6 +1,7 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import MoneyInput from '@/components/MoneyInput';
-import { ispCurrency, money, moneySymbol } from '@/lib/isp-money';
+import { ispCurrency, moneySymbol } from '@/lib/isp-money';
 import { billLines, isProrated } from '@/lib/bill-lines';
 import { addMonths, periodOf } from '@/lib/time';
 import { ispDate } from '@/lib/isp-zone';
@@ -10,7 +11,8 @@ import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react'
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDate, manualDueDate } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { formatPeriod, translate } from '@/lib/i18n';
+import { formatMoney } from '@/lib/money';
 
 interface Invoice {
   id: string;
@@ -54,7 +56,11 @@ interface CustomerOption {
   package?: { price: number } | null;
 }
 
+/** What the stored state of a bill is called. */
+const STATUS_LABELS: Record<string, string> = { lunas: 'Lunas', terbit: 'Terbit', jatuh_tempo: 'Jatuh Tempo', draft: 'Draft', batal: 'Batal' };
+
 export default function BillingPage() {
+  const { lang, t, money, ispLanguage } = useLanguage();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -175,13 +181,20 @@ export default function BillingPage() {
     try {
       const customerPhone = selectedInvoice.customer.phone;
       if (!customerPhone) {
-        alert('Pelanggan tidak memiliki nomor WhatsApp.');
+        alert(t('Pelanggan tidak memiliki nomor WhatsApp.'));
         return;
       }
       
       // The invoice page starts a new payment each time; a gateway's own link expires within a day.
       const payUrl = new URL(`/invoice/${selectedInvoice.id}`, window.location.origin).href;
-      const message = `📢 *LINK PEMBAYARAN ONLINE${isp.name ? ` ${isp.name.toUpperCase()}` : ''}*\n\nHalo Kak *${selectedInvoice.customer.name}*,\n\nBerikut adalah rincian tagihan internet Anda untuk periode *${formatPeriodIndonesian(selectedInvoice.period)}* sebesar *${money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}*.\n\nAnda dapat membayar secara instan menggunakan Virtual Account, QRIS, ShopeePay, OVO, atau DANA melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* ${payUrl}\n\nSetelah pembayaran berhasil, layanan internet Anda akan aktif kembali secara otomatis dalam 2 menit!\n\nTerima kasih,\n*${isp.name || 'Tim Billing'}*`;
+      // It goes to the customer, so it is in the ISP's language, not the reader's.
+      const vars = {
+        name: selectedInvoice.customer.name,
+        period: formatPeriod(selectedInvoice.period, ispLanguage),
+        amount: formatMoney(selectedInvoice.totalAmount ?? selectedInvoice.amount, ispCurrency(), ispLanguage),
+        url: payUrl,
+      };
+      const message = `${translate('📢 *LINK PEMBAYARAN ONLINE*', ispLanguage)}${isp.name ? ` *${isp.name.toUpperCase()}*` : ''}\n\n${translate('Halo Kak *{name}*,\n\nBerikut rincian tagihan internet Anda untuk periode *{period}* sebesar *{amount}*.\n\nSilakan bayar secara online melalui tautan berikut:\n\n🔗 *Tautan Pembayaran:* {url}\n\nSetelah pembayaran berhasil, layanan internet Anda aktif kembali secara otomatis.\n\nTerima kasih,', ispLanguage, vars)}\n*${isp.name || translate('Tim Billing', ispLanguage)}*`;
       
       const res = await apiFetch('/api/whatsapp', {
         method: 'POST',
@@ -193,12 +206,12 @@ export default function BillingPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert('Link pembayaran berhasil dikirim via WhatsApp!');
+        alert(t('Link pembayaran berhasil dikirim via WhatsApp!'));
       } else {
-        alert(data.error || 'Gagal mengirim pesan WhatsApp. Pastikan gateway terhubung.');
+        alert(data.error || t('Gagal mengirim pesan WhatsApp. Pastikan gateway terhubung.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setSendingPayLink(false);
     }
@@ -221,13 +234,13 @@ export default function BillingPage() {
       const data = await res.json();
       if (data.success) {
         setShowPayModal(false);
-        alert('Pembayaran sukses dicatat! Status pelanggan otomatis diaktifkan kembali jika sebelumnya terisolir.');
+        alert(t('Pembayaran sukses dicatat! Status pelanggan otomatis diaktifkan kembali jika sebelumnya terisolir.'));
         loadInvoices();
       } else {
-        alert(data.error || 'Gagal mencatat pembayaran.');
+        alert(data.error || t('Gagal mencatat pembayaran.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setActioningId(null);
     }
@@ -250,13 +263,13 @@ export default function BillingPage() {
       const data = await res.json();
       if (data.success) {
         setShowGenModal(false);
-        alert(data.message || 'Invoice berhasil di-generate.');
+        alert(data.message || t('Invoice berhasil di-generate.'));
         loadInvoices();
       } else {
-        alert(data.error || 'Gagal generate invoice.');
+        alert(data.error || t('Gagal generate invoice.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setGenerating(false);
     }
@@ -264,7 +277,7 @@ export default function BillingPage() {
 
   // Run Auto-Isolir Checker
   const runAutoIsolir = async () => {
-    if (!confirm('Jalankan pemantauan jatuh tempo otomatis?\nSistem akan memindai seluruh tagihan terbit/jatuh tempo yang melewati tanggal hari ini, memblokir pelanggan, dan mengubah profil PPP MikroTik menjadi profile "isolir" secara real-time.')) return;
+    if (!confirm(t("Jalankan pemantauan jatuh tempo otomatis?\nSistem akan memindai seluruh tagihan terbit/jatuh tempo yang melewati tanggal hari ini, memblokir pelanggan, dan mengubah profil PPP MikroTik menjadi profile \"isolir\" secara real-time."))) return;
     setIsolating(true);
     try {
       const res = await apiFetch('/api/invoices', {
@@ -273,13 +286,13 @@ export default function BillingPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.message || 'Pemindaian jatuh tempo selesai.');
+        alert(data.message || t('Pemindaian jatuh tempo selesai.'));
         loadInvoices();
       } else {
-        alert(data.error || 'Gagal memproses isolir otomatis.');
+        alert(data.error || t('Gagal memproses isolir otomatis.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setIsolating(false);
     }
@@ -300,13 +313,13 @@ export default function BillingPage() {
       if (data.success) {
         setShowAddModal(false);
         setAddForm(f => ({ ...f, kind: '' }));
-        alert('Invoice manual berhasil dibuat.');
+        alert(t('Invoice manual berhasil dibuat.'));
         loadInvoices();
       } else {
-        alert(data.error || 'Gagal membuat invoice manual.');
+        alert(data.error || t('Gagal membuat invoice manual.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setCreating(false);
     }
@@ -314,7 +327,7 @@ export default function BillingPage() {
 
   // Delete invoice
   const deleteInvoice = async (id: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus/membatalkan invoice ini?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus/membatalkan invoice ini?'))) return;
     try {
       const res = await apiFetch('/api/invoices', {
         method: 'DELETE',
@@ -324,10 +337,10 @@ export default function BillingPage() {
         loadInvoices();
       } else {
         const data = await res.json();
-        alert(data.error || 'Gagal menghapus tagihan.');
+        alert(data.error || t('Gagal menghapus tagihan.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     }
   };
 
@@ -370,19 +383,19 @@ export default function BillingPage() {
       {/* Header and Action toolbar */}
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Billing & Manajemen Tagihan</h2>
-          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>Kelola invoice bulanan, pencatatan pembayaran manual, dan isolir otomatis pelanggan.</p>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Billing & Manajemen Tagihan')}</h2>
+          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>{t('Kelola invoice bulanan, pencatatan pembayaran manual, dan isolir otomatis pelanggan.')}</p>
         </div>
         
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" onClick={runAutoIsolir} disabled={isolating} style={{ borderColor: 'rgba(239, 68, 68, 0.2)', color: 'var(--danger)' }}>
-            {isolating ? '🛡️ memproses...' : '🛡️ Jalankan Auto-Isolir'}
+            {isolating ? t('🛡️ memproses...') : t('🛡️ Jalankan Auto-Isolir')}
           </button>
           <button className="btn btn-ghost" onClick={() => setShowGenModal(true)} style={{ color: 'var(--primary)', borderColor: 'rgba(99, 102, 241, 0.2)' }}>
-            ⚡ Generate Tagihan Bulanan
+            {t('⚡ Generate Tagihan Bulanan')}
           </button>
           <button className="btn btn-primary" onClick={() => setShowAddModal(true)}>
-            + Tagihan Manual
+            {t('+ Tagihan Manual')}
           </button>
         </div>
       </div>
@@ -392,7 +405,7 @@ export default function BillingPage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>💰</div>
           <div>
-            <div className="text-xs text-muted">Pendapatan Terbayar</div>
+            <div className="text-xs text-muted">{t('Pendapatan Terbayar')}</div>
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{money(stats.totalRevenue)}</div>
           </div>
         </div>
@@ -400,7 +413,7 @@ export default function BillingPage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>⏳</div>
           <div>
-            <div className="text-xs text-muted">Total Tunggakan</div>
+            <div className="text-xs text-muted">{t('Total Tunggakan')}</div>
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{money(stats.totalUnpaid)}</div>
           </div>
         </div>
@@ -408,16 +421,16 @@ export default function BillingPage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>⚠️</div>
           <div>
-            <div className="text-xs text-muted">Tagihan Jatuh Tempo</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{stats.overdueCount} Tagihan</div>
+            <div className="text-xs text-muted">{t('Tagihan Jatuh Tempo')}</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{t('{overdueCount} Tagihan', { overdueCount: stats.overdueCount })}</div>
           </div>
         </div>
 
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📄</div>
           <div>
-            <div className="text-xs text-muted">Total Invoice</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{stats.totalInvoiceCount} Lembar</div>
+            <div className="text-xs text-muted">{t('Total Invoice')}</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>{t('{totalInvoiceCount} Lembar', { totalInvoiceCount: stats.totalInvoiceCount })}</div>
           </div>
         </div>
       </div>
@@ -442,7 +455,7 @@ export default function BillingPage() {
                 className={`btn btn-sm ${statusFilter === tab.val ? 'btn-primary' : 'btn-ghost'}`}
                 style={{ fontSize: '12px', padding: '6px 12px' }}
               >
-                {tab.label}
+                {t(tab.label)}
               </button>
             ))}
           </div>
@@ -455,7 +468,7 @@ export default function BillingPage() {
               value={periodFilter}
               onChange={e => setPeriodFilter(e.target.value)}
             >
-              <option value="">Semua Periode</option>
+              <option value="">{t('Semua Periode')}</option>
               {periods.map(p => (
                 <option key={p} value={p}>{p}</option>
               ))}
@@ -463,7 +476,7 @@ export default function BillingPage() {
             <input
               className="form-input"
               style={{ width: '240px', padding: '8px 12px', fontSize: '13px' }}
-              placeholder="Cari pelanggan atau no. invoice..."
+              placeholder={t('Cari pelanggan atau no. invoice...')}
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -472,21 +485,21 @@ export default function BillingPage() {
 
         {/* Invoice Table list */}
         {loading ? (
-          <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat data tagihan...</div>
+          <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Memuat data tagihan...')}</div>
         ) : invoices.length === 0 ? (
-          <div className="text-center text-muted" style={{ padding: '80px' }}>Belum ada data tagihan ditemukan.</div>
+          <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Belum ada data tagihan ditemukan.')}</div>
         ) : (
           <div className="table-responsive">
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>No. Invoice</th>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Pelanggan</th>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Periode</th>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Jumlah</th>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Jatuh Tempo</th>
-                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>Aksi</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('No. Invoice')}</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Pelanggan')}</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Periode')}</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Jumlah')}</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Status')}</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Jatuh Tempo')}</th>
+                  <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>{t('Aksi')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -516,7 +529,7 @@ export default function BillingPage() {
                           {money(inv.totalAmount ?? inv.amount)}
                           {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                             <div className="text-xs text-muted" style={{ fontWeight: 'normal', marginTop: '2px', lineHeight: '1.2' }}>
-                              {billLines(inv, ispCurrency()).map((line) => (
+                              {billLines(inv, ispCurrency(), lang).map((line) => (
                                 <span key={line.label} style={{ display: 'block', fontSize: '10px' }}>{line.label}: {line.text}</span>
                               ))}
                             </div>
@@ -530,11 +543,11 @@ export default function BillingPage() {
                           inv.status === 'jatuh_tempo' || isOverdue ? 'offline' : 'ghost'
                         }`}>
                           <span className="badge-dot" />
-                          {isOverdue ? 'Jatuh Tempo' : inv.status.toUpperCase()}
+                          {isOverdue ? t('Jatuh Tempo') : t(STATUS_LABELS[inv.status] ?? inv.status).toUpperCase()}
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px', color: isOverdue ? 'var(--danger)' : 'var(--text-muted)', fontSize: '13px', fontWeight: isOverdue ? 700 : 'normal' }}>
-                        {formatDate(inv.dueDate)}
+                        {formatDate(inv.dueDate, lang)}
                       </td>
                       <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
@@ -548,7 +561,7 @@ export default function BillingPage() {
                                 setShowPayModal(true);
                               }}
                             >
-                              💳 Bayar
+                              {t('💳 Bayar')}
                             </button>
                           )}
                           <button
@@ -559,14 +572,14 @@ export default function BillingPage() {
                               setShowPrintModal(true);
                             }}
                           >
-                            🖨️ Cetak
+                            {t('🖨️ Cetak')}
                           </button>
                           {inv.status !== 'lunas' && (
                             <button
                               className="btn btn-ghost btn-sm btn-icon"
                               style={{ color: 'var(--danger)' }}
                               onClick={() => deleteInvoice(inv.id)}
-                              title="Hapus Tagihan"
+                              title={t('Hapus Tagihan')}
                             >
                               🗑️
                             </button>
@@ -587,23 +600,23 @@ export default function BillingPage() {
         <div className="modal-overlay" onClick={() => setShowPayModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Registrasi Pembayaran</h3>
+              <h3>{t('Registrasi Pembayaran')}</h3>
               <button className="modal-close" onClick={() => setShowPayModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '13px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span className="text-muted">Pelanggan:</span>
+                  <span className="text-muted">{t('Pelanggan:')}</span>
                   <strong>{selectedInvoice.customer.name}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span className="text-muted">Periode Tagihan:</span>
-                  <span>{formatPeriodIndonesian(selectedInvoice.period)}</span>
+                  <span className="text-muted">{t('Periode Tagihan:')}</span>
+                  <span>{formatPeriod(selectedInvoice.period, lang)}</span>
                 </div>
                 
                 {/* Breakdown details */}
                 <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '6px', marginTop: '6px' }}>
-                  {billLines(selectedInvoice, ispCurrency()).map((line) => (
+                  {billLines(selectedInvoice, ispCurrency(), lang).map((line) => (
                     <div key={line.label} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span className="text-muted">{line.label}:</span>
                       <span>{line.text}</span>
@@ -612,7 +625,7 @@ export default function BillingPage() {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '14px', borderTop: '1px solid var(--border)', paddingTop: '6px', marginTop: '6px', color: 'var(--foreground)' }}>
-                  <span>Total Bayar:</span>
+                  <span>{t('Total Bayar:')}</span>
                   <span>{money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</span>
                 </div>
               </div>
@@ -620,7 +633,7 @@ export default function BillingPage() {
               {/* Payment Gateway Actions: Midtrans / Xendit */}
               {paymentGateway !== 'none' && (
                 <div style={{ padding: '14px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.2)', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>⚡ Gerbang Pembayaran Online ({paymentGateway.toUpperCase()})</span>
+                  <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>{t('⚡ Gerbang Pembayaran Online ({paymentGateway})', { paymentGateway: paymentGateway.toUpperCase() })}</span>
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', gap: '6px' }}>
@@ -631,7 +644,7 @@ export default function BillingPage() {
                         className="btn btn-ghost btn-sm"
                         style={{ flex: 1, textAlign: 'center', fontSize: '11px', color: 'var(--success)', borderColor: 'rgba(16, 185, 129, 0.2)' }}
                       >
-                        🌐 Buka Portal Bayar
+                        {t('🌐 Buka Portal Bayar')}
                       </a>
                       <button
                         type="button"
@@ -640,47 +653,47 @@ export default function BillingPage() {
                         onClick={sendPaymentLinkViaWhatsApp}
                         disabled={sendingPayLink}
                       >
-                        {sendingPayLink ? '💬 Mengirim...' : '💬 Kirim via WA'}
+                        {sendingPayLink ? t('💬 Mengirim...') : t('💬 Kirim via WA')}
                       </button>
                     </div>
                     <span style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                      Tautan ini tidak kedaluwarsa. Buka halaman bayar atau kirim langsung ke nomor WhatsApp pelanggan.
+                      {t('Tautan ini tidak kedaluwarsa. Buka halaman bayar atau kirim langsung ke nomor WhatsApp pelanggan.')}
                     </span>
                   </div>
                 </div>
               )}
 
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px', marginTop: '4px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>✍️ Pencatatan Manual (Kasir/Tunai/Transfer)</span>
+                <span style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>{t('✍️ Pencatatan Manual (Kasir/Tunai/Transfer)')}</span>
                 
                 <div className="form-group" style={{ marginBottom: '12px' }}>
-                  <label className="form-label">Metode Pembayaran</label>
+                  <label className="form-label">{t('Metode Pembayaran')}</label>
                   <select
                     className="form-select"
                     value={payForm.method}
                     onChange={e => setPayForm({ ...payForm, method: e.target.value })}
                   >
-                    <option value="tunai">💵 Tunai / Cash</option>
-                    <option value="transfer">🏦 Transfer Bank</option>
-                    <option value="qris">📱 QRIS / E-Wallet</option>
+                    <option value="tunai">{t('💵 Tunai / Cash')}</option>
+                    <option value="transfer">{t('🏦 Transfer Bank')}</option>
+                    <option value="qris">{t('📱 QRIS / E-Wallet')}</option>
                   </select>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Catatan</label>
+                  <label className="form-label">{t('Catatan')}</label>
                   <input
                     className="form-input"
                     value={payForm.notes}
                     onChange={e => setPayForm({ ...payForm, notes: e.target.value })}
-                    placeholder="Keterangan opsional..."
+                    placeholder={t('Keterangan opsional...')}
                   />
                 </div>
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button className="btn btn-ghost" onClick={() => setShowPayModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowPayModal(false)}>{t('Batal')}</button>
               <button className="btn btn-primary" onClick={submitPayment} disabled={actioningId === selectedInvoice.id}>
-                {actioningId === selectedInvoice.id ? 'Memproses...' : '✓ Simpan Transaksi'}
+                {actioningId === selectedInvoice.id ? t('Memproses...') : t('✓ Simpan Transaksi')}
               </button>
             </div>
           </div>
@@ -692,22 +705,22 @@ export default function BillingPage() {
         <div className="modal-overlay" onClick={() => setShowGenModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Generate Invoice Bulanan</h3>
+              <h3>{t('Generate Invoice Bulanan')}</h3>
               <button className="modal-close" onClick={() => setShowGenModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
-                <label className="form-label">Periode Tagihan *</label>
+                <label className="form-label">{t('Periode Tagihan *')}</label>
                 <input
                   className="form-input"
                   type="month"
-                  placeholder="Format: YYYY-MM (Contoh: 2026-06)"
+                  placeholder={t('Format: YYYY-MM (Contoh: 2026-06)')}
                   value={genForm.period}
                   onChange={e => setGenForm({ ...genForm, period: e.target.value })}
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Tanggal Jatuh Tempo *</label>
+                <label className="form-label">{t('Tanggal Jatuh Tempo *')}</label>
                 <input
                   className="form-input"
                   type="date"
@@ -726,7 +739,7 @@ export default function BillingPage() {
                     onChange={e => setGenForm({ ...genForm, enableProrata: e.target.checked })}
                     style={{ width: 16, height: 16, cursor: 'pointer' }}
                   />
-                  <label htmlFor="genEnableProrata" className="text-sm font-semibold cursor-pointer select-none">Hitung Biaya Prorata untuk Pelanggan Baru</label>
+                  <label htmlFor="genEnableProrata" className="text-sm font-semibold cursor-pointer select-none">{t('Hitung Biaya Prorata untuk Pelanggan Baru')}</label>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <input
@@ -736,18 +749,18 @@ export default function BillingPage() {
                     onChange={e => setGenForm({ ...genForm, enableTax: e.target.checked })}
                     style={{ width: 16, height: 16, cursor: 'pointer' }}
                   />
-                  <label htmlFor="genEnableTax" className="text-sm font-semibold cursor-pointer select-none">Kenakan PPN (Pajak Pertambahan Nilai)</label>
+                  <label htmlFor="genEnableTax" className="text-sm font-semibold cursor-pointer select-none">{t('Kenakan PPN (Pajak Pertambahan Nilai)')}</label>
                 </div>
               </div>
 
               <p className="text-xs text-muted" style={{ lineHeight: 1.5 }}>
-                ⚡ **Sistem Pintar**: Ini akan men-generate invoice published (terbit) otomatis untuk semua pelanggan ISP dengan status **Aktif** maupun **Terisolir** yang belum memiliki tagihan di periode terpilih.
+                {t('⚡ Sistem Pintar: Ini akan men-generate invoice published (terbit) otomatis untuk semua pelanggan ISP dengan status **Aktif** maupun **Terisolir** yang belum memiliki tagihan di periode terpilih.')}
               </p>
             </div>
             <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button className="btn btn-ghost" onClick={() => setShowGenModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowGenModal(false)}>{t('Batal')}</button>
               <button className="btn btn-primary" onClick={submitGenerate} disabled={generating || !genForm.period || !genForm.dueDate}>
-                {generating ? 'Mengenerate...' : 'Generate Sekarang'}
+                {generating ? t('Mengenerate...') : t('Generate Sekarang')}
               </button>
             </div>
           </div>
@@ -759,21 +772,21 @@ export default function BillingPage() {
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Buat Tagihan Manual</h3>
+              <h3>{t('Buat Tagihan Manual')}</h3>
               <button className="modal-close" onClick={() => setShowAddModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
-                <label className="form-label">Pelanggan *</label>
+                <label className="form-label">{t('Pelanggan *')}</label>
                 <select
                   className="form-select"
                   value={addForm.customerId}
                   onChange={e => setAddForm({ ...addForm, customerId: e.target.value })}
                 >
-                  <option value="">Pilih Pelanggan...</option>
+                  <option value="">{t('Pilih Pelanggan...')}</option>
                   {customers.map(c => (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c.pppoeUser || 'No PPPoE'})
+                      {c.name} ({c.pppoeUser || t('No PPPoE')})
                     </option>
                   ))}
                 </select>
@@ -781,20 +794,20 @@ export default function BillingPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Periode *</label>
+                  <label className="form-label">{t('Periode *')}</label>
                   <input
                     className="form-input"
                     type="month"
-                    placeholder="Contoh: 2026-06"
+                    placeholder={t('Contoh: 2026-06')}
                     value={addForm.period}
                     onChange={e => setAddForm({ ...addForm, period: e.target.value })}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Jumlah Tagihan ({moneySymbol()}) *</label>
+                  <label className="form-label">{t('Jumlah Tagihan ({moneySymbol}) *', { moneySymbol: moneySymbol() })}</label>
                   <MoneyInput
                     className="form-input"
-                    placeholder="Contoh: 150000"
+                    placeholder={t('Contoh: 150000')}
                     value={addForm.amount}
                     onChange={amount => setAddForm({ ...addForm, amount })}
                   />
@@ -803,7 +816,7 @@ export default function BillingPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Tanggal Jatuh Tempo *</label>
+                  <label className="form-label">{t('Tanggal Jatuh Tempo *')}</label>
                   <input
                     className="form-input"
                     type="date"
@@ -812,34 +825,34 @@ export default function BillingPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Status Tagihan</label>
+                  <label className="form-label">{t('Status Tagihan')}</label>
                   <select
                     className="form-select"
                     value={addForm.status}
                     onChange={e => setAddForm({ ...addForm, status: e.target.value })}
                   >
-                    <option value="draft">Draft (Belum terbit)</option>
-                    <option value="terbit">Terbit (Published / Unpaid)</option>
-                    <option value="lunas">Lunas (Paid)</option>
+                    <option value="draft">{t('Draft (Belum terbit)')}</option>
+                    <option value="terbit">{t('Terbit (Published / Unpaid)')}</option>
+                    <option value="lunas">{t('Lunas (Paid)')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="addKind">Jenis Tagihan</label>
+                <label className="form-label" htmlFor="addKind">{t('Jenis Tagihan')}</label>
                 <select
                   id="addKind"
                   className="form-select"
                   value={addKind}
                   onChange={e => setAddForm({ ...addForm, kind: e.target.value })}
                 >
-                  <option value="bulanan">Bulanan (langganan periode ini)</option>
-                  <option value="tambahan">Tambahan (pemasangan, alat, dan lainnya)</option>
+                  <option value="bulanan">{t('Bulanan (langganan periode ini)')}</option>
+                  <option value="tambahan">{t('Tambahan (pemasangan, alat, dan lainnya)')}</option>
                 </select>
                 <span className="text-xs text-muted" style={{ display: 'block', marginTop: 4 }}>
                   {addKind === 'bulanan'
-                    ? 'Menggantikan tagihan otomatis untuk periode ini.'
-                    : 'Langganan periode ini tetap ditagih otomatis.'}
+                    ? t('Menggantikan tagihan otomatis untuk periode ini.')
+                    : t('Langganan periode ini tetap ditagih otomatis.')}
                 </span>
               </div>
 
@@ -853,7 +866,7 @@ export default function BillingPage() {
                     onChange={e => setAddForm({ ...addForm, enableProrata: e.target.checked })}
                     style={{ width: 16, height: 16, cursor: 'pointer' }}
                   />
-                  <label htmlFor="addEnableProrata" className="text-sm font-semibold cursor-pointer select-none">Hitung Biaya Prorata (Jika aktif di tengah bulan)</label>
+                  <label htmlFor="addEnableProrata" className="text-sm font-semibold cursor-pointer select-none">{t('Hitung Biaya Prorata (Jika aktif di tengah bulan)')}</label>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <input
@@ -863,14 +876,14 @@ export default function BillingPage() {
                     onChange={e => setAddForm({ ...addForm, enableTax: e.target.checked })}
                     style={{ width: 16, height: 16, cursor: 'pointer' }}
                   />
-                  <label htmlFor="addEnableTax" className="text-sm font-semibold cursor-pointer select-none">Kenakan PPN (Pajak Pertambahan Nilai)</label>
+                  <label htmlFor="addEnableTax" className="text-sm font-semibold cursor-pointer select-none">{t('Kenakan PPN (Pajak Pertambahan Nilai)')}</label>
                 </div>
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button className="btn btn-ghost" onClick={() => setShowAddModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowAddModal(false)}>{t('Batal')}</button>
               <button className="btn btn-primary" onClick={submitAddInvoice} disabled={creating || !addForm.customerId || !addForm.period || !addForm.amount || !addForm.dueDate}>
-                Buat Tagihan
+                {t('Buat Tagihan')}
               </button>
             </div>
           </div>
@@ -882,7 +895,7 @@ export default function BillingPage() {
         <div className="modal-overlay" onClick={() => setShowPrintModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '90%', padding: '0px', overflow: 'hidden' }}>
             <div className="modal-header" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-              <h3>Kwitansi Fisik / Print Preview</h3>
+              <h3>{t('Kwitansi Fisik / Print Preview')}</h3>
               <button className="modal-close" onClick={() => setShowPrintModal(false)}>✕</button>
             </div>
             <div className="modal-body print-area print-colors" style={{ padding: '40px', background: '#fff', color: '#1e293b', fontFamily: 'sans-serif' }}>
@@ -890,34 +903,31 @@ export default function BillingPage() {
               {/* Receipt Template Structure */}
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #cbd5e1', paddingBottom: '20px' }}>
                 <div>
-                  <h1 style={{ fontSize: '24px', margin: 0, fontWeight: 900, color: '#4f46e5' }}>{(isp.name || 'Kwitansi').toUpperCase()}</h1>
+                  <h1 style={{ fontSize: '24px', margin: 0, fontWeight: 900, color: '#4f46e5' }}>{(isp.name || t('Kwitansi')).toUpperCase()}</h1>
                   <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: '#64748b' }}>
                     {[isp.address, isp.phone].filter(Boolean).join(' • ')}
                   </p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 800 }}>{selectedInvoice.status === 'lunas' ? 'Kwitansi Pembayaran' : 'Tagihan (Belum Dibayar)'}</h2>
-                  <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748b' }}>
-                    No: {invoiceCode(selectedInvoice.id)}
+                  <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 800 }}>{selectedInvoice.status === 'lunas' ? t('Kwitansi Pembayaran') : t('Tagihan (Belum Dibayar)')}</h2>
+                  <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748b' }}>{t('No: {id}', { id: invoiceCode(selectedInvoice.id) })}
                   </span>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', margin: '20px 0', fontSize: '12px' }}>
                 <div>
-                  <span style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', fontWeight: 600 }}>Ditagihkan Kepada:</span>
+                  <span style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', fontWeight: 600 }}>{t('Ditagihkan Kepada:')}</span>
                   <div style={{ fontWeight: 'bold', fontSize: '13px', marginTop: '4px' }}>{selectedInvoice.customer.name}</div>
-                  <div style={{ color: '#475569', marginTop: '2px' }}>PPPoE User: {selectedInvoice.customer.pppoeUser || '-'}</div>
-                  <div style={{ color: '#475569' }}>Telp: {selectedInvoice.customer.phone || '-'}</div>
+                  <div style={{ color: '#475569', marginTop: '2px' }}>{t('PPPoE User: {pppoeUser}', { pppoeUser: selectedInvoice.customer.pppoeUser || '-' })}</div>
+                  <div style={{ color: '#475569' }}>{t('Telp: {phone}', { phone: selectedInvoice.customer.phone || '-' })}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <span style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', fontWeight: 600 }}>Rincian Tagihan:</span>
-                  <div style={{ marginTop: '4px' }}>Periode: <strong>{formatPeriodIndonesian(selectedInvoice.period)}</strong></div>
-                  <div>Jatuh Tempo: <strong>{formatDate(selectedInvoice.dueDate)}</strong></div>
+                  <span style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', fontWeight: 600 }}>{t('Rincian Tagihan:')}</span>
+                  <div style={{ marginTop: '4px' }}>{t('Periode:')}{' '}<strong>{formatPeriod(selectedInvoice.period, lang)}</strong></div>
+                  <div>{t('Jatuh Tempo:')}{' '}<strong>{formatDate(selectedInvoice.dueDate)}</strong></div>
                   {selectedInvoice.status === 'lunas' && (
-                    <div style={{ color: '#16a34a', fontWeight: 'bold', marginTop: '4px' }}>
-                      Status: LUNAS ({selectedInvoice.paidDate ? formatDate(selectedInvoice.paidDate) : ''})
-                    </div>
+                    <div style={{ color: '#16a34a', fontWeight: 'bold', marginTop: '4px' }}>{t('Status: LUNAS ({paidDate})', { paidDate: selectedInvoice.paidDate ? formatDate(selectedInvoice.paidDate, lang) : '' })}</div>
                   )}
                 </div>
               </div>
@@ -925,38 +935,38 @@ export default function BillingPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', margin: '30px 0' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid #cbd5e1', textAlign: 'left', fontWeight: 'bold' }}>
-                    <th style={{ padding: '8px 0', color: '#64748b' }}>Layanan / Paket</th>
-                    <th style={{ padding: '8px 0', color: '#64748b', textAlign: 'center' }}>Durasi</th>
-                    <th style={{ padding: '8px 0', color: '#64748b', textAlign: 'right' }}>Total Harga</th>
+                    <th style={{ padding: '8px 0', color: '#64748b' }}>{t('Layanan / Paket')}</th>
+                    <th style={{ padding: '8px 0', color: '#64748b', textAlign: 'center' }}>{t('Durasi')}</th>
+                    <th style={{ padding: '8px 0', color: '#64748b', textAlign: 'right' }}>{t('Total Harga')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '12px 0' }}>
-                      {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? <strong>{EXTRA_BILL_NOTE}</strong> : (
+                      {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? <strong>{t(EXTRA_BILL_NOTE)}</strong> : (
                         <>
                           <strong>{selectedInvoice.customer.package.name}</strong>
                           {selectedInvoice.prorataNote && (
                             <div style={{ fontSize: '11px', color: '#4f46e5', marginTop: '2px' }}>
-                              {selectedInvoice.prorataNote}{isProrated(selectedInvoice) ? ` (harga sebulan ${money(selectedInvoice.amount)})` : ''}
+                              {t(selectedInvoice.prorataNote)}{isProrated(selectedInvoice) ? t(' (harga sebulan {amount})', { amount: money(selectedInvoice.amount) }) : ''}
                             </div>
                           )}
                         </>
                       )}
                     </td>
                     <td style={{ padding: '12px 0', textAlign: 'center' }}>
-                      {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? '-' : isProrated(selectedInvoice) ? 'Sebagian bulan' : '1 Bulan'}
+                      {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? '-' : isProrated(selectedInvoice) ? t('Sebagian bulan') : t('1 Bulan')}
                     </td>
-                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold' }}>{billLines(selectedInvoice, ispCurrency())[0].text}</td>
+                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold' }}>{billLines(selectedInvoice, ispCurrency(), lang)[0].text}</td>
                   </tr>
-                  {billLines(selectedInvoice, ispCurrency()).slice(1).map((line) => (
+                  {billLines(selectedInvoice, ispCurrency(), lang).slice(1).map((line) => (
                     <tr key={line.label} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td colSpan={2} style={{ padding: '8px 0', textAlign: 'right', color: '#475569' }}>{line.label}:</td>
                       <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: 'bold' }}>{line.text}</td>
                     </tr>
                   ))}
                   <tr>
-                    <td colSpan={2} style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold', color: '#475569' }}>{selectedInvoice.status === 'lunas' ? 'Total Pembayaran' : 'Total Tagihan'}:</td>
+                    <td colSpan={2} style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold', color: '#475569' }}>{selectedInvoice.status === 'lunas' ? t('Total Pembayaran') : t('Total Tagihan')}:</td>
                     <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 900, fontSize: '14px', color: '#4f46e5' }}>{money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</td>
                   </tr>
                 </tbody>
@@ -964,20 +974,20 @@ export default function BillingPage() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '20px', fontSize: '11px', color: '#64748b' }}>
                 <div>
-                  <p style={{ margin: 0 }}>* Pembayaran dapat divalidasi langsung oleh sistem.</p>
-                  <p style={{ margin: '2px 0 0 0' }}>* Terima kasih telah berlangganan{isp.name ? ` di ${isp.name}` : ''}!</p>
+                  <p style={{ margin: 0 }}>{t('* Pembayaran dapat divalidasi langsung oleh sistem.')}</p>
+                  <p style={{ margin: '2px 0 0 0' }}>{t('* Terima kasih telah berlangganan{name}!', { name: isp.name ? t(' di {name}', { name: isp.name }) : '' })}</p>
                 </div>
                 {selectedInvoice.status === 'lunas' && (
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ width: '60px', height: '60px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '4px', margin: '0 auto 6px auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>🛡️</div>
-                  <span style={{ fontSize: '10px' }}>E-Receipt Verified</span>
+                  <span style={{ fontSize: '10px' }}>{t('E-Receipt Verified')}</span>
                 </div>
                 )}
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
-              <button className="btn btn-ghost" onClick={() => setShowPrintModal(false)}>Tutup</button>
-              <button className="btn btn-primary" onClick={() => window.print()}>🖨️ {selectedInvoice.status === 'lunas' ? 'Cetak Kwitansi' : 'Cetak Tagihan'}</button>
+              <button className="btn btn-ghost" onClick={() => setShowPrintModal(false)}>{t('Tutup')}</button>
+              <button className="btn btn-primary" onClick={() => window.print()}>🖨️ {selectedInvoice.status === 'lunas' ? t('Cetak Kwitansi') : t('Cetak Tagihan')}</button>
             </div>
           </div>
         </div>

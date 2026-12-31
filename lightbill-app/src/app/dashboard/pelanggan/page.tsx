@@ -1,12 +1,13 @@
 'use client';
-import { money, phoneExample } from '@/lib/isp-money';
+import { useLanguage } from '@/components/LanguageProvider';
+import { phoneExample } from '@/lib/isp-money';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, clockTime, dateInputValue, formatDate, getUser } from '@/lib/api';
+import { apiFetch, clockTime, dateInputValue, formatDate, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { errorMessage } from '@/lib/errors';
-import { zoned } from '@/lib/isp-zone';
+import type { Language } from '@/lib/i18n';
 
 interface Customer {
   id: string;
@@ -65,10 +66,6 @@ interface Package {
   type?: string;
   isActive?: boolean; id: string; name: string; speed: string; price: number; profileName: string; }
 
-/** Said after a change that the router has not taken yet. */
-const routerNote = (data: { routerError?: string }) =>
-  data.routerError ? `\nRouter belum berubah: ${data.routerError}. Sistem akan mencoba lagi otomatis.` : '';
-
 const formatBytes = (bytes: number) => {
   if (!bytes || bytes === 0) return '0 B';
   const k = 1024;
@@ -77,25 +74,27 @@ const formatBytes = (bytes: number) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 };
 
-const formatDuration = (startStr: string, endStr: string | null) => {
+const formatDuration = (startStr: string, endStr: string | null, lang: Language) => {
+  // Days, hours, minutes, seconds: h/j/m/d in Indonesian, d/h/m/s in English.
+  const [D, H, M, S] = lang === 'en' ? ['d', 'h', 'm', 's'] : ['h', 'j', 'm', 'd'];
   const start = new Date(startStr);
   const end = endStr ? new Date(endStr) : new Date();
   const diffMs = end.getTime() - start.getTime();
-  if (diffMs < 0) return '0s';
+  if (diffMs < 0) return `0${S}`;
   const diffSecs = Math.floor(diffMs / 1000);
   const diffMins = Math.floor(diffSecs / 60);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffDays > 0) return `${diffDays}h ${diffHours % 24}j`;
-  if (diffHours > 0) return `${diffHours}j ${diffMins % 60}m`;
-  if (diffMins > 0) return `${diffMins}m ${diffSecs % 60}d`;
-  return `${diffSecs}d`;
+  if (diffDays > 0) return `${diffDays}${D} ${diffHours % 24}${H}`;
+  if (diffHours > 0) return `${diffHours}${H} ${diffMins % 60}${M}`;
+  if (diffMins > 0) return `${diffMins}${M} ${diffSecs % 60}${S}`;
+  return `${diffSecs}${S}`;
 };
 
 interface UsageMonth {
   year: number;
-  monthName: string;
+  month: number;
   downloadGiB: number;
   uploadGiB: number;
   totalGiB: number;
@@ -113,10 +112,13 @@ interface SessionRecord {
 }
 
 export default function PelangganPage() {
+  const { lang, t, money, date, time } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [routers, setRouters] = useState<Router[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [loading, setLoading] = useState(true);
+  // Everyone the ISP has, whatever the table is filtered to.
+  const [statusCounts, setStatusCounts] = useState({ all: 0, active: 0, isolir: 0, nonaktif: 0 });
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterRouter, setFilterRouter] = useState('');
@@ -183,6 +185,12 @@ export default function PelangganPage() {
   const [sessionPage, setSessionPage] = useState(1);
   const [sessionTotalPages, setSessionTotalPages] = useState(1);
   const [sessionTotal, setSessionTotal] = useState(0);
+
+  /** Said after a change that the router has not taken yet. */
+  const routerNote = (data: { routerError?: string }) =>
+    data.routerError ? t('\nRouter belum berubah: {routerError}. Sistem akan mencoba lagi otomatis.', { routerError: data.routerError }) : '';
+
+  const month = (u: UsageMonth, style: 'short' | 'long') => date(new Date(Date.UTC(u.year, u.month - 1, 15)), { month: style, year: 'numeric', timeZone: 'UTC' });
 
   // Whose profile is open; answers for another customer are ignored.
   const openCustomer = useRef('');
@@ -267,12 +275,12 @@ export default function PelangganPage() {
         setShowGraceForm(false);
         setCustomers(prev => prev.map(c => c.id === updatedCust.id ? { ...c, ...updatedCust } : c));
         const back = detailCustomer.status === 'isolir' && data.customer.status === 'active';
-        alert(`Tangguhan pembayaran tersimpan.${back ? ' Internet pelanggan dinyalakan kembali sampai tanggal itu, lalu diisolir otomatis bila belum membayar.' : ''}${routerNote(data)}`);
+        alert(t('Tangguhan pembayaran tersimpan.') + (back ? t(' Internet pelanggan dinyalakan kembali sampai tanggal itu, lalu diisolir otomatis bila belum membayar.') : '') + routerNote(data));
       } else {
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(`Error: ${errorMessage(e)}`);
+      alert(t('Error: {e}', { e: errorMessage(e) }));
     } finally {
       setGraceSaving(false);
     }
@@ -280,7 +288,7 @@ export default function PelangganPage() {
 
   const handleDeleteGracePeriod = async () => {
     if (!detailCustomer) return;
-    if (!confirm('Hapus kebijakan tangguhan pembayaran untuk pelanggan ini?')) return;
+    if (!confirm(t('Hapus kebijakan tangguhan pembayaran untuk pelanggan ini?'))) return;
     setGraceSaving(true);
     try {
       const res = await apiFetch('/api/customers', {
@@ -305,19 +313,19 @@ export default function PelangganPage() {
         setGraceDate('');
         setGraceReason('');
         setCustomers(prev => prev.map(c => c.id === updatedCust.id ? { ...c, ...updatedCust } : c));
-        alert('Berhasil menghapus tangguhan pembayaran!');
+        alert(t('Berhasil menghapus tangguhan pembayaran!'));
       } else {
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(`Error: ${errorMessage(e)}`);
+      alert(t('Error: {e}', { e: errorMessage(e) }));
     } finally {
       setGraceSaving(false);
     }
   };
  
   const handleSuspendTemporary = async (customerId: string) => {
-    const reason = prompt('Masukkan alasan berhenti sementara (opsional):');
+    const reason = prompt(t('Masukkan alasan berhenti sementara (opsional):'));
     if (reason === null) return; // User cancelled
     
     try {
@@ -331,7 +339,7 @@ export default function PelangganPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(`Layanan dihentikan sementara.${routerNote(data)}`);
+        alert(t('Layanan dihentikan sementara.') + routerNote(data));
         const updatedCust = {
           ...detailCustomer!,
           status: data.customer.status,
@@ -340,15 +348,15 @@ export default function PelangganPage() {
         setDetailCustomer(updatedCust);
         setCustomers(prev => prev.map(c => c.id === updatedCust.id ? { ...c, ...updatedCust } : c));
       } else {
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(`Error: ${errorMessage(e)}`);
+      alert(t('Error: {e}', { e: errorMessage(e) }));
     }
   };
 
   const handleReactivateFromSuspend = async (customerId: string) => {
-    if (!confirm('Apakah Anda yakin ingin mengaktifkan kembali layanan pelanggan ini?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin mengaktifkan kembali layanan pelanggan ini?'))) return;
     
     try {
       const res = await apiFetch('/api/customers', {
@@ -360,7 +368,7 @@ export default function PelangganPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(`Layanan diaktifkan kembali.${routerNote(data)}`);
+        alert(t('Layanan diaktifkan kembali.') + routerNote(data));
         const updatedCust = {
           ...detailCustomer!,
           status: data.customer.status,
@@ -369,10 +377,10 @@ export default function PelangganPage() {
         setDetailCustomer(updatedCust);
         setCustomers(prev => prev.map(c => c.id === updatedCust.id ? { ...c, ...updatedCust } : c));
       } else {
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(`Error: ${errorMessage(e)}`);
+      alert(t('Error: {e}', { e: errorMessage(e) }));
     }
   };
 
@@ -388,12 +396,12 @@ export default function PelangganPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert('Berhasil! Kredensial akun PPPoE telah dikirim ke nomor WhatsApp pelanggan.');
+        alert(t('Berhasil! Kredensial akun PPPoE telah dikirim ke nomor WhatsApp pelanggan.'));
       } else {
-        alert(`Gagal mengirim: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal mengirim: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(`Error: ${errorMessage(e)}`);
+      alert(t('Error: {e}', { e: errorMessage(e) }));
     } finally {
       setSendingCredentialsId(null);
     }
@@ -410,12 +418,15 @@ export default function PelangganPage() {
     if (filterRouter) params.set('routerId', filterRouter);
     
     try {
-      const [cRes, rRes, pRes] = await Promise.all([
+      const [cRes, rRes, pRes, nRes] = await Promise.all([
         apiFetch(`/api/customers?${params}`),
         apiFetch('/api/routers'),
         apiFetch('/api/packages'),
+        apiFetch('/api/customers?counts=1'),
       ]);
       
+      if (nRes.ok) setStatusCounts(await nRes.json());
+
       // Each list is independent: a role without access to one of them must
       // still see the others.
       const found: Customer[] | null = cRes.ok ? await cRes.json() : null;
@@ -535,24 +546,24 @@ export default function PelangganPage() {
       });
       if (res.ok) {
         const saved = await res.json();
-        if (saved.routerError) alert(`Data tersimpan, tetapi akun PPPoE di router belum berubah: ${saved.routerError}\nPeriksa di halaman Router > Sinkronisasi.`);
-        if (saved.finalBills) alert(`Pelanggan dinonaktifkan. Hari yang sudah dipakai ditagih pada tagihan ${saved.finalBills.join(', ')}. Hapus di halaman Tagihan bila tidak perlu ditagih.`);
-        if (saved.billedNow) alert(`Jadwal tagih berubah. Tagihan ${saved.billedNow.join(', ')} dibuat sekarang supaya bulan itu tidak terlewat. Hapus di halaman Tagihan bila memang tidak perlu ditagih.`);
+        if (saved.routerError) alert(t("Data tersimpan, tetapi akun PPPoE di router belum berubah: {routerError}\nPeriksa di halaman Router > Sinkronisasi.", { routerError: saved.routerError }));
+        if (saved.finalBills) alert(t('Pelanggan dinonaktifkan. Hari yang sudah dipakai ditagih pada tagihan {finalBills}. Hapus di halaman Tagihan bila tidak perlu ditagih.', { finalBills: saved.finalBills.join(', ') }));
+        if (saved.billedNow) alert(t('Jadwal tagih berubah. Tagihan {billedNow} dibuat sekarang supaya bulan itu tidak terlewat. Hapus di halaman Tagihan bila memang tidak perlu ditagih.', { billedNow: saved.billedNow.join(', ') }));
         setShowModal(false);
         loadData();
       } else {
         const err = await res.json();
-        alert(`Gagal menyimpan: ${err.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(err.error || 'Terjadi kesalahan') }));
       }
     } catch (e) {
-      alert(`Error: ${errorMessage(e)}`);
+      alert(t('Error: {e}', { e: errorMessage(e) }));
     } finally {
       setSavingCustomer(false);
     }
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Hapus pelanggan "${name}"?`)) return;
+    if (!confirm(t('Hapus pelanggan "{name}"?', { name }))) return;
     try {
       const res = await apiFetch('/api/customers', {
         method: 'DELETE',
@@ -563,10 +574,10 @@ export default function PelangganPage() {
         setSelectedIds(prev => prev.filter(x => x !== id));
       }
       const data = await res.json();
-      if (!res.ok) alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
-      else if (data.routerError) alert(`Pelanggan terhapus, tetapi akun PPPoE masih ada di router: ${data.routerError}`);
+      if (!res.ok) alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
+      else if (data.routerError) alert(t('Pelanggan terhapus, tetapi akun PPPoE masih ada di router: {routerError}', { routerError: data.routerError }));
     } catch (err) {
-      alert(`Gagal menghapus: ${errorMessage(err)}`);
+      alert(t('Gagal menghapus: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -574,18 +585,18 @@ export default function PelangganPage() {
   const bulkProblem = async (name: string, res: Response, onSaved?: (data: { finalBills?: string[] }) => void): Promise<string | null> => {
     const data = await res.json().catch(() => ({}));
     if (res.ok) onSaved?.(data);
-    if (!res.ok) return `${name}: ${data.error || 'gagal'}`;
-    return data.routerError ? `${name}: tersimpan, tetapi router belum berubah (${data.routerError})` : null;
+    if (!res.ok) return `${name}: ${t(data.error || 'gagal')}`;
+    return data.routerError ? t('{name}: tersimpan, tetapi router belum berubah ({routerError})', { name, routerError: data.routerError }) : null;
   };
   const reportBulkProblems = (results: (string | null)[]) => {
     const problems = results.filter((r): r is string => !!r);
-    if (problems.length > 0) alert(`${problems.length} pelanggan bermasalah:\n${problems.slice(0, 15).join('\n')}${problems.length > 15 ? '\n…' : ''}`);
+    if (problems.length > 0) alert(`${t('{n} pelanggan bermasalah:', { n: problems.length })}\n${problems.slice(0, 15).join('\n')}${problems.length > 15 ? '\n…' : ''}`);
   };
 
   // Bulk Actions
   const handleBulkStatusChange = async (newStatus: string) => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Ubah status ${selectedIds.length} pelanggan terpilih menjadi "${newStatus.toUpperCase()}"?`)) return;
+    if (!confirm(t('Ubah status {n} pelanggan terpilih menjadi "{newStatus}"?', { n: selectedIds.length, newStatus: t(newStatus).toUpperCase() }))) return;
     
     setBulkActionLoading(true);
     try {
@@ -603,7 +614,7 @@ export default function PelangganPage() {
         })
       );
       reportBulkProblems(results);
-      if (finalBilled > 0) alert(`${finalBilled} pelanggan ditagih untuk hari yang sudah dipakai. Hapus di halaman Tagihan bila tidak perlu ditagih.`);
+      if (finalBilled > 0) alert(t('{finalBilled} pelanggan ditagih untuk hari yang sudah dipakai. Hapus di halaman Tagihan bila tidak perlu ditagih.', { finalBilled }));
       setSelectedIds([]);
       loadData();
     } catch (e) {
@@ -615,7 +626,7 @@ export default function PelangganPage() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Hapus secara permanen ${selectedIds.length} pelanggan terpilih? Tindakan ini tidak bisa dibatalkan!`)) return;
+    if (!confirm(t('Hapus secara permanen {n} pelanggan terpilih? Tindakan ini tidak bisa dibatalkan!', { n: selectedIds.length }))) return;
     
     setBulkActionLoading(true);
     try {
@@ -644,21 +655,15 @@ export default function PelangganPage() {
     try {
       const res = await apiFetch(`/api/customers/${id}/connection`);
       const data = await res.json();
-      if (!res.ok) output = `Tidak bisa diperiksa: ${data.error || 'terjadi kesalahan'}`;
-      else if (data.connected) output = `TERSAMBUNG\nIP       : ${data.address || '-'}\nMAC      : ${data.mac || '-'}\nLama sesi: ${data.uptime || '-'}`;
-      else output = 'TIDAK TERSAMBUNG\nTidak ada sesi PPPoE aktif untuk akun ini di router.';
+      if (!res.ok) output = t('Tidak bisa diperiksa: {error}', { error: t(data.error || 'terjadi kesalahan') });
+      else if (data.connected) output = t('TERSAMBUNG\nIP       : {ip}\nMAC      : {mac}\nLama sesi: {uptime}', { ip: data.address || '-', mac: data.mac || '-', uptime: data.uptime || '-' });
+      else output = t('TIDAK TERSAMBUNG\nTidak ada sesi PPPoE aktif untuk akun ini di router.');
     } catch (err) {
-      output = `Tidak bisa diperiksa: ${errorMessage(err)}`;
+      output = t('Tidak bisa diperiksa: {error}', { error: errorMessage(err) });
     }
     if (openCustomer.current === id) setPingResult({ active: true, output, loading: false });
   };
 
-  const statusCounts = {
-    all: customers.length,
-    active: customers.filter(c => c.status === 'active').length,
-    isolir: customers.filter(c => c.status === 'isolir').length,
-    nonaktif: customers.filter(c => c.status === 'nonaktif').length
-  };
 
   const loadOnMount = useEffectEvent(() => {
     setUser(getUser());
@@ -682,7 +687,7 @@ export default function PelangganPage() {
           <div className="kpi-card" key={s.label} style={{ '--kpi-color': s.color, padding: '14px 18px' } as React.CSSProperties}>
             <div className="kpi-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
               <div>
-                <div className="kpi-label">{s.label}</div>
+                <div className="kpi-label">{t(s.label)}</div>
                 <div className="kpi-value" style={{ fontSize: '24px', fontWeight: 800, marginTop: '4px' }}>{s.value}</div>
               </div>
               <div style={{ fontSize: '28px', opacity: 0.8 }}>{s.icon}</div>
@@ -697,7 +702,7 @@ export default function PelangganPage() {
           <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }}>🔍</span>
           <input
             className="form-input"
-            placeholder="Cari nama, PPPoE username, nomor telepon..."
+            placeholder={t('Cari nama, PPPoE username, nomor telepon...')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{ paddingLeft: '36px', width: '100%' }}
@@ -709,10 +714,10 @@ export default function PelangganPage() {
           value={filterStatus}
           onChange={e => setFilterStatus(e.target.value)}
         >
-          <option value="">Semua Status</option>
-          <option value="active">Aktif</option>
-          <option value="isolir">Isolir</option>
-          <option value="nonaktif">Nonaktif</option>
+          <option value="">{t('Semua Status')}</option>
+          <option value="active">{t('Aktif')}</option>
+          <option value="isolir">{t('Isolir')}</option>
+          <option value="nonaktif">{t('Nonaktif')}</option>
         </select>
         <select
           className="form-select"
@@ -720,10 +725,10 @@ export default function PelangganPage() {
           value={filterRouter}
           onChange={e => setFilterRouter(e.target.value)}
         >
-          <option value="">Semua Router</option>
+          <option value="">{t('Semua Router')}</option>
           {routers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
-        {canManage && <button className="btn btn-primary" onClick={openAdd}>+ Pelanggan</button>}
+        {canManage && <button className="btn btn-primary" onClick={openAdd}>{t('+ Pelanggan')}</button>}
       </div>
 
       {/* Bulk Action Bar */}
@@ -740,17 +745,17 @@ export default function PelangganPage() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '18px' }}>⚙️</span>
-            <span style={{ fontWeight: 600 }}>{selectedIds.length} Pelanggan terpilih</span>
+            <span style={{ fontWeight: 600 }}>{t('{n} Pelanggan terpilih', { n: selectedIds.length })}</span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <span className="text-sm text-muted">Aksi Massal:</span>
+            <span className="text-sm text-muted">{t('Aksi Massal:')}</span>
             <button
               className="btn btn-ghost btn-sm"
               style={{ color: 'var(--success)' }}
               onClick={() => handleBulkStatusChange('active')}
               disabled={bulkActionLoading}
             >
-              🟢 Aktifkan
+              {t('🟢 Aktifkan')}
             </button>
             <button
               className="btn btn-ghost btn-sm"
@@ -758,7 +763,7 @@ export default function PelangganPage() {
               onClick={() => handleBulkStatusChange('isolir')}
               disabled={bulkActionLoading}
             >
-              🟡 Isolir
+              {t('🟡 Isolir')}
             </button>
             <button
               className="btn btn-ghost btn-sm"
@@ -766,7 +771,7 @@ export default function PelangganPage() {
               onClick={() => handleBulkStatusChange('nonaktif')}
               disabled={bulkActionLoading}
             >
-              🔴 Nonaktifkan
+              {t('🔴 Nonaktifkan')}
             </button>
             <div style={{ width: '1px', height: '18px', background: 'var(--border)', margin: '0 4px' }} />
             <button
@@ -774,7 +779,7 @@ export default function PelangganPage() {
               onClick={handleBulkDelete}
               disabled={bulkActionLoading}
             >
-              🗑️ Hapus Terpilih
+              {t('🗑️ Hapus Terpilih')}
             </button>
           </div>
         </div>
@@ -782,7 +787,7 @@ export default function PelangganPage() {
 
       {/* Table */}
       {loading ? (
-        <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat data pelanggan...</div>
+        <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Memuat data pelanggan...')}</div>
       ) : (
         <div className="table-container">
           <table className="data-table">
@@ -797,14 +802,14 @@ export default function PelangganPage() {
                     style={{ cursor: 'pointer' }}
                   />
                 </th>
-                <th>Nama Pelanggan</th>
-                <th>PPPoE Secret</th>
-                <th>Paket Layanan</th>
-                <th>Router / Gateway</th>
-                <th>Alamat IP</th>
-                <th>Status</th>
-                <th>Pembayaran</th>
-                <th>Tgl Pasang</th>
+                <th>{t('Nama Pelanggan')}</th>
+                <th>{t('PPPoE Secret')}</th>
+                <th>{t('Paket Layanan')}</th>
+                <th>{t('Router / Gateway')}</th>
+                <th>{t('Alamat IP')}</th>
+                <th>{t('Status')}</th>
+                <th>{t('Pembayaran')}</th>
+                <th>{t('Tgl Pasang')}</th>
                 <th style={{ width: '100px' }}></th>
               </tr>
             </thead>
@@ -812,7 +817,7 @@ export default function PelangganPage() {
               {customers.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="text-center text-muted" style={{ padding: '40px' }}>
-                    Tidak ada data pelanggan yang cocok.
+                    {t('Tidak ada data pelanggan yang cocok.')}
                   </td>
                 </tr>
               ) : (
@@ -846,9 +851,8 @@ export default function PelangganPage() {
                                 borderRadius: '4px',
                                 fontWeight: 600
                               }}
-                              title={`Alasan: ${c.gracePeriodReason || '-'}`}
-                            >
-                              ⏱️ Tangguhan s/d {new Date(c.gracePeriodUntil).toLocaleDateString('id-ID', zoned())}
+                              title={t('Alasan: {gracePeriodReason}', { gracePeriodReason: c.gracePeriodReason || '-' })}
+                            >{t('⏱️ Tangguhan s/d {date}', { date: date(c.gracePeriodUntil, {}) })}
                             </span>
                           )}
                         </div>
@@ -877,24 +881,24 @@ export default function PelangganPage() {
                       </td>
                       <td>
                         <span className={`badge badge-${c.status}`}>
-                          <span className="badge-dot" />{c.status}
+                          <span className="badge-dot" />{t(c.status)}
                         </span>
                       </td>
                       <td>
                         <span className="text-sm" style={{ textTransform: 'capitalize' }}>{c.paymentType}</span>
                       </td>
-                      <td className="text-sm text-muted">{formatDate(c.installDate)}</td>
+                      <td className="text-sm text-muted">{formatDate(c.installDate, lang)}</td>
                       <td>
                         <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
                           <button
                             className="btn btn-ghost btn-sm btn-icon"
                             onClick={() => openDetail(c)}
-                            title="Detail"
+                            title={t('Detail')}
                           >
                             👁️
                           </button>
-                          {canManage && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(c)} title="Edit">✏️</button>}
-                          {canManage && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => handleDelete(c.id, c.name)} title="Hapus">🗑️</button>}
+                          {canManage && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(c)} title={t('Edit')}>✏️</button>}
+                          {canManage && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => handleDelete(c.id, c.name)} title={t('Hapus')}>🗑️</button>}
                         </div>
                       </td>
                     </tr>
@@ -911,88 +915,88 @@ export default function PelangganPage() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal modal-lg" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>{editing ? 'Edit Informasi Pelanggan' : 'Registrasi Pelanggan Baru'}</h3>
+              <h3>{editing ? t('Edit Informasi Pelanggan') : t('Registrasi Pelanggan Baru')}</h3>
               <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Nama Lengkap Pelanggan *</label>
+                  <label className="form-label">{t('Nama Lengkap Pelanggan *')}</label>
                   <input
                     className="form-input"
                     value={form.name}
                     onChange={e => setForm({ ...form, name: e.target.value })}
-                    placeholder="Contoh: Budi Santoso"
+                    placeholder={t('Contoh: Budi Santoso')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Nomor Telepon / WhatsApp</label>
+                  <label className="form-label">{t('Nomor Telepon / WhatsApp')}</label>
                   <input
                     className="form-input"
                     value={form.phone}
                     onChange={e => setForm({ ...form, phone: e.target.value })}
-                    placeholder={`Contoh: ${phoneExample()}`}
+                    placeholder={t('Contoh: {phoneExample}', { phoneExample: phoneExample() })}
                   />
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Alamat Pemasangan Lengkap</label>
+                <label className="form-label">{t('Alamat Pemasangan Lengkap')}</label>
                 <input
                   className="form-input"
                   value={form.address}
                   onChange={e => setForm({ ...form, address: e.target.value })}
-                  placeholder="Contoh: Jl. Merdeka No. 15, RT 02/05"
+                  placeholder={t('Contoh: Jl. Merdeka No. 15, RT 02/05')}
                 />
               </div>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Jenis ID (Opsional)</label>
+                  <label className="form-label">{t('Jenis ID (Opsional)')}</label>
                   <select
                     className="form-select"
                     value={form.idType}
                     onChange={e => setForm({ ...form, idType: e.target.value })}
                   >
-                    <option value="KTP">KTP</option>
-                    <option value="SIM">SIM</option>
-                    <option value="PASSPORT">Passport</option>
+                    <option value="KTP">{t('KTP')}</option>
+                    <option value="SIM">{t('SIM')}</option>
+                    <option value="PASSPORT">{t('Passport')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Nomor Identitas / NIK</label>
+                  <label className="form-label">{t('Nomor Identitas / NIK')}</label>
                   <input
                     className="form-input"
                     value={form.idNumber}
                     onChange={e => setForm({ ...form, idNumber: e.target.value })}
-                    placeholder="Contoh: 3509xxxxxxxxxxxx"
+                    placeholder={t('Contoh: 3509xxxxxxxxxxxx')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Koordinat Latitude</label>
+                  <label className="form-label">{t('Koordinat Latitude')}</label>
                   <input
                     className="form-input"
                     value={form.lat}
                     onChange={e => setForm({ ...form, lat: e.target.value })}
-                    placeholder="Contoh: -8.123456"
+                    placeholder={t('Contoh: -8.123456')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Koordinat Longitude</label>
+                  <label className="form-label">{t('Koordinat Longitude')}</label>
                   <input
                     className="form-input"
                     value={form.lng}
                     onChange={e => setForm({ ...form, lng: e.target.value })}
-                    placeholder="Contoh: 113.123456"
+                    placeholder={t('Contoh: 113.123456')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Router / MikroTik Gateway *</label>
+                  <label className="form-label">{t('Router / MikroTik Gateway *')}</label>
                   <select
                     className="form-select"
                     value={form.routerId}
@@ -1002,7 +1006,7 @@ export default function PelangganPage() {
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Paket Layanan Internet *</label>
+                  <label className="form-label">{t('Paket Layanan Internet *')}</label>
                   <select
                     className="form-select"
                     value={form.packageId}
@@ -1015,87 +1019,87 @@ export default function PelangganPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">PPPoE Username</label>
+                  <label className="form-label">{t('PPPoE Username')}</label>
                   <input
                     className="form-input"
                     value={form.pppoeUser}
                     onChange={e => setForm({ ...form, pppoeUser: e.target.value })}
-                    placeholder="Contoh: budi-premium"
+                    placeholder={t('Contoh: budi-premium')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">PPPoE Password</label>
+                  <label className="form-label">{t('PPPoE Password')}</label>
                   <input
                     className="form-input"
                     value={form.pppoePass}
                     onChange={e => setForm({ ...form, pppoePass: e.target.value })}
-                    placeholder="Contoh: pass123"
+                    placeholder={t('Contoh: pass123')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Static IP Address</label>
+                  <label className="form-label">{t('Static IP Address')}</label>
                   <input
                     className="form-input"
                     value={form.ipAddress}
                     onChange={e => setForm({ ...form, ipAddress: e.target.value })}
-                    placeholder="Contoh: 10.10.10.25"
+                    placeholder={t('Contoh: 10.10.10.25')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">MAC Address ONT / Router</label>
+                  <label className="form-label">{t('MAC Address ONT / Router')}</label>
                   <input
                     className="form-input"
                     value={form.macAddress}
                     onChange={e => setForm({ ...form, macAddress: e.target.value })}
-                    placeholder="Contoh: F8:C0:01:23:45:67"
+                    placeholder={t('Contoh: F8:C0:01:23:45:67')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Status Pelanggan</label>
+                  <label className="form-label">{t('Status Pelanggan')}</label>
                   <select
                     className="form-select"
                     value={form.status}
                     onChange={e => setForm({ ...form, status: e.target.value })}
                   >
-                    <option value="active">🟢 Aktif</option>
-                    <option value="isolir">🟡 Isolir</option>
-                    <option value="nonaktif">🔴 Nonaktif</option>
+                    <option value="active">{t('🟢 Aktif')}</option>
+                    <option value="isolir">{t('🟡 Isolir')}</option>
+                    <option value="nonaktif">{t('🔴 Nonaktif')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Tipe Pembayaran</label>
+                  <label className="form-label">{t('Tipe Pembayaran')}</label>
                   <select
                     className="form-select"
                     value={form.paymentType}
                     onChange={e => setForm({ ...form, paymentType: e.target.value })}
                   >
-                    <option value="pascabayar">Pascabayar (Bulanan)</option>
-                    <option value="prabayar">Prabayar (Sistem Voucher)</option>
+                    <option value="pascabayar">{t('Pascabayar (Bulanan)')}</option>
+                    <option value="prabayar">{t('Prabayar (Sistem Voucher)')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Siklus Penagihan</label>
+                  <label className="form-label">{t('Siklus Penagihan')}</label>
                   <select
                     className="form-select"
                     value={form.billingMode}
                     onChange={e => setForm({ ...form, billingMode: e.target.value })}
                   >
-                    <option value="FIXED_DATE">Tanggal Tetap (Default 1)</option>
-                    <option value="CYCLE">Siklus Tanggal Aktivasi</option>
+                    <option value="FIXED_DATE">{t('Tanggal Tetap (Default 1)')}</option>
+                    <option value="CYCLE">{t('Siklus Tanggal Aktivasi')}</option>
                   </select>
                 </div>
                 {form.billingMode === 'FIXED_DATE' ? (
                   <div className="form-group">
-                    <label className="form-label">Tanggal Penagihan Tetap (1-28)</label>
+                    <label className="form-label">{t('Tanggal Penagihan Tetap (1-28)')}</label>
                     <input
                       type="number"
                       className="form-input"
@@ -1107,36 +1111,36 @@ export default function PelangganPage() {
                   </div>
                 ) : (
                   <div className="form-group">
-                    <label className="form-label">Tanggal Aktivasi Layanan</label>
+                    <label className="form-label">{t('Tanggal Aktivasi Layanan')}</label>
                     <input
                       type="date"
                       className="form-input"
                       value={form.activatedAt}
                       onChange={e => setForm({ ...form, activatedAt: e.target.value })}
-                      placeholder="Auto tanggal hari ini jika aktif"
+                      placeholder={t('Auto tanggal hari ini jika aktif')}
                     />
                   </div>
                 )}
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan Admin</label>
+                <label className="form-label">{t('Catatan Admin')}</label>
                 <input
                   className="form-input"
                   value={form.notes}
                   onChange={e => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Keterangan penempatan ODP, nomor port, atau instruksi instalasi..."
+                  placeholder={t('Keterangan penempatan ODP, nomor port, atau instruksi instalasi...')}
                 />
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleSave}
                 disabled={savingCustomer || !form.name || !form.routerId || !form.packageId}
               >
-                {editing ? 'Simpan Perubahan' : 'Registrasi Pelanggan'}
+                {editing ? t('Simpan Perubahan') : t('Registrasi Pelanggan')}
               </button>
             </div>
           </div>
@@ -1151,8 +1155,8 @@ export default function PelangganPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ fontSize: '24px' }}>👤</span>
                 <div>
-                  <h3 style={{ margin: 0 }}>Profil Detail Pelanggan</h3>
-                  <span className="text-xs text-muted" style={{ fontFamily: 'var(--font-mono)' }}>ID: {detailCustomer.id}</span>
+                  <h3 style={{ margin: 0 }}>{t('Profil Detail Pelanggan')}</h3>
+                  <span className="text-xs text-muted" style={{ fontFamily: 'var(--font-mono)' }}>{t('ID: {id}', { id: detailCustomer.id })}</span>
                 </div>
               </div>
               <button className="modal-close" onClick={() => setDetailCustomer(null)}>✕</button>
@@ -1162,13 +1166,13 @@ export default function PelangganPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
                 <div>
                   <h2 style={{ margin: 0, fontWeight: 800, fontSize: '20px', color: 'var(--foreground)' }}>{detailCustomer.name}</h2>
-                  <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>📞 {detailCustomer.phone || 'Tidak ada nomor telepon'}</p>
+                  <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>📞 {detailCustomer.phone || t('Tidak ada nomor telepon')}</p>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
                   <span className={`badge badge-${detailCustomer.status}`} style={{ fontSize: '12px', padding: '6px 12px' }}>
-                    <span className="badge-dot" />{detailCustomer.status.toUpperCase()}
+                    <span className="badge-dot" />{t(detailCustomer.status).toUpperCase()}
                   </span>
-                  <span className="text-xs text-muted">Terdaftar: {new Date(detailCustomer.installDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' }))}</span>
+                  <span className="text-xs text-muted">{t('Terdaftar: {date}', { date: date(detailCustomer.installDate, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
                 </div>
               </div>
 
@@ -1179,28 +1183,28 @@ export default function PelangganPage() {
                   style={{ borderRadius: '6px 6px 0 0', padding: '8px 16px', fontSize: '13px', height: 'auto', borderBottom: activeProfileTab === 'profile' ? 'none' : '' }}
                   onClick={() => setActiveProfileTab('profile')}
                 >
-                  👤 Profil & Layanan
+                  {t('👤 Profil & Layanan')}
                 </button>
                 <button
                   className={`btn ${activeProfileTab === 'sessions' ? 'btn-primary' : 'btn-ghost'}`}
                   style={{ borderRadius: '6px 6px 0 0', padding: '8px 16px', fontSize: '13px', height: 'auto', borderBottom: activeProfileTab === 'sessions' ? 'none' : '' }}
                   onClick={() => setActiveProfileTab('sessions')}
                 >
-                  ⏱️ Riwayat Sesi
+                  {t('⏱️ Riwayat Sesi')}
                 </button>
                 <button
                   className={`btn ${activeProfileTab === 'usage' ? 'btn-primary' : 'btn-ghost'}`}
                   style={{ borderRadius: '6px 6px 0 0', padding: '8px 16px', fontSize: '13px', height: 'auto', borderBottom: activeProfileTab === 'usage' ? 'none' : '' }}
                   onClick={() => setActiveProfileTab('usage')}
                 >
-                  📊 Penggunaan Bandwidth
+                  {t('📊 Penggunaan Bandwidth')}
                 </button>
                 <button
                   className={`btn ${activeProfileTab === 'assets' ? 'btn-primary' : 'btn-ghost'}`}
                   style={{ borderRadius: '6px 6px 0 0', padding: '8px 16px', fontSize: '13px', height: 'auto', borderBottom: activeProfileTab === 'assets' ? 'none' : '' }}
                   onClick={() => setActiveProfileTab('assets')}
                 >
-                  🔌 Aset & Perangkat
+                  {t('🔌 Aset & Perangkat')}
                 </button>
               </div>
 
@@ -1210,65 +1214,65 @@ export default function PelangganPage() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
                     {/* Connection Profile */}
                     <div className="card" style={{ padding: '14px 16px', background: 'rgba(255,255,255,0.02)' }}>
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Koneksi & Jaringan</h4>
+                      <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('Koneksi & Jaringan')}</h4>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">MikroTik Router:</span>
+                          <span className="text-muted">{t('MikroTik Router:')}</span>
                           <strong style={{ color: 'var(--foreground)' }}>{detailCustomer.router?.name}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">Paket Internet:</span>
+                          <span className="text-muted">{t('Paket Internet:')}</span>
                           <strong style={{ color: 'var(--foreground)' }}>{detailCustomer.package?.name} ({detailCustomer.package?.speed})</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">IP Address:</span>
-                          <code style={{ color: 'var(--foreground)' }}>{detailCustomer.ipAddress || 'Dynamic IP'}</code>
+                          <span className="text-muted">{t('IP Address:')}</span>
+                          <code style={{ color: 'var(--foreground)' }}>{detailCustomer.ipAddress || t('Dynamic IP')}</code>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">MAC Address:</span>
-                          <code style={{ color: 'var(--foreground)' }}>{detailCustomer.macAddress || 'Dynamic MAC'}</code>
+                          <span className="text-muted">{t('MAC Address:')}</span>
+                          <code style={{ color: 'var(--foreground)' }}>{detailCustomer.macAddress || t('Dynamic MAC')}</code>
                         </div>
                       </div>
                     </div>
 
                     {/* PPPoE Credentials */}
                     <div className="card" style={{ padding: '14px 16px', background: 'rgba(255,255,255,0.02)' }}>
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Akun PPPoE Secret</h4>
+                      <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('Akun PPPoE Secret')}</h4>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">Username:</span>
+                          <span className="text-muted">{t('Username:')}</span>
                           <code style={{ color: 'var(--foreground)' }}>{detailCustomer.pppoeUser || '-'}</code>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">Password:</span>
+                          <span className="text-muted">{t('Password:')}</span>
                           <code style={{ color: 'var(--foreground)' }}>{detailCustomer.pppoePass || '-'}</code>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">Tipe Tagihan:</span>
+                          <span className="text-muted">{t('Tipe Tagihan:')}</span>
                           <strong style={{ color: 'var(--foreground)', textTransform: 'capitalize' }}>{detailCustomer.paymentType}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">Siklus Tagih:</span>
+                          <span className="text-muted">{t('Siklus Tagih:')}</span>
                           <strong style={{ color: 'var(--foreground)' }}>
-                            {detailCustomer.billingMode === 'CYCLE' ? 'Siklus Aktivasi' : 'Tanggal Tetap'}
+                            {detailCustomer.billingMode === 'CYCLE' ? t('Siklus Aktivasi') : t('Tanggal Tetap')}
                           </strong>
                         </div>
                         {detailCustomer.billingMode === 'CYCLE' ? (
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span className="text-muted">Tgl Aktivasi:</span>
+                            <span className="text-muted">{t('Tgl Aktivasi:')}</span>
                             <strong style={{ color: 'var(--foreground)' }}>
-                              {detailCustomer.activatedAt ? new Date(detailCustomer.activatedAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' })) : '-'}
+                              {detailCustomer.activatedAt ? date(detailCustomer.activatedAt, { day: 'numeric', month: 'long', year: 'numeric' }) : '-'}
                             </strong>
                           </div>
                         ) : (
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span className="text-muted">Tgl Tagih Tetap:</span>
-                            <strong style={{ color: 'var(--foreground)' }}>Setiap tgl {detailCustomer.billingDayFixed || 1}</strong>
+                            <span className="text-muted">{t('Tgl Tagih Tetap:')}</span>
+                            <strong style={{ color: 'var(--foreground)' }}>{t('Setiap tgl {billingDayFixed}', { billingDayFixed: detailCustomer.billingDayFixed || 1 })}</strong>
                           </div>
                         )}
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span className="text-muted">Harga Paket:</span>
-                          <strong style={{ color: 'var(--success)' }}>{money(detailCustomer.package?.price || 0)}/bulan</strong>
+                          <span className="text-muted">{t('Harga Paket:')}</span>
+                          <strong style={{ color: 'var(--success)' }}>{t('{price}/bulan', { price: money(detailCustomer.package?.price || 0) })}</strong>
                         </div>
                       </div>
                     </div>
@@ -1277,37 +1281,37 @@ export default function PelangganPage() {
                     {detailCustomer.ontDevice && (
                       <div className="card" style={{ padding: '14px 16px', background: 'rgba(255,255,255,0.02)', gridColumn: 'span 2' }}>
                         <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span>📡</span> Status ONT GPON & Optical Power
+                          <span>📡</span>{' '}{t('Status ONT GPON & Optical Power')}
                         </h4>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', fontSize: '13px' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">OLT Terhubung:</span>
+                              <span className="text-muted">{t('OLT Terhubung:')}</span>
                               <strong>{detailCustomer.ontDevice.olt.name}</strong>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">Serial Number (SN):</span>
+                              <span className="text-muted">{t('Serial Number (SN):')}</span>
                               <code style={{ fontWeight: 700 }}>{detailCustomer.ontDevice.sn}</code>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">PON Port / ONU ID:</span>
-                              <strong>Port {detailCustomer.ontDevice.ponPort} / ID {detailCustomer.ontDevice.onuId}</strong>
+                              <span className="text-muted">{t('PON Port / ONU ID:')}</span>
+                              <strong>{t('Port {ponPort} / ID {onuId}', { ponPort: detailCustomer.ontDevice.ponPort, onuId: detailCustomer.ontDevice.onuId })}</strong>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">Tipe Perangkat:</span>
+                              <span className="text-muted">{t('Tipe Perangkat:')}</span>
                               <strong>{detailCustomer.ontDevice.onuType}</strong>
                             </div>
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '1px solid var(--border)', paddingLeft: '16px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">Status ONT:</span>
+                              <span className="text-muted">{t('Status ONT:')}</span>
                               <span className={`badge badge-${detailCustomer.ontDevice.status.toLowerCase() === 'online' ? 'online' : 'offline'}`}>
                                 <span className="badge-dot" style={{ backgroundColor: detailCustomer.ontDevice.status.toLowerCase() === 'los' ? '#ef4444' : undefined }} />
                                 {detailCustomer.ontDevice.status.toUpperCase()}
                               </span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">Optical Power RX:</span>
+                              <span className="text-muted">{t('Optical Power RX:')}</span>
                               <strong style={{
                                 color: detailCustomer.ontDevice.rxPower !== null
                                   ? (detailCustomer.ontDevice.rxPower >= -25 && detailCustomer.ontDevice.rxPower <= -15 ? 'var(--success)' : detailCustomer.ontDevice.rxPower > -28 ? 'var(--warning)' : 'var(--danger)')
@@ -1317,15 +1321,15 @@ export default function PelangganPage() {
                               </strong>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">Optical Power TX:</span>
+                              <span className="text-muted">{t('Optical Power TX:')}</span>
                               <strong style={{ color: 'var(--text-muted)' }}>
                                 {detailCustomer.ontDevice.txPower !== null ? `${detailCustomer.ontDevice.txPower} dBm` : '-'}
                               </strong>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span className="text-muted">Terakhir Dipolling:</span>
+                              <span className="text-muted">{t('Terakhir Dipolling:')}</span>
                               <span className="text-xs text-muted">
-                                {detailCustomer.ontDevice.lastPolled ? clockTime(detailCustomer.ontDevice.lastPolled) : '-'}
+                                {detailCustomer.ontDevice.lastPolled ? clockTime(detailCustomer.ontDevice.lastPolled, lang) : '-'}
                               </span>
                             </div>
                           </div>
@@ -1338,7 +1342,7 @@ export default function PelangganPage() {
                   <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                       <h4 style={{ margin: 0, fontSize: '13px', color: '#f59e0b', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>⏱️</span> Keringanan & Tangguhan Pembayaran (Promise to Pay)
+                        <span>⏱️</span>{' '}{t('Keringanan & Tangguhan Pembayaran (Promise to Pay)')}
                       </h4>
                       {canManage && (
                         <button
@@ -1346,7 +1350,7 @@ export default function PelangganPage() {
                           style={{ fontSize: '12px', padding: '4px 10px', color: 'var(--primary)' }}
                           onClick={() => setShowGraceForm(!showGraceForm)}
                         >
-                          {showGraceForm ? '✕ Batal' : '⚙️ Kelola Tangguhan'}
+                          {showGraceForm ? t('✕ Batal') : t('⚙️ Kelola Tangguhan')}
                         </button>
                       )}
                     </div>
@@ -1356,23 +1360,23 @@ export default function PelangganPage() {
                         {detailCustomer.gracePeriodUntil && new Date(detailCustomer.gracePeriodUntil) >= new Date() ? (
                           <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '6px', padding: '10px 12px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                              <span style={{ color: '#f59e0b', fontWeight: 600 }}>Tangguhan Selesai</span>
-                              <span className="text-muted">Batas Akhir: <strong>{new Date(detailCustomer.gracePeriodUntil).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' }))}</strong></span>
+                              <span style={{ color: '#f59e0b', fontWeight: 600 }}>{t('Tangguhan Selesai')}</span>
+                              <span className="text-muted">{t('Batas Akhir:')}{' '}<strong>{date(detailCustomer.gracePeriodUntil, { day: 'numeric', month: 'long', year: 'numeric' })}</strong></span>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
-                              <span className="text-muted" style={{ minWidth: '80px' }}>Alasan:</span>
-                              <span style={{ color: 'var(--foreground)' }}>{detailCustomer.gracePeriodReason || 'Tidak ada alasan tertulis.'}</span>
+                              <span className="text-muted" style={{ minWidth: '80px' }}>{t('Alasan:')}</span>
+                              <span style={{ color: 'var(--foreground)' }}>{detailCustomer.gracePeriodReason || t('Tidak ada alasan tertulis.')}</span>
                             </div>
                             {detailCustomer.gracePeriodCreatedAt && (
                               <div style={{ display: 'flex', gap: '8px', fontSize: '11px' }} className="text-muted">
-                                <span style={{ minWidth: '80px' }}>Diberikan:</span>
-                                <span>{new Date(detailCustomer.gracePeriodCreatedAt).toLocaleString('id-ID', zoned())}</span>
+                                <span style={{ minWidth: '80px' }}>{t('Diberikan:')}</span>
+                                <span>{formatDateTime(detailCustomer.gracePeriodCreatedAt, lang)}</span>
                               </div>
                             )}
                           </div>
                         ) : (
                           <div style={{ color: 'var(--text-muted)', fontStyle: 'italic', padding: '4px 0' }}>
-                            Layanan normal. Tidak ada penangguhan isolir aktif untuk pelanggan ini.
+                            {t('Layanan normal. Tidak ada penangguhan isolir aktif untuk pelanggan ini.')}
                           </div>
                         )}
                       </div>
@@ -1382,7 +1386,7 @@ export default function PelangganPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', background: 'rgba(255,255,255,0.01)', border: '1px dashed var(--border)', borderRadius: '6px', padding: '12px' }} className="animate-in">
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                           <div className="form-group">
-                            <label className="form-label" style={{ fontSize: '11px' }}>Batas Akhir Tangguhan *</label>
+                            <label className="form-label" style={{ fontSize: '11px' }}>{t('Batas Akhir Tangguhan *')}</label>
                             <input
                               type="date"
                               className="form-input"
@@ -1392,12 +1396,12 @@ export default function PelangganPage() {
                             />
                           </div>
                           <div className="form-group">
-                            <label className="form-label" style={{ fontSize: '11px' }}>Alasan / Catatan Janji Bayar *</label>
+                            <label className="form-label" style={{ fontSize: '11px' }}>{t('Alasan / Catatan Janji Bayar *')}</label>
                             <input
                               type="text"
                               className="form-input"
                               style={{ fontSize: '13px' }}
-                              placeholder="Misal: Janji bayar tgl 15"
+                              placeholder={t('Misal: Janji bayar tgl 15')}
                               value={graceReason}
                               onChange={e => setGraceReason(e.target.value)}
                             />
@@ -1411,7 +1415,7 @@ export default function PelangganPage() {
                               onClick={handleDeleteGracePeriod}
                               disabled={graceSaving}
                             >
-                              🗑️ Hapus Tangguhan
+                              {t('🗑️ Hapus Tangguhan')}
                             </button>
                           )}
                           <button
@@ -1420,7 +1424,7 @@ export default function PelangganPage() {
                             onClick={handleSaveGracePeriod}
                             disabled={graceSaving || !graceDate || !graceReason.trim()}
                           >
-                            {graceSaving ? 'Menyimpan...' : '💾 Simpan Tangguhan'}
+                            {graceSaving ? t('Menyimpan...') : t('💾 Simpan Tangguhan')}
                           </button>
                         </div>
                       </div>
@@ -1431,17 +1435,17 @@ export default function PelangganPage() {
                   {canManage && detailCustomer.status !== 'nonaktif' && (
                     <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                       <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--danger)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>⏸️</span> Status Administratif (Berhenti Sementara)
+                        <span>⏸️</span>{' '}{t('Status Administratif (Berhenti Sementara)')}
                       </h4>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                         <div style={{ fontSize: '13px', flex: 1, minWidth: '200px' }}>
                           {detailCustomer.suspendType === 'sementara' ? (
                             <p style={{ margin: 0, color: 'var(--warning-text)' }}>
-                              <strong>Pelanggan Berhenti Sementara.</strong> Internet dinonaktifkan dan pelanggan tidak ditagih selama berhenti. Bulan yang hanya sebagian aktif ditagih sesuai jumlah hari aktif.
+                              <strong>{t('Pelanggan Berhenti Sementara.')}</strong>{' '}{t('Internet dinonaktifkan dan pelanggan tidak ditagih selama berhenti. Bulan yang hanya sebagian aktif ditagih sesuai jumlah hari aktif.')}
                             </p>
                           ) : (
                             <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-                              Pelanggan terdaftar aktif/normal. Gunakan tombol di samping jika pelanggan mengajukan penangguhan layanan sementara (misal sedang bepergian).
+                              {t('Pelanggan terdaftar aktif/normal. Gunakan tombol di samping jika pelanggan mengajukan penangguhan layanan sementara (misal sedang bepergian).')}
                             </p>
                           )}
                         </div>
@@ -1452,7 +1456,7 @@ export default function PelangganPage() {
                               style={{ fontSize: '12px', padding: '6px 12px', whiteSpace: 'nowrap', background: 'var(--success)', border: '1px solid var(--success)' }}
                               onClick={() => handleReactivateFromSuspend(detailCustomer.id)}
                             >
-                              🟢 Aktifkan Kembali Layanan
+                              {t('🟢 Aktifkan Kembali Layanan')}
                             </button>
                           ) : (
                             <button
@@ -1460,7 +1464,7 @@ export default function PelangganPage() {
                               style={{ fontSize: '12px', padding: '6px 12px', whiteSpace: 'nowrap' }}
                               onClick={() => handleSuspendTemporary(detailCustomer.id)}
                             >
-                              ⏸️ Berhentikan Sementara
+                              {t('⏸️ Berhentikan Sementara')}
                             </button>
                           )}
                         </div>
@@ -1470,14 +1474,14 @@ export default function PelangganPage() {
 
                   {/* Physical Detail & Notes */}
                   <div className="card" style={{ padding: '14px 16px', background: 'rgba(255,255,255,0.02)' }}>
-                    <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Informasi Fisik & Lokasi</h4>
+                    <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('Informasi Fisik & Lokasi')}</h4>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
                       <div style={{ display: 'flex', gap: '8px' }}>
-                        <span className="text-muted" style={{ minWidth: '80px' }}>Alamat:</span>
-                        <span style={{ color: 'var(--foreground)' }}>{detailCustomer.address || 'Tidak ada alamat tercatat.'}</span>
+                        <span className="text-muted" style={{ minWidth: '80px' }}>{t('Alamat:')}</span>
+                        <span style={{ color: 'var(--foreground)' }}>{detailCustomer.address || t('Tidak ada alamat tercatat.')}</span>
                       </div>
                       <div style={{ display: 'flex', gap: '8px' }}>
-                        <span className="text-muted" style={{ minWidth: '80px' }}>Koordinat:</span>
+                        <span className="text-muted" style={{ minWidth: '80px' }}>{t('Koordinat:')}</span>
                         <span style={{ color: 'var(--foreground)' }}>
                           {detailCustomer.lat && detailCustomer.lng ? (
                             <a
@@ -1485,24 +1489,22 @@ export default function PelangganPage() {
                               target="_blank"
                               rel="noreferrer"
                               style={{ color: 'var(--primary)', textDecoration: 'none' }}
-                            >
-                              📍 {detailCustomer.lat}, {detailCustomer.lng} (Buka Google Maps)
-                            </a>
+                            >{t('📍 {lat}, {lng} (Buka Google Maps)', { lat: detailCustomer.lat, lng: detailCustomer.lng })}</a>
                           ) : (
-                            'Tidak ada koordinat GPS terpasang.'
+                            t('Tidak ada koordinat GPS terpasang.')
                           )}
                         </span>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '8px', marginTop: '4px' }}>
-                        <span className="text-muted" style={{ minWidth: '80px' }}>Identitas:</span>
+                        <span className="text-muted" style={{ minWidth: '80px' }}>{t('Identitas:')}</span>
                         <span style={{ color: 'var(--foreground)' }}>
-                          {detailCustomer.idNumber ? `🛡️ ${detailCustomer.idType}: ${detailCustomer.idNumber}` : 'Tidak ada data identitas.'}
+                          {detailCustomer.idNumber ? `🛡️ ${detailCustomer.idType}: ${detailCustomer.idNumber}` : t('Tidak ada data identitas.')}
                         </span>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '8px', marginTop: '4px' }}>
-                        <span className="text-muted" style={{ minWidth: '80px' }}>Catatan:</span>
+                        <span className="text-muted" style={{ minWidth: '80px' }}>{t('Catatan:')}</span>
                         <span style={{ color: 'var(--foreground)', fontStyle: detailCustomer.notes ? 'normal' : 'italic' }}>
-                          {detailCustomer.notes || 'Tidak ada catatan tambahan.'}
+                          {detailCustomer.notes || t('Tidak ada catatan tambahan.')}
                         </span>
                       </div>
                     </div>
@@ -1512,14 +1514,14 @@ export default function PelangganPage() {
                   {detailCustomer.pppoeUser && (
                     <div className="card" style={{ padding: '14px 16px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.05)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                        <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Diagnostik Jaringan</h4>
+                        <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('Diagnostik Jaringan')}</h4>
                         <button
                           className="btn btn-primary btn-sm"
                           style={{ fontSize: '11px', padding: '4px 10px' }}
                           onClick={() => checkConnection(detailCustomer.id)}
                           disabled={pingResult.loading}
                         >
-                          ⚡ Cek Koneksi
+                          {t('⚡ Cek Koneksi')}
                         </button>
                       </div>
                       {pingResult.active ? (
@@ -1535,12 +1537,12 @@ export default function PelangganPage() {
                           maxHeight: '160px',
                           whiteSpace: 'pre-wrap'
                         }}>
-                          {pingResult.output || 'Memeriksa sesi di router...'}
+                          {pingResult.output || t('Memeriksa sesi di router...')}
                           {pingResult.loading && <span className="animate-pulse">_</span>}
                         </pre>
                       ) : (
                         <p className="text-xs text-muted" style={{ margin: 0 }}>
-                          Periksa langsung ke router apakah akun PPPoE pelanggan sedang tersambung.
+                          {t('Periksa langsung ke router apakah akun PPPoE pelanggan sedang tersambung.')}
                         </p>
                       )}
                     </div>
@@ -1552,22 +1554,22 @@ export default function PelangganPage() {
                 /* Monthly Usage History Section */
                 <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                   <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>📊</span> Riwayat Penggunaan Bandwidth Bulanan
+                    <span>📊</span>{' '}{t('Riwayat Penggunaan Bandwidth Bulanan')}
                   </h4>
                   {usageLoading ? (
-                    <div className="text-center text-xs text-muted" style={{ padding: '20px' }}>🔄 Memuat riwayat pemakaian...</div>
+                    <div className="text-center text-xs text-muted" style={{ padding: '20px' }}>{t('🔄 Memuat riwayat pemakaian...')}</div>
                   ) : usageHistory.length === 0 ? (
-                    <div className="text-center text-xs text-muted" style={{ padding: '20px' }}>📭 Tidak ada data penggunaan tercatat untuk periode ini.</div>
+                    <div className="text-center text-xs text-muted" style={{ padding: '20px' }}>{t('📭 Tidak ada data penggunaan tercatat untuk periode ini.')}</div>
                   ) : (
                     <div>
                       <div style={{ width: '100%', height: '160px', marginBottom: '12px' }}>
                         <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={usageHistory} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
+                          <BarChart data={usageHistory.map((u) => ({ ...u, label: month(u, 'short') }))} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
                             <XAxis dataKey="label" tickLine={false} axisLine={false} style={{ fontSize: '10px', fill: 'var(--text-muted)' }} />
                             <YAxis tickLine={false} axisLine={false} style={{ fontSize: '10px', fill: 'var(--text-muted)' }} tickFormatter={(val) => `${val} GiB`} />
                             <RechartsTooltip
                               contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '6px', fontSize: '11px', color: 'var(--foreground)' }}
-                              formatter={(val, name) => [`${val} GiB`, name === 'downloadGiB' ? 'Download' : 'Upload'] as [string, string]}
+                              formatter={(val, name) => [`${val} GiB`, t(String(name))] as [string, string]}
                             />
                             <Bar dataKey="downloadGiB" fill="#3b82f6" name="Download" radius={[3, 3, 0, 0]} />
                             <Bar dataKey="uploadGiB" fill="#f97316" name="Upload" radius={[3, 3, 0, 0]} />
@@ -1578,18 +1580,18 @@ export default function PelangganPage() {
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
                         {usageHistory.slice(-3).reverse().map((u, idx) => (
                           <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border)' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--foreground)' }}>{u.monthName} {u.year}</div>
+                            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--foreground)' }}>{month(u, 'long')}</div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', marginTop: '4px' }}>
-                              <span className="text-muted">DL:</span>
-                              <span style={{ color: '#3b82f6', fontWeight: 600 }}>{u.downloadGiB} GiB</span>
+                              <span className="text-muted">{t('DL:')}</span>
+                              <span style={{ color: '#3b82f6', fontWeight: 600 }}>{`${u.downloadGiB} GiB`}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
-                              <span className="text-muted">UL:</span>
-                              <span style={{ color: '#f97316', fontWeight: 600 }}>{u.uploadGiB} GiB</span>
+                              <span className="text-muted">{t('UL:')}</span>
+                              <span style={{ color: '#f97316', fontWeight: 600 }}>{`${u.uploadGiB} GiB`}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', borderTop: '1px dashed var(--border)', paddingTop: '2px', marginTop: '2px', fontWeight: 700 }}>
-                              <span className="text-muted">Total:</span>
-                              <span>{u.totalGiB} GiB</span>
+                              <span className="text-muted">{t('Total:')}</span>
+                              <span>{`${u.totalGiB} GiB`}</span>
                             </div>
                           </div>
                         ))}
@@ -1604,27 +1606,27 @@ export default function PelangganPage() {
                 <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                     <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                      ⏱️ Log Riwayat Sesi PPPoE
+                      {t('⏱️ Log Riwayat Sesi PPPoE')}
                     </h4>
-                    <span className="text-xs text-muted" style={{ fontWeight: 600 }}>Total Sesi Tercatat: {sessionTotal}</span>
+                    <span className="text-xs text-muted" style={{ fontWeight: 600 }}>{t('Total Sesi Tercatat: {sessionTotal}', { sessionTotal })}</span>
                   </div>
 
                   {sessionLoading ? (
-                    <div className="text-center text-xs text-muted" style={{ padding: '40px' }}>🔄 Memuat riwayat sesi...</div>
+                    <div className="text-center text-xs text-muted" style={{ padding: '40px' }}>{t('🔄 Memuat riwayat sesi...')}</div>
                   ) : sessionHistory.length === 0 ? (
-                    <div className="text-center text-xs text-muted" style={{ padding: '40px' }}>📭 Tidak ada riwayat sesi PPPoE yang tercatat.</div>
+                    <div className="text-center text-xs text-muted" style={{ padding: '40px' }}>{t('📭 Tidak ada riwayat sesi PPPoE yang tercatat.')}</div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                           <thead>
                             <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', opacity: 0.8 }}>
-                              <th style={{ padding: '8px 4px' }}>Status</th>
-                              <th style={{ padding: '8px 4px' }}>Waktu Mulai</th>
-                              <th style={{ padding: '8px 4px' }}>Durasi</th>
-                              <th style={{ padding: '8px 4px' }}>Alamat IP / MAC</th>
-                              <th style={{ padding: '8px 4px', textAlign: 'right' }}>Volume Data (TX / RX)</th>
-                              <th style={{ padding: '8px 4px', textAlign: 'right' }}>Sebab Berhenti</th>
+                              <th style={{ padding: '8px 4px' }}>{t('Status')}</th>
+                              <th style={{ padding: '8px 4px' }}>{t('Waktu Mulai')}</th>
+                              <th style={{ padding: '8px 4px' }}>{t('Durasi')}</th>
+                              <th style={{ padding: '8px 4px' }}>{t('Alamat IP / MAC')}</th>
+                              <th style={{ padding: '8px 4px', textAlign: 'right' }}>{t('Volume Data (TX / RX)')}</th>
+                              <th style={{ padding: '8px 4px', textAlign: 'right' }}>{t('Sebab Berhenti')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1638,15 +1640,15 @@ export default function PelangganPage() {
                                       style={{ padding: '2px 6px', fontSize: '10px' }}
                                     >
                                       <span className="badge-dot" />
-                                      {isOnline ? 'Online' : 'Offline'}
+                                      {isOnline ? t('Online') : t('Offline')}
                                     </span>
                                   </td>
                                   <td style={{ padding: '8px 4px', color: 'var(--foreground)' }}>
-                                    <div>{new Date(s.connectedAt).toLocaleDateString('id-ID', zoned())}</div>
-                                    <div className="text-xs text-muted">{new Date(s.connectedAt).toLocaleTimeString('id-ID', zoned())}</div>
+                                    <div>{date(s.connectedAt, {})}</div>
+                                    <div className="text-xs text-muted">{time(s.connectedAt)}</div>
                                   </td>
                                   <td style={{ padding: '8px 4px', fontWeight: 600 }}>
-                                    {formatDuration(s.connectedAt, s.disconnectedAt)}
+                                    {formatDuration(s.connectedAt, s.disconnectedAt, lang)}
                                   </td>
                                   <td style={{ padding: '8px 4px' }}>
                                     <div><code>{s.ipAddress || '-'}</code></div>
@@ -1683,10 +1685,9 @@ export default function PelangganPage() {
                               loadSessions(detailCustomer.id, newPage);
                             }}
                           >
-                            ◀️ Sebelumnya
+                            {t('◀️ Sebelumnya')}
                           </button>
-                          <span className="text-xs text-muted">
-                            Halaman {sessionPage} dari {sessionTotalPages}
+                          <span className="text-xs text-muted">{t('Halaman {sessionPage} dari {sessionTotalPages}', { sessionPage, sessionTotalPages })}
                           </span>
                           <button
                             className="btn btn-ghost btn-sm"
@@ -1697,7 +1698,7 @@ export default function PelangganPage() {
                               loadSessions(detailCustomer.id, newPage);
                             }}
                           >
-                            Berikutnya ▶️
+                            {t('Berikutnya ▶️')}
                           </button>
                         </div>
                       )}
@@ -1709,22 +1710,22 @@ export default function PelangganPage() {
               {activeProfileTab === 'assets' && (
                 <div className="card" style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
                   <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>🔌</span> Daftar Aset Perangkat yang Terpasang
+                    <span>🔌</span>{' '}{t('Daftar Aset Perangkat yang Terpasang')}
                   </h4>
                   {!detailCustomer.deviceAssets || detailCustomer.deviceAssets.length === 0 ? (
                     <div className="text-center text-xs text-muted" style={{ padding: '40px' }}>
-                      📭 Tidak ada aset perangkat fisik yang tercatat terpasang pada pelanggan ini.
+                      {t('📭 Tidak ada aset perangkat fisik yang tercatat terpasang pada pelanggan ini.')}
                     </div>
                   ) : (
                     <div className="table-container" style={{ maxHeight: '300px', overflowY: 'auto' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                         <thead>
                           <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', opacity: 0.8 }}>
-                            <th style={{ padding: '8px 4px' }}>Kategori</th>
-                            <th style={{ padding: '8px 4px' }}>Perangkat</th>
-                            <th style={{ padding: '8px 4px' }}>Serial Number</th>
-                            <th style={{ padding: '8px 4px' }}>MAC Address</th>
-                            <th style={{ padding: '8px 4px' }}>Catatan</th>
+                            <th style={{ padding: '8px 4px' }}>{t('Kategori')}</th>
+                            <th style={{ padding: '8px 4px' }}>{t('Perangkat')}</th>
+                            <th style={{ padding: '8px 4px' }}>{t('Serial Number')}</th>
+                            <th style={{ padding: '8px 4px' }}>{t('MAC Address')}</th>
+                            <th style={{ padding: '8px 4px' }}>{t('Catatan')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1762,10 +1763,10 @@ export default function PelangganPage() {
                   disabled={sendingCredentialsId !== null}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  {sendingCredentialsId === detailCustomer.id ? '⌛ Mengirim...' : '💬 Kirim Akun via WA'}
+                  {sendingCredentialsId === detailCustomer.id ? t('⌛ Mengirim...') : t('💬 Kirim Akun via WA')}
                 </button>
               )}
-              <button className="btn btn-ghost" onClick={() => setDetailCustomer(null)}>Tutup</button>
+              <button className="btn btn-ghost" onClick={() => setDetailCustomer(null)}>{t('Tutup')}</button>
             </div>
           </div>
         </div>

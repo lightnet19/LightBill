@@ -22,6 +22,7 @@ const FILES = [
   'app/daftar/[tenantSlug]/page.tsx', 'app/ref/[resellerSlug]/page.tsx',
   'app/reseller/layout.tsx', 'app/reseller/page.tsx', 'app/reseller/vouchers/page.tsx', 'app/reseller/deposit/page.tsx', 'app/reseller/referral/page.tsx',
   'app/login/page.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/page.tsx',
+  'app/dashboard/pelanggan/page.tsx', 'app/dashboard/billing/page.tsx', 'app/dashboard/finance/verifikasi/page.tsx', 'app/dashboard/registrasi/page.tsx',
   'components/BandwidthVisualizer.tsx', 'components/ThemeSwitcher.tsx', 'components/ManualTransfer.tsx',
 ];
 /** The same in both languages. */

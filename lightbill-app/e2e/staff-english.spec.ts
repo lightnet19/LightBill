@@ -41,3 +41,35 @@ test('a technician sees no activity feed', async ({ browser }, info) => {
   await expect(page.getByText('Distribusi Pelanggan per Paket')).toBeVisible();
   await expect(page.getByText('Aktivitas Terbaru')).toHaveCount(0);
 });
+
+test('customers, billing, payment proofs and registrations read in English', async ({ browser }, info) => {
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.getByRole('button', { name: 'English' }).click();
+  // A bill to show, whatever other tests have left behind.
+  await page.goto('/dashboard/billing');
+  for (const [url, expected] of [['/dashboard/pelanggan', 'Total customers'], ['/dashboard/billing', 'Total outstanding'], ['/dashboard/finance/verifikasi', 'Manual payment proof checks'], ['/dashboard/registrasi', 'Registration form']]) {
+    await page.goto(url);
+    await expect(page.getByText(expected).first()).toBeVisible();
+    await expect(page.getByText(/Memuat/)).toHaveCount(0);
+    const text = await page.locator('main').innerText();
+    // Names, addresses and notes are shown as they were typed.
+    expect(text.match(/\b(Tagihan|Semua|Tunggakan|Gagal|Memuat|Hapus|Simpan|Pendaftaran|Verifikasi)\b/g), url).toBeNull();
+    expect((await auditPage(page, url)).issues, url).toEqual([]);
+  }
+  await page.goto('/dashboard/billing');
+  // The lines of a bill, on the list and on the printed receipt.
+  await expect(page.getByText(/Harga Paket|Tagihan Tambahan|Biaya Admin|Diskon|Termasuk PPN/)).toHaveCount(0);
+});
+
+test('the customer cards keep counting everyone while the list is filtered', async ({ browser }, info) => {
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.goto('/dashboard/pelanggan');
+  const total = page.locator('.kpi-card', { hasText: 'Total Pelanggan' }).locator('.kpi-value');
+  await expect(total).not.toHaveText('0');
+  const before = await total.innerText();
+  await page.getByPlaceholder('Cari nama, PPPoE username, nomor telepon...').fill('tidak-ada-orangnya');
+  await expect(page.getByText('Tidak ada data pelanggan yang cocok.')).toBeVisible();
+  await expect(total).toHaveText(before);
+});
