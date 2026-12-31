@@ -12,11 +12,11 @@ describe('P3-8 customer input validation', () => {
   it('rejects names with line breaks or control characters, bad IP/MAC/phone/NIK', () => {
     const e = validateCustomerInput({
       name: 'Budi\n/system reset', ipAddress: '10.0.0.1/32 x', macAddress: 'zz', phone: '12', idNumber: '123',
-    });
+    }, { country: 'ID' });
     expect(Object.keys(e).sort()).toEqual(['idNumber', 'ipAddress', 'macAddress', 'name', 'phone']);
   });
   it('accepts normal values', () => {
-    expect(validateCustomerInput({ name: 'Siti Aminah', phone: '0812-3456-7890', ipAddress: '10.0.0.9', idNumber: '3201234567890001' })).toEqual({});
+    expect(validateCustomerInput({ name: 'Siti Aminah', phone: '0812-3456-7890', ipAddress: '10.0.0.9', idNumber: '3201234567890001' }, { country: 'ID' })).toEqual({});
   });
   it('staff create rejects an injected name', async () => {
     const r = await call(customersApi.POST, '/api/customers', {

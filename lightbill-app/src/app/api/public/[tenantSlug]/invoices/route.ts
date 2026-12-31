@@ -1,9 +1,9 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
-import { phoneNumbers } from '@/lib/phone';
+import { phoneNumbers } from '@/lib/phone-format';
 import { maskName } from '@/lib/mask';
 
 const NO_MATCH = 'Data pelanggan tidak cocok. Periksa ID/username dan 4 digit terakhir nomor HP.';
@@ -65,7 +65,7 @@ export async function GET(
     const invoiceIds = (req.nextUrl.searchParams.get('invoiceIds') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 20);
     let verified = false;
     if (customer) {
-      if (phone4.length === 4 && phoneNumbers(customer.phone).some((p) => p.endsWith(phone4))) {
+      if (phone4.length === 4 && phoneNumbers(customer.phone, tenant.country).some((p) => p.endsWith(phone4))) {
         verified = true;
       } else if (invoiceIds.length > 0) {
         verified = (await prisma.invoice.count({ where: { id: { in: invoiceIds }, customerId: customer.id } })) > 0;
@@ -126,7 +126,7 @@ export async function GET(
       })),
       tenant: {
         name: tenant.name,
-        timezone: zoneOf(tenant),
+        ...localeOf(tenant),
         slug: tenant.slug,
         logo: tenant.logo,
         phone: tenant.phone,

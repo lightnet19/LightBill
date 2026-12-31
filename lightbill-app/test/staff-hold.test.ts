@@ -191,13 +191,13 @@ describe('a customer with two numbers in one field', () => {
   it('is told about an outage, and nobody gets in with a third number', async () => {
     const { recipients } = await noticeRecipients(FX.tenantId, { scope: 'router', routerId: FX.routerId, odcId: null, odpId: null });
     expect(recipients.find((r) => r.customerId === ID)?.phone).toBe('6285955556666');
-    expect(phonesMatch('081377770000', '0859-5555-6666 / 0813-7777-8888')).toBe(false);
+    expect(phonesMatch('081377770000', '0859-5555-6666 / 0813-7777-8888', 'ID')).toBe(false);
   });
 });
 
 it('the AI agent does not call an abandoned voucher order a bill', async () => {
   await prisma.invoice.create({ data: { tenantId: FX.tenantId, customerId: ID, period: '2026-01', amount: 5000, totalAmount: 5000, status: 'terbit', dueDate: new Date(), notes: 'HOTSPOT_VOUCHER:x' } });
-  const ctx = { tenantId: FX.tenantId, customerId: ID, timezone: 'Asia/Jakarta', baseUrl: 'https://x.example', paymentGateway: 'midtrans' };
+  const ctx = { tenantId: FX.tenantId, customerId: ID, timezone: 'Asia/Jakarta', currency: 'IDR', baseUrl: 'https://x.example', paymentGateway: 'midtrans' };
   expect(JSON.parse((await runTool(ctx, 'lihat_tagihan', {})).result).belum_dibayar).toEqual([]);
   expect((await runTool(ctx, 'buat_link_bayar', {})).result).toContain('Tidak ada tagihan');
 });

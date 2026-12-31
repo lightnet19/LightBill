@@ -1,3 +1,4 @@
+import { buyerPhone, normalizePhone } from '@/lib/phone-format';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -20,12 +21,10 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Tenant, nomor telepon, dan paket wajib ditentukan.' }, { status: 400 });
     }
 
-    // Standardize phone number (must be digits only)
-    const cleanPhone = String(phone).replace(/\D/g, '');
-    if (cleanPhone.length < 9 || cleanPhone.length > 15) {
-      return Response.json({ error: 'Nomor telepon tidak valid.' }, { status: 400 });
-    }
     if (!tenant) return Response.json({ error: 'Tenant tidak ditemukan.' }, { status: 404 });
+    const number = normalizePhone(String(phone), tenant.country);
+    if (!number) return Response.json({ error: 'Nomor telepon tidak valid.' }, { status: 400 });
+    const cleanPhone = buyerPhone(tenant.country === 'ID' ? String(phone).replace(/\D/g, '') : number, tenant.country);
     if (tenant.paymentGateway === 'none') {
       return Response.json({ error: 'Fitur pembayaran online tidak aktif.' }, { status: 400 });
     }

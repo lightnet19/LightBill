@@ -1,4 +1,5 @@
 'use client';
+import { money } from '@/lib/isp-money';
 import { useStoredUser } from '@/lib/use-stored-user';
 import Image from 'next/image';
 import { useEffect, useState, useRef, ReactNode } from 'react';
@@ -146,7 +147,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               if (newItems.length > 0) {
                 const latest = newItems[0];
                 const custName = latest.customer?.name || 'Pelanggan';
-                const estAmount = latest.amount ? `Rp ${latest.amount.toLocaleString('id-ID')}` : 'Nominal belum teridentifikasi';
+                const estAmount = latest.amount ? `${money(latest.amount)}` : 'Nominal belum teridentifikasi';
                 
                 // Show custom toast alert
                 setToastMessage(`📑 Bukti bayar baru dari ${custName} (${estAmount}) membutuhkan verifikasi!`);

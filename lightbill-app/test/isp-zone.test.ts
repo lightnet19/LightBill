@@ -76,8 +76,8 @@ describe('phone numbers in a search box', () => {
   });
 
   it('also when the stored number has dashes', () => {
-    expect(phoneIncludes('0812-3456-7001', '+62 812 3456 7001')).toBe(true);
-    expect(phoneIncludes('081234567001', 'budi')).toBe(false);
-    expect(phoneIncludes(null, '0812')).toBe(false);
+    expect(phoneIncludes('0812-3456-7001', '+62 812 3456 7001', 'ID')).toBe(true);
+    expect(phoneIncludes('081234567001', 'budi', 'ID')).toBe(false);
+    expect(phoneIncludes(null, '0812', 'ID')).toBe(false);
   });
 });

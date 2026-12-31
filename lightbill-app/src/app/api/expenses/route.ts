@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { parseDay } from '@/lib/time';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
           tenantId: user.tenantId,
           staffId: user.id,
           action: 'create_expense',
-          detail: `Mencatat pengeluaran: Rp ${amount.toLocaleString('id-ID')} untuk ${category}`,
+          detail: `Mencatat pengeluaran: ${formatMoney(amount, user.currency)} untuk ${category}`,
         },
       });
 
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
           tenantId: user.tenantId,
           staffId: user.id,
           action: 'update_expense',
-          detail: `Memperbarui pengeluaran: Rp ${amount.toLocaleString('id-ID')} untuk ${category}`,
+          detail: `Memperbarui pengeluaran: ${formatMoney(amount, user.currency)} untuk ${category}`,
         },
       });
 
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
           tenantId: user.tenantId,
           staffId: user.id,
           action: 'delete_expense',
-          detail: `Menghapus pengeluaran: Rp ${deleted.amount.toLocaleString('id-ID')} kategori ${deleted.category}`,
+          detail: `Menghapus pengeluaran: ${formatMoney(deleted.amount, user.currency)} kategori ${deleted.category}`,
         },
       });
 

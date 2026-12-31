@@ -1,4 +1,6 @@
 'use client';
+import MoneyInput from '@/components/MoneyInput';
+import { ispCurrency, money, moneySymbol, rupiahDefault } from '@/lib/isp-money';
 import Image from 'next/image';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { useStoredUser } from '@/lib/use-stored-user';
@@ -84,7 +86,7 @@ export default function HotspotPage() {
     packageId: '',
     name: '',
     profileName: '',
-    price: 5000,
+    price: rupiahDefault(5000),
     qty: 50,
     userMode: 'vc', // vc = Voucher (User=Pass), up = User & Pass
     userLength: 6,
@@ -108,7 +110,7 @@ export default function HotspotPage() {
   });
   const [mitraActionLoading, setMitraActionLoading] = useState(false);
   const [depositModalMitra, setDepositModalMitra] = useState<Mitra | null>(null);
-  const [depositAmount, setDepositAmount] = useState(50000);
+  const [depositAmount, setDepositAmount] = useState(() => rupiahDefault(50000));
 
   const loadData = async () => {
     setLoading(true);
@@ -129,7 +131,7 @@ export default function HotspotPage() {
             routerId: json.routers[0].id,
             packageId: json.hotspotPackages[0]?.id || '',
             profileName: json.hotspotPackages[0]?.profileName || 'default',
-            price: json.hotspotPackages[0]?.price || 5000,
+            price: json.hotspotPackages[0]?.price || rupiahDefault(5000),
             timeLimit: json.hotspotPackages[0]?.validDays ? `${json.hotspotPackages[0].validDays}d` : prev.timeLimit,
           }));
         }
@@ -258,7 +260,7 @@ export default function HotspotPage() {
   };
 
   const answerDeposit = async (r: DepositRequest, approve: boolean) => {
-    const nominal = r.amount ? formatRupiah(r.amount) : 'nominal tidak terbaca';
+    const nominal = r.amount ? money(r.amount) : 'nominal tidak terbaca';
     if (!confirm(approve
       ? `Uang ${nominal} dari ${r.mitraName} sudah masuk rekening? Saldonya akan ditambah.`
       : `Tolak konfirmasi deposit ${nominal} dari ${r.mitraName}?`)) return;
@@ -278,9 +280,6 @@ export default function HotspotPage() {
     }
   };
 
-  const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
 
   // Helper stats for Vouchers
   const totalVouchersSum = batches.reduce((acc, curr) => acc + curr.qty, 0);
@@ -329,7 +328,7 @@ export default function HotspotPage() {
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>💰</div>
           <div>
             <div className="text-xs text-muted">Estimasi Nilai Voucher</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{formatRupiah(totalOutstandingVoucherValue)}</div>
+            <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{money(totalOutstandingVoucherValue)}</div>
           </div>
         </div>
       </div>
@@ -377,7 +376,7 @@ export default function HotspotPage() {
                       </td>
                       <td>{batch.router.name}</td>
                       <td><span className="badge badge-pppoe">{batch.profileName}</span></td>
-                      <td style={{ fontWeight: 'bold' }}>{formatRupiah(batch.price * batch.qty)}</td>
+                      <td style={{ fontWeight: 'bold' }}>{money(batch.price * batch.qty)}</td>
                       <td>
                         <span className="badge badge-info">{batch.qty} Voucher</span>
                         {!!batch.routerPending && <div className="text-xs text-warning mt-1">{batch.routerPending} belum masuk router</div>}
@@ -431,7 +430,7 @@ export default function HotspotPage() {
                   <label className="form-label">Gunakan Template Paket Tarif</label>
                   <select className="form-select" value={form.packageId} onChange={e => handlePackageChange(e.target.value)}>
                     <option value="">-- Custom Profile --</option>
-                    {packages.map(p => <option key={p.id} value={p.id}>{p.name} ({formatRupiah(p.price)})</option>)}
+                    {packages.map(p => <option key={p.id} value={p.id}>{p.name} ({money(p.price)})</option>)}
                   </select>
                 </div>
                 <div className="form-group">
@@ -442,8 +441,8 @@ export default function HotspotPage() {
 
               <div className="form-grid">
                 <div className="form-group">
-                  <label className="form-label">Harga Satuan (IDR) *</label>
-                  <input className="form-input" type="number" min="0" value={form.price} onChange={e => setForm({ ...form, price: parseInt(e.target.value) || 0 })} required />
+                  <label className="form-label">Harga Satuan ({moneySymbol()}) *</label>
+                  <MoneyInput className="form-input" value={form.price} onChange={amount => setForm({ ...form, price: Number(amount) })} required />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Jumlah Voucher Dicetak *</label>
@@ -503,7 +502,7 @@ export default function HotspotPage() {
                     <option value="">Bukan Distribusi Mitra (Internal Kasir)</option>
                     {mitras.map(m => (
                       <option key={m.id} value={m.id}>
-                        {m.name} (Saldo: {formatRupiah(m.balance)}, Komisi: {ratePercent(m.commissionRate)}%)
+                        {m.name} (Saldo: {money(m.balance)}, Komisi: {ratePercent(m.commissionRate)}%)
                       </option>
                     ))}
                   </select>
@@ -578,7 +577,7 @@ export default function HotspotPage() {
                   {/* Pricing / Limits */}
                   <div style={{ background: '#f8fafc', padding: '6px', borderRadius: '4px', textAlign: 'center', border: '1px solid #e2e8f0', marginBottom: '8px' }}>
                     <div style={{ fontSize: '14px', fontWeight: '900', color: '#1e293b' }}>
-                      {formatRupiah(form.price)}
+                      {money(form.price)}
                     </div>
                     <div style={{ fontSize: '8px', fontWeight: 'bold', color: '#059669', display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '2px' }}>
                       {form.timeLimit && <span>⏱️ Limit: {form.timeLimit}</span>}
@@ -694,7 +693,7 @@ export default function HotspotPage() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div className="text-xs text-muted">Saldo Deposit</div>
-                        <div style={{ fontSize: '18px', fontWeight: '900', color: 'var(--success)' }}>{formatRupiah(mitra.balance)}</div>
+                        <div style={{ fontSize: '18px', fontWeight: '900', color: 'var(--success)' }}>{money(mitra.balance)}</div>
                       </div>
                     </div>
 
@@ -723,7 +722,7 @@ export default function HotspotPage() {
             <div className="modal-header">
               <div>
                 <h3 style={{ margin: 0 }}>🎟️ Detail Batch: {selectedBatch.name}</h3>
-                <span className="text-xs text-muted">Router: {selectedBatch.router.name} | Profile: {selectedBatch.profileName} | Tarif: {formatRupiah(selectedBatch.price)}</span>
+                <span className="text-xs text-muted">Router: {selectedBatch.router.name} | Profile: {selectedBatch.profileName} | Tarif: {money(selectedBatch.price)}</span>
               </div>
               <button className="modal-close" onClick={() => setSelectedBatch(null)}>✕</button>
             </div>
@@ -779,7 +778,7 @@ export default function HotspotPage() {
                     <div style={{ textAlign: 'center', padding: '4px 0' }}>
                       {selectedBatch.price && (
                         <div style={{ fontSize: '13px', fontWeight: 'bold', background: '#f1f5f9', padding: '3px', borderRadius: '3px', marginBottom: '6px' }}>
-                          {formatRupiah(selectedBatch.price)}
+                          {money(selectedBatch.price)}
                         </div>
                       )}
                       
@@ -832,14 +831,11 @@ export default function HotspotPage() {
                   <input className="form-input" value={depositModalMitra.name} disabled style={{ background: 'var(--border)' }} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Jumlah Top Up Deposit (IDR) *</label>
-                  <select className="form-select" value={depositAmount} onChange={e => setDepositAmount(parseInt(e.target.value))}>
-                    <option value={50000}>50.000</option>
-                    <option value={100000}>100.000</option>
-                    <option value={200000}>200.000</option>
-                    <option value={500000}>500.000</option>
-                    <option value={1000000}>1.000.000</option>
-                  </select>
+                  <label className="form-label">Jumlah Top Up Deposit ({moneySymbol()}) *</label>
+                  <MoneyInput className="form-input" list="deposit-amounts" value={depositAmount} onChange={amount => setDepositAmount(Number(amount))} required />
+                  <datalist id="deposit-amounts">
+                    {(ispCurrency() === 'IDR' ? [50000, 100000, 200000, 500000, 1000000] : []).map((amount) => <option key={amount} value={amount} />)}
+                  </datalist>
                 </div>
               </div>
               <div className="modal-footer">

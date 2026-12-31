@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     where.OR = [
       { nameKtp: contains(search) },
       { nickname: contains(search) },
-      ...phoneContains(search),
+      ...phoneContains(search, user.country),
       { pppoeUser: contains(search) },
     ];
   }
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     if (!nameKtp || !nickname || !phone || !address || !idNumber || !packageId || !routerId) {
       return Response.json({ error: 'Data registrasi tidak lengkap.' }, { status: 400 });
     }
-    const invalid = customerInputError(validateCustomerInput(body, { required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
+    const invalid = customerInputError(validateCustomerInput(body, { country: user.country, required: ['nameKtp', 'nickname', 'phone', 'address', 'idNumber'] }));
     if (invalid) return invalid;
     const billingDay = Number(billingDayFixed || 1);
     if (!['FIXED_DATE', 'CYCLE'].includes(billingMode || 'FIXED_DATE') || !['prabayar', 'pascabayar'].includes(paymentType || 'pascabayar') ||

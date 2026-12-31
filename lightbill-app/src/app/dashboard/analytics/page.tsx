@@ -1,11 +1,12 @@
 'use client';
 
+import { ispCountry, money } from '@/lib/isp-money';
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, getUser, hasSession } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
-import { waNumber } from '@/lib/phone';
+import { waNumber } from '@/lib/phone-format';
 import {
   ResponsiveContainer,
   LineChart,
@@ -217,8 +218,8 @@ export default function AnalyticsPage() {
   const combinedChartData = [
     ...historyData.map((d) => ({
       name: d.monthStr,
-      'Pendapatan Riil (Rp)': d.revenue,
-      'Proyeksi Pendapatan (Rp)': null,
+      'Pendapatan Riil': d.revenue,
+      'Proyeksi Pendapatan': null,
       'Pelanggan Riil': d.customers,
       'Proyeksi Pelanggan': null,
     })),
@@ -227,8 +228,8 @@ export default function AnalyticsPage() {
       ? [
           {
             name: historyData[historyData.length - 1].monthStr,
-            'Pendapatan Riil (Rp)': null,
-            'Proyeksi Pendapatan (Rp)': historyData[historyData.length - 1].revenue,
+            'Pendapatan Riil': null,
+            'Proyeksi Pendapatan': historyData[historyData.length - 1].revenue,
             'Pelanggan Riil': null,
             'Proyeksi Pelanggan': historyData[historyData.length - 1].customers,
           },
@@ -236,8 +237,8 @@ export default function AnalyticsPage() {
       : []),
     ...forecastData.map((d) => ({
       name: d.monthStr,
-      'Pendapatan Riil (Rp)': null,
-      'Proyeksi Pendapatan (Rp)': d.revenue,
+      'Pendapatan Riil': null,
+      'Proyeksi Pendapatan': d.revenue,
       'Pelanggan Riil': null,
       'Proyeksi Pelanggan': d.customers,
     })),
@@ -427,7 +428,7 @@ export default function AnalyticsPage() {
                         <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                           {item.customer.phone ? (
                             <a 
-                              href={`https://wa.me/${waNumber(item.customer.phone)}?text=Halo%20kak%20${encodeURIComponent(item.customer.name)},%20kami%20dari%20tim%20ISP%20ingin%20menanyakan%20apakah%20layanan%20internet%20kakak%20berjalan%20lancar?`}
+                              href={`https://wa.me/${waNumber(item.customer.phone, ispCountry())}?text=Halo%20kak%20${encodeURIComponent(item.customer.name)},%20kami%20dari%20tim%20ISP%20ingin%20menanyakan%20apakah%20layanan%20internet%20kakak%20berjalan%20lancar?`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="btn btn-outline btn-xs"
@@ -471,14 +472,14 @@ export default function AnalyticsPage() {
                       <LineChart data={combinedChartData} margin={{ top: 10, right: 30, left: 20, bottom: 5 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                         <XAxis dataKey="name" stroke="#64748b" fontSize={11} />
-                        <YAxis stroke="#64748b" fontSize={11} tickFormatter={(v) => `Rp ${v.toLocaleString('id-ID')}`} />
+                        <YAxis stroke="#64748b" fontSize={11} tickFormatter={(v) => `${money(v)}`} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
-                          formatter={(value) => value != null ? `Rp ${Number(value).toLocaleString('id-ID')}` : 'N/A'}
+                          formatter={(value) => value != null ? `${money(Number(value))}` : 'N/A'}
                         />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Line type="monotone" dataKey="Pendapatan Riil (Rp)" stroke="#3b82f6" strokeWidth={3} activeDot={{ r: 8 }} connectNulls />
-                        <Line type="monotone" dataKey="Proyeksi Pendapatan (Rp)" stroke="#10b981" strokeWidth={2} strokeDasharray="5 5" connectNulls />
+                        <Line type="monotone" dataKey="Pendapatan Riil" stroke="#3b82f6" strokeWidth={3} activeDot={{ r: 8 }} connectNulls />
+                        <Line type="monotone" dataKey="Proyeksi Pendapatan" stroke="#10b981" strokeWidth={2} strokeDasharray="5 5" connectNulls />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -544,7 +545,7 @@ export default function AnalyticsPage() {
                             <strong>{d.monthStr}</strong> <span className="text-muted text-xs">(Bulan ke-{idx + 1})</span>
                           </td>
                           <td style={{ padding: '8px', textAlign: 'right', color: '#10b981', fontWeight: '500' }}>
-                            Rp {d.revenue.toLocaleString('id-ID')}
+                            {money(d.revenue)}
                           </td>
                           <td style={{ padding: '8px', textAlign: 'right', color: '#a78bfa', fontWeight: '500' }}>
                             {d.customers} Pelanggan

@@ -3,17 +3,20 @@
  * only the last digits can hand one customer's bill to somebody else.
  */
 import prisma from '@/lib/prisma';
-import { normalizeIdPhone } from '@/lib/phone';
+import { normalizePhone } from '@/lib/phone-format';
+import { tenantLocale } from '@/lib/tenant-zone';
 import { HOTSPOT_USER_PREFIX } from '@/lib/hotspot-customer';
 
-const canonical = (raw: string) => normalizeIdPhone(raw) ?? raw.replace(/\D/g, '');
-
-export async function findCustomerByPhone(number: string, tenantId?: string) {
-  const wanted = canonical(number);
+/** `number` is what WhatsApp reports: digits, always with the country code. */
+export async function findCustomerByPhone(number: string, tenantId: string) {
+  const { country } = await tenantLocale(tenantId);
+  const canonical = (raw: string) => normalizePhone(raw, country) ?? raw.replace(/\D/g, '');
+  // The bot simulator also accepts a local "08…".
+  const wanted = canonical(/^[+0]/.test(number) ? number : `+${number}`);
   if (wanted.length < 8) return null;
   const candidates = await prisma.customer.findMany({
     // Stored numbers may contain spaces or dashes, so only narrow down here.
-    where: { phone: { contains: wanted.slice(-3) }, ...(tenantId ? { tenantId } : {}) },
+    where: { phone: { contains: wanted.slice(-3) }, tenantId },
     select: { id: true, phone: true, pppoeUser: true, status: true },
     orderBy: { createdAt: 'asc' },
   });

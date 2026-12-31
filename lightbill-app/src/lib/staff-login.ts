@@ -1,4 +1,4 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { localeOf } from '@/lib/tenant-zone';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { auditSecurity } from '@/lib/audit';
@@ -8,7 +8,7 @@ type LoginStaff = Parameters<typeof issueStaffToken>[0] & {
   name: string;
   avatar: string | null;
   totpEnabledAt: Date | null;
-  tenant: { slug: string; name: string; requireAdminTotp: boolean; timezone: string | null };
+  tenant: { slug: string; name: string; requireAdminTotp: boolean; timezone: string | null; country: string; currency: string };
 };
 
 /** Issue the session after all factors passed (password, and TOTP when enabled). */
@@ -41,7 +41,7 @@ export async function completeStaffLogin(req: Request, staff: LoginStaff, opts: 
         avatar: staff.avatar,
         tenantId: staff.tenantId,
         tenantName: staff.tenant.name,
-        timezone: zoneOf(staff.tenant),
+        ...localeOf(staff.tenant),
         tenantSlug: staff.tenant.slug,
         isPlatformAdmin: false
       },

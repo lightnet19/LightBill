@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextRequest, NextResponse } from 'next/server';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import prisma from '@/lib/prisma';
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
     let ocrText = '';
     let ocrAmount: number | null = null;
     try {
-      const ocrResult = await performOcr(buffer, ocrApiKey);
+      const ocrResult = await performOcr(buffer, client.currency, ocrApiKey);
       ocrText = ocrResult.text;
       ocrAmount = ocrResult.amount;
     } catch (ocrErr) {
@@ -132,7 +133,7 @@ export async function POST(req: NextRequest) {
 
     // Send WhatsApp notification to customer if possible
     if (client.phone) {
-      const waMessage = `📑 *BUKTI PEMBAYARAN DITERIMA VIA PORTAL*\n\nHalo Kak *${client.name}*,\n\nTerima kasih! Bukti transfer manual Anda untuk tagihan periode *${formatPeriodIndonesian(invoice.period)}* telah kami terima via portal mandiri.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* Rp ${(ocrAmount || totalGrossAmount).toLocaleString('id-ID')}\n\n_Bukti Anda telah masuk antrean peninjauan oleh Admin dan Kasir. Layanan akan aktif kembali setelah verifikasi selesai._`;
+      const waMessage = `📑 *BUKTI PEMBAYARAN DITERIMA VIA PORTAL*\n\nHalo Kak *${client.name}*,\n\nTerima kasih! Bukti transfer manual Anda untuk tagihan periode *${formatPeriodIndonesian(invoice.period)}* telah kami terima via portal mandiri.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* ${formatMoney(ocrAmount || totalGrossAmount, client.currency)}\n\n_Bukti Anda telah masuk antrean peninjauan oleh Admin dan Kasir. Layanan akan aktif kembali setelah verifikasi selesai._`;
       
       sendNotification(client.id, {
         subject: 'BUKTI PEMBAYARAN DITERIMA VIA PORTAL',

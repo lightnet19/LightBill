@@ -1,4 +1,5 @@
 'use client';
+import { money } from '@/lib/isp-money';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
@@ -158,7 +159,7 @@ export default function ResellerDashboard() {
           <div className="flex justify-between items-start mb-4">
             <div>
               <span className="text-xs text-muted uppercase tracking-wider block mb-1">Saldo Anda</span>
-              <h3 className="text-2xl font-extrabold" style={{ color: 'var(--primary-clr)' }}>Rp {mitra.balance.toLocaleString('id-ID')}</h3>
+              <h3 className="text-2xl font-extrabold" style={{ color: 'var(--primary-clr)' }}>{money(mitra.balance)}</h3>
             </div>
             <div className="p-2 rounded-md" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--primary-clr)' }}>
               <Wallet style={{ width: '24px', height: '24px' }} />
@@ -268,7 +269,7 @@ export default function ResellerDashboard() {
                         </td>
                         <td className="text-sm font-semibold">{tx.description}</td>
                         <td className="text-right font-mono font-bold" style={{ color: isCredit ? 'var(--success)' : 'var(--danger)' }}>
-                          {isCredit ? '+' : ''}Rp {tx.amount.toLocaleString('id-ID')}
+                          {isCredit ? '+' : ''}{money(tx.amount)}
                         </td>
                       </tr>
                     );
@@ -304,7 +305,7 @@ export default function ResellerDashboard() {
                   </div>
                   <div className="flex justify-between items-center text-xs text-muted mb-1">
                     <span>{customer.package.name}</span>
-                    <span className="font-mono text-primary">Rp {customer.package.price.toLocaleString('id-ID')}</span>
+                    <span className="font-mono text-primary">{money(customer.package.price)}</span>
                   </div>
                   <div className="text-xxs text-muted text-right">
                     Aktif: {new Date(customer.reviewedAt).toLocaleDateString('id-ID', zoned())}

@@ -1,3 +1,5 @@
+import { callingCode } from '@/lib/phone-format';
+import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp } from '@/lib/rate-limit';
@@ -14,8 +16,8 @@ export async function GET(req: NextRequest) {
 
   const slug = req.nextUrl.searchParams.get('tenant');
   const tenant = slug
-    ? await prisma.tenant.findUnique({ where: { slug }, select: { id: true, name: true, paymentGateway: true } })
-    : await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, paymentGateway: true } });
+    ? await prisma.tenant.findUnique({ where: { slug }, select: { id: true, name: true, paymentGateway: true, timezone: true, country: true, currency: true } })
+    : await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, paymentGateway: true, timezone: true, country: true, currency: true } });
   if (!tenant) return Response.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
 
   const packages = await prisma.package.findMany({
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
     orderBy: { price: 'asc' },
   });
   return Response.json({
-    tenant: { id: tenant.id, name: tenant.name, paymentsEnabled: tenant.paymentGateway !== 'none' },
+    tenant: { id: tenant.id, name: tenant.name, paymentsEnabled: tenant.paymentGateway !== 'none', callingCode: callingCode(tenant.country), ...localeOf(tenant) },
     packages,
   });
 }

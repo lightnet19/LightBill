@@ -1,4 +1,4 @@
-import { tenantZone } from '@/lib/tenant-zone';
+import { tenantLocale } from '@/lib/tenant-zone';
 import { sendDirectNotification } from '../notification-service';
 import { uniquePhones } from '../phone';
 
@@ -33,6 +33,7 @@ export async function sendOltAlert(
     levelText = 'OFFLINE/LOS';
   }
 
+  const { timezone, country } = await tenantLocale(tenantId);
   const text = `${emoji} *OLT ONT ALERT* ${emoji}
 
 *OLT*: ${oltName}
@@ -44,14 +45,14 @@ export async function sendOltAlert(
 *Status Lama*: ${previousLevel.toUpperCase()}
 *RX Power*: ${rxPower !== null ? rxPower + ' dBm' : '-'}
 *TX Power*: ${txPower !== null ? txPower + ' dBm' : '-'}
-*Waktu*: ${new Date().toLocaleString('id-ID', { timeZone: await tenantZone(tenantId) })}
+*Waktu*: ${new Date().toLocaleString('id-ID', { timeZone: timezone })}
 `;
 
   // Admins get all alerts, technicians only critical/offline.
   const recipients = uniquePhones([
     ...adminPhones,
     ...(currentLevel === 'critical' || currentLevel === 'offline' ? techPhones : []),
-  ]);
+  ], country);
 
   for (const phone of recipients) {
     try {

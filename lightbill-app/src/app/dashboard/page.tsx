@@ -1,6 +1,7 @@
 'use client';
+import { money } from '@/lib/isp-money';
 import { useEffect, useState } from 'react';
-import { apiFetch, formatRupiah, timeAgo } from '@/lib/api';
+import { apiFetch, timeAgo } from '@/lib/api';
 
 interface DashboardData {
   kpi: { totalCustomers: number; activeCustomers: number; isolirCustomers: number; nonaktifCustomers: number; totalRouters: number; onlineRouters: number; offlineRouters: number; revenue: number | null; tunggakan: number | null; paidInvoices: number; unpaidInvoices: number; };
@@ -79,7 +80,7 @@ export default function DashboardPage() {
           </div>
           <div className="kpi-info">
             <div className="kpi-label">Pendapatan Bulan Ini</div>
-            <div className="kpi-value" style={{ fontSize: '22px' }}>{formatRupiah(kpi.revenue ?? 0)}</div>
+            <div className="kpi-value" style={{ fontSize: '22px' }}>{money(kpi.revenue ?? 0)}</div>
             <div className="kpi-change up">● {kpi.paidInvoices} tagihan lunas</div>
           </div>
         </div>
@@ -89,7 +90,7 @@ export default function DashboardPage() {
           </div>
           <div className="kpi-info">
             <div className="kpi-label">Tunggakan</div>
-            <div className="kpi-value" style={{ fontSize: '22px' }}>{formatRupiah(kpi.tunggakan ?? 0)}</div>
+            <div className="kpi-value" style={{ fontSize: '22px' }}>{money(kpi.tunggakan ?? 0)}</div>
             <div className="kpi-change down">● {kpi.unpaidInvoices} belum bayar</div>
           </div>
         </div>

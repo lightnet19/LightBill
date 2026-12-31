@@ -152,7 +152,7 @@ describe('an online payment whose bill changed after the order was made', () => 
   it('too little: staff can see that money arrived', async () => {
     const r = await pay(60000, 180000);
     expect(r).toMatchObject({ bills: [['2035-01', 'terbit', 180000]], logs: ['payment_short'] });
-    expect(r.detail).toContain('60000');
+    expect(r.detail).toContain('60.000');
   });
 
   it('too much: paid, and the excess is logged', async () => {

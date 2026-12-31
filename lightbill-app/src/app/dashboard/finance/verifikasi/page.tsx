@@ -1,11 +1,12 @@
 'use client';
 
+import { ispCountry, money } from '@/lib/isp-money';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatRupiah, formatDateTime, timeAgo, getUser } from '@/lib/api';
+import { apiFetch, formatDateTime, timeAgo, getUser } from '@/lib/api';
 import { invoiceCode } from '@/lib/codes';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
-import { waNumber } from '@/lib/phone';
+import { waNumber } from '@/lib/phone-format';
 import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
 import { errorMessage } from '@/lib/errors';
 import { phoneIncludes } from '@/lib/phone-search';
@@ -124,7 +125,7 @@ export default function VerificationPage() {
       const query = searchTerm.toLowerCase();
       const nameMatch = v.customer?.name?.toLowerCase().includes(query);
       const invoiceMatch = v.invoice && invoiceCode(v.invoice.id).toLowerCase().includes(query);
-      const phoneMatch = phoneIncludes(v.senderPhone, query);
+      const phoneMatch = phoneIncludes(v.senderPhone, query, ispCountry());
       const amountMatch = v.amount?.toString().includes(query) || v.billTotal?.toString().includes(query);
       return nameMatch || invoiceMatch || phoneMatch || amountMatch;
     }
@@ -295,7 +296,7 @@ export default function VerificationPage() {
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)' }}>
                       <span>📱 {item.senderPhone}</span>
-                      <span>💰 {formatRupiah(displayAmount)}</span>
+                      <span>💰 {money(displayAmount)}</span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--text-muted)', paddingTop: '4px', borderTop: '1px dashed var(--border-color)' }}>
@@ -393,7 +394,7 @@ export default function VerificationPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span className="text-muted">Nomor WhatsApp:</span>
                         <a 
-                          href={`https://wa.me/${waNumber(selectedItem.senderPhone)}`} 
+                          href={`https://wa.me/${waNumber(selectedItem.senderPhone, ispCountry())}`} 
                           target="_blank" 
                           rel="noopener noreferrer"
                           style={{ fontWeight: 'bold', color: 'var(--success)', textDecoration: 'underline' }}
@@ -416,7 +417,7 @@ export default function VerificationPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span className="text-muted">Total Tagihan:</span>
                         <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--foreground)' }}>
-                          {selectedItem.billTotal !== null ? formatRupiah(selectedItem.billTotal) : '-'}
+                          {selectedItem.billTotal !== null ? money(selectedItem.billTotal) : '-'}
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -440,7 +441,7 @@ export default function VerificationPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255, 255, 255, 0.04)', padding: '10px', borderRadius: '6px' }}>
                           <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Nominal Diekstraksi:</span>
                           <span style={{ fontWeight: 900, color: 'var(--warning)', fontSize: '15px' }}>
-                            {formatRupiah(selectedItem.amount)}
+                            {money(selectedItem.amount)}
                           </span>
                         </div>
 

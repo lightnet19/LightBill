@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
         mitraId: mitra.id,
         type: 'deposit',
         amount: 0, // 0 amount so it doesn't affect balance until approved
-        description: `[PENDING] Konfirmasi Rp ${depAmount.toLocaleString('id-ID')} via ${senderBank} a/n ${senderName}. Ket: ${notes || '-'}`
+        description: `[PENDING] Konfirmasi ${formatMoney(depAmount, user.currency)} via ${senderBank} a/n ${senderName}. Ket: ${notes || '-'}`
       }
     });
 
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
       const message = `🔔 *KONFIRMASI DEPOSIT MITRA/RESELLER*\n\n` +
                       `Nama Mitra: *${mitra.name}*\n` +
                       `Slug/Ref: *${mitra.slug}*\n` +
-                      `Nominal: *Rp ${depAmount.toLocaleString('id-ID')}*\n` +
+                      `Nominal: *${formatMoney(depAmount, user.currency)}*\n` +
                       `Transfer Via: *${senderBank}*\n` +
                       `Pengirim: *${senderName}*\n` +
                       `Keterangan: ${notes || '-'}\n\n` +

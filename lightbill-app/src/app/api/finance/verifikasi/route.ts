@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { NextResponse } from 'next/server';
 import { ispName } from '@/lib/isp-name';
 import { prisma } from '@/lib/prisma';
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
         const paid = await prisma.invoice.aggregate({ where: { id: { in: settled }, tenantId: user.tenantId }, _sum: { paidAmount: true } });
         const statusNotes = reactivationNote(mikrotikReactivationStatus);
 
-        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* Rp ${(paid._sum.paidAmount ?? 0).toLocaleString('id-ID')}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*${await ispName(user.tenantId)}*`;
+        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* ${formatMoney(paid._sum.paidAmount ?? 0, user.currency)}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*${await ispName(user.tenantId)}*`;
 
         sendNotification(customer.id, {
           subject: 'PEMBAYARAN VERIFIKASI SUKSES',

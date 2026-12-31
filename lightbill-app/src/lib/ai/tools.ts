@@ -5,6 +5,7 @@
  * anyone else's data. Money comes from the same code as checkout
  * (invoiceTotal, PAYABLE_STATUSES); the model only passes the result on.
  */
+import { formatMoney } from '@/lib/money';
 import prisma from '@/lib/prisma';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
@@ -20,6 +21,7 @@ export interface ToolContext {
   customerId: string;
   /** The ISP's timezone. */
   timezone: string;
+  currency: string;
   /** Public base URL of this ISP's Light.Bill (portal and invoice pages). */
   baseUrl: string;
   paymentGateway: string;
@@ -32,7 +34,6 @@ export interface ToolOutcome {
   handoff?: { summary: string };
 }
 
-const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
 const day = (d: Date, tz: string) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
 const json = (v: unknown) => JSON.stringify(v);
 
@@ -114,8 +115,8 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       });
       return {
         result: json({
-          belum_dibayar: unpaid.map((i) => ({ periode: i.period, total: rp(invoiceTotal(i)), jatuh_tempo: day(i.dueDate, ctx.timezone), status: i.status === 'jatuh_tempo' ? 'lewat jatuh tempo' : 'belum jatuh tempo' })),
-          pembayaran_terakhir: paid.map((i) => ({ periode: i.period, total: rp(invoiceTotal(i)), dibayar: i.paidDate ? day(i.paidDate, ctx.timezone) : null })),
+          belum_dibayar: unpaid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency), jatuh_tempo: day(i.dueDate, ctx.timezone), status: i.status === 'jatuh_tempo' ? 'lewat jatuh tempo' : 'belum jatuh tempo' })),
+          pembayaran_terakhir: paid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency), dibayar: i.paidDate ? day(i.paidDate, ctx.timezone) : null })),
         }),
       };
     }
@@ -135,11 +136,11 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         return {
           result: json({
             error: wanted ? `Tidak ada tagihan belum dibayar untuk periode ${wanted}.` : 'Ada lebih dari satu tagihan; tanyakan periode mana yang mau dibayar.',
-            pilihan: unpaid.map((i) => ({ periode: i.period, total: rp(invoiceTotal(i)) })),
+            pilihan: unpaid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency) })),
           }),
         };
       }
-      return { result: json({ periode: invoice.period, total: rp(invoiceTotal(invoice)), link_bayar: `${ctx.baseUrl}/invoice/${invoice.id}`, catatan: 'Di halaman ini pelanggan memilih metode bayar (VA, QRIS, dll). Setelah bayar, tagihan lunas otomatis.' }) };
+      return { result: json({ periode: invoice.period, total: formatMoney(invoiceTotal(invoice), ctx.currency), link_bayar: `${ctx.baseUrl}/invoice/${invoice.id}`, catatan: 'Di halaman ini pelanggan memilih metode bayar (VA, QRIS, dll). Setelah bayar, tagihan lunas otomatis.' }) };
     }
 
     case 'cek_gangguan_area': return cekGangguanArea(ctx);

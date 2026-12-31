@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Nomor telepon dari negara mana pun.** Pilih Negara di Pengaturan, bagian Profil Identitas ISP; bawaannya tetap Indonesia. Nomor tanpa kode negara dibaca sebagai nomor negara itu, dan nomor negara lain ditulis dengan tanda "+". Berlaku untuk pengiriman WhatsApp, pengenalan pelanggan oleh bot, login portal, pencarian, pendaftaran, dan pembelian voucher. Di luar Indonesia, nomor identitas tidak harus NIK 16 digit.
+- **Mata uang per ISP**, bawaannya tetap Rupiah. Harga boleh memakai sen bila mata uangnya punya pecahan (misalnya 29,99), dan perhitungan pajak serta prorata tepat sampai sen. Semua halaman, pesan, kwitansi, dan ekspor mengikuti pilihan itu. Mata uang tidak bisa diganti lagi sesudah ada paket atau transaksi. Payment gateway online hanya menerima Rupiah, jadi ISP dengan mata uang lain mencatat pembayaran secara manual. Perlu migrasi database `0022`.
+- Memilih negara otomatis mengisi mata uang dan zona waktunya. `scripts/create-tenant.ts` menerima `--country` dan `--currency`.
+- Nominal top up saldo mitra oleh staf bisa diketik bebas, tidak lagi hanya lima pilihan.
+
 ## [5.21.0] - 2026-12-31
 
 ### Added

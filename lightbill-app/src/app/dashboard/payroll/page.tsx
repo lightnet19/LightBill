@@ -1,5 +1,7 @@
 'use client';
 
+import MoneyInput from '@/components/MoneyInput';
+import { money, moneySymbol } from '@/lib/isp-money';
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
@@ -240,7 +242,7 @@ export default function PayrollPage() {
       if (res.ok) {
         const { carried = [] } = await res.json() as { carried?: { name: string; amount: number }[] };
         if (carried.length > 0) {
-          alert(`Termasuk susulan bulan lalu (absensi dan insentif setelah gajinya dibayar):\n${carried.map((c) => `- ${c.name}: Rp ${c.amount.toLocaleString('id-ID')}`).join('\n')}`);
+          alert(`Termasuk susulan bulan lalu (absensi dan insentif setelah gajinya dibayar):\n${carried.map((c) => `- ${c.name}: ${money(c.amount)}`).join('\n')}`);
         }
         loadAllData();
       } else {
@@ -491,10 +493,10 @@ export default function PayrollPage() {
                             {staff.role}
                           </span>
                         </td>
-                        <td style={{ padding: '12px 8px' }}>Rp {(staff.payrollProfile?.baseSalary || 0).toLocaleString('id-ID')}</td>
-                        <td style={{ padding: '12px 8px' }}>Rp {(staff.payrollProfile?.dailyAllowance || 0).toLocaleString('id-ID')}</td>
-                        <td style={{ padding: '12px 8px' }}>Rp {(staff.payrollProfile?.ticketIncentive || 0).toLocaleString('id-ID')}</td>
-                        <td style={{ padding: '12px 8px' }}>Rp {(staff.payrollProfile?.installIncentive || 0).toLocaleString('id-ID')}</td>
+                        <td style={{ padding: '12px 8px' }}>{money(staff.payrollProfile?.baseSalary || 0)}</td>
+                        <td style={{ padding: '12px 8px' }}>{money(staff.payrollProfile?.dailyAllowance || 0)}</td>
+                        <td style={{ padding: '12px 8px' }}>{money(staff.payrollProfile?.ticketIncentive || 0)}</td>
+                        <td style={{ padding: '12px 8px' }}>{money(staff.payrollProfile?.installIncentive || 0)}</td>
                         <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                           <button 
                             className="btn btn-outline btn-xs"
@@ -528,44 +530,40 @@ export default function PayrollPage() {
                     </div>
                     <form onSubmit={handleSaveProfile}>
                       <div className="form-group mb-3">
-                        <label className="text-xs mb-1 block">Gaji Pokok (Rp)</label>
-                        <input 
-                          type="number"
+                        <label className="text-xs mb-1 block">Gaji Pokok ({moneySymbol()})</label>
+                        <MoneyInput
                           value={profileForm.baseSalary}
-                          onChange={(e) => setProfileForm({ ...profileForm, baseSalary: parseFloat(e.target.value) })}
+                          onChange={(amount) => setProfileForm({ ...profileForm, baseSalary: Number(amount) })}
                           className="form-control"
                           required
                           style={{ width: '100%' }}
                         />
                       </div>
                       <div className="form-group mb-3">
-                        <label className="text-xs mb-1 block">Uang Harian / Hari Kehadiran (Rp)</label>
-                        <input 
-                          type="number"
+                        <label className="text-xs mb-1 block">Uang Harian / Hari Kehadiran ({moneySymbol()})</label>
+                        <MoneyInput
                           value={profileForm.dailyAllowance}
-                          onChange={(e) => setProfileForm({ ...profileForm, dailyAllowance: parseFloat(e.target.value) })}
+                          onChange={(amount) => setProfileForm({ ...profileForm, dailyAllowance: Number(amount) })}
                           className="form-control"
                           required
                           style={{ width: '100%' }}
                         />
                       </div>
                       <div className="form-group mb-3">
-                        <label className="text-xs mb-1 block">Insentif Per Tiket Selesai (SLA) (Rp)</label>
-                        <input 
-                          type="number"
+                        <label className="text-xs mb-1 block">Insentif Per Tiket Selesai (SLA) ({moneySymbol()})</label>
+                        <MoneyInput
                           value={profileForm.ticketIncentive}
-                          onChange={(e) => setProfileForm({ ...profileForm, ticketIncentive: parseFloat(e.target.value) })}
+                          onChange={(amount) => setProfileForm({ ...profileForm, ticketIncentive: Number(amount) })}
                           className="form-control"
                           required
                           style={{ width: '100%' }}
                         />
                       </div>
                       <div className="form-group mb-5">
-                        <label className="text-xs mb-1 block">Insentif Per Pelanggan Baru (Instalasi) (Rp)</label>
-                        <input 
-                          type="number"
+                        <label className="text-xs mb-1 block">Insentif Per Pelanggan Baru (Instalasi) ({moneySymbol()})</label>
+                        <MoneyInput
                           value={profileForm.installIncentive}
-                          onChange={(e) => setProfileForm({ ...profileForm, installIncentive: parseFloat(e.target.value) })}
+                          onChange={(amount) => setProfileForm({ ...profileForm, installIncentive: Number(amount) })}
                           className="form-control"
                           required
                           style={{ width: '100%' }}
@@ -619,12 +617,12 @@ export default function PayrollPage() {
                             <div style={{ fontWeight: '600' }}>{pay.staff?.name}</div>
                             <div className="text-muted text-xs">{pay.staff?.role}</div>
                           </td>
-                          <td style={{ padding: '12px 8px' }}>Rp {pay.baseSalary.toLocaleString('id-ID')}</td>
-                          <td style={{ padding: '12px 8px' }}>Rp {pay.totalAllowance.toLocaleString('id-ID')}</td>
-                          <td style={{ padding: '12px 8px' }}>Rp {pay.totalIncentive.toLocaleString('id-ID')}</td>
+                          <td style={{ padding: '12px 8px' }}>{money(pay.baseSalary)}</td>
+                          <td style={{ padding: '12px 8px' }}>{money(pay.totalAllowance)}</td>
+                          <td style={{ padding: '12px 8px' }}>{money(pay.totalIncentive)}</td>
                           <td style={{ padding: '12px 8px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <span>Rp {pay.totalDeduction.toLocaleString('id-ID')}</span>
+                              <span>{money(pay.totalDeduction)}</span>
                               {pay.status === 'DRAFT' && (
                                 <button 
                                   onClick={() => handleEditDeduction(pay)}
@@ -636,7 +634,7 @@ export default function PayrollPage() {
                               )}
                             </div>
                           </td>
-                          <td style={{ padding: '12px 8px', fontWeight: 'bold', color: '#10b981' }}>Rp {pay.netSalary.toLocaleString('id-ID')}</td>
+                          <td style={{ padding: '12px 8px', fontWeight: 'bold', color: '#10b981' }}>{money(pay.netSalary)}</td>
                           <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                             <span className={`badge ${pay.status === 'PAID' ? 'bg-success' : 'bg-warning'}`}>
                               {pay.status === 'PAID' ? 'Lunas (PAID)' : 'Draft'}
@@ -679,11 +677,10 @@ export default function PayrollPage() {
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingDeductionPayroll(null)}>×</button>
                     </div>
                     <div className="form-group mb-5">
-                      <label className="text-xs mb-1 block">Jumlah Potongan / Pajak (Rp)</label>
-                      <input 
-                        type="number"
+                      <label className="text-xs mb-1 block">Jumlah Potongan / Pajak ({moneySymbol()})</label>
+                      <MoneyInput
                         value={deductionAmount}
-                        onChange={(e) => setDeductionAmount(parseFloat(e.target.value))}
+                        onChange={(amount) => setDeductionAmount(Number(amount))}
                         className="form-control"
                         required
                         style={{ width: '100%' }}
@@ -747,23 +744,23 @@ export default function PayrollPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span className="text-sm">Gaji Pokok</span>
-                    <span className="text-sm">Rp {myPayroll.baseSalary.toLocaleString('id-ID')}</span>
+                    <span className="text-sm">{money(myPayroll.baseSalary)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span className="text-sm">Uang Harian / Uang Makan</span>
-                    <span className="text-sm">Rp {myPayroll.totalAllowance.toLocaleString('id-ID')}</span>
+                    <span className="text-sm">{money(myPayroll.totalAllowance)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span className="text-sm">Insentif & Komisi Lapangan</span>
-                    <span className="text-sm" style={{ color: '#10b981' }}>+ Rp {myPayroll.totalIncentive.toLocaleString('id-ID')}</span>
+                    <span className="text-sm" style={{ color: '#10b981' }}>+ {money(myPayroll.totalIncentive)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px' }}>
                     <span className="text-sm">Potongan Pajak / Lain-lain</span>
-                    <span className="text-sm" style={{ color: '#ef4444' }}>- Rp {myPayroll.totalDeduction.toLocaleString('id-ID')}</span>
+                    <span className="text-sm" style={{ color: '#ef4444' }}>- {money(myPayroll.totalDeduction)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px' }}>
                     <strong className="text-base">Gaji Bersih Diterima (Net)</strong>
-                    <strong className="text-base" style={{ color: '#10b981', fontSize: '18px' }}>Rp {myPayroll.netSalary.toLocaleString('id-ID')}</strong>
+                    <strong className="text-base" style={{ color: '#10b981', fontSize: '18px' }}>{money(myPayroll.netSalary)}</strong>
                   </div>
                 </div>
 
@@ -807,7 +804,7 @@ export default function PayrollPage() {
                               <code className="text-xs">{item.referenceId.slice(-8).toUpperCase()}</code>
                             </td>
                             <td style={{ padding: '8px', textAlign: 'right', fontWeight: 'bold', color: '#10b981' }}>
-                              Rp {item.amount.toLocaleString('id-ID')}
+                              {money(item.amount)}
                             </td>
                           </tr>
                         ))}

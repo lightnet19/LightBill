@@ -47,7 +47,7 @@ export async function createHotspotOrder(input: {
   tenant: Tenant;
   pkg: Package;
   routerId: string;
-  /** Digits only. */
+  /** As buyerPhone (lib/phone-format.ts) writes it. */
   phone: string;
   /** Site to return to after paying (Xendit). */
   origin?: string;
@@ -62,7 +62,7 @@ export async function createHotspotOrder(input: {
   if (gateway === 'sumopod' && !tenant.sumopodApiKey) return fail(500, 'Config API Key SumoPod tidak lengkap.');
   if (gateway === 'xendit' && !tenant.xenditApiKey) return fail(500, 'Config API Key Xendit tidak lengkap.');
 
-  const pppoeUser = `${HOTSPOT_USER_PREFIX}${phone}`;
+  const pppoeUser = `${HOTSPOT_USER_PREFIX}${phone.replace('+', '')}`;
   const customer = (await prisma.customer.findFirst({ where: { tenantId: tenant.id, pppoeUser } })) ??
     (await prisma.customer.create({
       data: {

@@ -12,7 +12,7 @@ export function contains(text: string): { contains: string } {
 }
 
 /** Filters for a phone column: as typed, and the same number written another way. */
-export function phoneContains(text: string): { phone: { contains: string } }[] {
-  const core = phoneCore(text);
+export function phoneContains(text: string, country: string): { phone: { contains: string } }[] {
+  const core = phoneCore(text, country);
   return [text, ...(core ? [core] : [])].map((t) => ({ phone: contains(t) }));
 }

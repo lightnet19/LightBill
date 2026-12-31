@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from '@/lib/countries';
 import { NextResponse } from 'next/server';
 import { prisma, type PrismaTx } from '@/lib/prisma';
 import { canOwnerAction, forbidden, requireAnyStaff } from '@/lib/auth';
@@ -93,6 +94,8 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
+    /** Currency of the amounts; unknown for a single CSV. */
+    let backupCurrency = user.currency;
     const filesToProcess: { name: string; content: string }[] = [];
 
     if (file.name.toLowerCase().endsWith('.zip')) {
@@ -109,9 +112,13 @@ export async function POST(request: Request) {
           try {
             const parsed = JSON.parse(manifestEntry.getData().toString('utf8'));
             if (Array.isArray(parsed?.files)) manifestFiles = parsed.files;
+            backupCurrency = parsed?.currency ?? DEFAULT_CURRENCY;
           } catch {
             return NextResponse.json({ error: 'manifest.json pada backup rusak.' }, { status: 400 });
           }
+        }
+        if (backupCurrency !== user.currency) {
+          return NextResponse.json({ error: `Backup ini berisi nominal dalam ${backupCurrency}, sedangkan ISP ini memakai ${user.currency}.` }, { status: 400 });
         }
         for (const entry of zipEntries) {
           const name = baseName(entry.entryName);

@@ -1,7 +1,9 @@
 'use client';
+import MoneyInput from '@/components/MoneyInput';
+import { money, moneySymbol, rupiahDefault } from '@/lib/isp-money';
 import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, formatRupiah } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
 interface Package {
@@ -33,7 +35,7 @@ export default function PaketPage() {
   const [form, setForm] = useState({
     name: '',
     speed: '',
-    price: 100000,
+    price: rupiahDefault(100000),
     profileName: '',
     type: 'pppoe',
     validDays: 30,
@@ -64,7 +66,7 @@ export default function PaketPage() {
     setForm({
       name: '',
       speed: '10 Mbps',
-      price: 100000,
+      price: rupiahDefault(100000),
       profileName: 'profile-10m',
       type: 'pppoe',
       validDays: 30,
@@ -262,7 +264,7 @@ export default function PaketPage() {
                     )}
                   </td>
                   <td style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 600 }}>{p.speed}</td>
-                  <td style={{ fontWeight: 700, color: 'var(--success)' }}>{formatRupiah(p.price)}</td>
+                  <td style={{ fontWeight: 700, color: 'var(--success)' }}>{money(p.price)}</td>
                   <td>
                     <code style={{ background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: '4px', fontSize: '12px', border: '1px solid var(--border)' }}>
                       {p.profileName}
@@ -344,12 +346,11 @@ export default function PaketPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Harga Bulanan / Tarif (Rp) *</label>
-                  <input
+                  <label className="form-label">Harga Bulanan / Tarif ({moneySymbol()}) *</label>
+                  <MoneyInput
                     className="form-input"
-                    type="number"
                     value={form.price}
-                    onChange={e => setForm({ ...form, price: parseInt(e.target.value) || 0 })}
+                    onChange={amount => setForm({ ...form, price: Number(amount) })}
                     placeholder="Contoh: 150000"
                   />
                 </div>

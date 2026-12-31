@@ -1,3 +1,5 @@
+import { DEFAULT_CURRENCY } from '@/lib/countries';
+import { formatMoney } from '@/lib/money';
 /**
  * Payment instructions as structured data. The public invoice page renders
  * these as React text nodes, so values that come from payment gateways
@@ -13,7 +15,8 @@ export interface PaymentInstructions {
 
 const b = (text: string): InstructionSegment => ({ text, strong: true });
 const t = (text: string): InstructionSegment => ({ text });
-const rupiah = (n: number) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
+/** These gateways only work in Rupiah. */
+const rupiah = (n: number) => formatMoney(Number(n || 0), DEFAULT_CURRENCY);
 
 function vaSteps(app: string, menu: InstructionStep, label: string, va: string, total: number, pin: string): InstructionStep[] {
   return [

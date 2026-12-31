@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
         tenant: true
       }
     });
-    const customer = candidates.find((c) => phonesMatch(phone, c.phone));
+    const customer = candidates.find((c) => phonesMatch(phone, c.phone, c.tenant.country));
 
     // Verify the full phone number after normalization (0812..., +62812..., 62812...).
     // Same response for unknown customer and wrong phone to prevent enumeration.

@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
         odpPort: customer.odpPort,
         odp: customer.odp,
         package: customer.package,
-        tenant: { ...customer.tenant, timezone: client.timezone },
+        tenant: { ...customer.tenant, timezone: client.timezone, country: client.country, currency: client.currency },
         gracePeriodUntil: customer.gracePeriodUntil,
         gracePeriodReason: customer.gracePeriodReason,
         email: customer.email,
@@ -117,7 +117,7 @@ export async function GET(req: NextRequest) {
       // Older history lines also carry the technician's incentive amount.
       tickets: customer.tickets.map((t) => ({
         ...t,
-        messages: t.messages.map((m) => ({ ...m, message: m.sender === 'Sistem' ? m.message.replace(/ Insentif SLA Rp[\d.,]+ ditambahkan\./, '') : m.message })),
+        messages: t.messages.map((m) => ({ ...m, message: m.sender === 'Sistem' ? m.message.replace(/ Insentif SLA .+? ditambahkan\./, '') : m.message })),
       })),
       sessions: serializedSessions
     });

@@ -1,4 +1,5 @@
 'use client';
+import { ispCountry } from '@/lib/isp-money';
 import { useEffect, useState, useRef, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDateTime, timeAgo } from '@/lib/api';
@@ -223,7 +224,7 @@ export default function LiveChatPage() {
     const term = search.toLowerCase();
     return (
       c.customer.name.toLowerCase().includes(term) ||
-      phoneIncludes(c.customer.phone, term) ||
+      phoneIncludes(c.customer.phone, term, ispCountry()) ||
       (c.customer.pppoeUser && c.customer.pppoeUser.toLowerCase().includes(term))
     );
   });

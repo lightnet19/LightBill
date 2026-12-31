@@ -1,4 +1,5 @@
 'use client';
+import { compactMoney, money } from '@/lib/isp-money';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -26,9 +27,6 @@ interface SummaryData {
   total_profit: number;
 }
 
-function formatRupiah(val: number) {
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-}
 
 interface ChartTooltipProps {
   active?: boolean;
@@ -51,7 +49,7 @@ function CustomTooltip({ active, payload, label }: ChartTooltipProps) {
         {payload.map((p) => (
           <p key={p.name} style={{ margin: '4px 0', fontSize: '12px', color: p.color, display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
             <span>{p.name}:</span>
-            <span style={{ fontWeight: 'bold' }}>{formatRupiah(p.value ?? 0)}</span>
+            <span style={{ fontWeight: 'bold' }}>{money(p.value ?? 0)}</span>
           </p>
         ))}
       </div>
@@ -134,18 +132,18 @@ export default function YearlyReport() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
             <div className="card" style={{ borderLeft: '4px solid var(--success)' }}>
               <div className="text-xs text-muted">Total Pendapatan ({year})</div>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)', marginTop: '4px' }}>{formatRupiah(summary.total_income)}</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)', marginTop: '4px' }}>{money(summary.total_income)}</div>
             </div>
             
             <div className="card" style={{ borderLeft: '4px solid var(--error)' }}>
               <div className="text-xs text-muted">Total Pengeluaran ({year})</div>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--error)', marginTop: '4px' }}>{formatRupiah(summary.total_expense)}</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--error)', marginTop: '4px' }}>{money(summary.total_expense)}</div>
             </div>
 
             <div className="card" style={{ borderLeft: '4px solid var(--primary)' }}>
               <div className="text-xs text-muted">Laba Bersih ({year})</div>
               <div style={{ fontSize: '20px', fontWeight: 900, color: summary.total_profit >= 0 ? 'var(--success)' : 'var(--error)', marginTop: '4px' }}>
-                {formatRupiah(summary.total_profit)}
+                {money(summary.total_profit)}
               </div>
             </div>
           </div>
@@ -167,7 +165,7 @@ export default function YearlyReport() {
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="monthName" stroke="var(--muted, #888)" fontSize={11} />
-                  <YAxis stroke="var(--muted, #888)" fontSize={11} tickFormatter={(val) => `${val/1000000}M`} />
+                  <YAxis stroke="var(--muted, #888)" fontSize={11} tickFormatter={(val) => compactMoney(val)} />
                   <Tooltip content={<CustomTooltip />} />
                   <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
                   <Bar dataKey="income" name="Pendapatan" fill="#10b981" radius={[4, 4, 0, 0]} />

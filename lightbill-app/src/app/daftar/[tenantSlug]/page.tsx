@@ -1,5 +1,6 @@
 'use client';
 
+import { ispCountry, money, phoneExample, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { User, Phone, MapPin, Award, CheckCircle, AlertCircle, Sparkles, Navigation } from 'lucide-react';
@@ -52,6 +53,7 @@ export default function PublicSelfRegistration() {
           return;
         }
 
+        setIspLocale(data.locale);
         setTenantName(data.tenantName);
         setPackages(data.packages);
         
@@ -88,7 +90,7 @@ export default function PublicSelfRegistration() {
 
   const handleIdNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Normalize ID number to digits only
-    const normalized = e.target.value.replace(/[^0-9]/g, '').slice(0, 16);
+    const normalized = ispCountry() === 'ID' ? e.target.value.replace(/[^0-9]/g, '').slice(0, 16) : e.target.value.slice(0, 40);
     setForm(prev => ({ ...prev, idNumber: normalized }));
   };
 
@@ -121,7 +123,7 @@ export default function PublicSelfRegistration() {
       return;
     }
 
-    if (form.idNumber.length < 16) {
+    if (ispCountry() === 'ID' && form.idNumber.length < 16) {
       setError('Nomor NIK KTP harus 16 digit.');
       return;
     }
@@ -152,9 +154,10 @@ export default function PublicSelfRegistration() {
   };
 
   // Generate preview of PPPoE Username
-  const pppoeUserPreview = form.nickname && form.idNumber.length >= 12
+  const indonesia = ispCountry() === 'ID';
+  const pppoeUserPreview = form.nickname && form.idNumber.length >= (indonesia ? 12 : 3)
     ? pppoeUsername(form.nickname, form.idNumber)
-    : 'Isi nama panggilan dan NIK';
+    : 'Isi nama panggilan dan nomor identitas';
 
   if (loading) {
     return (
@@ -246,7 +249,7 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <User style={{ width: '14px', height: '14px' }} />
-                  <span>Nama Lengkap (Sesuai KTP) <span className="text-danger">*</span></span>
+                  <span>Nama Lengkap (Sesuai {indonesia ? 'KTP' : 'Identitas'}) <span className="text-danger">*</span></span>
                 </label>
                 <input
                   name="nameKtp"
@@ -284,7 +287,7 @@ export default function PublicSelfRegistration() {
                 <input
                   name="phone"
                   className="form-input"
-                  placeholder="Contoh: 081234567890"
+                  placeholder={`Contoh: ${phoneExample()}`}
                   value={form.phone}
                   onChange={handleInputChange}
                   required
@@ -294,17 +297,17 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <Award style={{ width: '14px', height: '14px' }} />
-                  <span>Nomor NIK KTP <span className="text-danger">*</span></span>
+                  <span>{indonesia ? 'Nomor NIK KTP' : 'Nomor Identitas'} <span className="text-danger">*</span></span>
                 </label>
                 <input
                   name="idNumber"
                   className="form-input"
-                  placeholder="16 Digit Nomor KTP"
+                  placeholder={indonesia ? '16 Digit Nomor KTP' : 'Nomor identitas resmi'}
                   value={form.idNumber}
                   onChange={handleIdNumberChange}
                   required
                 />
-                <span className="text-xxs text-muted block mt-1">Harus tepat 16 digit angka.</span>
+                {indonesia && <span className="text-xxs text-muted block mt-1">Harus tepat 16 digit angka.</span>}
               </div>
             </div>
 
@@ -336,7 +339,7 @@ export default function PublicSelfRegistration() {
                 >
                   {packages.map(pkg => (
                     <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} - {pkg.speed} (Rp {pkg.price.toLocaleString('id-ID')}/bln)
+                      {pkg.name} - {pkg.speed} ({money(pkg.price)}/bln)
                     </option>
                   ))}
                 </select>

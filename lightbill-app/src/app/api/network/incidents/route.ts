@@ -171,7 +171,7 @@ export async function POST(request: Request) {
           cohort: `gangguan-${kind}:${incident.id.slice(-6)}`,
           // Sending takes long: an outage that is over is no longer announced.
           queue: recipients.map((r) => ({
-            phone: r.phone, message: make(r.name), customerId: r.customerId, customerName: r.name,
+            phone: `+${r.phone}`, message: make(r.name), customerId: r.customerId, customerName: r.name,
             refresh: kind === 'start' ? async () => {
               const now = await prisma.networkIncident.findFirst({ where: { id, tenantId: user.tenantId, status: 'active' } });
               return now ? make(r.name, now) : null;

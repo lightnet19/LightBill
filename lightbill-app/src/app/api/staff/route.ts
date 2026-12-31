@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -272,7 +273,7 @@ export async function POST(request: Request) {
       // The partner would keep a balance that nobody can log in to use.
       const partner = await partnerOf(target.id);
       if (partner) {
-        return NextResponse.json({ success: false, error: `Akun ini adalah login mitra ${partner.name} (saldo Rp${partner.balance.toLocaleString('id-ID')}). Bila dihapus, mitra tidak bisa masuk lagi. Nonaktifkan akunnya saja.` }, { status: 409 });
+        return NextResponse.json({ success: false, error: `Akun ini adalah login mitra ${partner.name} (saldo ${formatMoney(partner.balance, user.currency)}). Bila dihapus, mitra tidak bisa masuk lagi. Nonaktifkan akunnya saja.` }, { status: 409 });
       }
 
       // These records go with the account: salaries paid and who took which device.

@@ -1,4 +1,5 @@
 'use client';
+import { ispCurrency, money, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
@@ -31,7 +32,7 @@ import { billLines } from '@/lib/bill-lines';
 import { invoiceCode, ticketCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
 import { addMonths } from '@/lib/time';
-import { ispDate, setIspZone, zoned } from '@/lib/isp-zone';
+import { ispDate, zoned } from '@/lib/isp-zone';
 
 interface CustomerPackage {
   id: string;
@@ -380,7 +381,7 @@ export default function ClientDashboardPage() {
         return;
       }
       setErrorMsg('');
-      setIspZone(data.customer?.tenant?.timezone);
+      setIspLocale(data.customer?.tenant);
       setCustomer(data.customer);
       setEmailInput(data.customer?.email || '');
       setInvoices(data.invoices);
@@ -836,7 +837,7 @@ export default function ClientDashboardPage() {
               <p className="kpi-label">Paket Layanan Aktif</p>
               <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.package?.name || 'Belum Langganan'}</h3>
               <p className="text-xs text-muted mt-1">
-                Kecepatan: <strong>{customer?.package?.speed || '-'}</strong> | Rp {customer?.package?.price.toLocaleString('id-ID')}/bln
+                Kecepatan: <strong>{customer?.package?.speed || '-'}</strong> | {money(customer?.package?.price ?? 0)}/bln
               </p>
             </div>
           </div>
@@ -1070,14 +1071,14 @@ export default function ClientDashboardPage() {
                           <td className="font-bold">{formatPeriodIndonesian(inv.period)}</td>
                           <td>{new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' }))}</td>
                           <td>
-                            <div className="font-bold text-primary">Rp {(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}</div>
+                            <div className="font-bold text-primary">{money(inv.totalAmount ?? inv.amount)}</div>
                             {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                               <div className="text-muted" style={{ fontSize: '10px', marginTop: '2px' }}>
-                                (Dasar: Rp {inv.amount.toLocaleString('id-ID')}
+                                (Dasar: {money(inv.amount)}
                                 {inv.prorataFactor && inv.prorataFactor < 1 ? ` • Prorata ${Math.round(inv.prorataFactor * 100)}%` : ''}
                                 {inv.taxAmount ? ` • PPN ${inv.taxRate}%` : ''}
                                 {inv.adminFee ? ' • Admin' : ''}
-                                {inv.discountAmount ? ` • Diskon Rp ${inv.discountAmount.toLocaleString('id-ID')}` : ''})
+                                {inv.discountAmount ? ` • Diskon ${money(inv.discountAmount)}` : ''})
                               </div>
                             )}
                           </td>
@@ -1607,7 +1608,7 @@ export default function ClientDashboardPage() {
                       {' '}Anda akan mendapatkan potongan tagihan sebesar{' '}
                       <strong>
                         {referralSettings.referralRewardType === 'flat'
-                          ? `Rp ${referralSettings.referralRewardValue.toLocaleString('id-ID')}`
+                          ? `${money(referralSettings.referralRewardValue)}`
                           : `${referralSettings.referralRewardValue}%`
                         }
                       </strong>
@@ -1617,7 +1618,7 @@ export default function ClientDashboardPage() {
                           {' '}Selain itu, teman yang Anda undang juga akan mendapatkan diskon langsung sebesar{' '}
                           <strong>
                             {referralSettings.referralRefereeRewardType === 'flat'
-                              ? `Rp ${referralSettings.referralRefereeRewardValue.toLocaleString('id-ID')}`
+                              ? `${money(referralSettings.referralRefereeRewardValue)}`
                               : `${referralSettings.referralRefereeRewardValue}%`
                             }
                           </strong>
@@ -1707,15 +1708,15 @@ export default function ClientDashboardPage() {
               </div>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
                 <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Menunggu (Pending)</span>
-                <h3 className="text-xl font-bold text-warning" style={{ margin: 0, fontSize: '20px', color: '#f59e0b' }}>Rp {(referralStats?.pendingAmount || 0).toLocaleString('id-ID')}</h3>
+                <h3 className="text-xl font-bold text-warning" style={{ margin: 0, fontSize: '20px', color: '#f59e0b' }}>{money(referralStats?.pendingAmount || 0)}</h3>
               </div>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
                 <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Siap Digunakan (Rewarded)</span>
-                <h3 className="text-xl font-bold text-success" style={{ margin: 0, fontSize: '20px', color: '#10b981' }}>Rp {(referralStats?.activeAmount || 0).toLocaleString('id-ID')}</h3>
+                <h3 className="text-xl font-bold text-success" style={{ margin: 0, fontSize: '20px', color: '#10b981' }}>{money(referralStats?.activeAmount || 0)}</h3>
               </div>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
                 <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Sudah Diklaim (Redeemed)</span>
-                <h3 className="text-xl font-bold text-info" style={{ margin: 0, fontSize: '20px', color: '#3b82f6' }}>Rp {(referralStats?.redeemedAmount || 0).toLocaleString('id-ID')}</h3>
+                <h3 className="text-xl font-bold text-info" style={{ margin: 0, fontSize: '20px', color: '#3b82f6' }}>{money(referralStats?.redeemedAmount || 0)}</h3>
               </div>
             </div>
 
@@ -1773,7 +1774,7 @@ export default function ClientDashboardPage() {
                               <span className="text-xs text-muted">{relationText}</span>
                             </td>
                             <td style={{ padding: '8px 12px' }}>
-                              <span className="font-mono font-bold text-primary" style={{ color: 'var(--primary-clr)' }}>Rp {reward.amount.toLocaleString('id-ID')}</span>
+                              <span className="font-mono font-bold text-primary" style={{ color: 'var(--primary-clr)' }}>{money(reward.amount)}</span>
                             </td>
                             <td style={{ padding: '8px 12px' }}>
                               {reward.status === 'PENDING' && (
@@ -1823,14 +1824,14 @@ export default function ClientDashboardPage() {
                  <div className="flex justify-between items-center">
                    <div>
                      <span className="text-xs text-muted">Tagihan Periode {formatPeriodIndonesian(selectedInvoice.period)}</span>
-                     <div className="font-bold text-primary text-lg">Rp {(selectedInvoice.totalAmount ?? selectedInvoice.amount).toLocaleString('id-ID')}</div>
+                     <div className="font-bold text-primary text-lg">{money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</div>
                    </div>
                    <span className="badge badge-isolir">Belum Bayar</span>
                  </div>
                  
                  {((selectedInvoice.totalAmount && selectedInvoice.totalAmount !== selectedInvoice.amount) || (selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1)) && (
                    <div className="border-t border-dashed border-gray-700 pt-1.5 mt-1.5 space-y-1 text-xs text-muted" style={{ borderColor: 'var(--glass-border)' }}>
-                     {billLines(selectedInvoice).map((line) => (
+                     {billLines(selectedInvoice, ispCurrency()).map((line) => (
                        <div key={line.label} className="flex justify-between">
                          <span>{line.label}:</span>
                          <span>{line.text}</span>
@@ -1867,7 +1868,7 @@ export default function ClientDashboardPage() {
                         <span>Total Tagihan Baru:</span>
                         <span className="text-sm">
                           {advanceQuote?.invoiceId === selectedInvoice.id && advanceQuote.months === advanceMonths
-                            ? advanceQuote.total !== null ? `Rp ${advanceQuote.total.toLocaleString('id-ID')}` : 'Gagal menghitung, coba pilih lagi'
+                            ? advanceQuote.total !== null ? `${money(advanceQuote.total)}` : 'Gagal menghitung, coba pilih lagi'
                             : 'Menghitung…'}
                         </span>
                       </div>
@@ -2070,7 +2071,7 @@ export default function ClientDashboardPage() {
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
               <div className="space-y-1">
-                {billLines(viewingReceipt).map((line) => (
+                {billLines(viewingReceipt, ispCurrency()).map((line) => (
                   <div key={line.label} className="flex justify-between"><span>{line.label}:</span><span>{line.text}</span></div>
                 ))}
               </div>
@@ -2079,7 +2080,7 @@ export default function ClientDashboardPage() {
 
               <div className="flex justify-between font-bold text-lg" style={{ fontFamily: 'inherit' }}>
                 <span>TOTAL LUNAS:</span>
-                <span className="text-primary">Rp {(viewingReceipt.totalAmount ?? viewingReceipt.paidAmount ?? viewingReceipt.amount).toLocaleString('id-ID')}</span>
+                <span className="text-primary">{money(viewingReceipt.totalAmount ?? viewingReceipt.paidAmount ?? viewingReceipt.amount)}</span>
               </div>
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />

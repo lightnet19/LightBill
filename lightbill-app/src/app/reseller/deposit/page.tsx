@@ -1,4 +1,6 @@
 'use client';
+import MoneyInput from '@/components/MoneyInput';
+import { money, moneySymbol } from '@/lib/isp-money';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
@@ -186,7 +188,7 @@ export default function ResellerDepositPage() {
                             <span className="text-sm font-medium block">{dep.description}</span>
                           </td>
                           <td className="text-right font-mono font-bold" style={{ color: isPending ? 'var(--warning)' : isRejected ? 'var(--danger)' : 'var(--success)' }}>
-                            {isPending ? 'Pending' : isRejected ? 'Ditolak' : `+Rp ${dep.amount.toLocaleString('id-ID')}`}
+                            {isPending ? 'Pending' : isRejected ? 'Ditolak' : `+${money(dep.amount)}`}
                           </td>
                         </tr>
                       );
@@ -207,14 +209,12 @@ export default function ResellerDepositPage() {
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="form-group">
-              <label className="form-label font-semibold">Nominal Transfer (Rp)</label>
-              <input
-                type="number"
-                min="10000"
+              <label className="form-label font-semibold">Nominal Transfer ({moneySymbol()})</label>
+              <MoneyInput
                 className="form-input"
                 placeholder="Contoh: 100000"
                 value={form.amount}
-                onChange={e => setForm(prev => ({ ...prev, amount: e.target.value }))}
+                onChange={amount => setForm(prev => ({ ...prev, amount }))}
                 required
               />
             </div>

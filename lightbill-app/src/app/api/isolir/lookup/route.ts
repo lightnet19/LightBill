@@ -1,8 +1,8 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
-import { phoneNumbers } from '@/lib/phone';
+import { phoneNumbers, waNumber } from '@/lib/phone-format';
 import { maskName } from '@/lib/mask';
 import { getClientIp } from '@/lib/client-ip';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
             include: { package: true, tenant: true },
           })
         : [];
-      const candidate = candidates.find((c) => phoneNumbers(c.phone).some((p) => p.endsWith(phone4)));
+      const candidate = candidates.find((c) => phoneNumbers(c.phone, c.tenant.country).some((p) => p.endsWith(phone4)));
       if (candidate) {
         customer = candidate;
       } else {
@@ -94,8 +94,9 @@ export async function GET(req: NextRequest) {
       },
       tenant: {
         name: customer.tenant.name,
-        timezone: zoneOf(customer.tenant),
-        phone: customer.tenant.phone,
+        ...localeOf(customer.tenant),
+        // For the wa.me link, which needs the international form.
+        phone: customer.tenant.phone && waNumber(customer.tenant.phone, customer.tenant.country),
       },
       invoices: invoices.map((inv) => ({
         id: inv.id,

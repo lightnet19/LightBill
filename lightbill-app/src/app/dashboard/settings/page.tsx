@@ -1,7 +1,8 @@
 'use client';
 
-import TimezoneField from './TimezoneField';
-import { setIspZone } from '@/lib/isp-zone';
+import MoneyInput from '@/components/MoneyInput';
+import { ispCurrency, moneySymbol, phoneExample, setIspLocale } from '@/lib/isp-money';
+import LocaleFields from './LocaleFields';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { 
@@ -52,6 +53,10 @@ interface TenantSettings {
   ppnType: 'inclusive' | 'exclusive';
   manualTransferInfo: string;
   timezone: string;
+  country: string;
+  currency: string;
+  /** Read only: amounts exist in the current currency. */
+  currencyLocked: boolean;
   billUsageOnStop: boolean;
   graceReconnects: boolean;
   enableAdminFee: boolean;
@@ -113,6 +118,9 @@ export default function SettingsPage() {
     ppnType: 'exclusive',
     manualTransferInfo: '',
     timezone: '',
+    country: 'ID',
+    currency: 'IDR',
+    currencyLocked: true,
     billUsageOnStop: true,
     graceReconnects: true,
     enableAdminFee: false,
@@ -187,6 +195,9 @@ export default function SettingsPage() {
             ppnType: data.ppnType || 'exclusive',
             manualTransferInfo: data.manualTransferInfo || '',
             timezone: data.timezone,
+            country: data.country,
+            currency: data.currency,
+            currencyLocked: data.currencyLocked,
             billUsageOnStop: data.billUsageOnStop !== false,
             graceReconnects: data.graceReconnects !== false,
             enableAdminFee: !!data.enableAdminFee,
@@ -296,7 +307,16 @@ export default function SettingsPage() {
       if (data.error) {
         setError(data.error);
       } else {
-        setIspZone(settings.timezone);
+        if (settings.currency !== ispCurrency()) {
+          // The server cleared fixed amounts in the old currency.
+          setSettings(prev => ({
+            ...prev,
+            ...(prev.adminFeeType === 'percent' ? {} : { adminFeeValue: 0 }),
+            ...(prev.referralRewardType === 'percentage' ? {} : { referralRewardValue: 0 }),
+            ...(prev.referralRefereeRewardType === 'percentage' ? {} : { referralRefereeRewardValue: 0 }),
+          }));
+        }
+        setIspLocale(settings);
         if (data.warning) setError(data.warning);
         else setSuccess('Pengaturan ISP & Payment Gateway berhasil diperbarui!');
         if (settings.midtransServerKey && !settings.midtransServerKey.includes('DIKUNCI')) {
@@ -416,7 +436,7 @@ export default function SettingsPage() {
                     className="form-control"
                     value={settings.phone}
                     onChange={e => setSettings({ ...settings, phone: e.target.value })}
-                    placeholder="08123456789"
+                    placeholder={phoneExample()}
                   />
                 </div>
                 <div className="form-group mb-0">
@@ -432,7 +452,16 @@ export default function SettingsPage() {
                   />
                 </div>
               </div>
-              <TimezoneField value={settings.timezone} onChange={(timezone) => setSettings({ ...settings, timezone })} />
+              <LocaleFields
+                value={settings}
+                currencyLocked={settings.currencyLocked}
+                onChange={(change) => setSettings({
+                  ...settings,
+                  ...change,
+                  // Online gateways only take Rupiah.
+                  ...(change.currency && change.currency !== 'IDR' && settings.paymentGateway !== 'simulator' ? { paymentGateway: 'none' } : {}),
+                })}
+              />
             </div>
           </div>
         </div>
@@ -534,11 +563,11 @@ export default function SettingsPage() {
                 onChange={e => setSettings({ ...settings, paymentGateway: e.target.value as TenantSettings['paymentGateway'] })}
               >
                 <option value="none">Tidak Menggunakan (Hanya Pembayaran Manual/Kasir)</option>
-                <option value="midtrans">Midtrans (Virtual Account, QRIS, ShopeePay, Alfamart)</option>
-                <option value="xendit">Xendit (Virtual Account, QRIS, e-Wallet, Retail Outlets)</option>
-                <option value="sumopod">SumoPod Managed Payment (QRIS saja)</option>
-                <option value="tripay">Tripay (Virtual Account, QRIS - Gateway Lokal)</option>
-                <option value="duitku">Duitku (Virtual Account, QRIS - Gateway Lokal)</option>
+                <option value="midtrans" disabled={settings.currency !== 'IDR'}>Midtrans (Virtual Account, QRIS, ShopeePay, Alfamart)</option>
+                <option value="xendit" disabled={settings.currency !== 'IDR'}>Xendit (Virtual Account, QRIS, e-Wallet, Retail Outlets)</option>
+                <option value="sumopod" disabled={settings.currency !== 'IDR'}>SumoPod Managed Payment (QRIS saja)</option>
+                <option value="tripay" disabled={settings.currency !== 'IDR'}>Tripay (Virtual Account, QRIS - Gateway Lokal)</option>
+                <option value="duitku" disabled={settings.currency !== 'IDR'}>Duitku (Virtual Account, QRIS - Gateway Lokal)</option>
                 <option value="simulator">Simulator (Mode Uji Coba Pembayaran Lokal)</option>
               </select>
             </div>
@@ -1114,19 +1143,27 @@ export default function SettingsPage() {
                       value={settings.adminFeeType}
                       onChange={e => setSettings({ ...settings, adminFeeType: e.target.value as TenantSettings['adminFeeType'] })}
                     >
-                      <option value="flat">Flat (Rupiah Tetap)</option>
+                      <option value="flat">Nominal Tetap ({moneySymbol()})</option>
                       <option value="percent">Persentase (%)</option>
                     </select>
                   </div>
                   <div className="form-group mb-0">
                     <label className="form-label">Nilai Biaya Admin</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="form-control"
-                      value={settings.adminFeeValue}
-                      onChange={e => setSettings({ ...settings, adminFeeValue: parseFloat(e.target.value) || 0 })}
-                    />
+                    {settings.adminFeeType === 'flat' ? (
+                      <MoneyInput
+                        className="form-control"
+                        value={settings.adminFeeValue}
+                        onChange={(amount) => setSettings({ ...settings, adminFeeValue: Number(amount) })}
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        min="0"
+                        className="form-control"
+                        value={settings.adminFeeValue}
+                        onChange={e => setSettings({ ...settings, adminFeeValue: parseFloat(e.target.value) || 0 })}
+                      />
+                    )}
                   </div>
                 </div>
               )}
@@ -1415,22 +1452,29 @@ export default function SettingsPage() {
                         value={settings.referralRewardType}
                         onChange={e => setSettings({ ...settings, referralRewardType: e.target.value as 'flat' | 'percentage' })}
                       >
-                        <option value="flat">Nominal Tetap (Rp)</option>
+                        <option value="flat">Nominal Tetap ({moneySymbol()})</option>
                         <option value="percentage">Persentase (%)</option>
                       </select>
                     </div>
                     <div className="form-group mb-0">
                       <label className="form-label">
-                        {settings.referralRewardType === 'flat' ? 'Nominal Reward (Rupiah)' : 'Persentase Reward (%)'}
+                        {settings.referralRewardType === 'flat' ? `Nominal Reward (${moneySymbol()})` : 'Persentase Reward (%)'}
                       </label>
-                      <input
-                        type="number"
-                        min="0"
-                        className="form-control"
-                        value={settings.referralRewardValue}
-                        onChange={e => setSettings({ ...settings, referralRewardValue: parseFloat(e.target.value) || 0 })}
-                        placeholder={settings.referralRewardType === 'flat' ? '10000' : '10'}
-                      />
+                      {settings.referralRewardType === 'flat' ? (
+                        <MoneyInput
+                          className="form-control"
+                          value={settings.referralRewardValue}
+                          onChange={(amount) => setSettings({ ...settings, referralRewardValue: Number(amount) })}
+                        />
+                      ) : (
+                        <input
+                          type="number"
+                          min="0"
+                          className="form-control"
+                          value={settings.referralRewardValue}
+                          onChange={e => setSettings({ ...settings, referralRewardValue: parseFloat(e.target.value) || 0 })}
+                        />
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1466,22 +1510,29 @@ export default function SettingsPage() {
                           value={settings.referralRefereeRewardType}
                           onChange={e => setSettings({ ...settings, referralRefereeRewardType: e.target.value as 'flat' | 'percentage' })}
                         >
-                          <option value="flat">Nominal Tetap (Rp)</option>
+                          <option value="flat">Nominal Tetap ({moneySymbol()})</option>
                           <option value="percentage">Persentase (%)</option>
                         </select>
                       </div>
                       <div className="form-group mb-0">
                         <label className="form-label">
-                          {settings.referralRefereeRewardType === 'flat' ? 'Nominal Reward (Rupiah)' : 'Persentase Reward (%)'}
+                          {settings.referralRefereeRewardType === 'flat' ? `Nominal Reward (${moneySymbol()})` : 'Persentase Reward (%)'}
                         </label>
-                        <input
-                          type="number"
-                          min="0"
-                          className="form-control"
-                          value={settings.referralRefereeRewardValue}
-                          onChange={e => setSettings({ ...settings, referralRefereeRewardValue: parseFloat(e.target.value) || 0 })}
-                          placeholder={settings.referralRefereeRewardType === 'flat' ? '5000' : '5'}
-                        />
+                        {settings.referralRefereeRewardType === 'flat' ? (
+                          <MoneyInput
+                            className="form-control"
+                            value={settings.referralRefereeRewardValue}
+                            onChange={(amount) => setSettings({ ...settings, referralRefereeRewardValue: Number(amount) })}
+                          />
+                        ) : (
+                          <input
+                            type="number"
+                            min="0"
+                            className="form-control"
+                            value={settings.referralRefereeRewardValue}
+                            onChange={e => setSettings({ ...settings, referralRefereeRewardValue: parseFloat(e.target.value) || 0 })}
+                          />
+                        )}
                       </div>
                     </div>
                   )}

@@ -1,3 +1,4 @@
+import { formatMoney, toUnits } from '@/lib/money';
 import { NextRequest, NextResponse } from 'next/server';
 import { subscriberWhere } from '@/lib/hotspot-customer';
 import prisma from '@/lib/prisma';
@@ -32,7 +33,8 @@ type NarrativeForecast = Parameters<typeof generateHeuristicNarrative>[1];
 
 function generateHeuristicNarrative(
   history: { monthStr: string; revenue: number; customers: number }[],
-  forecast: { monthStr: string; revenue: number; customers: number }[]
+  forecast: { monthStr: string; revenue: number; customers: number }[],
+  currency: string,
 ) {
   if (history.length < 2) {
     return 'Data historis tidak mencukupi untuk membuat analisis tren. Laporan narasi akan tersedia secara otomatis setelah ISP Anda mengumpulkan data tagihan lunas minimal selama 2 bulan.';
@@ -52,13 +54,16 @@ function generateHeuristicNarrative(
     trendDirection = 'stabil';
   }
 
-  return `Berdasarkan analisis tren data historis ${history.length} bulan terakhir, pertumbuhan total pendapatan Anda menunjukkan kecenderungan yang ${trendDirection}. Pendapatan bulanan tercatat berubah dari Rp ${firstRev.toLocaleString('id-ID')} ke Rp ${lastRev.toLocaleString('id-ID')} (${growthRate.toFixed(1)}% perubahan).
+  return `Berdasarkan analisis tren data historis ${history.length} bulan terakhir, pertumbuhan total pendapatan Anda menunjukkan kecenderungan yang ${trendDirection}. Pendapatan bulanan tercatat berubah dari ${formatMoney(firstRev, currency)} ke ${formatMoney(lastRev, currency)} (${growthRate.toFixed(1)}% perubahan).
 
-Proyeksi matematika 12 bulan ke depan menunjukkan perkiraan pendapatan bulanan akan menyentuh Rp ${Math.round(targetRev).toLocaleString('id-ID')} dengan perkiraan basis pelanggan aktif mencapai ${Math.round(targetCust)} pelanggan. Direkomendasikan untuk terus meningkatkan kualitas jaringan dan memperketat pemantauan pelanggan berisiko tinggi agar target pertumbuhan ini tercapai dengan optimal.`;
+Proyeksi matematika 12 bulan ke depan menunjukkan perkiraan pendapatan bulanan akan menyentuh ${formatMoney(Math.round(targetRev), currency)} dengan perkiraan basis pelanggan aktif mencapai ${Math.round(targetCust)} pelanggan. Direkomendasikan untuk terus meningkatkan kualitas jaringan dan memperketat pemantauan pelanggan berisiko tinggi agar target pertumbuhan ini tercapai dengan optimal.`;
 }
 
+/** Revenue in whole units of the currency, as a language model expects it. */
+const inUnits = <T extends { revenue: number }>(rows: T[], currency: string) => rows.map((r) => ({ ...r, revenue: toUnits(r.revenue, currency) }));
+
 // OpenAI API narrative generator
-async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast) {
+async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast, currency: string) {
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -72,15 +77,15 @@ async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHisto
         messages: [
           {
             role: 'system',
-            content: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in Indonesian (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear.`,
+            content: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in Indonesian (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear. Revenue is in ${currency}.`,
           },
           {
             role: 'user',
             content: `Historical Data (Past Months):
-${JSON.stringify(history, null, 2)}
+${JSON.stringify(inUnits(history, currency), null, 2)}
 
 Projected Forecast Data (Next 12 Months):
-${JSON.stringify(forecast, null, 2)}`,
+${JSON.stringify(inUnits(forecast, currency), null, 2)}`,
           },
         ],
         temperature: 0.7,
@@ -95,12 +100,12 @@ ${JSON.stringify(forecast, null, 2)}`,
     return data.choices[0].message.content.trim();
   } catch (err) {
     console.error('Failed to generate AI narrative with OpenAI:', err);
-    return generateHeuristicNarrative(history, forecast);
+    return generateHeuristicNarrative(history, forecast, currency);
   }
 }
 
 // Gemini API narrative generator
-async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast) {
+async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast, currency: string) {
   try {
     // Key in a header, not the URL, so it does not end up in proxy or access logs.
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
@@ -116,13 +121,13 @@ async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHisto
           {
             parts: [
               {
-                text: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in Indonesian (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear.
+                text: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in Indonesian (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear. Revenue is in ${currency}.
 
 Historical Data (Past Months):
-${JSON.stringify(history, null, 2)}
+${JSON.stringify(inUnits(history, currency), null, 2)}
 
 Projected Forecast Data (Next 12 Months):
-${JSON.stringify(forecast, null, 2)}`,
+${JSON.stringify(inUnits(forecast, currency), null, 2)}`,
               },
             ],
           },
@@ -141,7 +146,7 @@ ${JSON.stringify(forecast, null, 2)}`,
     return data.candidates[0].content.parts[0].text.trim();
   } catch (err) {
     console.error('Failed to generate AI narrative with Gemini:', err);
-    return generateHeuristicNarrative(history, forecast);
+    return generateHeuristicNarrative(history, forecast, currency);
   }
 }
 
@@ -288,12 +293,12 @@ export async function GET(req: NextRequest) {
     let narrative = '';
     if (tenant.churnAlgorithmMode === 'AI' && tenant.churnAiApiKey) {
       if (tenant.churnAiApiKey.startsWith('sk-')) {
-        narrative = await generateAiNarrativeOpenAI(tenant.churnAiApiKey, trend, forecastData);
+        narrative = await generateAiNarrativeOpenAI(tenant.churnAiApiKey, trend, forecastData, user.currency);
       } else {
-        narrative = await generateAiNarrativeGemini(tenant.churnAiApiKey, trend, forecastData);
+        narrative = await generateAiNarrativeGemini(tenant.churnAiApiKey, trend, forecastData, user.currency);
       }
     } else {
-      narrative = generateHeuristicNarrative(trend, forecastData);
+      narrative = generateHeuristicNarrative(trend, forecastData, user.currency);
     }
 
     // Cache the last month's forecast in the database for persistence

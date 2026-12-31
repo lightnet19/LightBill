@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
 import { isUniqueViolation } from '@/lib/prisma-errors';
@@ -168,7 +169,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
 
       // Notify Referrer via WA
       if (reward.referrer.phone) {
-        const message = `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *Rp ${reward.amount.toLocaleString('id-ID')}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *${invoice.tenant.name}*!`;
+        const message = `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *${formatMoney(reward.amount, invoice.tenant.currency)}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *${invoice.tenant.name}*!`;
         
         sendNotification(reward.referrer.id, {
           subject: 'BONUS REFERRAL AKTIF',
@@ -243,7 +244,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
       if (credited) {
           // Notify Mitra via WA
           if (mitra.phone) {
-            const message = `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *Rp ${commAmount.toLocaleString('id-ID')}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *Rp ${(mitra.balance + commAmount).toLocaleString('id-ID')}*.\n\nTerima kasih atas kerja samanya!`;
+            const message = `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *${formatMoney(commAmount, invoice.tenant.currency)}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *${formatMoney(mitra.balance + commAmount, invoice.tenant.currency)}*.\n\nTerima kasih atas kerja samanya!`;
             
             sendDirectNotification(invoice.tenantId, { phone: mitra.phone }, {
               subject: 'KOMISI REFERRAL MASUK',

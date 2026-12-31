@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { isExtraBill } from '@/lib/billing';
 
 export interface BillFigures {
@@ -20,8 +21,6 @@ export interface BillLine {
   text: string;
 }
 
-const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
-
 export const isProrated = (inv: BillFigures) => !!inv.prorataFactor && inv.prorataFactor < 1;
 
 /**
@@ -29,7 +28,8 @@ export const isProrated = (inv: BillFigures) => !!inv.prorataFactor && inv.prora
  * the price is what remains after tax, fee and discount, so a month billed for
  * some days shows the price of those days, not of the whole month.
  */
-export function billLines(inv: BillFigures): BillLine[] {
+export function billLines(inv: BillFigures, currency: string): BillLine[] {
+  const shown = (n: number) => formatMoney(n, currency);
   const total = inv.totalAmount ?? inv.amount;
   const itemized = inv.totalAmount != null;
   const tax = itemized ? inv.taxAmount ?? 0 : 0;
@@ -42,14 +42,14 @@ export function billLines(inv: BillFigures): BillLine[] {
   const lines: BillLine[] = [{
     label: isProrated(inv) ? `${name} (prorata ${Math.round(inv.prorataFactor! * 100)}%)` : name,
     value: price,
-    text: rupiah(price),
+    text: shown(price),
   }];
   if (tax) {
     lines.push(included
-      ? { label: `Termasuk PPN (${inv.taxRate}%)`, value: 0, text: rupiah(tax) }
-      : { label: `PPN (${inv.taxRate}%)`, value: tax, text: `+${rupiah(tax)}` });
+      ? { label: `Termasuk PPN (${inv.taxRate}%)`, value: 0, text: shown(tax) }
+      : { label: `PPN (${inv.taxRate}%)`, value: tax, text: `+${shown(tax)}` });
   }
-  if (fee) lines.push({ label: 'Biaya Admin', value: fee, text: `+${rupiah(fee)}` });
-  if (discount) lines.push({ label: 'Diskon', value: -discount, text: `-${rupiah(discount)}` });
+  if (fee) lines.push({ label: 'Biaya Admin', value: fee, text: `+${shown(fee)}` });
+  if (discount) lines.push({ label: 'Diskon', value: -discount, text: `-${shown(discount)}` });
   return lines;
 }

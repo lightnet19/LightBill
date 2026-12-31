@@ -1,4 +1,5 @@
 'use client';
+import { money } from '@/lib/isp-money';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
@@ -342,7 +343,7 @@ export default function ResellerVouchersPage() {
                       <strong className="text-sm">{batch.qty} pcs</strong>
                       {!!batch.routerPending && <div className="text-xs text-warning">{batch.routerPending} belum masuk router</div>}
                     </td>
-                    <td>Rp {batch.price.toLocaleString('id-ID')}</td>
+                    <td>{money(batch.price)}</td>
                     <td className="text-xs text-muted">
                       {new Date(batch.createdAt).toLocaleDateString('id-ID', zoned({
                         day: 'numeric',
@@ -415,7 +416,7 @@ export default function ResellerVouchersPage() {
                 >
                   {packages.map(p => (
                     <option key={p.id} value={p.id}>
-                      {p.name} - Rp {p.price.toLocaleString('id-ID')} ({p.speed})
+                      {p.name} - {money(p.price)} ({p.speed})
                     </option>
                   ))}
                 </select>
@@ -506,21 +507,21 @@ export default function ResellerVouchersPage() {
               {/* pricing summary */}
               <div className="p-4 rounded-md" style={{ backgroundColor: 'rgba(99, 102, 241, 0.05)', border: '1px dashed var(--primary-clr)' }}>
                 <div className="flex justify-between items-center text-xs mb-1">
-                  <span>Harga Retail ({purchaseForm.qty} x Rp {selectedPkg?.price.toLocaleString('id-ID') || 0}):</span>
-                  <span>Rp {retailPrice.toLocaleString('id-ID')}</span>
+                  <span>Harga Retail ({purchaseForm.qty} x {money(selectedPkg?.price ?? 0)}):</span>
+                  <span>{money(retailPrice)}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs mb-2" style={{ color: 'var(--success)' }}>
                   <span>Diskon Komisi Reseller ({ratePercent(commissionRate)}%):</span>
-                  <span>-Rp {netDiscount.toLocaleString('id-ID')}</span>
+                  <span>-{money(netDiscount)}</span>
                 </div>
                 <div className="flex justify-between items-center font-bold text-sm mb-2 pt-2" style={{ borderTop: '1px solid var(--glass-border)' }}>
                   <span>Total Harus Dibayar:</span>
-                  <span style={{ color: 'var(--primary-clr)' }}>Rp {resellerPrice.toLocaleString('id-ID')}</span>
+                  <span style={{ color: 'var(--primary-clr)' }}>{money(resellerPrice)}</span>
                 </div>
                 <div className="flex justify-between items-center text-xxs text-muted">
                   <span>Saldo Reseller Anda:</span>
                   <span className={balance < resellerPrice ? 'text-danger font-bold' : ''}>
-                    Rp {balance.toLocaleString('id-ID')}
+                    {money(balance)}
                   </span>
                 </div>
               </div>

@@ -16,7 +16,7 @@ import { calculateTripayFee } from '@/lib/payment/tripay-engine';
 import { checkAndNotifySlaBreaches } from '@/lib/sla-monitor';
 import { ticketCode } from '@/lib/codes';
 import { toCsv } from '@/lib/csv';
-import { waNumber } from '@/lib/phone';
+import { waNumber } from '@/lib/phone-format';
 import * as invoiceApi from '@/app/api/public/invoice/[id]/route';
 import * as publicInvoices from '@/app/api/public/[tenantSlug]/invoices/route';
 import * as clientCheckout from '@/app/api/client/payment/checkout/route';
@@ -204,6 +204,6 @@ describe('staff tools', () => {
   });
 
   it('wa.me links use the international number', () => {
-    expect(waNumber('0812-3456-7890')).toBe('6281234567890');
+    expect(waNumber('0812-3456-7890', 'ID')).toBe('6281234567890');
   });
 });
