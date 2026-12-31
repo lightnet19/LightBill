@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.27.0] - 2027-01-01
+
 ### Added
 - **Pesan dari server dalam bahasa Inggris:** kesalahan dan hasil tindakan yang tampil di layar mengikuti bahasa pembaca, termasuk kesalahan isian pelanggan dan pesan di kotak peringatan.
 - **Dokumen berbahasa Inggris:** `README.en.md`, `docs/DEPLOYMENT.en.md`, dan `CONTRIBUTING.en.md`.
