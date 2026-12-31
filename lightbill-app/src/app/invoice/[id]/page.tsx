@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { billLines } from '@/lib/bill-lines';
 import { copyText } from '@/lib/clipboard';
 
 interface InvoiceDetails {
@@ -19,7 +20,11 @@ interface InvoiceDetails {
   amount: number;
   taxRate: number | null;
   taxAmount: number | null;
+  taxType: string | null;
   adminFee: number | null;
+  discountAmount: number;
+  prorataFactor: number | null;
+  prorataNote: string | null;
   totalAmount: number;
   status: string;
   dueDate: string;
@@ -530,22 +535,12 @@ export default function InvoicePaymentPage() {
               <div className="divider" />
 
               <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-muted">Harga Paket:</span>
-                  <span className="font-semibold">Rp {(invoice?.amount ?? 0).toLocaleString('id-ID')}</span>
-                </div>
-                {invoice?.taxAmount ? (
-                  <div className="flex justify-between">
-                    <span className="text-muted">PPN ({invoice.taxRate}%):</span>
-                    <span className="font-semibold">+Rp {invoice.taxAmount.toLocaleString('id-ID')}</span>
+                {(invoice ? billLines(invoice) : []).map((line) => (
+                  <div key={line.label} className="flex justify-between">
+                    <span className="text-muted">{line.label}:</span>
+                    <span className="font-semibold">{line.text}</span>
                   </div>
-                ) : null}
-                {invoice?.adminFee ? (
-                  <div className="flex justify-between">
-                    <span className="text-muted">Biaya Admin:</span>
-                    <span className="font-semibold">+Rp {invoice.adminFee.toLocaleString('id-ID')}</span>
-                  </div>
-                ) : null}
+                ))}
                 {combined && combined.count > 1 ? (
                   <div className="flex justify-between">
                     <span className="text-muted">Bulan lain ({combined.count - 1} bulan):</span>

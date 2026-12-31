@@ -709,7 +709,7 @@ export default function PayrollPage() {
           ) : (
             <div>
               {/* Printable Payslip Container */}
-              <div id="payslip-printable" className="card mb-6" style={{
+              <div id="payslip-printable" className="card print-area mb-6" style={{
                 background: 'var(--bg-card)',
                 borderRadius: '12px',
                 padding: '24px',
@@ -725,7 +725,7 @@ export default function PayrollPage() {
                     <span className={`badge ${myPayroll.status === 'PAID' ? 'bg-success' : 'bg-warning'}`}>
                       {myPayroll.status === 'PAID' ? 'LUNAS / PAID' : 'PENDING DRAF'}
                     </span>
-                    <div className="text-xs text-muted" style={{ marginTop: '4px' }}>Light.Bill System</div>
+                    <div className="text-xs text-muted" style={{ marginTop: '4px' }}>{user?.tenantName || 'Light.Bill'}</div>
                   </div>
                 </div>
 
@@ -822,34 +822,6 @@ export default function PayrollPage() {
         </div>
       )}
       
-      {/* Styles specifically for print layout */}
-      <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #payslip-printable, #payslip-printable * {
-            visibility: visible;
-          }
-          #payslip-printable {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            background: white !important;
-            color: black !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-          }
-          #payslip-printable * {
-            color: black !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

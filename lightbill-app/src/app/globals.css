@@ -394,7 +394,7 @@ input, select, textarea { font-family: inherit; }
   max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,0.5);
   animation: slideUp 0.3s ease;
 }
-.modal-lg { max-width: 720px; }
+.modal.modal-lg { max-width: 720px; }
 .modal-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 20px 24px; border-bottom: 1px solid var(--border-color);
@@ -1641,30 +1641,54 @@ input, select, textarea { font-family: inherit; }
   font-weight: 600;
 }
 
-/* Print Styles for E-Receipt */
+/*
+ * Printing. A page marks what goes on paper with .print-area; everything else
+ * is taken out of the layout, so it leaves no blank pages. Text prints black
+ * unless the area is .print-colors, which has its own light design.
+ */
 @media print {
-  body * {
-    visibility: hidden;
+  .no-print,
+  body:has(.print-area) *:not(.print-area, .print-area *, :has(.print-area)) {
+    display: none !important;
   }
-  .modal-overlay, .modal-overlay * {
-    visibility: visible;
+  body *:has(.print-area) {
+    display: block !important;
+    justify-items: normal !important; /* centers block children too */
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    animation: none !important;
   }
-  .modal-overlay {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    background: transparent;
-    padding: 0;
+  body:has(.print-area) { background: #fff !important; }
+  .print-area {
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
   }
-  .modal-header, .modal-footer {
-    display: none;
+  .print-area:not(.print-colors),
+  .print-area:not(.print-colors) * {
+    color: #000 !important;
+    box-shadow: none !important;
   }
-  .modal {
-    border: none;
-    box-shadow: none;
-    max-width: 100% !important;
-  }
+  /* Rows of a grid leave the edge of the next card at the foot of a page. */
+  .print-area.card-mode { display: block !important; }
+  .print-area.card-mode > * { display: inline-block; vertical-align: top; margin: 6px !important; }
+  .print-only-title { display: block !important; }
 }
 
 /* ========================================================

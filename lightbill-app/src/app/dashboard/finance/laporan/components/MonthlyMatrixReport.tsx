@@ -109,7 +109,7 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
   useEffect(() => afterEffect(reloadOnCurrentYearCurrentMonth), [currentYear, currentMonth]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="print-area" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       
       {/* Control panel & summary cards (hidden when printing) */}
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', background: 'var(--glass-bg)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
@@ -291,27 +291,6 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
         }
         .calendar-cell:hover .cell-action-icon {
           opacity: 1 !important;
-        }
-        @media print {
-          body {
-            background: white !important;
-            color: black !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-          .card {
-            border: 1px solid #ccc !important;
-            box-shadow: none !important;
-            background: transparent !important;
-          }
-          .print-only-title {
-            display: block !important;
-          }
-          .calendar-cell {
-            border: 1px solid #ddd !important;
-            background: transparent !important;
-          }
         }
       `}</style>
     </div>
