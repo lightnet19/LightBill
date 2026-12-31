@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import MoneyInput from '@/components/MoneyInput';
 import type { Language } from '@/lib/i18n';
 import { ispCurrency, moneySymbol, phoneExample, setIspLocale } from '@/lib/isp-money';
@@ -92,6 +93,7 @@ interface TenantSettings {
 }
 
 export default function SettingsPage() {
+  const { t } = useLanguage();
   const [settings, setSettings] = useState<TenantSettings>({
     name: '',
     phone: '',
@@ -255,22 +257,22 @@ export default function SettingsPage() {
 
   const getWebhookInstruction = () => {
     if (settings.paymentGateway === 'midtrans') {
-      return <span>Salin tautan di bawah ke dashboard <strong>Midtrans &rarr; Settings &rarr; Payment &rarr; Notification URL</strong> agar status invoice otomatis berubah menjadi <strong>LUNAS</strong>.</span>;
+      return <span>{t('Salin tautan di bawah ke dashboard')}{' '}<strong>{t('Midtrans &rarr; Settings &rarr; Payment &rarr; Notification URL')}</strong>{' '}{t('agar status invoice otomatis berubah menjadi')}{' '}<strong>{t('LUNAS')}</strong>.</span>;
     }
     if (settings.paymentGateway === 'xendit') {
-      return <span>Salin tautan di bawah ke dashboard <strong>Xendit &rarr; Settings &rarr; Developers &rarr; Webhooks</strong> agar status invoice otomatis berubah menjadi <strong>LUNAS</strong>.</span>;
+      return <span>{t('Salin tautan di bawah ke dashboard')}{' '}<strong>{t('Xendit &rarr; Settings &rarr; Developers &rarr; Webhooks')}</strong>{' '}{t('agar status invoice otomatis berubah menjadi')}{' '}<strong>{t('LUNAS')}</strong>.</span>;
     }
     if (settings.paymentGateway === 'sumopod') {
-      return <span>Salin tautan di bawah ke dashboard <strong>SumoPod &rarr; Managed Payment &rarr; Settings &rarr; Webhook</strong>, klik <strong>Save &amp; Test</strong>, lalu salin Signing Secret yang muncul ke kolom di atas.</span>;
+      return <span>{t('Salin tautan di bawah ke dashboard')}{' '}<strong>{t('SumoPod &rarr; Managed Payment &rarr; Settings &rarr; Webhook')}</strong>{t(', klik')}{' '}<strong>{t('Save & Test')}</strong>{t(', lalu salin Signing Secret yang muncul ke kolom di atas.')}</span>;
     }
     if (settings.paymentGateway === 'tripay') {
-      return <span>Salin tautan di bawah ke dashboard <strong>Tripay &rarr; Merchant &rarr; Webhook</strong> agar status invoice otomatis berubah menjadi <strong>LUNAS</strong>.</span>;
+      return <span>{t('Salin tautan di bawah ke dashboard')}{' '}<strong>{t('Tripay &rarr; Merchant &rarr; Webhook')}</strong>{' '}{t('agar status invoice otomatis berubah menjadi')}{' '}<strong>{t('LUNAS')}</strong>.</span>;
     }
     if (settings.paymentGateway === 'duitku') {
-      return <span>Salin tautan di bawah ke dashboard <strong>Duitku &rarr; Merchant Solution &rarr; URL Callback</strong> agar status invoice otomatis berubah menjadi <strong>LUNAS</strong>.</span>;
+      return <span>{t('Salin tautan di bawah ke dashboard')}{' '}<strong>{t('Duitku &rarr; Merchant Solution &rarr; URL Callback')}</strong>{' '}{t('agar status invoice otomatis berubah menjadi')}{' '}<strong>{t('LUNAS')}</strong>.</span>;
     }
     if (settings.paymentGateway === 'simulator') {
-      return <span>Simulator pembayaran lokal tidak memerlukan webhook online. Gunakan tautan ini untuk simulasi callback/testing lokal.</span>;
+      return <span>{t('Simulator pembayaran lokal tidak memerlukan webhook online. Gunakan tautan ini untuk simulasi callback/testing lokal.')}</span>;
     }
     return null;
   };
@@ -290,12 +292,12 @@ export default function SettingsPage() {
     // Validasi nilai persentase reward referral
     if (settings.referralEnabled) {
       if (settings.referralRewardType === 'percentage' && (settings.referralRewardValue < 0 || settings.referralRewardValue > 100)) {
-        setError('Nilai reward persentase pengajak harus di antara 0% dan 100%.');
+        setError(t('Nilai reward persentase pengajak harus di antara 0% dan 100%.'));
         setSaving(false);
         return;
       }
       if (settings.referralRefereeRewardEnabled && settings.referralRefereeRewardType === 'percentage' && (settings.referralRefereeRewardValue < 0 || settings.referralRefereeRewardValue > 100)) {
-        setError('Nilai reward persentase pelanggan baru harus di antara 0% dan 100%.');
+        setError(t('Nilai reward persentase pelanggan baru harus di antara 0% dan 100%.'));
         setSaving(false);
         return;
       }
@@ -322,7 +324,7 @@ export default function SettingsPage() {
         }
         setIspLocale(settings);
         if (data.warning) setError(data.warning);
-        else setSuccess('Pengaturan ISP & Payment Gateway berhasil diperbarui!');
+        else setSuccess(t('Pengaturan ISP & Payment Gateway berhasil diperbarui!'));
         if (settings.midtransServerKey && !settings.midtransServerKey.includes('DIKUNCI')) {
           setSettings(prev => ({ ...prev, midtransServerKey: '✏️ Tersimpan (KUNCI DIKUNCI)' }));
         }
@@ -361,7 +363,7 @@ export default function SettingsPage() {
         }
       }
     } catch {
-      setError('Terjadi kesalahan sistem saat menyimpan.');
+      setError(t('Terjadi kesalahan sistem saat menyimpan.'));
     } finally {
       setSaving(false);
     }
@@ -371,7 +373,7 @@ export default function SettingsPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-100" style={{ gap: 16 }}>
         <div className="spinner spinner-lg" />
-        <p className="text-sm text-muted">Memuat konfigurasi ISP...</p>
+        <p className="text-sm text-muted">{t('Memuat konfigurasi ISP...')}</p>
       </div>
     );
   }
@@ -384,17 +386,17 @@ export default function SettingsPage() {
       {/* Page Header */}
       <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h3><Settings size={20} style={{ color: 'var(--primary)' }} /> Konfigurasi ISP &amp; Payment Gateway</h3>
-          <p>Kelola identitas profil usaha ISP Anda, sambungkan payment gateway otomatis, dan atur kunci API untuk OCR kuitansi.</p>
+          <h3><Settings size={20} style={{ color: 'var(--primary)' }} />{' '}{t('Konfigurasi ISP & Payment Gateway')}</h3>
+          <p>{t('Kelola identitas profil usaha ISP Anda, sambungkan payment gateway otomatis, dan atur kunci API untuk OCR kuitansi.')}</p>
         </div>
         <Link href="/dashboard/settings/backup" className="btn btn-secondary flex items-center gap-2">
           <Database size={16} />
-          Backup &amp; Restore
+          {t('Backup & Restore')}
         </Link>
       </div>
 
       {/* Alerts */}
-      {error && <div className="alert alert-error animate-fade-in">⚠️ {error}</div>}
+      {error && <div className="alert alert-error animate-fade-in">⚠️ {t(error)}</div>}
       {success && <div className="alert alert-success animate-fade-in">✅ {success}</div>}
 
       <form onSubmit={handleSave} className="space-y-5">
@@ -407,8 +409,8 @@ export default function SettingsPage() {
                 <Building size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>Profil Identitas ISP</div>
-                <div className="text-xs text-muted">Informasi dasar yang dicetak pada kuitansi &amp; tagihan pelanggan</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('Profil Identitas ISP')}</div>
+                <div className="text-xs text-muted">{t('Informasi dasar yang dicetak pada kuitansi & tagihan pelanggan')}</div>
               </div>
             </div>
           </div>
@@ -418,14 +420,14 @@ export default function SettingsPage() {
               {/* ISP Name - full width */}
               <div className="form-group mb-0">
                 <label className="form-label flex items-center gap-1">
-                  Nama Penyedia Layanan ISP / Usaha <span style={{ color: 'var(--danger)' }}>*</span>
+                  {t('Nama Penyedia Layanan ISP / Usaha')}{' '}<span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <input
                   type="text"
                   className="form-control"
                   value={settings.name}
                   onChange={e => setSettings({ ...settings, name: e.target.value })}
-                  placeholder="Contoh: Light.Bill Wireless"
+                  placeholder={t('Contoh: Light.Bill Wireless')}
                   required
                 />
               </div>
@@ -433,7 +435,7 @@ export default function SettingsPage() {
               <div className="grid-cols-2 grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div className="form-group mb-0">
                   <label className="form-label flex items-center gap-1">
-                    <Phone size={12} style={{ color: 'var(--primary)' }} /> Nomor Telepon / CS
+                    <Phone size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Nomor Telepon / CS')}
                   </label>
                   <input
                     type="text"
@@ -445,14 +447,14 @@ export default function SettingsPage() {
                 </div>
                 <div className="form-group mb-0">
                   <label className="form-label flex items-center gap-1">
-                    <MapPin size={12} style={{ color: 'var(--primary)' }} /> Alamat Operasional Utama
+                    <MapPin size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Alamat Operasional Utama')}
                   </label>
                   <input
                     type="text"
                     className="form-control"
                     value={settings.address}
                     onChange={e => setSettings({ ...settings, address: e.target.value })}
-                    placeholder="Jl. Fiber Optik No. 1, Jember"
+                    placeholder={t('Jl. Fiber Optik No. 1, Jember')}
                   />
                 </div>
               </div>
@@ -478,8 +480,8 @@ export default function SettingsPage() {
                 <Sparkles size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>Registrasi &amp; Aktivasi Lapangan</div>
-                <div className="text-xs text-muted">Kelola alur persetujuan untuk pendaftaran pelanggan oleh teknisi lapangan</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('Registrasi & Aktivasi Lapangan')}</div>
+                <div className="text-xs text-muted">{t('Kelola alur persetujuan untuk pendaftaran pelanggan oleh teknisi lapangan')}</div>
               </div>
             </div>
           </div>
@@ -495,10 +497,10 @@ export default function SettingsPage() {
               />
               <div>
                 <label htmlFor="requireAdminApproval" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                  Wajib Persetujuan Admin (Review Manual)
+                  {t('Wajib Persetujuan Admin (Review Manual)')}
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                  Jika dicentang, pendaftaran pelanggan oleh teknisi lapangan akan masuk ke antrean &quot;Menunggu Persetujuan&quot;. Jika dikosongkan (Auto-Approve), pelanggan akan langsung aktif di router MikroTik dan menerima notifikasi tagihan/WhatsApp saat teknisi mengirimkan form.
+                  {t('Jika dicentang, pendaftaran pelanggan oleh teknisi lapangan akan masuk ke antrean ”Menunggu Persetujuan”. Jika dikosongkan (Auto-Approve), pelanggan akan langsung aktif di router MikroTik dan menerima notifikasi tagihan/WhatsApp saat teknisi mengirimkan form.')}
                 </span>
               </div>
             </div>
@@ -512,10 +514,10 @@ export default function SettingsPage() {
               />
               <div>
                 <label htmlFor="clientLoginOtp" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                  Login Portal Pelanggan dengan Kode OTP
+                  {t('Login Portal Pelanggan dengan Kode OTP')}
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                  Setelah ID dan nomor HP cocok, pelanggan harus memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan: Telegram/email sesuai urutan notifikasi). Aktifkan hanya bila WhatsApp gateway tersambung; tanpa kanal pengiriman, pelanggan tidak dapat masuk.
+                  {t('Setelah ID dan nomor HP cocok, pelanggan harus memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan: Telegram/email sesuai urutan notifikasi). Aktifkan hanya bila WhatsApp gateway tersambung; tanpa kanal pengiriman, pelanggan tidak dapat masuk.')}
                 </span>
               </div>
             <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
@@ -528,10 +530,10 @@ export default function SettingsPage() {
               />
               <div>
                 <label htmlFor="requireAdminTotp" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                  Wajibkan Verifikasi Dua Langkah (2FA) untuk Owner &amp; Admin
+                  {t('Wajibkan Verifikasi Dua Langkah (2FA) untuk Owner & Admin')}
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                  Owner dan admin harus memakai aplikasi authenticator saat login. Akun yang belum mengaktifkan 2FA hanya dapat membuka halaman Keamanan Akun sampai 2FA aktif. Hanya owner yang dapat mengubah pengaturan ini.
+                  {t('Owner dan admin harus memakai aplikasi authenticator saat login. Akun yang belum mengaktifkan 2FA hanya dapat membuka halaman Keamanan Akun sampai 2FA aktif. Hanya owner yang dapat mengubah pengaturan ini.')}
                 </span>
               </div>
             </div>
@@ -547,37 +549,37 @@ export default function SettingsPage() {
                 <CreditCard size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>Integrasi Gerbang Pembayaran</div>
-                <div className="text-xs text-muted">Proses otomatisasi pembayaran iuran internet bulanan</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('Integrasi Gerbang Pembayaran')}</div>
+                <div className="text-xs text-muted">{t('Proses otomatisasi pembayaran iuran internet bulanan')}</div>
               </div>
             </div>
             {settings.paymentGateway !== 'none' && (
               <span className="badge badge-active">
-                <Globe size={10} /> {settings.paymentGateway} Aktif
+                <Globe size={10} /> {settings.paymentGateway}{' '}{t('Aktif')}
               </span>
             )}
           </div>
 
           <div className="card-body space-y-4">
             <div className="form-group mb-0">
-              <label className="form-label">Pilih Penyedia Gerbang Pembayaran</label>
+              <label className="form-label">{t('Pilih Penyedia Gerbang Pembayaran')}</label>
               <select
                 className="form-control"
                 value={settings.paymentGateway}
                 onChange={e => setSettings({ ...settings, paymentGateway: e.target.value as TenantSettings['paymentGateway'] })}
               >
-                <option value="none">Tidak Menggunakan (Hanya Pembayaran Manual/Kasir)</option>
-                <option value="midtrans" disabled={settings.currency !== 'IDR'}>Midtrans (Virtual Account, QRIS, ShopeePay, Alfamart)</option>
-                <option value="xendit" disabled={settings.currency !== 'IDR'}>Xendit (Virtual Account, QRIS, e-Wallet, Retail Outlets)</option>
-                <option value="sumopod" disabled={settings.currency !== 'IDR'}>SumoPod Managed Payment (QRIS saja)</option>
-                <option value="tripay" disabled={settings.currency !== 'IDR'}>Tripay (Virtual Account, QRIS - Gateway Lokal)</option>
-                <option value="duitku" disabled={settings.currency !== 'IDR'}>Duitku (Virtual Account, QRIS - Gateway Lokal)</option>
-                <option value="simulator">Simulator (Mode Uji Coba Pembayaran Lokal)</option>
+                <option value="none">{t('Tidak Menggunakan (Hanya Pembayaran Manual/Kasir)')}</option>
+                <option value="midtrans" disabled={settings.currency !== 'IDR'}>{t('Midtrans (Virtual Account, QRIS, ShopeePay, Alfamart)')}</option>
+                <option value="xendit" disabled={settings.currency !== 'IDR'}>{t('Xendit (Virtual Account, QRIS, e-Wallet, Retail Outlets)')}</option>
+                <option value="sumopod" disabled={settings.currency !== 'IDR'}>{t('SumoPod Managed Payment (QRIS saja)')}</option>
+                <option value="tripay" disabled={settings.currency !== 'IDR'}>{t('Tripay (Virtual Account, QRIS - Gateway Lokal)')}</option>
+                <option value="duitku" disabled={settings.currency !== 'IDR'}>{t('Duitku (Virtual Account, QRIS - Gateway Lokal)')}</option>
+                <option value="simulator">{t('Simulator (Mode Uji Coba Pembayaran Lokal)')}</option>
               </select>
             </div>
 
             <div className="form-group mb-0">
-              <label className="form-label" htmlFor="manualTransferInfo">Rekening Transfer Manual</label>
+              <label className="form-label" htmlFor="manualTransferInfo">{t('Rekening Transfer Manual')}</label>
               <textarea
                 id="manualTransferInfo"
                 className="form-control text-sm"
@@ -585,10 +587,10 @@ export default function SettingsPage() {
                 maxLength={500}
                 value={settings.manualTransferInfo}
                 onChange={e => setSettings({ ...settings, manualTransferInfo: e.target.value })}
-                placeholder={'Nama bank dan nomor rekening\nAtas nama ...'}
+                placeholder={t("Nama bank dan nomor rekening\nAtas nama ...")}
               />
               <p className="text-xs text-muted mt-1.5 leading-relaxed">
-                Ditampilkan ke pelanggan di portal dan di bot tagihan. Bila kosong, portal meminta pelanggan menanyakan nomor rekening ke Anda.
+                {t('Ditampilkan ke pelanggan di portal dan di bot tagihan. Bila kosong, portal meminta pelanggan menanyakan nomor rekening ke Anda.')}
               </p>
             </div>
 
@@ -596,7 +598,7 @@ export default function SettingsPage() {
               <div className="info-panel animate-fade-in">
                 <div className="flex items-center gap-1.5 mb-2">
                   <LinkIcon size={13} style={{ color: 'var(--info)' }} />
-                  <span className="font-semibold text-xs" style={{ color: 'var(--info)' }}>Webhook Notification URL</span>
+                  <span className="font-semibold text-xs" style={{ color: 'var(--info)' }}>{t('Webhook Notification URL')}</span>
                 </div>
                 <p className="text-xs text-muted leading-relaxed mb-3">
                   {getWebhookInstruction()}
@@ -609,7 +611,7 @@ export default function SettingsPage() {
                     value={getGatewayWebhookUrl()}
                   />
                   <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyWebhook} style={{ whiteSpace: 'nowrap' }}>
-                    {copied ? <><Check size={12} /> Tersalin</> : '📋 Salin'}
+                    {copied ? <><Check size={12} />{' '}{t('Tersalin')}</> : t('📋 Salin')}
                   </button>
                 </div>
               </div>
@@ -622,7 +624,7 @@ export default function SettingsPage() {
                 <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="form-label mb-0">Midtrans Client Key</label>
+                      <label className="form-label mb-0">{t('Midtrans Client Key')}</label>
                       {settings.midtransClientKey && (
                         <span className={`tag ${isMidtransSandbox ? 'tag-warning' : 'tag-success'}`}>
                           {isMidtransSandbox ? 'SANDBOX' : 'PRODUCTION'}
@@ -634,19 +636,19 @@ export default function SettingsPage() {
                       className="form-control font-mono text-xs"
                       value={settings.midtransClientKey}
                       onChange={e => setSettings({ ...settings, midtransClientKey: e.target.value })}
-                      placeholder="SB-Mid-client-..."
+                      placeholder={t('SB-Mid-client-...')}
                     />
                   </div>
                   <div className="form-group mb-0">
                     <label className="form-label flex items-center gap-1">
-                      <Lock size={12} style={{ color: 'var(--primary)' }} /> Midtrans Server Key
+                      <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Midtrans Server Key')}
                     </label>
                     <input
                       type="password"
                       className="form-control font-mono text-xs"
                       value={settings.midtransServerKey}
                       onChange={e => setSettings({ ...settings, midtransServerKey: e.target.value })}
-                      placeholder="SB-Mid-server-..."
+                      placeholder={t('SB-Mid-server-...')}
                     />
                   </div>
                 </div>
@@ -661,10 +663,10 @@ export default function SettingsPage() {
                   />
                   <div>
                     <label htmlFor="midtransProduction" className="font-semibold cursor-pointer" style={{ fontSize: 13, display: 'block' }}>
-                      Aktifkan Mode Produksi (Live)
+                      {t('Aktifkan Mode Produksi (Live)')}
                     </label>
                     <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                      Centang jika sudah siap memproses transaksi uang asli. Kosongkan untuk mode sandbox/testing.
+                      {t('Centang jika sudah siap memproses transaksi uang asli. Kosongkan untuk mode sandbox/testing.')}
                     </span>
                   </div>
                 </div>
@@ -677,32 +679,32 @@ export default function SettingsPage() {
                 <div className="divider" />
                 <div className="form-group mb-0">
                   <label className="form-label flex items-center gap-1">
-                    <Lock size={12} style={{ color: 'var(--primary)' }} /> Xendit Secret API Key
+                    <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Xendit Secret API Key')}
                   </label>
                   <input
                     type="password"
                     className="form-control font-mono text-xs"
                     value={settings.xenditApiKey}
                     onChange={e => setSettings({ ...settings, xenditApiKey: e.target.value })}
-                    placeholder="xnd_development_..."
+                    placeholder={t('xnd_development_...')}
                   />
                   <p className="text-xs text-muted mt-1.5 leading-relaxed">
-                    Pastikan API Key dibuat di dashboard Xendit dengan izin baca-tulis pada menu <strong>Invoices</strong>.
+                    {t('Pastikan API Key dibuat di dashboard Xendit dengan izin baca-tulis pada menu')}{' '}<strong>{t('Invoices')}</strong>.
                   </p>
                 </div>
                 <div className="form-group mb-0 mt-3">
                   <label className="form-label flex items-center gap-1">
-                    <Lock size={12} style={{ color: 'var(--primary)' }} /> Xendit Callback Verification Token
+                    <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Xendit Callback Verification Token')}
                   </label>
                   <input
                     type="password"
                     className="form-control font-mono text-xs"
                     value={settings.xenditCallbackToken}
                     onChange={e => setSettings({ ...settings, xenditCallbackToken: e.target.value })}
-                    placeholder="Token dari Xendit Dashboard → Settings → Webhooks"
+                    placeholder={t('Token dari Xendit Dashboard → Settings → Webhooks')}
                   />
                   <p className="text-xs text-muted mt-1.5 leading-relaxed">
-                    Wajib diisi. Webhook Xendit tanpa token yang cocok akan ditolak.
+                    {t('Wajib diisi. Webhook Xendit tanpa token yang cocok akan ditolak.')}
                   </p>
                 </div>
               </div>
@@ -715,7 +717,7 @@ export default function SettingsPage() {
                 <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
                     <label className="form-label flex items-center gap-1" htmlFor="sumopodApiKey">
-                      <Lock size={12} style={{ color: 'var(--primary)' }} /> SumoPod API Key
+                      <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('SumoPod API Key')}
                     </label>
                     <input
                       id="sumopodApiKey"
@@ -727,7 +729,7 @@ export default function SettingsPage() {
                   </div>
                   <div className="form-group mb-0">
                     <label className="form-label flex items-center gap-1" htmlFor="sumopodSecret">
-                      <Lock size={12} style={{ color: 'var(--primary)' }} /> Webhook Signing Secret
+                      <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Webhook Signing Secret')}
                     </label>
                     <input
                       id="sumopodSecret"
@@ -735,13 +737,13 @@ export default function SettingsPage() {
                       className="form-control font-mono text-xs"
                       value={settings.sumopodWebhookSecret}
                       onChange={e => setSettings({ ...settings, sumopodWebhookSecret: e.target.value })}
-                      placeholder="whsec_..."
+                      placeholder={t('whsec_...')}
                     />
                   </div>
                 </div>
                 <p className="text-xs text-muted leading-relaxed">
-                  Hanya QRIS. Tanpa Signing Secret, pembayaran tidak akan pernah tercatat lunas. Bila webhook gagal sampai, kirim ulang dari dashboard SumoPod.
-                  Siapa yang menanggung biaya QRIS (0,7% + Rp300) diatur di dashboard SumoPod, bukan di Light.Bill.
+                  {t('Hanya QRIS. Tanpa Signing Secret, pembayaran tidak akan pernah tercatat lunas. Bila webhook gagal sampai, kirim ulang dari dashboard SumoPod.')}{' '}
+                      {t('Siapa yang menanggung biaya QRIS (0,7% + Rp300) diatur di dashboard SumoPod, bukan di Light.Bill.')}
                 </p>
                 <label className="flex items-center gap-3 cursor-pointer text-xs">
                   <input
@@ -749,7 +751,7 @@ export default function SettingsPage() {
                     checked={settings.sumopodIsProduction}
                     onChange={e => setSettings({ ...settings, sumopodIsProduction: e.target.checked })}
                   />
-                  <span><strong>Aktifkan Mode Produksi (Live)</strong> — memakai API Key dan Signing Secret mode live.</span>
+                  <span><strong>{t('Aktifkan Mode Produksi (Live)')}</strong>{' '}{t('— memakai API Key dan Signing Secret mode live.')}</span>
                 </label>
               </div>
             )}
@@ -760,42 +762,42 @@ export default function SettingsPage() {
                 <div className="divider" />
                 <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
                   <div className="form-group mb-0">
-                    <label className="form-label">Tripay Merchant Code</label>
+                    <label className="form-label">{t('Tripay Merchant Code')}</label>
                     <input
                       type="text"
                       className="form-control font-mono text-xs"
                       value={settings.tripayMerchantCode}
                       onChange={e => setSettings({ ...settings, tripayMerchantCode: e.target.value })}
-                      placeholder="T12345"
+                      placeholder={'T12345'}
                     />
                   </div>
                   <div className="form-group mb-0">
                     <label className="form-label flex items-center gap-1">
-                      <Lock size={12} style={{ color: 'var(--primary)' }} /> Tripay API Key
+                      <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Tripay API Key')}
                     </label>
                     <input
                       type="password"
                       className="form-control font-mono text-xs"
                       value={settings.tripayApiKey}
                       onChange={e => setSettings({ ...settings, tripayApiKey: e.target.value })}
-                      placeholder="DEV-..."
+                      placeholder={t('DEV-...')}
                     />
                   </div>
                   <div className="form-group mb-0">
                     <label className="form-label flex items-center gap-1">
-                      <Lock size={12} style={{ color: 'var(--primary)' }} /> Tripay Private Key
+                      <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Tripay Private Key')}
                     </label>
                     <input
                       type="password"
                       className="form-control font-mono text-xs"
                       value={settings.tripayPrivateKey}
                       onChange={e => setSettings({ ...settings, tripayPrivateKey: e.target.value })}
-                      placeholder="private-key..."
+                      placeholder={t('private-key...')}
                     />
                   </div>
                 </div>
                 <p className="text-xs text-muted leading-relaxed">
-                  Masukkan Merchant Code, API Key, dan Private Key Anda dari tab Merchant Settings di dashboard Tripay.
+                  {t('Masukkan Merchant Code, API Key, dan Private Key Anda dari tab Merchant Settings di dashboard Tripay.')}
                 </p>
                 <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                   <input
@@ -807,10 +809,10 @@ export default function SettingsPage() {
                   />
                   <div>
                     <label htmlFor="tripayProduction" className="font-semibold cursor-pointer" style={{ fontSize: 13, display: 'block' }}>
-                      Aktifkan Mode Produksi (Live)
+                      {t('Aktifkan Mode Produksi (Live)')}
                     </label>
                     <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                      Centang jika sudah siap memproses transaksi uang asli dengan kunci produksi Tripay. Kosongkan untuk mode sandbox/testing.
+                      {t('Centang jika sudah siap memproses transaksi uang asli dengan kunci produksi Tripay. Kosongkan untuk mode sandbox/testing.')}
                     </span>
                   </div>
                 </div>
@@ -823,30 +825,30 @@ export default function SettingsPage() {
                 <div className="divider" />
                 <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
-                    <label className="form-label">Duitku Merchant Code</label>
+                    <label className="form-label">{t('Duitku Merchant Code')}</label>
                     <input
                       type="text"
                       className="form-control font-mono text-xs"
                       value={settings.duitkuMerchantCode}
                       onChange={e => setSettings({ ...settings, duitkuMerchantCode: e.target.value })}
-                      placeholder="D12345"
+                      placeholder={'D12345'}
                     />
                   </div>
                   <div className="form-group mb-0">
                     <label className="form-label flex items-center gap-1">
-                      <Lock size={12} style={{ color: 'var(--primary)' }} /> Duitku API Key
+                      <Lock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Duitku API Key')}
                     </label>
                     <input
                       type="password"
                       className="form-control font-mono text-xs"
                       value={settings.duitkuApiKey}
                       onChange={e => setSettings({ ...settings, duitkuApiKey: e.target.value })}
-                      placeholder="api-key..."
+                      placeholder={t('api-key...')}
                     />
                   </div>
                 </div>
                 <p className="text-xs text-muted leading-relaxed">
-                  Masukkan Merchant Code dan API Key dari tab Integrasi / API di dashboard Duitku.
+                  {t('Masukkan Merchant Code dan API Key dari tab Integrasi / API di dashboard Duitku.')}
                 </p>
                 <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                   <input
@@ -858,10 +860,10 @@ export default function SettingsPage() {
                   />
                   <div>
                     <label htmlFor="duitkuProduction" className="font-semibold cursor-pointer" style={{ fontSize: 13, display: 'block' }}>
-                      Aktifkan Mode Produksi (Live)
+                      {t('Aktifkan Mode Produksi (Live)')}
                     </label>
                     <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                      Centang jika sudah siap memproses transaksi uang asli dengan kunci produksi Duitku. Kosongkan untuk mode sandbox/testing.
+                      {t('Centang jika sudah siap memproses transaksi uang asli dengan kunci produksi Duitku. Kosongkan untuk mode sandbox/testing.')}
                     </span>
                   </div>
                 </div>
@@ -873,9 +875,9 @@ export default function SettingsPage() {
               <div className="animate-fade-in space-y-2">
                 <div className="divider" />
                 <div className="info-panel info-panel-success">
-                  <div className="text-xs font-semibold mb-1 text-emerald-500">Mode Simulator Aktif</div>
+                  <div className="text-xs font-semibold mb-1 text-emerald-500">{t('Mode Simulator Aktif')}</div>
                   <p className="text-xs text-muted leading-relaxed">
-                    Mode uji coba internal tidak memerlukan API Key atau konfigurasi pihak ketiga. Transaksi akan menghasilkan Virtual Account lokal (prefix 88888) yang bisa dibayar langsung melalui portal tagihan pelanggan dengan mengklik tombol simulasi.
+                    {t('Mode uji coba internal tidak memerlukan API Key atau konfigurasi pihak ketiga. Transaksi akan menghasilkan Virtual Account lokal (prefix 88888) yang bisa dibayar langsung melalui portal tagihan pelanggan dengan mengklik tombol simulasi.')}
                   </p>
                 </div>
               </div>
@@ -891,8 +893,8 @@ export default function SettingsPage() {
                 <Send size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>Notifikasi Multi-Channel &amp; Fallback</div>
-                <div className="text-xs text-muted">Atur jalur pengiriman tagihan/alert via Telegram Bot dan Email jika WhatsApp Gateway offline</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('Notifikasi Multi-Channel & Fallback')}</div>
+                <div className="text-xs text-muted">{t('Atur jalur pengiriman tagihan/alert via Telegram Bot dan Email jika WhatsApp Gateway offline')}</div>
               </div>
             </div>
           </div>
@@ -900,17 +902,17 @@ export default function SettingsPage() {
           <div className="card-body space-y-5">
             {/* Routing Strategy */}
             <div className="form-group">
-              <label className="form-label">Strategi Routing Notifikasi</label>
+              <label className="form-label">{t('Strategi Routing Notifikasi')}</label>
               <select
                 className="form-control"
                 value={settings.notificationRouting}
                 onChange={e => setSettings({ ...settings, notificationRouting: e.target.value as TenantSettings['notificationRouting'] })}
               >
-                <option value="wa_primary_telegram_fallback">WhatsApp Utama (Fallback ke Telegram, lalu Email jika WA offline)</option>
-                <option value="send_all">Kirim ke Semua (Kirim ke WhatsApp, Telegram, &amp; Email sekaligus)</option>
+                <option value="wa_primary_telegram_fallback">{t('WhatsApp Utama (Fallback ke Telegram, lalu Email jika WA offline)')}</option>
+                <option value="send_all">{t('Kirim ke Semua (Kirim ke WhatsApp, Telegram, & Email sekaligus)')}</option>
               </select>
               <span className="text-xs text-muted mt-1 block">
-                Sistem akan mendeteksi status WhatsApp Gateway secara real-time untuk melakukan failover otomatis ke channel alternatif.
+                {t('Sistem akan mendeteksi status WhatsApp Gateway secara real-time untuk melakukan failover otomatis ke channel alternatif.')}
               </span>
             </div>
 
@@ -919,33 +921,33 @@ export default function SettingsPage() {
             {/* Telegram Bot Config */}
             <div className="space-y-3">
               <h4 className="font-semibold flex items-center gap-2 text-sm" style={{ margin: 0 }}>
-                <Send size={14} style={{ color: 'var(--primary)' }} /> Integrasi Telegram Bot (Gratis &amp; Instan)
+                <Send size={14} style={{ color: 'var(--primary)' }} />{' '}{t('Integrasi Telegram Bot (Gratis & Instan)')}
               </h4>
               <div className="grid grid-cols-2 gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div className="form-group mb-0">
-                  <label className="form-label">Token API Bot Telegram</label>
+                  <label className="form-label">{t('Token API Bot Telegram')}</label>
                   <input
                     type="password"
                     className="form-control font-mono text-xs"
                     value={settings.telegramBotToken}
                     onChange={e => setSettings({ ...settings, telegramBotToken: e.target.value })}
-                    placeholder="Contoh: 123456789:ABCdefGhIJKlmNoPQRsT..."
+                    placeholder={t('Contoh: 123456789:ABCdefGhIJKlmNoPQRsT...')}
                   />
                   <span className="text-xs text-muted mt-1 block">
-                    Dapatkan token dari <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>@BotFather</a> di Telegram.
+                    {t('Dapatkan token dari')}{' '}<a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>{t('@BotFather')}</a>{' '}{t('di Telegram.')}
                   </span>
                 </div>
                 <div className="form-group mb-0">
-                  <label className="form-label">Username Bot Telegram</label>
+                  <label className="form-label">{t('Username Bot Telegram')}</label>
                   <input
                     type="text"
                     className="form-control font-mono text-xs"
                     value={settings.telegramBotName}
                     onChange={e => setSettings({ ...settings, telegramBotName: e.target.value })}
-                    placeholder="Contoh: LightNetBillBot"
+                    placeholder={t('Contoh: LightNetBillBot')}
                   />
                   <span className="text-xs text-muted mt-1 block">
-                    Nama pengguna bot tanpa awalan @. Digunakan untuk membuat link penautan pelanggan.
+                    {t('Nama pengguna bot tanpa awalan @. Digunakan untuk membuat link penautan pelanggan.')}
                   </span>
                 </div>
               </div>
@@ -956,33 +958,33 @@ export default function SettingsPage() {
             {/* Email Config */}
             <div className="space-y-3">
               <h4 className="font-semibold flex items-center gap-2 text-sm" style={{ margin: 0 }}>
-                <Mail size={14} style={{ color: 'var(--primary)' }} /> Konfigurasi Pengiriman Email
+                <Mail size={14} style={{ color: 'var(--primary)' }} />{' '}{t('Konfigurasi Pengiriman Email')}
               </h4>
               <div className="form-group">
-                <label className="form-label">Penyedia Layanan Email</label>
+                <label className="form-label">{t('Penyedia Layanan Email')}</label>
                 <select
                   className="form-control"
                   value={settings.emailProvider}
                   onChange={e => setSettings({ ...settings, emailProvider: e.target.value as TenantSettings['emailProvider'] })}
                 >
-                  <option value="none">Tidak Menggunakan Email</option>
-                  <option value="smtp">Protokol SMTP Standar (Host, Port, User, Pass)</option>
-                  <option value="resend">Resend API (Cepat &amp; Modern)</option>
+                  <option value="none">{t('Tidak Menggunakan Email')}</option>
+                  <option value="smtp">{t('Protokol SMTP Standar (Host, Port, User, Pass)')}</option>
+                  <option value="resend">{t('Resend API (Cepat & Modern)')}</option>
                 </select>
               </div>
 
               {settings.emailProvider !== 'none' && (
                 <div className="form-group">
-                  <label className="form-label">Alamat Email Pengirim (From Address)</label>
+                  <label className="form-label">{t('Alamat Email Pengirim (From Address)')}</label>
                   <input
                     type="email"
                     className="form-control text-xs"
                     value={settings.emailFromAddress}
                     onChange={e => setSettings({ ...settings, emailFromAddress: e.target.value })}
-                    placeholder="Contoh: info@lightnetbill.my.id atau tagihan@isp.com"
+                    placeholder={t('Contoh: info@lightnetbill.my.id atau tagihan@isp.com')}
                   />
                   <span className="text-xs text-muted mt-1 block">
-                    Alamat email yang muncul sebagai pengirim bagi pelanggan.
+                    {t('Alamat email yang muncul sebagai pengirim bagi pelanggan.')}
                   </span>
                 </div>
               )}
@@ -991,43 +993,43 @@ export default function SettingsPage() {
               {settings.emailProvider === 'smtp' && (
                 <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group">
-                    <label className="form-label">SMTP Host</label>
+                    <label className="form-label">{t('SMTP Host')}</label>
                     <input
                       type="text"
                       className="form-control text-xs"
                       value={settings.emailSmtpHost}
                       onChange={e => setSettings({ ...settings, emailSmtpHost: e.target.value })}
-                      placeholder="Contoh: smtp.gmail.com atau mail.domain.com"
+                      placeholder={t('Contoh: smtp.gmail.com atau mail.domain.com')}
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">SMTP Port</label>
+                    <label className="form-label">{t('SMTP Port')}</label>
                     <input
                       type="number"
                       className="form-control text-xs"
                       value={settings.emailSmtpPort}
                       onChange={e => setSettings({ ...settings, emailSmtpPort: e.target.value })}
-                      placeholder="Contoh: 587 atau 465"
+                      placeholder={t('Contoh: 587 atau 465')}
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label">SMTP Username</label>
+                    <label className="form-label">{t('SMTP Username')}</label>
                     <input
                       type="text"
                       className="form-control text-xs"
                       value={settings.emailSmtpUser}
                       onChange={e => setSettings({ ...settings, emailSmtpUser: e.target.value })}
-                      placeholder="user@domain.com"
+                      placeholder={t('user@domain.com')}
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label">SMTP Password</label>
+                    <label className="form-label">{t('SMTP Password')}</label>
                     <input
                       type="password"
                       className="form-control text-xs"
                       value={settings.emailSmtpPass}
                       onChange={e => setSettings({ ...settings, emailSmtpPass: e.target.value })}
-                      placeholder="Kata sandi akun SMTP Anda..."
+                      placeholder={t('Kata sandi akun SMTP Anda...')}
                     />
                   </div>
                 </div>
@@ -1036,16 +1038,16 @@ export default function SettingsPage() {
               {/* Resend API Settings */}
               {settings.emailProvider === 'resend' && (
                 <div className="form-group animate-fade-in mb-0">
-                  <label className="form-label">Resend API Key</label>
+                  <label className="form-label">{t('Resend API Key')}</label>
                   <input
                     type="password"
                     className="form-control font-mono text-xs"
                     value={settings.resendApiKey}
                     onChange={e => setSettings({ ...settings, resendApiKey: e.target.value })}
-                    placeholder="Contoh: re_123456789..."
+                    placeholder={t('Contoh: re_123456789...')}
                   />
                   <span className="text-xs text-muted mt-1 block">
-                    Dapatkan kunci API dari dashboard <a href="https://resend.com" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>resend.com</a>.
+                    {t('Dapatkan kunci API dari dashboard')}{' '}<a href="https://resend.com" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>{t('resend.com')}</a>.
                   </span>
                 </div>
               )}
@@ -1061,8 +1063,8 @@ export default function SettingsPage() {
                 <Sparkles size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>Konfigurasi Billing &amp; Pajak PPN</div>
-                <div className="text-xs text-muted">Atur kebijakan pajak PPN (11%) dan biaya administrasi payment gateway</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('Konfigurasi Billing & Pajak PPN')}</div>
+                <div className="text-xs text-muted">{t('Atur kebijakan pajak PPN (11%) dan biaya administrasi payment gateway')}</div>
               </div>
             </div>
           </div>
@@ -1080,10 +1082,10 @@ export default function SettingsPage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="enablePPN" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                    Aktifkan Pajak PPN (Pajak Pertambahan Nilai)
+                    {t('Aktifkan Pajak PPN (Pajak Pertambahan Nilai)')}
                   </label>
                   <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                    Jika diaktifkan, setiap tagihan baru akan secara otomatis dikenakan PPN sebesar persentase yang ditentukan.
+                    {t('Jika diaktifkan, setiap tagihan baru akan secara otomatis dikenakan PPN sebesar persentase yang ditentukan.')}
                   </span>
                 </div>
               </div>
@@ -1091,7 +1093,7 @@ export default function SettingsPage() {
               {settings.enablePPN && (
                 <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
-                    <label className="form-label">Persentase PPN (%)</label>
+                    <label className="form-label">{t('Persentase PPN (%)')}</label>
                     <input
                       type="number"
                       min="0"
@@ -1102,14 +1104,14 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label">Tipe PPN</label>
+                    <label className="form-label">{t('Tipe PPN')}</label>
                     <select
                       className="form-control"
                       value={settings.ppnType}
                       onChange={e => setSettings({ ...settings, ppnType: e.target.value as TenantSettings['ppnType'] })}
                     >
-                      <option value="exclusive">Eksklusif (Ditambahkan di luar harga paket)</option>
-                      <option value="inclusive">Inklusif (Sudah termasuk di dalam harga paket)</option>
+                      <option value="exclusive">{t('Eksklusif (Ditambahkan di luar harga paket)')}</option>
+                      <option value="inclusive">{t('Inklusif (Sudah termasuk di dalam harga paket)')}</option>
                     </select>
                   </div>
                 </div>
@@ -1130,10 +1132,10 @@ export default function SettingsPage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="enableAdminFee" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                    Aktifkan Biaya Administrasi Gerbang Pembayaran
+                    {t('Aktifkan Biaya Administrasi Gerbang Pembayaran')}
                   </label>
                   <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                    Tambahkan biaya layanan tambahan ke tagihan untuk menutupi biaya transaksi/administrasi payment gateway.
+                    {t('Tambahkan biaya layanan tambahan ke tagihan untuk menutupi biaya transaksi/administrasi payment gateway.')}
                   </span>
                 </div>
               </div>
@@ -1141,18 +1143,18 @@ export default function SettingsPage() {
               {settings.enableAdminFee && (
                 <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   <div className="form-group mb-0">
-                    <label className="form-label">Tipe Biaya Admin</label>
+                    <label className="form-label">{t('Tipe Biaya Admin')}</label>
                     <select
                       className="form-control"
                       value={settings.adminFeeType}
                       onChange={e => setSettings({ ...settings, adminFeeType: e.target.value as TenantSettings['adminFeeType'] })}
                     >
-                      <option value="flat">Nominal Tetap ({moneySymbol()})</option>
-                      <option value="percent">Persentase (%)</option>
+                      <option value="flat">{t('Nominal Tetap ({moneySymbol})', { moneySymbol: moneySymbol() })}</option>
+                      <option value="percent">{t('Persentase (%)')}</option>
                     </select>
                   </div>
                   <div className="form-group mb-0">
-                    <label className="form-label">Nilai Biaya Admin</label>
+                    <label className="form-label">{t('Nilai Biaya Admin')}</label>
                     {settings.adminFeeType === 'flat' ? (
                       <MoneyInput
                         className="form-control"
@@ -1187,10 +1189,10 @@ export default function SettingsPage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="billUsageOnStop" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                    Tagih Hari Terpakai Saat Pelanggan Berhenti
+                    {t('Tagih Hari Terpakai Saat Pelanggan Berhenti')}
                   </label>
                   <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                    Pelanggan yang dinonaktifkan langsung ditagih untuk hari yang sudah dipakai. Pelanggan prabayar yang berhenti sementara sebelum tanggal tagihnya ditagih saat kembali. Tagihannya tetap bisa dihapus staf.
+                    {t('Pelanggan yang dinonaktifkan langsung ditagih untuk hari yang sudah dipakai. Pelanggan prabayar yang berhenti sementara sebelum tanggal tagihnya ditagih saat kembali. Tagihannya tetap bisa dihapus staf.')}
                   </span>
                 </div>
               </div>
@@ -1204,10 +1206,10 @@ export default function SettingsPage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="graceReconnects" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                    Nyalakan Internet Saat Penangguhan Diberikan
+                    {t('Nyalakan Internet Saat Penangguhan Diberikan')}
                   </label>
                   <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                    Pelanggan yang terisolir langsung aktif kembali sampai tanggal janji bayar, lalu diisolir otomatis bila belum membayar.
+                    {t('Pelanggan yang terisolir langsung aktif kembali sampai tanggal janji bayar, lalu diisolir otomatis bila belum membayar.')}
                   </span>
                 </div>
               </div>
@@ -1227,10 +1229,10 @@ export default function SettingsPage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="chargeFeeToCustomer" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                    Bebankan Biaya Transaksi Gateway ke Pelanggan
+                    {t('Bebankan Biaya Transaksi Gateway ke Pelanggan')}
                   </label>
                   <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                    Jika diaktifkan, biaya transaksi (fee) yang dipotong oleh Tripay / Duitku akan otomatis dibebankan/ditambahkan ke jumlah tagihan yang harus dibayar oleh pelanggan. Jika dinonaktifkan, biaya tersebut akan dipotong dari pendapatan bersih Anda.
+                    {t('Jika diaktifkan, biaya transaksi (fee) yang dipotong oleh Tripay / Duitku akan otomatis dibebankan/ditambahkan ke jumlah tagihan yang harus dibayar oleh pelanggan. Jika dinonaktifkan, biaya tersebut akan dipotong dari pendapatan bersih Anda.')}
                   </span>
                 </div>
               </div>
@@ -1246,49 +1248,49 @@ export default function SettingsPage() {
                 <Cpu size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>🤖 OCR Cloud Engine (Verifikasi Kuitansi Otomatis)</div>
-                <div className="text-xs text-muted">Verifikasi bukti transfer WhatsApp menggunakan AI Vision OCR</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('🤖 OCR Cloud Engine (Verifikasi Kuitansi Otomatis)')}</div>
+                <div className="text-xs text-muted">{t('Verifikasi bukti transfer WhatsApp menggunakan AI Vision OCR')}</div>
               </div>
             </div>
             {settings.ocrSpaceApiKey ? (
-              <span className="badge badge-info"><span className="badge-dot" style={{ background: 'var(--info)' }} /> Cloud Aktif</span>
+              <span className="badge badge-info"><span className="badge-dot" style={{ background: 'var(--info)' }} />{' '}{t('Cloud Aktif')}</span>
             ) : (
-              <span className="badge badge-isolir">Fallback Tesseract</span>
+              <span className="badge badge-isolir">{t('Fallback Tesseract')}</span>
             )}
           </div>
 
           <div className="card-body space-y-4">
             <div className="form-group mb-0">
-              <label className="form-label">OCR.space Cloud API Key</label>
+              <label className="form-label">{t('OCR.space Cloud API Key')}</label>
               <input
                 type="password"
                 className="form-control font-mono text-xs"
                 value={settings.ocrSpaceApiKey}
                 onChange={e => setSettings({ ...settings, ocrSpaceApiKey: e.target.value })}
-                placeholder="Kunci API OCR.space gratis Anda..."
+                placeholder={t('Kunci API OCR.space gratis Anda...')}
               />
             </div>
 
             <div className="info-panel">
               <div className="flex items-center gap-1.5 mb-2.5 font-semibold" style={{ fontSize: 13 }}>
                 <Sparkles size={14} style={{ color: 'var(--info)' }} />
-                <span>Teknologi Pemrosesan Hibrida Light.Bill:</span>
+                <span>{t('Teknologi Pemrosesan Hibrida Light.Bill:')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-start gap-2.5 text-xs text-muted leading-relaxed">
                   <span style={{ color: 'var(--success)', fontSize: 16, flexShrink: 0 }}>①</span>
                   <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>OCR.space API Cloud (Utama):</strong>{' '}
-                    Mesin pendeteksi utama berperforma tinggi. Daftarkan kunci gratis di{' '}
-                    <a href="https://ocr.space/ocrapi" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>ocr.space</a>{' '}
-                    agar setiap ISP memiliki jatah limit kuota eksklusif.
+                    <strong style={{ color: 'var(--text-primary)' }}>{t('OCR.space API Cloud (Utama):')}</strong>{' '}
+                    {t('Mesin pendeteksi utama berperforma tinggi. Daftarkan kunci gratis di')}{' '}
+                    <a href="https://ocr.space/ocrapi" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', fontWeight: 600 }}>{t('ocr.space')}</a>{' '}
+                    {t('agar setiap ISP memiliki jatah limit kuota eksklusif.')}
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5 text-xs text-muted leading-relaxed">
                   <span style={{ color: 'var(--warning)', fontSize: 16, flexShrink: 0 }}>②</span>
                   <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>Tesseract.js (Fallback Otomatis):</strong>{' '}
-                    Jika kunci API kosong atau server cloud OCR.space offline, sistem backend secara cerdas beralih ke mesin lokal berbasis CPU. Bot WhatsApp tetap responsif 100%!
+                    <strong style={{ color: 'var(--text-primary)' }}>{t('Tesseract.js (Fallback Otomatis):')}</strong>{' '}
+                    {t('Jika kunci API kosong atau server cloud OCR.space offline, sistem backend secara cerdas beralih ke mesin lokal berbasis CPU. Bot WhatsApp tetap responsif 100%!')}
                   </div>
                 </div>
               </div>
@@ -1304,8 +1306,8 @@ export default function SettingsPage() {
                 <Globe size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>📡 OLT Health Monitoring &amp; Alerts</div>
-                <div className="text-xs text-muted">Atur batasan redaman sinyal ONT (dBm), retensi data histori, dan notifikasi WhatsApp</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('📡 OLT Health Monitoring & Alerts')}</div>
+                <div className="text-xs text-muted">{t('Atur batasan redaman sinyal ONT (dBm), retensi data histori, dan notifikasi WhatsApp')}</div>
               </div>
             </div>
           </div>
@@ -1322,10 +1324,10 @@ export default function SettingsPage() {
               />
               <div className="flex-1">
                 <label htmlFor="oltAlertEnabled" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                  Aktifkan Notifikasi Alert via WhatsApp
+                  {t('Aktifkan Notifikasi Alert via WhatsApp')}
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                  Kirimkan notifikasi perubahan status/level sinyal ONT langsung ke nomor Admin dan Teknisi via WhatsApp Gateway.
+                  {t('Kirimkan notifikasi perubahan status/level sinyal ONT langsung ke nomor Admin dan Teknisi via WhatsApp Gateway.')}
                 </span>
               </div>
             </div>
@@ -1333,7 +1335,7 @@ export default function SettingsPage() {
             {/* Threshold & Retention */}
             <div className="grid grid-cols-3 gap-4" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
               <div className="form-group mb-0">
-                <label className="form-label">Warning Threshold (dBm)</label>
+                <label className="form-label">{t('Warning Threshold (dBm)')}</label>
                 <input
                   type="number"
                   step="0.1"
@@ -1341,11 +1343,11 @@ export default function SettingsPage() {
                   className="form-control"
                   value={settings.oltAlertThresholdWarn}
                   onChange={e => setSettings({ ...settings, oltAlertThresholdWarn: parseFloat(e.target.value) || -26.0 })}
-                  placeholder="-26.0"
+                  placeholder={'-26.0'}
                 />
               </div>
               <div className="form-group mb-0">
-                <label className="form-label">Critical Threshold (dBm)</label>
+                <label className="form-label">{t('Critical Threshold (dBm)')}</label>
                 <input
                   type="number"
                   step="0.1"
@@ -1353,18 +1355,18 @@ export default function SettingsPage() {
                   className="form-control"
                   value={settings.oltAlertThresholdCrit}
                   onChange={e => setSettings({ ...settings, oltAlertThresholdCrit: parseFloat(e.target.value) || -28.0 })}
-                  placeholder="-28.0"
+                  placeholder={'-28.0'}
                 />
               </div>
               <div className="form-group mb-0">
-                <label className="form-label">Retensi Histori Sinyal (Hari)</label>
+                <label className="form-label">{t('Retensi Histori Sinyal (Hari)')}</label>
                 <input
                   type="number"
                   min="1"
                   className="form-control"
                   value={settings.oltHistoryRetentionDays}
                   onChange={e => setSettings({ ...settings, oltHistoryRetentionDays: parseInt(e.target.value) || 30 })}
-                  placeholder="30"
+                  placeholder={'30'}
                 />
               </div>
             </div>
@@ -1374,32 +1376,32 @@ export default function SettingsPage() {
               <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                 <div className="form-group mb-0">
                   <label className="form-label flex items-center gap-1">
-                    Nomor WhatsApp Penerima Alert (Admin)
+                    {t('Nomor WhatsApp Penerima Alert (Admin)')}
                   </label>
                   <input
                     type="text"
                     className="form-control"
                     value={settings.oltAlertAdminPhones}
                     onChange={e => setSettings({ ...settings, oltAlertAdminPhones: e.target.value })}
-                    placeholder="Contoh: 08123456789, 08987654321"
+                    placeholder={t('Contoh: 08123456789, 08987654321')}
                   />
                   <p className="text-xs text-muted mt-1.5 leading-relaxed">
-                    Menerima semua status alert (Warning, Critical, Normal, dan Offline/LOS). Pisahkan dengan koma jika lebih dari satu.
+                    {t('Menerima semua status alert (Warning, Critical, Normal, dan Offline/LOS). Pisahkan dengan koma jika lebih dari satu.')}
                   </p>
                 </div>
                 <div className="form-group mb-0">
                   <label className="form-label flex items-center gap-1">
-                    Nomor WhatsApp Penerima Alert (Teknisi)
+                    {t('Nomor WhatsApp Penerima Alert (Teknisi)')}
                   </label>
                   <input
                     type="text"
                     className="form-control"
                     value={settings.oltAlertTechPhones}
                     onChange={e => setSettings({ ...settings, oltAlertTechPhones: e.target.value })}
-                    placeholder="Contoh: 08123456789, 08987654321"
+                    placeholder={t('Contoh: 08123456789, 08987654321')}
                   />
                   <p className="text-xs text-muted mt-1.5 leading-relaxed">
-                    Hanya menerima alert penting (Critical dan Offline/LOS). Pisahkan dengan koma jika lebih dari satu.
+                    {t('Hanya menerima alert penting (Critical dan Offline/LOS). Pisahkan dengan koma jika lebih dari satu.')}
                   </p>
                 </div>
               </div>
@@ -1415,8 +1417,8 @@ export default function SettingsPage() {
                 <Gift size={16} />
               </div>
               <div>
-                <div className="font-semibold" style={{ fontSize: 14 }}>🎁 Sistem Afiliasi &amp; Referral Otomatis</div>
-                <div className="text-xs text-muted">Berikan diskon otomatis bagi pelanggan yang berhasil mengajak orang lain berlangganan</div>
+                <div className="font-semibold" style={{ fontSize: 14 }}>{t('🎁 Sistem Afiliasi & Referral Otomatis')}</div>
+                <div className="text-xs text-muted">{t('Berikan diskon otomatis bagi pelanggan yang berhasil mengajak orang lain berlangganan')}</div>
               </div>
             </div>
           </div>
@@ -1433,10 +1435,10 @@ export default function SettingsPage() {
               />
               <div className="flex-1">
                 <label htmlFor="referralEnabled" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                  Aktifkan Sistem Afiliasi / Referral
+                  {t('Aktifkan Sistem Afiliasi / Referral')}
                 </label>
                 <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 4 }}>
-                  Jika aktif, setiap pelanggan akan mendapatkan kode/link referral unik untuk dibagikan. Diskon diberikan setelah pelanggan baru membayar tagihan pertamanya.
+                  {t('Jika aktif, setiap pelanggan akan mendapatkan kode/link referral unik untuk dibagikan. Diskon diberikan setelah pelanggan baru membayar tagihan pertamanya.')}
                 </span>
               </div>
             </div>
@@ -1446,23 +1448,23 @@ export default function SettingsPage() {
                 {/* 1. Referrer Reward Config */}
                 <div>
                   <h4 className="text-sm font-semibold mb-2 text-primary flex items-center gap-1.5">
-                    <span>①</span> Reward untuk Pengajak (Referrer)
+                    <span>①</span>{' '}{t('Reward untuk Pengajak (Referrer)')}
                   </h4>
                   <div className="grid grid-cols-2 gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                     <div className="form-group mb-0">
-                      <label className="form-label">Tipe Potongan</label>
+                      <label className="form-label">{t('Tipe Potongan')}</label>
                       <select
                         className="form-control"
                         value={settings.referralRewardType}
                         onChange={e => setSettings({ ...settings, referralRewardType: e.target.value as 'flat' | 'percentage' })}
                       >
-                        <option value="flat">Nominal Tetap ({moneySymbol()})</option>
-                        <option value="percentage">Persentase (%)</option>
+                        <option value="flat">{t('Nominal Tetap ({moneySymbol})', { moneySymbol: moneySymbol() })}</option>
+                        <option value="percentage">{t('Persentase (%)')}</option>
                       </select>
                     </div>
                     <div className="form-group mb-0">
                       <label className="form-label">
-                        {settings.referralRewardType === 'flat' ? `Nominal Reward (${moneySymbol()})` : 'Persentase Reward (%)'}
+                        {settings.referralRewardType === 'flat' ? t('Nominal Reward ({moneySymbol})', { moneySymbol: moneySymbol() }) : t('Persentase Reward (%)')}
                       </label>
                       {settings.referralRewardType === 'flat' ? (
                         <MoneyInput
@@ -1497,10 +1499,10 @@ export default function SettingsPage() {
                     />
                     <div className="flex-1">
                       <label htmlFor="referralRefereeRewardEnabled" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                        Berikan Diskon Tagihan Pertama untuk Pelanggan Baru (Referee)
+                        {t('Berikan Diskon Tagihan Pertama untuk Pelanggan Baru (Referee)')}
                       </label>
                       <span className="text-xs text-muted" style={{ display: 'block', marginTop: 2 }}>
-                        Jika dicentang, pelanggan baru yang mendaftar menggunakan kode referral juga akan mendapatkan potongan harga pada tagihan pertamanya.
+                        {t('Jika dicentang, pelanggan baru yang mendaftar menggunakan kode referral juga akan mendapatkan potongan harga pada tagihan pertamanya.')}
                       </span>
                     </div>
                   </div>
@@ -1508,19 +1510,19 @@ export default function SettingsPage() {
                   {settings.referralRefereeRewardEnabled && (
                     <div className="grid grid-cols-2 gap-4 pl-7 animate-fade-in" style={{ gridTemplateColumns: '1fr 1fr' }}>
                       <div className="form-group mb-0">
-                        <label className="form-label">Tipe Potongan Pelanggan Baru</label>
+                        <label className="form-label">{t('Tipe Potongan Pelanggan Baru')}</label>
                         <select
                           className="form-control"
                           value={settings.referralRefereeRewardType}
                           onChange={e => setSettings({ ...settings, referralRefereeRewardType: e.target.value as 'flat' | 'percentage' })}
                         >
-                          <option value="flat">Nominal Tetap ({moneySymbol()})</option>
-                          <option value="percentage">Persentase (%)</option>
+                          <option value="flat">{t('Nominal Tetap ({moneySymbol})', { moneySymbol: moneySymbol() })}</option>
+                          <option value="percentage">{t('Persentase (%)')}</option>
                         </select>
                       </div>
                       <div className="form-group mb-0">
                         <label className="form-label">
-                          {settings.referralRefereeRewardType === 'flat' ? `Nominal Reward (${moneySymbol()})` : 'Persentase Reward (%)'}
+                          {settings.referralRefereeRewardType === 'flat' ? t('Nominal Reward ({moneySymbol})', { moneySymbol: moneySymbol() }) : t('Persentase Reward (%)')}
                         </label>
                         {settings.referralRefereeRewardType === 'flat' ? (
                           <MoneyInput
@@ -1554,7 +1556,7 @@ export default function SettingsPage() {
             disabled={saving}
             style={{ minWidth: 180, gap: 8 }}
           >
-            {saving ? <><div className="spinner spinner-sm" /> Menyimpan...</> : '💾 Simpan Perubahan'}
+            {saving ? <><div className="spinner spinner-sm" />{' '}{t('Menyimpan...')}</> : t('💾 Simpan Perubahan')}
           </button>
         </div>
 

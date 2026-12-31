@@ -1,5 +1,8 @@
 'use client';
 
+import { intlLocale } from '@/lib/i18n';
+import { zoned } from '@/lib/isp-zone';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { History, ShieldCheck, FileSpreadsheet } from 'lucide-react';
@@ -14,6 +17,7 @@ interface BackupLog {
 }
 
 export default function BackupHistory() {
+  const { t, lang } = useLanguage();
   const [logs, setLogs] = useState<BackupLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,7 +32,7 @@ export default function BackupHistory() {
         setLogs(data);
       }
     } catch {
-      setError('Gagal memuat riwayat aktivitas backup.');
+      setError(t('Gagal memuat riwayat aktivitas backup.'));
     } finally {
       setLoading(false);
     }
@@ -43,13 +47,13 @@ export default function BackupHistory() {
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
-    return d.toLocaleString('id-ID', {
+    return new Intl.DateTimeFormat(intlLocale(lang), zoned({
       day: 'numeric',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-    });
+    })).format(d);
   };
 
   const parseModules = (modulesStr: string): string[] => {
@@ -69,7 +73,7 @@ export default function BackupHistory() {
     return (
       <div className="card flex flex-col items-center justify-center min-h-50" style={{ gap: 16 }}>
         <div className="spinner spinner-md" />
-        <p className="text-xs text-muted">Memuat riwayat backup...</p>
+        <p className="text-xs text-muted">{t('Memuat riwayat backup...')}</p>
       </div>
     );
   }
@@ -82,14 +86,14 @@ export default function BackupHistory() {
             <History size={16} />
           </div>
           <div>
-            <div className="font-semibold" style={{ fontSize: 14 }}>Riwayat Aktivitas Backup &amp; Restore</div>
-            <div className="text-xs text-muted">Catatan 50 log ekspor dan impor terakhir pada tenant Anda</div>
+            <div className="font-semibold" style={{ fontSize: 14 }}>{t('Riwayat Aktivitas Backup & Restore')}</div>
+            <div className="text-xs text-muted">{t('Catatan 50 log ekspor dan impor terakhir pada tenant Anda')}</div>
           </div>
         </div>
       </div>
 
       <div className="card-body" style={{ padding: 0 }}>
-        {error && <div className="alert alert-error m-4">⚠️ {error}</div>}
+        {error && <div className="alert alert-error m-4">⚠️ {t(error)}</div>}
 
         {logs.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-10 text-center" style={{ gap: 12 }}>
@@ -97,8 +101,8 @@ export default function BackupHistory() {
               <ShieldCheck size={24} className="text-muted" />
             </div>
             <div>
-              <span className="font-semibold text-sm block text-muted">Belum ada riwayat aktivitas</span>
-              <span className="text-xs text-muted block mt-1">Seluruh ekspor dan restorasi berkas cadangan akan tercatat di sini.</span>
+              <span className="font-semibold text-sm block text-muted">{t('Belum ada riwayat aktivitas')}</span>
+              <span className="text-xs text-muted block mt-1">{t('Seluruh ekspor dan restorasi berkas cadangan akan tercatat di sini.')}</span>
             </div>
           </div>
         ) : (
@@ -106,10 +110,10 @@ export default function BackupHistory() {
             <table className="table-hover">
               <thead>
                 <tr>
-                  <th style={{ paddingLeft: 20 }}>Waktu Pelaksanaan</th>
-                  <th>Daftar Modul Terproses</th>
-                  <th>Ukuran File</th>
-                  <th>Status</th>
+                  <th style={{ paddingLeft: 20 }}>{t('Waktu Pelaksanaan')}</th>
+                  <th>{t('Daftar Modul Terproses')}</th>
+                  <th>{t('Ukuran File')}</th>
+                  <th>{t('Status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -119,7 +123,7 @@ export default function BackupHistory() {
                     <tr key={log.id}>
                       <td style={{ paddingLeft: 20 }}>
                         <span className="font-semibold text-xs block text-primary">{formatDate(log.createdAt)}</span>
-                        <span className="text-muted" style={{ fontSize: 10 }}>ID: {log.id.slice(0, 8)}...</span>
+                        <span className="text-muted" style={{ fontSize: 10 }}>{t('ID: {id}...', { id: log.id.slice(0, 8) })}</span>
                       </td>
                       <td>
                         <div className="flex flex-wrap gap-1">

@@ -1,8 +1,11 @@
 'use client';
+import { intlLocale } from '@/lib/i18n';
+import { useLanguage } from '@/components/LanguageProvider';
 import { money } from '@/lib/isp-money';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
+import { ispDate } from '@/lib/isp-zone';
 
 interface DayData {
   day: number;
@@ -25,9 +28,10 @@ interface MonthlyMatrixReportProps {
 }
 
 export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixReportProps) {
-  const today = new Date();
-  const [currentYear, setCurrentYear] = useState(today.getFullYear());
-  const [currentMonth, setCurrentMonth] = useState(today.getMonth() + 1); // 1-indexed
+  const { t, lang } = useLanguage();
+  const today = ispDate(); // the ISP's month, not the device's
+  const [currentYear, setCurrentYear] = useState(today.year);
+  const [currentMonth, setCurrentMonth] = useState(today.month); // 1-indexed
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<DayData[]>([]);
   const [summary, setSummary] = useState<SummaryData>({
@@ -92,10 +96,8 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
   startOffset = startOffset === 0 ? 6 : startOffset - 1; // Align to Mon-Sun
 
 
-  const monthNames = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
+  const monthName = (month: number) =>
+    new Intl.DateTimeFormat(intlLocale(lang), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 15)));
 
   const handlePrint = () => {
     window.print();
@@ -116,7 +118,7 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <button className="btn btn-ghost" onClick={handlePrevMonth} style={{ fontSize: '18px', padding: '6px 12px' }}>‹</button>
           <span style={{ fontSize: '16px', fontWeight: 800, minWidth: '150px', textAlign: 'center' }}>
-            {monthNames[currentMonth - 1]} {currentYear}
+            {monthName(currentMonth)} {currentYear}
           </span>
           <button className="btn btn-ghost" onClick={handleNextMonth} style={{ fontSize: '18px', padding: '6px 12px' }}>›</button>
         </div>
@@ -125,18 +127,18 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
             <input type="checkbox" checked={showCash} onChange={e => setShowCash(e.target.checked)} style={{ accentColor: 'var(--primary)' }} />
-            💵 Tunai (Cash)
+            {t('💵 Tunai (Cash)')}
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
             <input type="checkbox" checked={showTransfer} onChange={e => setShowTransfer(e.target.checked)} style={{ accentColor: 'var(--primary)' }} />
-            💳 Transfer / QRIS
+            {t('💳 Transfer / QRIS')}
           </label>
         </div>
 
         {/* Export Button */}
         <div>
           <button className="btn btn-primary" onClick={handlePrint} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            🖨️ Cetak / Simpan PDF
+            {t('🖨️ Cetak / Simpan PDF')}
           </button>
         </div>
       </div>
@@ -144,26 +146,26 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
       {/* Financial Performance KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
         <div className="card" style={{ padding: '14px 18px', borderLeft: '4px solid var(--success)' }}>
-          <div className="text-xs text-muted">Total Pendapatan</div>
+          <div className="text-xs text-muted">{t('Total Pendapatan')}</div>
           <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--success)', marginTop: '4px' }}>
             {money((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0))}
           </div>
           <div className="text-xs text-muted" style={{ marginTop: '4px', fontSize: '10px' }}>
-            {showCash && `Tunai: ${money(summary.total_income_cash)}`}
+            {showCash && t('Tunai: {total_income_cash}', { total_income_cash: money(summary.total_income_cash) })}
             {showCash && showTransfer && ' | '}
-            {showTransfer && `Transfer: ${money(summary.total_income_transfer)}`}
+            {showTransfer && t('Transfer: {total_income_transfer}', { total_income_transfer: money(summary.total_income_transfer) })}
           </div>
         </div>
         
         <div className="card" style={{ padding: '14px 18px', borderLeft: '4px solid var(--error)' }}>
-          <div className="text-xs text-muted">Total Pengeluaran</div>
+          <div className="text-xs text-muted">{t('Total Pengeluaran')}</div>
           <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--error)', marginTop: '4px' }}>
             {money(summary.total_expense)}
           </div>
         </div>
 
         <div className="card" style={{ padding: '14px 18px', borderLeft: '4px solid var(--primary)' }}>
-          <div className="text-xs text-muted">Laba Bersih (Net)</div>
+          <div className="text-xs text-muted">{t('Laba Bersih (Net)')}</div>
           <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--foreground)', marginTop: '4px' }}>
             <span style={{ color: ((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0) - summary.total_expense) >= 0 ? 'var(--success)' : 'var(--error)' }}>
               {money((showCash ? summary.total_income_cash : 0) + (showTransfer ? summary.total_income_transfer : 0) - summary.total_expense)}
@@ -174,21 +176,20 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
 
       {/* Calendar Grid */}
       <div className="card" style={{ padding: '16px', overflowX: 'auto' }}>
-        <h3 className="print-only-title" style={{ display: 'none', margin: '0 0 16px 0', fontSize: '18px', fontWeight: 900, textAlign: 'center' }}>
-          LAPORAN KAS BULANAN: {monthNames[currentMonth - 1].toUpperCase()} {currentYear}
+        <h3 className="print-only-title" style={{ display: 'none', margin: '0 0 16px 0', fontSize: '18px', fontWeight: 900, textAlign: 'center' }}>{t('LAPORAN KAS BULANAN: {currentMonth} {currentYear}', { currentMonth: monthName(currentMonth).toUpperCase(), currentYear })}
         </h3>
 
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
-            <span>Memuat data laporan keuangan...</span>
+            <span>{t('Memuat data laporan keuangan...')}</span>
           </div>
         ) : (
           <div style={{ minWidth: '700px' }}>
             {/* Days of week header */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '8px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '8px' }}>
               {daysInWeek.map(dayName => (
-                <div key={dayName} style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '12px', color: 'var(--muted)' }}>
-                  {dayName}
+                <div key={t(dayName)} style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '12px', color: 'var(--muted)' }}>
+                  {t(dayName)}
                 </div>
               ))}
             </div>
@@ -204,7 +205,7 @@ export default function MonthlyMatrixReport({ onSelectDate }: MonthlyMatrixRepor
               {data.map(day => {
                 const income = (showCash ? day.income_cash : 0) + (showTransfer ? day.income_transfer : 0);
                 const dayNet = income - day.expense;
-                const isToday = today.getDate() === day.day && today.getMonth() + 1 === currentMonth && today.getFullYear() === currentYear;
+                const isToday = today.day === day.day && today.month === currentMonth && today.year === currentYear;
 
                 return (
                   <div

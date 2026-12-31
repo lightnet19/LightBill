@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, dateInputValue, formatDate, formatDateTime, getUser, timeAgo } from '@/lib/api';
@@ -57,6 +58,7 @@ interface Customer {
 }
 
 export default function InventoryPage() {
+  const { t } = useLanguage();
   // Tabs: 'devices' | 'consumables' | 'logs'
   const [activeTab, setActiveTab] = useState<'devices' | 'consumables' | 'logs'>('devices');
   
@@ -238,10 +240,10 @@ export default function InventoryPage() {
       if (res.ok) {
         setTenantSettings({ ...tenantSettings, requireAssetHandover: nextVal });
       } else {
-        alert('Gagal memperbarui pengaturan serah terima');
+        alert(t('Gagal memperbarui pengaturan serah terima'));
       }
     } catch {
-      alert('Terjadi kesalahan saat menyimpan pengaturan');
+      alert(t('Terjadi kesalahan saat menyimpan pengaturan'));
     }
   };
 
@@ -252,7 +254,7 @@ export default function InventoryPage() {
       .filter(Boolean);
 
     if (snsArray.length === 0) {
-      alert('Tulis setidaknya satu Serial Number.');
+      alert(t('Tulis setidaknya satu Serial Number.'));
       return;
     }
 
@@ -279,9 +281,9 @@ export default function InventoryPage() {
       const data = await res.json();
       if (res.ok) {
         if (data.errors && data.errors.length > 0) {
-          alert(`Berhasil menambahkan ${data.count} perangkat. Beberapa item gagal:\n${data.errors.join('\n')}`);
+          alert(t("Berhasil menambahkan {count} perangkat. Beberapa item gagal:\n{n}", { count: data.count, n: data.errors.join('\n') }));
         } else {
-          alert(`Berhasil mendaftarkan ${data.count} perangkat.`);
+          alert(t('Berhasil mendaftarkan {count} perangkat.', { count: data.count }));
         }
         setShowAddDeviceModal(false);
         // Reset Form
@@ -299,10 +301,10 @@ export default function InventoryPage() {
         loadDevices();
         loadLogs();
       } else {
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Terjadi kesalahan koneksi.');
+      alert(t('Terjadi kesalahan koneksi.'));
     }
   };
 
@@ -331,15 +333,15 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal menyimpan perangkat');
+      alert(t('Gagal menyimpan perangkat'));
     }
   };
 
   const handleDeleteDevice = async (id: string, label: string) => {
-    if (!confirm(`Hapus perangkat "${label}" dari sistem?`)) return;
+    if (!confirm(t('Hapus perangkat "{label}" dari sistem?', { label }))) return;
     try {
       const res = await apiFetch(`/api/inventory/devices/${id}`, {
         method: 'DELETE',
@@ -349,10 +351,10 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Terjadi kesalahan koneksi.');
+      alert(t('Terjadi kesalahan koneksi.'));
     }
   };
 
@@ -376,10 +378,10 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal menambahkan item.');
+      alert(t('Gagal menambahkan item.'));
     }
   };
 
@@ -410,10 +412,10 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal melakukan penyesuaian: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal melakukan penyesuaian: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal menyesuaikan stok.');
+      alert(t('Gagal menyesuaikan stok.'));
     } finally {
       busy.current = false;
     }
@@ -438,16 +440,16 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal memproses peminjaman.');
+      alert(t('Gagal memproses peminjaman.'));
     }
   };
 
   const handleInstallDevice = async () => {
     if (!selectedDevice && installForm.useConsumables.length === 0) {
-      alert('Pilih perangkat atau consumable yang ingin dipasang.');
+      alert(t('Pilih perangkat atau consumable yang ingin dipasang.'));
       return;
     }
 
@@ -473,10 +475,10 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal memproses pemasangan.');
+      alert(t('Gagal memproses pemasangan.'));
     }
   };
 
@@ -499,15 +501,15 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal memproses pengembalian.');
+      alert(t('Gagal memproses pengembalian.'));
     }
   };
 
   const handleConfirmHandover = async (deviceId: string) => {
-    if (!confirm('Apakah Anda yakin ingin mengonfirmasi serah terima perangkat ini?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin mengonfirmasi serah terima perangkat ini?'))) return;
     try {
       const res = await apiFetch('/api/inventory/movement/handover-confirm', {
         method: 'POST',
@@ -518,10 +520,10 @@ export default function InventoryPage() {
         loadLogs();
       } else {
         const data = await res.json();
-        alert(`Gagal konfirmasi: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal konfirmasi: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch {
-      alert('Gagal memproses konfirmasi.');
+      alert(t('Gagal memproses konfirmasi.'));
     }
   };
 
@@ -606,7 +608,7 @@ export default function InventoryPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div className="badge badge-online" style={{ padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 600 }}>
-            📦 Inventory Management
+            {t('📦 Inventory Management')}
           </div>
         </div>
         
@@ -619,7 +621,7 @@ export default function InventoryPage() {
                 onChange={handleToggleHandover}
                 style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
               />
-              <span>Wajib Konfirmasi Serah Terima Teknisi</span>
+              <span>{t('Wajib Konfirmasi Serah Terima Teknisi')}</span>
             </label>
           </div>
         )}
@@ -637,7 +639,7 @@ export default function InventoryPage() {
           <div className="kpi-card" key={s.label} style={{ '--kpi-color': s.color, padding: '16px 20px' } as React.CSSProperties}>
             <div className="kpi-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
               <div>
-                <div className="kpi-label">{s.label}</div>
+                <div className="kpi-label">{t(s.label)}</div>
                 <div className="kpi-value" style={{ fontSize: '24px', fontWeight: 800, marginTop: '4px' }}>{s.value}</div>
               </div>
               <div style={{ fontSize: '28px', opacity: 0.8 }}>{s.icon}</div>
@@ -652,20 +654,20 @@ export default function InventoryPage() {
           { id: 'devices', label: 'Perangkat (SN)', icon: '🔌' },
           { id: 'consumables', label: 'Barang Kuantitas (Consumable)', icon: '🎚️' },
           { id: 'logs', label: 'Log Pergerakan Aset', icon: '📜' },
-        ].map(t => (
+        ].map(tab => (
           <button
-            key={t.id}
-            className={`btn ${activeTab === t.id ? 'btn-primary' : 'btn-ghost'}`}
+            key={tab.id}
+            className={`btn ${activeTab === tab.id ? 'btn-primary' : 'btn-ghost'}`}
             style={{ borderRadius: '8px', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
             onClick={() => {
-              setActiveTab(t.id as typeof activeTab);
+              setActiveTab(tab.id as typeof activeTab);
               setSearchQuery('');
               setFilterCategory('');
               setFilterStatus('');
             }}
           >
-            <span>{t.icon}</span>
-            <span>{t.label}</span>
+            <span>{tab.icon}</span>
+            <span>{t(tab.label)}</span>
           </button>
         ))}
       </div>
@@ -678,10 +680,10 @@ export default function InventoryPage() {
             className="form-input"
             placeholder={
               activeTab === 'devices'
-                ? 'Cari SN, MAC, Merek atau Model...'
+                ? t('Cari SN, MAC, Merek atau Model...')
                 : activeTab === 'consumables'
-                ? 'Cari nama barang...'
-                : 'Cari deskripsi, aktor, atau SN...'
+                ? t('Cari nama barang...')
+                : t('Cari deskripsi, aktor, atau SN...')
             }
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -697,12 +699,12 @@ export default function InventoryPage() {
               value={filterCategory}
               onChange={e => setFilterCategory(e.target.value)}
             >
-              <option value="">Semua Kategori</option>
-              <option value="ONT">ONT (Modem)</option>
-              <option value="Router">Router Wi-Fi</option>
-              <option value="OLT">OLT</option>
-              <option value="Switch">Switch Hub</option>
-              <option value="Lainnya">Lain-lain</option>
+              <option value="">{t('Semua Kategori')}</option>
+              <option value="ONT">{t('ONT (Modem)')}</option>
+              <option value="Router">{t('Router Wi-Fi')}</option>
+              <option value="OLT">{t('OLT')}</option>
+              <option value="Switch">{t('Switch Hub')}</option>
+              <option value="Lainnya">{t('Lain-lain')}</option>
             </select>
 
             <select
@@ -711,18 +713,18 @@ export default function InventoryPage() {
               value={filterStatus}
               onChange={e => setFilterStatus(e.target.value)}
             >
-              <option value="">Semua Status</option>
-              <option value="AVAILABLE">Tersedia (Gudang)</option>
-              <option value="PENDING_HANDOVER">Menunggu Handover</option>
-              <option value="BORROWED">Dipinjam Teknisi</option>
-              <option value="INSTALLED">Terpasang Pelanggan</option>
-              <option value="DAMAGED">Rusak</option>
-              <option value="IN_REPAIR">Dalam Perbaikan</option>
+              <option value="">{t('Semua Status')}</option>
+              <option value="AVAILABLE">{t('Tersedia (Gudang)')}</option>
+              <option value="PENDING_HANDOVER">{t('Menunggu Handover')}</option>
+              <option value="BORROWED">{t('Dipinjam Teknisi')}</option>
+              <option value="INSTALLED">{t('Terpasang Pelanggan')}</option>
+              <option value="DAMAGED">{t('Rusak')}</option>
+              <option value="IN_REPAIR">{t('Dalam Perbaikan')}</option>
             </select>
 
             {canManage && (
               <button className="btn btn-primary" onClick={() => setShowAddDeviceModal(true)}>
-                + Tambah Perangkat
+                {t('+ Tambah Perangkat')}
               </button>
             )}
           </>
@@ -736,17 +738,17 @@ export default function InventoryPage() {
               value={filterCategory}
               onChange={e => setFilterCategory(e.target.value)}
             >
-              <option value="">Semua Kategori</option>
-              <option value="Kabel FO">Kabel FO</option>
-              <option value="Splitter">Splitter</option>
-              <option value="Konektor">Konektor</option>
-              <option value="Aksesoris">Aksesoris & Tiang</option>
-              <option value="Lainnya">Lain-lain</option>
+              <option value="">{t('Semua Kategori')}</option>
+              <option value="Kabel FO">{t('Kabel FO')}</option>
+              <option value="Splitter">{t('Splitter')}</option>
+              <option value="Konektor">{t('Konektor')}</option>
+              <option value="Aksesoris">{t('Aksesoris & Tiang')}</option>
+              <option value="Lainnya">{t('Lain-lain')}</option>
             </select>
 
             {canManage && (
               <button className="btn btn-primary" onClick={() => setShowAddConsumableModal(true)}>
-                + Tambah Barang Baru
+                {t('+ Tambah Barang Baru')}
               </button>
             )}
           </>
@@ -756,15 +758,15 @@ export default function InventoryPage() {
       {/* Main Table / Grid Content */}
       {loading ? (
         <div className="text-center text-muted" style={{ padding: '80px' }}>
-          Memuat data inventaris...
+          {t('Memuat data inventaris...')}
         </div>
       ) : activeTab === 'devices' ? (
         filteredDevices.length === 0 ? (
           <div className="card text-center text-muted" style={{ padding: '60px' }}>
             <div style={{ fontSize: '32px', marginBottom: '12px' }}>🔌</div>
-            <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Belum Ada Data Perangkat</div>
+            <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{t('Belum Ada Data Perangkat')}</div>
             <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>
-              Masukkan stok perangkat ber-Serial Number (ONT, Router, Switch, dll).
+              {t('Masukkan stok perangkat ber-Serial Number (ONT, Router, Switch, dll).')}
             </p>
           </div>
         ) : (
@@ -772,14 +774,14 @@ export default function InventoryPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Kategori</th>
-                  <th>Merek & Model</th>
-                  <th>Serial Number</th>
-                  <th>MAC Address</th>
-                  <th>Status</th>
-                  <th>Pemilik / Lokasi</th>
-                  <th>Garansi</th>
-                  <th style={{ width: '180px' }}>Tindakan</th>
+                  <th>{t('Kategori')}</th>
+                  <th>{t('Merek & Model')}</th>
+                  <th>{t('Serial Number')}</th>
+                  <th>{t('MAC Address')}</th>
+                  <th>{t('Status')}</th>
+                  <th>{t('Pemilik / Lokasi')}</th>
+                  <th>{t('Garansi')}</th>
+                  <th style={{ width: '180px' }}>{t('Tindakan')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -812,33 +814,33 @@ export default function InventoryPage() {
                         }`}
                         style={{ textTransform: 'uppercase', fontSize: '10px' }}
                       >
-                        {d.status === 'PENDING_HANDOVER' ? 'WAIT HANDOVER' : d.status}
+                        {d.status === 'PENDING_HANDOVER' ? t('WAIT HANDOVER') : d.status}
                       </span>
                     </td>
                     <td>
                       {d.status === 'INSTALLED' && d.customer ? (
                         <div className="text-sm">
-                          👤 Pelanggan: <span style={{ fontWeight: 600 }}>{d.customer.name}</span>
+                          {t('👤 Pelanggan:')}{' '}<span style={{ fontWeight: 600 }}>{d.customer.name}</span>
                         </div>
                       ) : d.status === 'BORROWED' && d.staff ? (
                         <div className="text-sm">
-                          👷 Teknisi: <span style={{ fontWeight: 600 }}>{d.staff.name}</span>
+                          {t('👷 Teknisi:')}{' '}<span style={{ fontWeight: 600 }}>{d.staff.name}</span>
                         </div>
                       ) : d.status === 'PENDING_HANDOVER' && d.staff ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <div className="text-xs text-muted">Dikirim ke {d.staff.name}</div>
+                          <div className="text-xs text-muted">{t('Dikirim ke {name}', { name: d.staff.name })}</div>
                           {canUse && (
                             <button
                               className="btn btn-primary btn-xs"
                               onClick={() => handleConfirmHandover(d.id)}
                               style={{ padding: '2px 6px', fontSize: '10px' }}
                             >
-                              ✓ Konfirmasi Terima
+                              {t('✓ Konfirmasi Terima')}
                             </button>
                           )}
                         </div>
                       ) : (
-                        <span className="text-muted text-xs">🏢 Gudang Utama</span>
+                        <span className="text-muted text-xs">{t('🏢 Gudang Utama')}</span>
                       )}
                     </td>
                     <td className="text-xs">
@@ -849,7 +851,7 @@ export default function InventoryPage() {
                             fontWeight: 600,
                           }}
                         >
-                          {new Date(d.warrantyExpiry) < new Date() ? 'Habis' : formatDate(d.warrantyExpiry)}
+                          {new Date(d.warrantyExpiry) < new Date() ? t('Habis') : formatDate(d.warrantyExpiry)}
                         </span>
                       ) : (
                         '-'
@@ -865,9 +867,9 @@ export default function InventoryPage() {
                               setBorrowForm({ staffId: '', description: '' }); // nothing left from a cancelled one
                               setShowBorrowModal(true);
                             }}
-                            title="Pinjamkan ke Teknisi"
+                            title={t('Pinjamkan ke Teknisi')}
                           >
-                            📦 Pinjam
+                            {t('📦 Pinjam')}
                           </button>
                         )}
                         {canUse && (d.status === 'AVAILABLE' || d.status === 'BORROWED') && (
@@ -878,9 +880,9 @@ export default function InventoryPage() {
                               setInstallForm({ customerId: '', useConsumables: [], description: '' });
                               setShowInstallModal(true);
                             }}
-                            title="Pasang di Pelanggan"
+                            title={t('Pasang di Pelanggan')}
                           >
-                            🔧 Pasang
+                            {t('🔧 Pasang')}
                           </button>
                         )}
                         {canUse && (d.status === 'BORROWED' || d.status === 'INSTALLED' || d.status === 'DAMAGED') && (
@@ -891,9 +893,9 @@ export default function InventoryPage() {
                               setReturnForm({ targetStatus: 'AVAILABLE', description: '' });
                               setShowReturnModal(true);
                             }}
-                            title="Tarik / Kembalikan"
+                            title={t('Tarik / Kembalikan')}
                           >
-                            🔄 Tarik
+                            {t('🔄 Tarik')}
                           </button>
                         )}
                         {canManage && (
@@ -901,14 +903,14 @@ export default function InventoryPage() {
                             <button
                               className="btn btn-ghost btn-xs btn-icon"
                               onClick={() => openEditDevice(d)}
-                              title="Edit Detail"
+                              title={t('Edit Detail')}
                             >
                               ✏️
                             </button>
                             <button
                               className="btn btn-ghost btn-xs btn-icon"
                               onClick={() => handleDeleteDevice(d.id, `${d.brand} ${d.model}`)}
-                              title="Hapus"
+                              title={t('Hapus')}
                             >
                               🗑️
                             </button>
@@ -926,9 +928,9 @@ export default function InventoryPage() {
         filteredConsumables.length === 0 ? (
           <div className="card text-center text-muted" style={{ padding: '60px' }}>
             <div style={{ fontSize: '32px', marginBottom: '12px' }}>🎚️</div>
-            <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Belum Ada Data Barang Kuantitas</div>
+            <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{t('Belum Ada Data Barang Kuantitas')}</div>
             <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>
-              Masukkan stok barang habis pakai seperti Kabel FO (meter), Splitter (pcs), RJ45, dll.
+              {t('Masukkan stok barang habis pakai seperti Kabel FO (meter), Splitter (pcs), RJ45, dll.')}
             </p>
           </div>
         ) : (
@@ -936,12 +938,12 @@ export default function InventoryPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Kategori</th>
-                  <th>Nama Barang</th>
-                  <th>Stok Saat Ini</th>
-                  <th>Batas Minimum Alert</th>
-                  <th>Status Stok</th>
-                  <th style={{ width: '140px' }}>Tindakan</th>
+                  <th>{t('Kategori')}</th>
+                  <th>{t('Nama Barang')}</th>
+                  <th>{t('Stok Saat Ini')}</th>
+                  <th>{t('Batas Minimum Alert')}</th>
+                  <th>{t('Status Stok')}</th>
+                  <th style={{ width: '140px' }}>{t('Tindakan')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -964,10 +966,10 @@ export default function InventoryPage() {
                       <td>
                         {isLow ? (
                           <span className="badge badge-nonaktif" style={{ fontWeight: 'bold' }}>
-                            ⚠️ STOK MENIPIS
+                            {t('⚠️ STOK MENIPIS')}
                           </span>
                         ) : (
-                          <span className="badge badge-online">✓ AMAN</span>
+                          <span className="badge badge-online">{t('✓ AMAN')}</span>
                         )}
                       </td>
                       <td>
@@ -980,7 +982,7 @@ export default function InventoryPage() {
                               setShowAdjustConsumableModal(true);
                             }}
                           >
-                            ⚙️ Sesuaikan Stok
+                            {t('⚙️ Sesuaikan Stok')}
                           </button>
                         )}
                       </td>
@@ -994,9 +996,9 @@ export default function InventoryPage() {
       ) : filteredLogs.length === 0 ? (
         <div className="card text-center text-muted" style={{ padding: '60px' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>📜</div>
-          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Belum Ada Riwayat Aktivitas</div>
+          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{t('Belum Ada Riwayat Aktivitas')}</div>
           <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>
-            Seluruh mutasi keluar masuk barang akan terekam secara otomatis di sini.
+            {t('Seluruh mutasi keluar masuk barang akan terekam secara otomatis di sini.')}
           </p>
         </div>
       ) : (
@@ -1004,12 +1006,12 @@ export default function InventoryPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Waktu</th>
-                <th>Tipe Aset</th>
-                <th>Tindakan</th>
-                <th>Aset / Barang</th>
-                <th>Petugas (Aktor)</th>
-                <th>Keterangan Aktivitas</th>
+                <th>{t('Waktu')}</th>
+                <th>{t('Tipe Aset')}</th>
+                <th>{t('Tindakan')}</th>
+                <th>{t('Aset / Barang')}</th>
+                <th>{t('Petugas (Aktor)')}</th>
+                <th>{t('Keterangan Aktivitas')}</th>
               </tr>
             </thead>
             <tbody>
@@ -1031,18 +1033,17 @@ export default function InventoryPage() {
                   <td>
                     {l.deviceAsset ? (
                       <div>
-                        {l.deviceAsset.brand} (SN: <code>{l.deviceAsset.sn}</code>)
+                        {l.deviceAsset.brand}{' '}{t('(SN:')}{' '}<code>{l.deviceAsset.sn}</code>)
                       </div>
                     ) : l.consumable ? (
                       <div>
-                        {l.consumable.name} (Stok: {l.quantityChange})
-                      </div>
+                        {t('{name} (Stok: {quantityChange})', { name: l.consumable.name, quantityChange: l.quantityChange ?? 0 })}</div>
                     ) : (
                       '-'
                     )}
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{l.actor?.name || 'Sistem'}</div>
+                    <div style={{ fontWeight: 600 }}>{l.actor?.name || t('Sistem')}</div>
                     <div className="text-xs text-muted">{l.actor?.role}</div>
                   </td>
                   <td className="text-sm" style={{ whiteSpace: 'normal', maxWidth: '300px' }}>
@@ -1060,72 +1061,72 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowAddDeviceModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
             <div className="modal-header">
-              <h3>Registrasi Perangkat Baru</h3>
+              <h3>{t('Registrasi Perangkat Baru')}</h3>
               <button className="modal-close" onClick={() => setShowAddDeviceModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Kategori Perangkat *</label>
+                  <label className="form-label">{t('Kategori Perangkat *')}</label>
                   <select
                     className="form-select"
                     value={deviceForm.category}
                     onChange={e => setDeviceForm({ ...deviceForm, category: e.target.value })}
                   >
-                    <option value="ONT">ONT (Modem Pelanggan)</option>
-                    <option value="Router">Router Wi-Fi</option>
-                    <option value="OLT">OLT</option>
-                    <option value="Switch">Switch Hub</option>
-                    <option value="Lainnya">Lain-lain</option>
+                    <option value="ONT">{t('ONT (Modem Pelanggan)')}</option>
+                    <option value="Router">{t('Router Wi-Fi')}</option>
+                    <option value="OLT">{t('OLT')}</option>
+                    <option value="Switch">{t('Switch Hub')}</option>
+                    <option value="Lainnya">{t('Lain-lain')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Merek *</label>
+                  <label className="form-label">{t('Merek *')}</label>
                   <input
                     className="form-input"
                     value={deviceForm.brand}
                     onChange={e => setDeviceForm({ ...deviceForm, brand: e.target.value })}
-                    placeholder="Contoh: ZTE, Fiberhome"
+                    placeholder={t('Contoh: ZTE, Fiberhome')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Model / Tipe *</label>
+                  <label className="form-label">{t('Model / Tipe *')}</label>
                   <input
                     className="form-input"
                     value={deviceForm.model}
                     onChange={e => setDeviceForm({ ...deviceForm, model: e.target.value })}
-                    placeholder="Contoh: F609, HG6243C"
+                    placeholder={t('Contoh: F609, HG6243C')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Mac Address (Opsional untuk single)</label>
+                  <label className="form-label">{t('Mac Address (Opsional untuk single)')}</label>
                   <input
                     className="form-input"
                     value={deviceForm.macAddress}
                     onChange={e => setDeviceForm({ ...deviceForm, macAddress: e.target.value })}
-                    placeholder="Contoh: AA:BB:CC:11:22:33"
+                    placeholder={t('Contoh: AA:BB:CC:11:22:33')}
                   />
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Serial Number * (Pisahkan dengan koma atau baris baru untuk bulk import)</label>
+                <label className="form-label">{t('Serial Number * (Pisahkan dengan koma atau baris baru untuk bulk import)')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '80px', resize: 'vertical', fontFamily: 'var(--font-mono)' }}
                   value={deviceForm.sns}
                   onChange={e => setDeviceForm({ ...deviceForm, sns: e.target.value })}
-                  placeholder="ZTEG123456&#10;ZTEG123457&#10;ZTEG123458"
+                  placeholder={t('ZTEG123456&#10;ZTEG123457&#10;ZTEG123458')}
                 />
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Tanggal Pembelian</label>
+                  <label className="form-label">{t('Tanggal Pembelian')}</label>
                   <input
                     className="form-input"
                     type="date"
@@ -1134,7 +1135,7 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Batas Garansi</label>
+                  <label className="form-label">{t('Batas Garansi')}</label>
                   <input
                     className="form-input"
                     type="date"
@@ -1146,36 +1147,36 @@ export default function InventoryPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Supplier / Vendor</label>
+                  <label className="form-label">{t('Supplier / Vendor')}</label>
                   <input
                     className="form-input"
                     value={deviceForm.supplier}
                     onChange={e => setDeviceForm({ ...deviceForm, supplier: e.target.value })}
-                    placeholder="Contoh: PT. Fiber Utama"
+                    placeholder={t('Contoh: PT. Fiber Utama')}
                   />
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan Tambahan</label>
+                <label className="form-label">{t('Catatan Tambahan')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '50px', resize: 'vertical' }}
                   value={deviceForm.notes}
                   onChange={e => setDeviceForm({ ...deviceForm, notes: e.target.value })}
-                  placeholder="Keterangan kondisi fisik, kelengkapan adaptor, dll."
+                  placeholder={t('Keterangan kondisi fisik, kelengkapan adaptor, dll.')}
                 />
               </div>
 
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowAddDeviceModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowAddDeviceModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleAddDevice}
                 disabled={!deviceForm.brand || !deviceForm.model || !deviceForm.sns}
               >
-                Simpan Perangkat
+                {t('Simpan Perangkat')}
               </button>
             </div>
           </div>
@@ -1187,28 +1188,28 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowEditDeviceModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
             <div className="modal-header">
-              <h3>Edit Detail Perangkat</h3>
+              <h3>{t('Edit Detail Perangkat')}</h3>
               <button className="modal-close" onClick={() => setShowEditDeviceModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Kategori Perangkat *</label>
+                  <label className="form-label">{t('Kategori Perangkat *')}</label>
                   <select
                     className="form-select"
                     value={editDeviceForm.category}
                     onChange={e => setEditDeviceForm({ ...editDeviceForm, category: e.target.value })}
                   >
-                    <option value="ONT">ONT (Modem Pelanggan)</option>
-                    <option value="Router">Router Wi-Fi</option>
-                    <option value="OLT">OLT</option>
-                    <option value="Switch">Switch Hub</option>
-                    <option value="Lainnya">Lain-lain</option>
+                    <option value="ONT">{t('ONT (Modem Pelanggan)')}</option>
+                    <option value="Router">{t('Router Wi-Fi')}</option>
+                    <option value="OLT">{t('OLT')}</option>
+                    <option value="Switch">{t('Switch Hub')}</option>
+                    <option value="Lainnya">{t('Lain-lain')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Merek *</label>
+                  <label className="form-label">{t('Merek *')}</label>
                   <input
                     className="form-input"
                     value={editDeviceForm.brand}
@@ -1219,7 +1220,7 @@ export default function InventoryPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Model / Tipe *</label>
+                  <label className="form-label">{t('Model / Tipe *')}</label>
                   <input
                     className="form-input"
                     value={editDeviceForm.model}
@@ -1227,25 +1228,25 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Status Perangkat</label>
+                  <label className="form-label">{t('Status Perangkat')}</label>
                   <select
                     className="form-select"
                     value={editDeviceForm.status}
                     onChange={e => setEditDeviceForm({ ...editDeviceForm, status: e.target.value })}
                   >
-                    <option value="AVAILABLE">Tersedia (Gudang)</option>
-                    <option value="PENDING_HANDOVER">Menunggu Handover</option>
-                    <option value="BORROWED">Dipinjam Teknisi</option>
-                    <option value="INSTALLED">Terpasang Pelanggan</option>
-                    <option value="DAMAGED">Rusak</option>
-                    <option value="IN_REPAIR">Dalam Perbaikan</option>
+                    <option value="AVAILABLE">{t('Tersedia (Gudang)')}</option>
+                    <option value="PENDING_HANDOVER">{t('Menunggu Handover')}</option>
+                    <option value="BORROWED">{t('Dipinjam Teknisi')}</option>
+                    <option value="INSTALLED">{t('Terpasang Pelanggan')}</option>
+                    <option value="DAMAGED">{t('Rusak')}</option>
+                    <option value="IN_REPAIR">{t('Dalam Perbaikan')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Serial Number *</label>
+                  <label className="form-label">{t('Serial Number *')}</label>
                   <input
                     className="form-input"
                     value={editDeviceForm.sn}
@@ -1253,7 +1254,7 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Mac Address</label>
+                  <label className="form-label">{t('Mac Address')}</label>
                   <input
                     className="form-input"
                     value={editDeviceForm.macAddress}
@@ -1264,7 +1265,7 @@ export default function InventoryPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Tanggal Pembelian</label>
+                  <label className="form-label">{t('Tanggal Pembelian')}</label>
                   <input
                     className="form-input"
                     type="date"
@@ -1273,7 +1274,7 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Batas Garansi</label>
+                  <label className="form-label">{t('Batas Garansi')}</label>
                   <input
                     className="form-input"
                     type="date"
@@ -1284,7 +1285,7 @@ export default function InventoryPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Supplier / Vendor</label>
+                <label className="form-label">{t('Supplier / Vendor')}</label>
                 <input
                   className="form-input"
                   value={editDeviceForm.supplier}
@@ -1293,7 +1294,7 @@ export default function InventoryPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan</label>
+                <label className="form-label">{t('Catatan')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '60px', resize: 'vertical' }}
@@ -1304,13 +1305,13 @@ export default function InventoryPage() {
 
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowEditDeviceModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowEditDeviceModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleEditDevice}
                 disabled={!editDeviceForm.brand || !editDeviceForm.model || !editDeviceForm.sn}
               >
-                Simpan Perubahan
+                {t('Simpan Perubahan')}
               </button>
             </div>
           </div>
@@ -1322,22 +1323,22 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowBorrowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Peminjaman Aset oleh Teknisi</h3>
+              <h3>{t('Peminjaman Aset oleh Teknisi')}</h3>
               <button className="modal-close" onClick={() => setShowBorrowModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <p className="text-sm">
-                Serahkan perangkat <strong>{selectedDevice.brand} {selectedDevice.model}</strong> (SN: {selectedDevice.sn}) ke karyawan/teknisi:
+                {t('Serahkan perangkat')}{' '}<strong>{selectedDevice.brand} {selectedDevice.model}</strong>{' '}{t('(SN:')}{' '}{selectedDevice.sn}{t(') ke karyawan/teknisi:')}
               </p>
 
               <div className="form-group">
-                <label className="form-label">Pilih Karyawan / Teknisi *</label>
+                <label className="form-label">{t('Pilih Karyawan / Teknisi *')}</label>
                 <select
                   className="form-select"
                   value={borrowForm.staffId}
                   onChange={e => setBorrowForm({ ...borrowForm, staffId: e.target.value })}
                 >
-                  <option value="">-- Pilih Staf --</option>
+                  <option value="">{t('-- Pilih Staf --')}</option>
                   {staffList.map(s => (
                     <option key={s.id} value={s.id}>
                       {s.name} ({s.role})
@@ -1347,26 +1348,26 @@ export default function InventoryPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan Tambahan</label>
+                <label className="form-label">{t('Catatan Tambahan')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '60px' }}
                   value={borrowForm.description}
                   onChange={e => setBorrowForm({ ...borrowForm, description: e.target.value })}
-                  placeholder="Tujuan penyerahan alat, pemeliharaan, atau install..."
+                  placeholder={t('Tujuan penyerahan alat, pemeliharaan, atau install...')}
                 />
               </div>
 
               {tenantSettings?.requireAssetHandover && (
                 <div className="badge badge-warning text-xs" style={{ padding: '8px', borderRadius: '6px' }}>
-                  📢 Konfirmasi aktif: Perangkat akan masuk status &apos;Menunggu Handover&apos; sampai teknisi mengklik terima.
+                  {t('📢 Konfirmasi aktif: Perangkat akan masuk status ’Menunggu Handover’ sampai teknisi mengklik terima.')}
                 </div>
               )}
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowBorrowModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowBorrowModal(false)}>{t('Batal')}</button>
               <button className="btn btn-primary" onClick={handleBorrowDevice} disabled={!borrowForm.staffId}>
-                Pinjamkan Perangkat
+                {t('Pinjamkan Perangkat')}
               </button>
             </div>
           </div>
@@ -1378,33 +1379,33 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowInstallModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Pemasangan Layanan ke Pelanggan</h3>
+              <h3>{t('Pemasangan Layanan ke Pelanggan')}</h3>
               <button className="modal-close" onClick={() => setShowInstallModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               
               {selectedDevice ? (
                 <div style={{ background: 'rgba(255,255,255,0.05)', padding: '10px', borderRadius: '6px' }}>
-                  <div className="text-xs text-muted">Perangkat yang dipasang:</div>
+                  <div className="text-xs text-muted">{t('Perangkat yang dipasang:')}</div>
                   <strong style={{ color: 'var(--primary)' }}>
                     {selectedDevice.brand} {selectedDevice.model}
                   </strong>{' '}
-                  (SN: {selectedDevice.sn})
+                  {t('(SN:')}{' '}{selectedDevice.sn})
                 </div>
               ) : (
                 <div className="text-sm text-warning">
-                  * Memasang material kuantitas saja (tanpa ONT/Router baru).
+                  {t('* Memasang material kuantitas saja (tanpa ONT/Router baru).')}
                 </div>
               )}
 
               <div className="form-group">
-                <label className="form-label">Pilih Pelanggan Layanan *</label>
+                <label className="form-label">{t('Pilih Pelanggan Layanan *')}</label>
                 <select
                   className="form-select"
                   value={installForm.customerId}
                   onChange={e => setInstallForm({ ...installForm, customerId: e.target.value })}
                 >
-                  <option value="">-- Pilih Pelanggan --</option>
+                  <option value="">{t('-- Pilih Pelanggan --')}</option>
                   {customers.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -1415,7 +1416,7 @@ export default function InventoryPage() {
 
               {/* Consumables addition block */}
               <div className="form-group">
-                <label className="form-label">Pakai Barang Habis Pakai (Consumable)</label>
+                <label className="form-label">{t('Pakai Barang Habis Pakai (Consumable)')}</label>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
                   <select
                     className="form-select"
@@ -1423,20 +1424,19 @@ export default function InventoryPage() {
                     defaultValue=""
                     style={{ flex: 1 }}
                   >
-                    <option value="">-- Pilih Barang --</option>
+                    <option value="">{t('-- Pilih Barang --')}</option>
                     {consumables
                       .filter(c => c.quantity > 0)
                       .map(c => (
                         <option key={c.id} value={c.id}>
-                          {c.name} (Stok: {c.quantity} {c.unit})
-                        </option>
+                          {t('{name} (Stok: {quantity} {unit})', { name: c.name, quantity: c.quantity, unit: c.unit })}</option>
                       ))}
                   </select>
                   <input
                     type="number"
                     id="consumableQty"
                     className="form-input"
-                    placeholder="Qty"
+                    placeholder={t('Qty')}
                     style={{ width: '80px' }}
                     min="1"
                   />
@@ -1454,7 +1454,7 @@ export default function InventoryPage() {
                       if (!item) return;
 
                       if (item.quantity < qty) {
-                        alert(`Stok tidak cukup (Maksimal ${item.quantity} ${item.unit})`);
+                        alert(t('Stok tidak cukup (Maksimal {quantity} {unit})', { quantity: item.quantity, unit: item.unit }));
                         return;
                       }
 
@@ -1478,13 +1478,13 @@ export default function InventoryPage() {
                       qtyInp.value = '';
                     }}
                   >
-                    + Tambah
+                    {t('+ Tambah')}
                   </button>
                 </div>
 
                 {installForm.useConsumables.length > 0 && (
                   <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '6px', padding: '10px' }}>
-                    <div className="text-xs text-muted" style={{ marginBottom: '6px' }}>Daftar Pemakaian Material:</div>
+                    <div className="text-xs text-muted" style={{ marginBottom: '6px' }}>{t('Daftar Pemakaian Material:')}</div>
                     <ul style={{ margin: 0, paddingLeft: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       {installForm.useConsumables.map((c, i) => (
                         <li key={c.consumableId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
@@ -1500,7 +1500,7 @@ export default function InventoryPage() {
                               setInstallForm({ ...installForm, useConsumables: newArr });
                             }}
                           >
-                            Hapus
+                            {t('Hapus')}
                           </button>
                         </li>
                       ))}
@@ -1510,25 +1510,25 @@ export default function InventoryPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan Instalasi</label>
+                <label className="form-label">{t('Catatan Instalasi')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '60px' }}
                   value={installForm.description}
                   onChange={e => setInstallForm({ ...installForm, description: e.target.value })}
-                  placeholder="Keterangan pemasangan, ODP port, detail lokasi..."
+                  placeholder={t('Keterangan pemasangan, ODP port, detail lokasi...')}
                 />
               </div>
 
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowInstallModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowInstallModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleInstallDevice}
                 disabled={!installForm.customerId}
               >
-                Selesaikan Pemasangan
+                {t('Selesaikan Pemasangan')}
               </button>
             </div>
           </div>
@@ -1540,43 +1540,43 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowReturnModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Tarik / Pengembalian Perangkat</h3>
+              <h3>{t('Tarik / Pengembalian Perangkat')}</h3>
               <button className="modal-close" onClick={() => setShowReturnModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <p className="text-sm">
-                Menarik kembali perangkat <strong>{selectedDevice.brand} {selectedDevice.model}</strong> (SN: {selectedDevice.sn}) ke gudang logistik.
+                {t('Menarik kembali perangkat')}{' '}<strong>{selectedDevice.brand} {selectedDevice.model}</strong>{' '}{t('(SN:')}{' '}{selectedDevice.sn}{t(') ke gudang logistik.')}
               </p>
 
               <div className="form-group">
-                <label className="form-label">Kondisi / Status Tujuan Perangkat *</label>
+                <label className="form-label">{t('Kondisi / Status Tujuan Perangkat *')}</label>
                 <select
                   className="form-select"
                   value={returnForm.targetStatus}
                   onChange={e => setReturnForm({ ...returnForm, targetStatus: e.target.value })}
                 >
-                  <option value="AVAILABLE">Bagus / Siap Dipakai Kembali (AVAILABLE)</option>
-                  <option value="DAMAGED">Rusak / Bermasalah (DAMAGED)</option>
-                  <option value="IN_REPAIR">Masuk Perbaikan / Service Vendor (IN_REPAIR)</option>
+                  <option value="AVAILABLE">{t('Bagus / Siap Dipakai Kembali (AVAILABLE)')}</option>
+                  <option value="DAMAGED">{t('Rusak / Bermasalah (DAMAGED)')}</option>
+                  <option value="IN_REPAIR">{t('Masuk Perbaikan / Service Vendor (IN_REPAIR)')}</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Alasan Penarikan / Deskripsi</label>
+                <label className="form-label">{t('Alasan Penarikan / Deskripsi')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '60px' }}
                   value={returnForm.description}
                   onChange={e => setReturnForm({ ...returnForm, description: e.target.value })}
-                  placeholder="Sebab dilepas (misal: pelanggan putus langganan, ONT tersambar petir)..."
+                  placeholder={t('Sebab dilepas (misal: pelanggan putus langganan, ONT tersambar petir)...')}
                 />
               </div>
 
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowReturnModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowReturnModal(false)}>{t('Batal')}</button>
               <button className="btn btn-primary" onClick={handleReturnDevice}>
-                Konfirmasi Penarikan
+                {t('Konfirmasi Penarikan')}
               </button>
             </div>
           </div>
@@ -1588,39 +1588,39 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowAddConsumableModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Tambah Barang Kuantitas Baru</h3>
+              <h3>{t('Tambah Barang Kuantitas Baru')}</h3>
               <button className="modal-close" onClick={() => setShowAddConsumableModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               
               <div className="form-group">
-                <label className="form-label">Kategori Barang *</label>
+                <label className="form-label">{t('Kategori Barang *')}</label>
                 <select
                   className="form-select"
                   value={consumableForm.category}
                   onChange={e => setConsumableForm({ ...consumableForm, category: e.target.value })}
                 >
-                  <option value="Kabel FO">Kabel FO (Dropcore, Preconn, dll)</option>
-                  <option value="Splitter">Splitter</option>
-                  <option value="Konektor">Konektor (Fast Connector, RJ45, dll)</option>
-                  <option value="Aksesoris">Aksesoris & Tiang (S-hanger, klem, tiang besi)</option>
-                  <option value="Lainnya">Lain-lain</option>
+                  <option value="Kabel FO">{t('Kabel FO (Dropcore, Preconn, dll)')}</option>
+                  <option value="Splitter">{t('Splitter')}</option>
+                  <option value="Konektor">{t('Konektor (Fast Connector, RJ45, dll)')}</option>
+                  <option value="Aksesoris">{t('Aksesoris & Tiang (S-hanger, klem, tiang besi)')}</option>
+                  <option value="Lainnya">{t('Lain-lain')}</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Nama Barang *</label>
+                <label className="form-label">{t('Nama Barang *')}</label>
                 <input
                   className="form-input"
                   value={consumableForm.name}
                   onChange={e => setConsumableForm({ ...consumableForm, name: e.target.value })}
-                  placeholder="Contoh: Kabel Dropcore 1 Core Precon 150m"
+                  placeholder={t('Contoh: Kabel Dropcore 1 Core Precon 150m')}
                 />
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Stok Awal *</label>
+                  <label className="form-label">{t('Stok Awal *')}</label>
                   <input
                     className="form-input"
                     type="number"
@@ -1629,40 +1629,40 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Satuan Unit *</label>
+                  <label className="form-label">{t('Satuan Unit *')}</label>
                   <select
                     className="form-select"
                     value={consumableForm.unit}
                     onChange={e => setConsumableForm({ ...consumableForm, unit: e.target.value })}
                   >
-                    <option value="pcs">pcs (buah)</option>
-                    <option value="meter">meter</option>
-                    <option value="roll">roll</option>
-                    <option value="pack">pack</option>
+                    <option value="pcs">{t('pcs (buah)')}</option>
+                    <option value="meter">{t('meter')}</option>
+                    <option value="roll">{t('roll')}</option>
+                    <option value="pack">{t('pack')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Batas Minimum untuk Alert *</label>
+                <label className="form-label">{t('Batas Minimum untuk Alert *')}</label>
                 <input
                   className="form-input"
                   type="number"
                   value={consumableForm.minStockLevel}
                   onChange={e => setConsumableForm({ ...consumableForm, minStockLevel: parseFloat(e.target.value) || 0 })}
-                  placeholder="Jika stok dibawah nilai ini, sistem memberi peringatan"
+                  placeholder={t('Jika stok dibawah nilai ini, sistem memberi peringatan')}
                 />
               </div>
 
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowAddConsumableModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowAddConsumableModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleAddConsumable}
                 disabled={!consumableForm.name || consumableForm.quantity < 0}
               >
-                Simpan Barang
+                {t('Simpan Barang')}
               </button>
             </div>
           </div>
@@ -1674,59 +1674,59 @@ export default function InventoryPage() {
         <div className="modal-overlay" onClick={() => setShowAdjustConsumableModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', width: '90%' }}>
             <div className="modal-header">
-              <h3>Penyesuaian Stok / Stock Opname</h3>
+              <h3>{t('Penyesuaian Stok / Stock Opname')}</h3>
               <button className="modal-close" onClick={() => setShowAdjustConsumableModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <p className="text-sm">
-                Barang: <strong>{selectedConsumable.name}</strong><br />
-                Stok saat ini: <strong>{selectedConsumable.quantity} {selectedConsumable.unit}</strong>
+                {t('Barang:')}{' '}<strong>{selectedConsumable.name}</strong><br />
+                {t('Stok saat ini:')}{' '}<strong>{selectedConsumable.quantity} {selectedConsumable.unit}</strong>
               </p>
 
               <div className="form-group">
-                <label className="form-label">Aksi Perubahan *</label>
+                <label className="form-label">{t('Aksi Perubahan *')}</label>
                 <select
                   className="form-select"
                   value={adjustForm.action}
                   onChange={e => setAdjustForm({ ...adjustForm, action: e.target.value })}
                 >
-                  <option value="CONSUMED">Dipakai Kebutuhan Internal (CONSUMED)</option>
-                  <option value="ADDED">Pembelian / Penambahan Stok (ADDED)</option>
-                  <option value="ADJUSTED">Penyesuaian Selisih Fisik (ADJUSTED)</option>
+                  <option value="CONSUMED">{t('Dipakai Kebutuhan Internal (CONSUMED)')}</option>
+                  <option value="ADDED">{t('Pembelian / Penambahan Stok (ADDED)')}</option>
+                  <option value="ADJUSTED">{t('Penyesuaian Selisih Fisik (ADJUSTED)')}</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Jumlah Perubahan Unit * (Gunakan tanda minus untuk mengurangi)</label>
+                <label className="form-label">{t('Jumlah Perubahan Unit * (Gunakan tanda minus untuk mengurangi)')}</label>
                 <input
                   type="number"
                   className="form-input"
-                  placeholder="Misal: 10 atau -5"
+                  placeholder={t('Misal: 10 atau -5')}
                   value={adjustForm.quantityChange}
                   onChange={e => setAdjustForm({ ...adjustForm, quantityChange: e.target.value })}
                 />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Alasan / Catatan Penyesuaian *</label>
+                <label className="form-label">{t('Alasan / Catatan Penyesuaian *')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '60px' }}
                   value={adjustForm.reason}
                   onChange={e => setAdjustForm({ ...adjustForm, reason: e.target.value })}
-                  placeholder="Contoh: Stok opname berkala Juni 2026, restock suplai baru, dll."
+                  placeholder={t('Contoh: Stok opname berkala Juni 2026, restock suplai baru, dll.')}
                 />
               </div>
 
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowAdjustConsumableModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowAdjustConsumableModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleAdjustConsumable}
                 disabled={!adjustForm.quantityChange || !adjustForm.reason}
               >
-                Simpan Penyesuaian
+                {t('Simpan Penyesuaian')}
               </button>
             </div>
           </div>

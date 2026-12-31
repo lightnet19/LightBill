@@ -114,3 +114,20 @@ test('the network pages read in English', async ({ browser }, info) => {
     expect((await auditPage(page, url)).issues, url).toEqual([]);
   }
 });
+
+test('the finance, staff and settings pages read in English', async ({ browser }, info) => {
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.getByRole('button', { name: 'English' }).click();
+  const main = page.locator('main');
+  for (const [url, expected] of [['/dashboard/finance', 'Cash book & profit and loss'], ['/dashboard/finance/laporan', 'Financial reports & analytics'], ['/dashboard/payroll', 'HR, payroll & incentives'], ['/dashboard/inventory', 'Total devices'], ['/dashboard/staff', 'Staff & field assignments'], ['/dashboard/logs', 'Activity logs'], ['/dashboard/logs/router', 'Live router syslog'], ['/dashboard/security', 'Two-step verification'], ['/dashboard/analytics', 'Churn risk prediction'], ['/dashboard/settings', 'ISP profile'], ['/dashboard/settings/backup', 'Backup & restore'], ['/dashboard/settings/setup-guide', 'Script parameters'], ['/dashboard/settings/changelog', 'Latest version']]) {
+    await page.goto(url);
+    await expect(main.getByText(expected).first(), url).toBeVisible();
+    await expect(main.getByText(/^Memuat/), url).toHaveCount(0);
+    // Options, table cells, logs and release notes hold what people typed or what was recorded.
+    await main.locator('option, td, pre, code, li').evaluateAll((all) => all.forEach((e) => { e.textContent = ''; }));
+    const words = (await main.innerText()).match(/\b(Pelanggan|Tagihan|Semua|Gagal|Memuat|Hapus|Simpan|Pilih|Belum|Tambah|Daftar|Karyawan|Gaji|Pengaturan|Laporan)\b/g);
+    expect(words, url).toBeNull();
+    expect((await auditPage(page, url)).issues, url).toEqual([]);
+  }
+});

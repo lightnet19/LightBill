@@ -1,3 +1,5 @@
+import { say, type Language } from '@/lib/i18n';
+import { tenantLocale } from '@/lib/tenant-zone';
 import { formatMoney, toUnits } from '@/lib/money';
 import { NextRequest, NextResponse } from 'next/server';
 import { subscriberWhere } from '@/lib/hotspot-customer';
@@ -35,9 +37,10 @@ function generateHeuristicNarrative(
   history: { monthStr: string; revenue: number; customers: number }[],
   forecast: { monthStr: string; revenue: number; customers: number }[],
   currency: string,
+  language: Language,
 ) {
   if (history.length < 2) {
-    return 'Data historis tidak mencukupi untuk membuat analisis tren. Laporan narasi akan tersedia secara otomatis setelah ISP Anda mengumpulkan data tagihan lunas minimal selama 2 bulan.';
+    return say(language, 'Data historis tidak mencukupi untuk membuat analisis tren. Laporan narasi akan tersedia secara otomatis setelah ISP Anda mengumpulkan data tagihan lunas minimal selama 2 bulan.', 'There is not enough historical data to analyse a trend. The narrative report appears automatically once your ISP has at least 2 months of paid bills.');
   }
 
   const firstRev = history[0].revenue;
@@ -47,23 +50,26 @@ function generateHeuristicNarrative(
   const targetRev = forecast[forecast.length - 1].revenue;
   const targetCust = forecast[forecast.length - 1].customers;
 
-  let trendDirection = 'meningkat';
+  let trendDirection = say(language, 'meningkat', 'upward');
   if (targetRev < lastRev) {
-    trendDirection = 'menurun';
+    trendDirection = say(language, 'menurun', 'downward');
   } else if (targetRev === lastRev) {
-    trendDirection = 'stabil';
+    trendDirection = say(language, 'stabil', 'flat');
   }
 
-  return `Berdasarkan analisis tren data historis ${history.length} bulan terakhir, pertumbuhan total pendapatan Anda menunjukkan kecenderungan yang ${trendDirection}. Pendapatan bulanan tercatat berubah dari ${formatMoney(firstRev, currency)} ke ${formatMoney(lastRev, currency)} (${growthRate.toFixed(1)}% perubahan).
+  return say(language, `Berdasarkan analisis tren data historis ${history.length} bulan terakhir, pertumbuhan total pendapatan Anda menunjukkan kecenderungan yang ${trendDirection}. Pendapatan bulanan tercatat berubah dari ${formatMoney(firstRev, currency)} ke ${formatMoney(lastRev, currency)} (${growthRate.toFixed(1)}% perubahan).
 
-Proyeksi matematika 12 bulan ke depan menunjukkan perkiraan pendapatan bulanan akan menyentuh ${formatMoney(Math.round(targetRev), currency)} dengan perkiraan basis pelanggan aktif mencapai ${Math.round(targetCust)} pelanggan. Direkomendasikan untuk terus meningkatkan kualitas jaringan dan memperketat pemantauan pelanggan berisiko tinggi agar target pertumbuhan ini tercapai dengan optimal.`;
+Proyeksi matematika 12 bulan ke depan menunjukkan perkiraan pendapatan bulanan akan menyentuh ${formatMoney(Math.round(targetRev), currency)} dengan perkiraan basis pelanggan aktif mencapai ${Math.round(targetCust)} pelanggan. Direkomendasikan untuk terus meningkatkan kualitas jaringan dan memperketat pemantauan pelanggan berisiko tinggi agar target pertumbuhan ini tercapai dengan optimal.`,
+    `Based on the trend of the last ${history.length} months, your total revenue shows ${trendDirection === 'flat' ? 'a flat' : `${trendDirection === 'upward' ? 'an' : 'a'} ${trendDirection}`} trend. Monthly revenue moved from ${formatMoney(firstRev, currency)} to ${formatMoney(lastRev, currency)} (a ${growthRate.toFixed(1)}% change).
+
+The 12-month projection estimates monthly revenue of ${formatMoney(Math.round(targetRev), currency)} with about ${Math.round(targetCust)} active customers. Keep improving network quality and watch high-risk customers closely to reach that target.`);
 }
 
 /** Revenue in whole units of the currency, as a language model expects it. */
 const inUnits = <T extends { revenue: number }>(rows: T[], currency: string) => rows.map((r) => ({ ...r, revenue: toUnits(r.revenue, currency) }));
 
 // OpenAI API narrative generator
-async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast, currency: string) {
+async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast, currency: string, language: Language) {
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -77,7 +83,7 @@ async function generateAiNarrativeOpenAI(apiKey: string, history: NarrativeHisto
         messages: [
           {
             role: 'system',
-            content: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in Indonesian (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear. Revenue is in ${currency}.`,
+            content: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in ${language === 'en' ? 'English' : 'Indonesian'} (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear. Revenue is in ${currency}.`,
           },
           {
             role: 'user',
@@ -100,12 +106,12 @@ ${JSON.stringify(inUnits(forecast, currency), null, 2)}`,
     return data.choices[0].message.content.trim();
   } catch (err) {
     console.error('Failed to generate AI narrative with OpenAI:', err);
-    return generateHeuristicNarrative(history, forecast, currency);
+    return generateHeuristicNarrative(history, forecast, currency, language);
   }
 }
 
 // Gemini API narrative generator
-async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast, currency: string) {
+async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHistory, forecast: NarrativeForecast, currency: string, language: Language) {
   try {
     // Key in a header, not the URL, so it does not end up in proxy or access logs.
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
@@ -121,7 +127,7 @@ async function generateAiNarrativeGemini(apiKey: string, history: NarrativeHisto
           {
             parts: [
               {
-                text: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in Indonesian (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear. Revenue is in ${currency}.
+                text: `You are an expert financial analyst for an internet service provider (ISP). Write a professional, concise executive summary in ${language === 'en' ? 'English' : 'Indonesian'} (maximum 2 paragraphs) analyzing the growth trend of this ISP. Discuss historical trends, highlight next 12-month projections, highlight risks, and suggest business strategies. Keep it realistic, encouraging, and clear. Revenue is in ${currency}.
 
 Historical Data (Past Months):
 ${JSON.stringify(inUnits(history, currency), null, 2)}
@@ -146,7 +152,7 @@ ${JSON.stringify(inUnits(forecast, currency), null, 2)}`,
     return data.candidates[0].content.parts[0].text.trim();
   } catch (err) {
     console.error('Failed to generate AI narrative with Gemini:', err);
-    return generateHeuristicNarrative(history, forecast, currency);
+    return generateHeuristicNarrative(history, forecast, currency, language);
   }
 }
 
@@ -289,16 +295,17 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const { language } = await tenantLocale(user.tenantId);
     // 4. Generate AI Narrative
     let narrative = '';
     if (tenant.churnAlgorithmMode === 'AI' && tenant.churnAiApiKey) {
       if (tenant.churnAiApiKey.startsWith('sk-')) {
-        narrative = await generateAiNarrativeOpenAI(tenant.churnAiApiKey, trend, forecastData, user.currency);
+        narrative = await generateAiNarrativeOpenAI(tenant.churnAiApiKey, trend, forecastData, user.currency, language);
       } else {
-        narrative = await generateAiNarrativeGemini(tenant.churnAiApiKey, trend, forecastData, user.currency);
+        narrative = await generateAiNarrativeGemini(tenant.churnAiApiKey, trend, forecastData, user.currency, language);
       }
     } else {
-      narrative = generateHeuristicNarrative(trend, forecastData, user.currency);
+      narrative = generateHeuristicNarrative(trend, forecastData, user.currency, language);
     }
 
     // Cache the last month's forecast in the database for persistence

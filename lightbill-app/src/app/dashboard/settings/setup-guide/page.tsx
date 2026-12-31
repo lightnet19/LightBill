@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api';
 import { 
@@ -28,6 +29,7 @@ interface ScriptBlock {
 }
 
 export default function SetupGuidePage() {
+  const { t } = useLanguage();
   const [routers, setRouters] = useState<RouterOption[]>([]);
   const [selectedRouterId, setSelectedRouterId] = useState('');
   const [loadingRouters, setLoadingRouters] = useState(true);
@@ -125,15 +127,15 @@ export default function SetupGuidePage() {
         <div>
           <h3 className="flex items-center gap-2">
             <Terminal size={20} style={{ color: 'var(--primary)' }} /> 
-            MikroTik Setup Guide &amp; Isolir System
+            {t('MikroTik Setup Guide & Isolir System')}
           </h3>
           <p>
-            Panduan konfigurasi langkah demi langkah untuk mengintegrasikan router MikroTik Anda dengan sistem isolir otomatis Light.Bill.
+            {t('Panduan konfigurasi langkah demi langkah untuk mengintegrasikan router MikroTik Anda dengan sistem isolir otomatis Light.Bill.')}
           </p>
         </div>
       </div>
 
-      {error && <div className="alert alert-error animate-fade-in">⚠️ {error}</div>}
+      {error && <div className="alert alert-error animate-fade-in">⚠️ {t(error)}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '24px', alignItems: 'start' }}>
         
@@ -141,14 +143,14 @@ export default function SetupGuidePage() {
         <div className="card space-y-4" style={{ padding: '20px' }}>
           <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Sliders size={16} style={{ color: 'var(--primary)' }} />
-            Parameter Skrip
+            {t('Parameter Skrip')}
           </h4>
           <p className="text-xs text-muted" style={{ margin: 0 }}>
-            Sesuaikan parameter di bawah agar RouterOS script digenerate dengan nilai yang tepat.
+            {t('Sesuaikan parameter di bawah agar RouterOS script digenerate dengan nilai yang tepat.')}
           </p>
 
           <div className="form-group">
-            <label className="form-label">1. Pilih Router MikroTik</label>
+            <label className="form-label">{t('1. Pilih Router MikroTik')}</label>
             {loadingRouters ? (
               <div className="animate-pulse" style={{ height: '38px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px' }} />
             ) : (
@@ -168,25 +170,25 @@ export default function SetupGuidePage() {
 
           <div className="form-group">
             <label className="form-label flex items-center gap-1">
-              2. URL Server LNB
-              <span title="Deteksi otomatis server base URL" style={{ display: 'inline-flex', cursor: 'pointer' }}>
+              {t('2. URL Server LNB')}
+              <span title={t('Deteksi otomatis server base URL')} style={{ display: 'inline-flex', cursor: 'pointer' }}>
                 <HelpCircle size={12} style={{ color: 'var(--text-muted)' }} />
               </span>
             </label>
             <input 
               type="text" 
               className="form-control" 
-              placeholder="e.g. http://192.168.1.10:3000"
+              placeholder={t('e.g. http://192.168.1.10:3000')}
               value={lnbHost}
               onChange={e => setLnbHost(e.target.value)}
             />
             <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-              Deteksi otomatis URL server Anda saat ini. Pastikan IP/Domain ini dapat diakses oleh MikroTik.
+              {t('Deteksi otomatis URL server Anda saat ini. Pastikan IP/Domain ini dapat diakses oleh MikroTik.')}
             </span>
           </div>
 
           <div className="form-group">
-            <label className="form-label">3. MikroTik Address List</label>
+            <label className="form-label">{t('3. MikroTik Address List')}</label>
             <input 
               type="text" 
               className="form-control" 
@@ -194,12 +196,12 @@ export default function SetupGuidePage() {
               onChange={e => setIsolirList(e.target.value)}
             />
             <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-              Nama Address List di firewall filter &amp; NAT redirect.
+              {t('Nama Address List di firewall filter & NAT redirect.')}
             </span>
           </div>
 
           <div className="form-group">
-            <label className="form-label">4. Web Proxy Port</label>
+            <label className="form-label">{t('4. Web Proxy Port')}</label>
             <input 
               type="number" 
               className="form-control" 
@@ -207,7 +209,7 @@ export default function SetupGuidePage() {
               onChange={e => setProxyPort(e.target.value)}
             />
             <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-              Port internal untuk pengalihan Web Proxy MikroTik.
+              {t('Port internal untuk pengalihan Web Proxy MikroTik.')}
             </span>
           </div>
 
@@ -223,9 +225,9 @@ export default function SetupGuidePage() {
           }}>
             <Info size={16} style={{ color: '#3b82f6', flexShrink: 0 }} />
             <div>
-              <strong>Mode Sinkronisasi DHCP:</strong>
+              <strong>{t('Mode Sinkronisasi DHCP:')}</strong>
               <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)' }}>
-                MikroTik akan memanggil URL sync LNB setiap 5 menit secara otomatis untuk mengunduh daftar IP DHCP yang terisolir ke Address List <code>{isolirList}</code>.
+                {t('MikroTik akan memanggil URL sync LNB setiap 5 menit secara otomatis untuk mengunduh daftar IP DHCP yang terisolir ke Address List')}{' '}<code>{isolirList}</code>.
               </p>
             </div>
           </div>
@@ -235,7 +237,7 @@ export default function SetupGuidePage() {
         <div className="space-y-4">
           <div className="card-header" style={{ padding: '0 0 8px 0', borderBottom: 'none', justifyContent: 'space-between', alignItems: 'center' }}>
             <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
-              Skrip Konfigurasi RouterOS
+              {t('Skrip Konfigurasi RouterOS')}
             </h4>
             {scripts.length > 0 && (
               <button 
@@ -243,7 +245,7 @@ export default function SetupGuidePage() {
                 className="btn btn-secondary btn-sm flex items-center gap-1.5"
               >
                 {copiedId === 'all' ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
-                {copiedId === 'all' ? 'Tersalin!' : 'Salin Semua Skrip'}
+                {copiedId === 'all' ? t('Tersalin!') : t('Salin Semua Skrip')}
               </button>
             )}
           </div>
@@ -251,11 +253,11 @@ export default function SetupGuidePage() {
           {fetchingScripts ? (
             <div className="card text-center" style={{ padding: '60px 0' }}>
               <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px auto', color: 'var(--primary)' }} />
-              <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>Menghasilkan skrip RouterOS...</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>{t('Menghasilkan skrip RouterOS...')}</p>
             </div>
           ) : scripts.length === 0 ? (
             <div className="card text-center text-muted" style={{ padding: '40px' }}>
-              Pilih router terlebih dahulu untuk melihat skrip konfigurasi.
+              {t('Pilih router terlebih dahulu untuk melihat skrip konfigurasi.')}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -279,7 +281,7 @@ export default function SetupGuidePage() {
                       <button 
                         onClick={() => handleCopy(script.id, script.code)}
                         className="btn btn-ghost btn-sm btn-icon"
-                        title="Salin Skrip"
+                        title={t('Salin Skrip')}
                       >
                         {copiedId === script.id ? <Check size={16} style={{ color: 'var(--success)' }} /> : <Copy size={16} />}
                       </button>

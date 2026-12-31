@@ -100,6 +100,7 @@ export async function GET(request: Request) {
 
     // Calculate monthly profits
     const chartData = Object.entries(monthlyData).sort(([a], [b]) => a.localeCompare(b)).map(([period, data]) => ({
+      period,
       name: monthLabel(period),
       income: data.income,
       expense: data.expense,

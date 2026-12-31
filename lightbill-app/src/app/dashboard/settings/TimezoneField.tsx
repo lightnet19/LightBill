@@ -1,4 +1,6 @@
 'use client';
+import { intlLocale } from '@/lib/i18n';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useMemo } from 'react';
 import { Clock } from 'lucide-react';
 
@@ -28,13 +30,14 @@ function regions(): [string, [string, string][]][] {
 }
 
 export default function TimezoneField({ value, onChange }: { value: string; onChange: (tz: string) => void }) {
+  const { t, lang } = useLanguage();
   const groups = useMemo(() => regions(), []);
   // Browsers may know a zone under an older name than the server does.
   const listed = groups.some(([, zones]) => zones.some(([tz]) => tz === value));
   return (
     <div className="form-group mb-0">
       <label className="form-label flex items-center gap-1" htmlFor="timezone">
-        <Clock size={12} style={{ color: 'var(--primary)' }} /> Zona Waktu ISP
+        <Clock size={12} style={{ color: 'var(--primary)' }} />{' '}{t('Zona Waktu ISP')}
       </label>
       <select id="timezone" className="form-control" value={value} onChange={(e) => onChange(e.target.value)}>
         {!listed && value && <option value={value}>{value}</option>}
@@ -46,8 +49,7 @@ export default function TimezoneField({ value, onChange }: { value: string; onCh
       </select>
       {value && (
         <span className="text-xs text-muted" style={{ display: 'block', marginTop: 4 }}>
-          Sekarang di sana: <strong>{new Date().toLocaleString('id-ID', { timeZone: value, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>.
-          Dipakai untuk tanggal tagih, jatuh tempo, isolir, laporan, dan absensi. Bila diganti, tanggal jatuh tempo dan tanggal tagih yang sudah ada tetap sama.
+          {t('Sekarang di sana:')}{' '}<strong>{new Intl.DateTimeFormat(intlLocale(lang), { timeZone: value, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date())}</strong>{t('. Dipakai untuk tanggal tagih, jatuh tempo, isolir, laporan, dan absensi. Bila diganti, tanggal jatuh tempo dan tanggal tagih yang sudah ada tetap sama.')}
         </span>
       )}
     </div>

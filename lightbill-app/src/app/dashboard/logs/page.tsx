@@ -1,11 +1,11 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState, useEffect, useCallback, useEffectEvent } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatDateTime } from '@/lib/api';
 import { afterEffect } from '@/lib/after-effect';
 import { Activity, Search, Filter, ChevronLeft, ChevronRight, RefreshCw, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
-import { zoned } from '@/lib/isp-zone';
 
 interface ActivityLog {
   id: string;
@@ -17,6 +17,7 @@ interface ActivityLog {
 }
 
 export default function ActivityLogsPage() {
+  const { t, lang } = useLanguage();
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [actions, setActions] = useState<string[]>([]);
@@ -77,14 +78,14 @@ export default function ActivityLogsPage() {
         <div>
           <h2 className="flex items-center gap-3">
             <Activity className="text-[var(--primary)]" />
-            Activity Logs
+            {t('Activity Logs')}
           </h2>
-          <p>Catatan riwayat aktivitas pengguna, sistem, dan notifikasi.</p>
+          <p>{t('Catatan riwayat aktivitas pengguna, sistem, dan notifikasi.')}</p>
         </div>
         <div className="flex gap-3 shrink-0">
           <Link href="/dashboard/logs/router" className="btn btn-secondary">
             <TerminalSquare size={16} className="mr-2" />
-            Syslog Router Live
+            {t('Syslog Router Live')}
           </Link>
           <button onClick={() => fetchLogs(page)} className="btn btn-secondary">
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -99,7 +100,7 @@ export default function ActivityLogsPage() {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              placeholder="Cari berdasarkan detail aktivitas..."
+              placeholder={t('Cari berdasarkan detail aktivitas...')}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="form-input pl-9 w-full"
@@ -116,7 +117,7 @@ export default function ActivityLogsPage() {
                 }}
                 className="form-input pl-9 w-full text-sm"
               >
-                <option value="ALL">Semua Aktivitas</option>
+                <option value="ALL">{t('Semua Aktivitas')}</option>
                 {actions.map((action) => (
                   <option key={action} value={action}>{action.replace(/[_.]/g, ' ')}</option>
                 ))}
@@ -130,11 +131,11 @@ export default function ActivityLogsPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-color)]">
-                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">Waktu</th>
-                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">Aktor</th>
-                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)]">Aktivitas</th>
-                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)]">Detail</th>
-                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">IP Address</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">{t('Waktu')}</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">{t('Aktor')}</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)]">{t('Aktivitas')}</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)]">{t('Detail')}</th>
+                <th className="py-3 px-4 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">{t('IP Address')}</th>
               </tr>
             </thead>
             <tbody>
@@ -142,26 +143,23 @@ export default function ActivityLogsPage() {
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-[var(--text-secondary)]">
                     <RefreshCw size={24} className="animate-spin mx-auto mb-3 opacity-50" />
-                    Memuat log aktivitas...
+                    {t('Memuat log aktivitas...')}
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-[var(--text-secondary)]">
-                    Tidak ada aktivitas yang ditemukan
+                    {t('Tidak ada aktivitas yang ditemukan')}
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => (
                   <tr key={log.id} className="border-b border-[var(--border-color)] last:border-0 hover:bg-[var(--bg-secondary)] transition-colors">
                     <td className="py-3 px-4 text-sm text-[var(--text-secondary)] whitespace-nowrap">
-                      {new Date(log.createdAt).toLocaleString('id-ID', zoned({
-                        day: '2-digit', month: 'short', year: 'numeric',
-                        hour: '2-digit', minute: '2-digit', second: '2-digit'
-                      }))}
+                      {formatDateTime(log.createdAt, lang)}
                     </td>
                     <td className="py-3 px-4 text-sm whitespace-nowrap font-medium">
-                      {log.staff ? log.staff.name : 'Sistem'}
+                      {log.staff ? log.staff.name : t('Sistem')}
                     </td>
                     <td className="py-3 px-4 text-sm whitespace-nowrap">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.action)}`}>
@@ -184,9 +182,7 @@ export default function ActivityLogsPage() {
         {/* Pagination */}
         {!loading && logs.length > 0 && (
           <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-color)]">
-            <span className="text-sm text-[var(--text-secondary)]">
-              Menampilkan {((page - 1) * pagination.limit) + 1} - {Math.min(page * pagination.limit, pagination.total)} dari {pagination.total} entri
-            </span>
+            <span className="text-sm text-[var(--text-secondary)]">{t('Menampilkan {limit} - {total} dari {total2} entri', { limit: ((page - 1) * pagination.limit) + 1, total: Math.min(page * pagination.limit, pagination.total), total2: pagination.total })}</span>
             <div className="flex items-center gap-2">
               <button
                 disabled={page === 1}
@@ -195,7 +191,7 @@ export default function ActivityLogsPage() {
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="text-sm px-2">Halaman {page} / {pagination.totalPages || 1}</span>
+              <span className="text-sm px-2">{t('Halaman {page} / {totalPages}', { page, totalPages: pagination.totalPages || 1 })}</span>
               <button
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(page + 1)}

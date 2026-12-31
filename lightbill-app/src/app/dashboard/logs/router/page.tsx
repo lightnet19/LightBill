@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { TerminalSquare, RefreshCw, Server, AlertCircle, Play, Pause, Download } from 'lucide-react';
@@ -20,6 +21,7 @@ interface SyslogEntry {
 }
 
 export default function RouterSyslogPage() {
+  const { t } = useLanguage();
   const [routers, setRouters] = useState<RouterInfo[]>([]);
   const [selectedRouter, setSelectedRouter] = useState<string>('');
   const [logs, setLogs] = useState<SyslogEntry[]>([]);
@@ -126,9 +128,9 @@ export default function RouterSyslogPage() {
           <div>
             <h2 className="flex items-center gap-3">
               <TerminalSquare className="text-[var(--primary)]" />
-              Live Syslog Router
+              {t('Live Syslog Router')}
             </h2>
-            <p>Pantau log MikroTik secara real-time (Polling 10 detik)</p>
+            <p>{t('Pantau log MikroTik secara real-time (Polling 10 detik)')}</p>
           </div>
         </div>
         
@@ -143,17 +145,17 @@ export default function RouterSyslogPage() {
               {routers.map(r => (
                 <option key={r.id} value={r.id}>{r.name} ({r.host})</option>
               ))}
-              {routers.length === 0 && <option value="">Tidak ada router</option>}
+              {routers.length === 0 && <option value="">{t('Tidak ada router')}</option>}
             </select>
           </div>
           
           <button 
             onClick={() => setIsPaused(!isPaused)} 
             className={`btn btn-sm px-3 ${isPaused ? 'btn-primary' : 'btn-secondary'}`}
-            title={isPaused ? "Resume Live Stream" : "Pause Stream"}
+            title={isPaused ? t('Resume Live Stream') : t('Pause Stream')}
           >
             {isPaused ? <Play size={16} /> : <Pause size={16} />}
-            <span className="hidden sm:inline ml-2">{isPaused ? 'Resume' : 'Pause'}</span>
+            <span className="hidden sm:inline ml-2">{isPaused ? t('Resume') : t('Pause')}</span>
           </button>
           
           <button 
@@ -162,7 +164,7 @@ export default function RouterSyslogPage() {
             disabled={!selectedRouter || loading}
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            <span className="hidden sm:inline ml-2">Refresh</span>
+            <span className="hidden sm:inline ml-2">{t('Refresh')}</span>
           </button>
           
           <button 
@@ -178,7 +180,7 @@ export default function RouterSyslogPage() {
       {error && (
         <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 text-red-500 mb-4">
           <AlertCircle size={20} className="shrink-0" />
-          <p className="text-sm">{error}</p>
+          <p className="text-sm">{t(error)}</p>
         </div>
       )}
 
@@ -191,15 +193,15 @@ export default function RouterSyslogPage() {
             <div className="w-3 h-3 rounded-full bg-green-500/80"></div>
           </div>
           <div className="text-xs text-gray-400 font-mono flex items-center gap-2">
-            bash ~ MikroTik RouterOS
+            {t('bash ~ MikroTik RouterOS')}
             {loading && !isPaused && <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse ml-1"></span>}
-            {isPaused && <span className="text-yellow-500 ml-1">(PAUSED)</span>}
+            {isPaused && <span className="text-yellow-500 ml-1">{t('(PAUSED)')}</span>}
           </div>
         </div>
         
         <div ref={logsBoxRef} className="p-4 h-[600px] overflow-y-auto font-mono text-sm leading-relaxed" style={{ scrollbarWidth: 'thin', scrollbarColor: '#334155 #0f172a' }}>
           {logs.length === 0 && !loading && !error && (
-            <div className="text-gray-500 text-center py-12">Tidak ada log untuk ditampilkan.</div>
+            <div className="text-gray-500 text-center py-12">{t('Tidak ada log untuk ditampilkan.')}</div>
           )}
           
           {logs.map((log) => (
@@ -215,9 +217,9 @@ export default function RouterSyslogPage() {
       </div>
       
       <div className="flex justify-between items-center text-sm text-[var(--text-secondary)]">
-        <p>Live polling: {isPaused ? 'Mati' : '10 Detik'}</p>
+        <p>{t('Live polling: {Detik}', { Detik: isPaused ? t('Mati') : '10 Detik' })}</p>
         <Link href="/dashboard/logs" className="hover:text-[var(--primary)] underline underline-offset-2">
-          Kembali ke Activity Logs
+          {t('Kembali ke Activity Logs')}
         </Link>
       </div>
     </div>
