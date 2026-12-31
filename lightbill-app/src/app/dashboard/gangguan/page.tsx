@@ -1,5 +1,8 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
+import { zonedTime } from '@/lib/time';
+import { ispZone, zoned } from '@/lib/isp-zone';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -33,15 +36,17 @@ interface NoticeDraft { incident: Incident; kind: NoticeKind; preview: NoticePre
 
 const SCOPE_LABEL: Record<Scope, string> = { router: 'Router', odc: 'ODC', odp: 'ODP' };
 const where = (i: Incident) => `${SCOPE_LABEL[i.scope]} ${i.router?.name ?? i.odc?.name ?? i.odp?.name ?? ''}`.trim();
-const fmt = (s: string | null) => (s ? new Date(s).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
-/** <input type="datetime-local"> value for an ISO date, in the browser's own zone. */
-const toLocalInput = (iso: string | null) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+/** "YYYY-MM-DDTHH:mm" of an instant as the ISP's clock shows it, for a datetime field. */
+const toIspInput = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat('sv-SE', zoned({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })).format(new Date(iso)).replace(' ', 'T') : '';
+/** The instant of what staff typed, read on the ISP's clock; null if it is not a date. */
+const fromIspInput = (value: string) => {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2})[:.](\d{2})$/.exec(value.trim());
+  return m ? zonedTime(+m[1], +m[2], +m[3], [+m[4], +m[5]], ispZone()) : null;
 };
 
 export default function GangguanPage() {
+  const { t, date } = useLanguage();
   const [active, setActive] = useState<Incident[]>([]);
   const [recent, setRecent] = useState<Incident[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -57,11 +62,13 @@ export default function GangguanPage() {
   const [description, setDescription] = useState('');
   const [estimatedEnd, setEstimatedEnd] = useState('');
 
+  const fmt = (value: string | null) => (value ? date(value, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+
   const load = async () => {
     try {
       const res = await apiFetch('/api/network/incidents');
       const data = await res.json();
-      if (!data.success) { setMessage({ ok: false, text: data.error || 'Gagal memuat data gangguan.' }); return; }
+      if (!data.success) { setMessage({ ok: false, text: t(data.error || 'Gagal memuat data gangguan.') }); return; }
       setActive(data.active);
       setRecent(data.recent);
       setSuggestions(data.suggestions);
@@ -82,7 +89,7 @@ export default function GangguanPage() {
       const res = await apiFetch('/api/network/incidents', { method: 'POST', body: JSON.stringify(body) });
       const data = await res.json();
       if (res.status === 403) setCanManage(false);
-      setMessage({ ok: !!data.success, text: data.success ? okText : data.error || 'Gagal menyimpan.' });
+      setMessage({ ok: !!data.success, text: data.success ? t(okText) : t(data.error || 'Gagal menyimpan.') });
       if (data.success) await load();
       return !!data.success;
     } catch (err) {
@@ -96,7 +103,7 @@ export default function GangguanPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await send(
-      { action: 'create', scope, targetId, title, description, estimatedEnd: estimatedEnd ? new Date(estimatedEnd).toISOString() : null },
+      { action: 'create', scope, targetId, title, description, estimatedEnd: estimatedEnd ? fromIspInput(estimatedEnd)?.toISOString() ?? null : null },
       'Gangguan dicatat. Pelanggan yang bertanya lewat WhatsApp akan diberi tahu.',
     );
     if (ok) { setTitle(''); setDescription(''); setEstimatedEnd(''); setTargetId(''); }
@@ -110,7 +117,7 @@ export default function GangguanPage() {
       const res = await apiFetch('/api/network/incidents', { method: 'POST', body: JSON.stringify({ action: 'notice_preview', id: incident.id, kind }) });
       const data = await res.json();
       if (res.status === 403) setCanManage(false);
-      if (!data.success) { setMessage({ ok: false, text: data.error || 'Gagal menyiapkan pesan.' }); return; }
+      if (!data.success) { setMessage({ ok: false, text: t(data.error || 'Gagal menyiapkan pesan.') }); return; }
       setNotice({ incident, kind, preview: data });
     } catch (err) {
       setMessage({ ok: false, text: errorMessage(err) || 'Kesalahan sistem.' });
@@ -137,37 +144,37 @@ export default function GangguanPage() {
   };
 
   const setEnd = (i: Incident) => {
-    const v = window.prompt('Perkiraan selesai (format: 2026-12-20 18:00). Kosongkan bila belum ada perkiraan.', toLocalInput(i.estimatedEnd).replace('T', ' '));
+    const v = window.prompt(t('Perkiraan selesai (format: 2026-12-20 18:00). Kosongkan bila belum ada perkiraan.'), toIspInput(i.estimatedEnd).replace('T', ' '));
     if (v === null) return;
     const trimmed = v.trim();
-    const d = trimmed ? new Date(trimmed.replace(' ', 'T')) : null;
-    if (d && Number.isNaN(d.getTime())) { setMessage({ ok: false, text: 'Format tanggal tidak dikenali.' }); return; }
+    const d = trimmed ? fromIspInput(trimmed) : null;
+    if (trimmed && !d) { setMessage({ ok: false, text: t('Format tanggal tidak dikenali.') }); return; }
     send({ action: 'update', id: i.id, estimatedEnd: d ? d.toISOString() : null }, 'Perkiraan selesai diperbarui.');
   };
 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Gangguan Jaringan</h1>
+        <h1 className="text-xl font-bold">{t('Gangguan Jaringan')}</h1>
         <p className="text-xs text-muted mt-1">
-          Catat gangguan pada router, ODC, atau ODP. Pelanggan di bawahnya yang bertanya lewat WhatsApp diberi tahu bahwa ada gangguan beserta perkiraan selesai. Hanya gangguan yang Bapak/Ibu catat di sini yang dikabarkan; tidak ada yang dicatat otomatis.
+          {t('Catat gangguan pada router, ODC, atau ODP. Pelanggan di bawahnya yang bertanya lewat WhatsApp diberi tahu bahwa ada gangguan beserta perkiraan selesai. Hanya gangguan yang Bapak/Ibu catat di sini yang dikabarkan; tidak ada yang dicatat otomatis.')}
         </p>
       </div>
 
-      {message && <p className={`text-xs ${message.ok ? 'text-success' : 'text-danger'}`}>{message.text}</p>}
+      {message && <p className={`text-xs ${message.ok ? 'text-success' : 'text-danger'}`}>{t(message.text)}</p>}
 
       {suggestions.length > 0 && (
         <div className="card">
-          <span className="font-bold text-sm">Usulan dari pemantauan</span>
-          <p className="text-[10px] text-muted mt-1">Sistem mendeteksi tanda-tanda gangguan berikut. Periksa dulu, lalu catat bila memang benar.</p>
+          <span className="font-bold text-sm">{t('Usulan dari pemantauan')}</span>
+          <p className="text-[10px] text-muted mt-1">{t('Sistem mendeteksi tanda-tanda gangguan berikut. Periksa dulu, lalu catat bila memang benar.')}</p>
           <div className="space-y-2 mt-2">
             {suggestions.map((s) => (
               <div key={`${s.scope}-${s.targetId}`} className="flex items-center justify-between gap-2 border rounded-lg p-2">
                 <div>
                   <p className="text-xs font-bold">{s.title}</p>
-                  <p className="text-[10px] text-muted">{s.reason} Terdampak sekitar {s.affected} pelanggan.</p>
+                  <p className="text-[10px] text-muted">{t('{reason} Terdampak sekitar {affected} pelanggan.', { reason: s.reason, affected: s.affected })}</p>
                 </div>
-                {canManage && <button type="button" className="btn btn-ghost btn-sm" onClick={() => prefill(s)}>Catat</button>}
+                {canManage && <button type="button" className="btn btn-ghost btn-sm" onClick={() => prefill(s)}>{t('Catat')}</button>}
               </div>
             ))}
           </div>
@@ -175,25 +182,24 @@ export default function GangguanPage() {
       )}
 
       <div className="card">
-        <span className="font-bold text-sm">Gangguan aktif ({active.length})</span>
-        {active.length === 0 && <p className="text-xs text-muted mt-2">Tidak ada gangguan yang tercatat.</p>}
+        <span className="font-bold text-sm">{t('Gangguan aktif ({n})', { n: active.length })}</span>
+        {active.length === 0 && <p className="text-xs text-muted mt-2">{t('Tidak ada gangguan yang tercatat.')}</p>}
         <div className="space-y-2 mt-2">
           {active.map((i) => (
             <div key={i.id} className="border rounded-lg p-2 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold">{i.title}</p>
-                <span className="text-[10px] text-muted">{where(i)} · {i.affected ?? 0} pelanggan</span>
+                <span className="text-[10px] text-muted">{t('{i} · {affected} pelanggan', { i: where(i), affected: i.affected ?? 0 })}</span>
               </div>
               {i.description && <p className="text-[10px] text-muted">{i.description}</p>}
-              <p className="text-[10px] text-muted">
-                Sejak {fmt(i.startedAt)} · {i.estimatedEnd ? `perkiraan selesai ${fmt(i.estimatedEnd)}` : 'belum ada perkiraan selesai'}
+              <p className="text-[10px] text-muted">{t('Sejak {startedAt} · {selesai}', { startedAt: fmt(i.startedAt), selesai: i.estimatedEnd ? t('perkiraan selesai {estimatedEnd}', { estimatedEnd: fmt(i.estimatedEnd) }) : t('belum ada perkiraan selesai') })}
               </p>
-              {i.noticeAt && <p className="text-[10px] text-muted">Sudah dikabari ke {i.noticeCount} pelanggan pada {fmt(i.noticeAt)}.</p>}
+              {i.noticeAt && <p className="text-[10px] text-muted">{t('Sudah dikabari ke {noticeCount} pelanggan pada {noticeAt}.', { noticeCount: i.noticeCount, noticeAt: fmt(i.noticeAt) })}</p>}
               {canManage && (
                 <div className="flex gap-2 flex-wrap">
-                  {!i.noticeAt && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'start')}>Kabari pelanggan</button>}
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEnd(i)}>Ubah perkiraan</button>
-                  <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => window.confirm(`Tandai selesai: ${i.title}?`) && send({ action: 'resolve', id: i.id }, 'Gangguan ditandai selesai.')}>Tandai selesai</button>
+                  {!i.noticeAt && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'start')}>{t('Kabari pelanggan')}</button>}
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEnd(i)}>{t('Ubah perkiraan')}</button>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => window.confirm(t('Tandai selesai: {title}?', { title: i.title })) && send({ action: 'resolve', id: i.id }, 'Gangguan ditandai selesai.')}>{t('Tandai selesai')}</button>
                 </div>
               )}
             </div>
@@ -202,34 +208,34 @@ export default function GangguanPage() {
       </div>
 
       {notice && canManage && (
-        <div className="card space-y-2" role="dialog" aria-label="Konfirmasi pesan gangguan">
+        <div className="card space-y-2" role="dialog" aria-label={t('Konfirmasi pesan gangguan')}>
           <span className="font-bold text-sm">
-            {notice.kind === 'start' ? 'Kabari pelanggan tentang gangguan' : 'Kabari pelanggan bahwa layanan sudah pulih'}
+            {notice.kind === 'start' ? t('Kabari pelanggan tentang gangguan') : t('Kabari pelanggan bahwa layanan sudah pulih')}
           </span>
           <p className="text-xs">
             {notice.incident.title} · {where(notice.incident)}
           </p>
           <p className="text-xs">
-            Dikirim ke <b>{notice.preview.recipients}</b> pelanggan aktif yang punya nomor WhatsApp
-            {notice.preview.skippedInactive > 0 && `; ${notice.preview.skippedInactive} dilewati karena layanannya tidak aktif`}
-            {notice.preview.skippedNoPhone > 0 && `; ${notice.preview.skippedNoPhone} dilewati karena tidak punya nomor`}.
+            {t('Dikirim ke')}{' '}<b>{notice.preview.recipients}</b>{' '}{t('pelanggan aktif yang punya nomor WhatsApp')}
+            {notice.preview.skippedInactive > 0 && t('; {skippedInactive} dilewati karena layanannya tidak aktif', { skippedInactive: notice.preview.skippedInactive })}
+            {notice.preview.skippedNoPhone > 0 && t('; {skippedNoPhone} dilewati karena tidak punya nomor', { skippedNoPhone: notice.preview.skippedNoPhone })}.
           </p>
           <div>
-            <p className="text-[10px] text-muted mb-1">Contoh pesan (isi tetap, tidak bisa diubah; nama diganti per pelanggan):</p>
+            <p className="text-[10px] text-muted mb-1">{t('Contoh pesan (isi tetap, tidak bisa diubah; nama diganti per pelanggan):')}</p>
             <pre className="text-xs border rounded-lg p-2 whitespace-pre-wrap">{notice.preview.sample}</pre>
           </div>
-          {!notice.preview.whatsappReady && <p className="text-xs text-danger">WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.</p>}
-          {notice.preview.tooMany && <p className="text-xs text-danger">Penerima melebihi sisa kuota WhatsApp hari ini ({notice.preview.max} pesan). Persempit gangguan ke ODP yang terdampak saja.</p>}
-          <p className="text-[10px] text-muted">Pesan dikirim bertahap dengan jeda acak, jadi butuh beberapa menit. Setiap jenis pesan hanya bisa dikirim sekali untuk satu gangguan.</p>
+          {!notice.preview.whatsappReady && <p className="text-xs text-danger">{t('WhatsApp belum terhubung. Hubungkan dulu di halaman WhatsApp.')}</p>}
+          {notice.preview.tooMany && <p className="text-xs text-danger">{t('Penerima melebihi sisa kuota WhatsApp hari ini ({max} pesan). Persempit gangguan ke ODP yang terdampak saja.', { max: notice.preview.max })}</p>}
+          <p className="text-[10px] text-muted">{t('Pesan dikirim bertahap dengan jeda acak, jadi butuh beberapa menit. Setiap jenis pesan hanya bisa dikirim sekali untuk satu gangguan.')}</p>
           <div className="flex gap-2">
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setNotice(null)}>Batal</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setNotice(null)}>{t('Batal')}</button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               disabled={busy || !notice.preview.whatsappReady || notice.preview.tooMany || notice.preview.recipients === 0}
               onClick={confirmNotice}
             >
-              {busy ? 'Mengirim...' : `Kirim ke ${notice.preview.recipients} pelanggan`}
+              {busy ? t('Mengirim...') : t('Kirim ke {recipients} pelanggan', { recipients: notice.preview.recipients })}
             </button>
           </div>
         </div>
@@ -237,53 +243,51 @@ export default function GangguanPage() {
 
       {canManage && (
         <form id="form-gangguan" onSubmit={submit} className="card space-y-3">
-          <span className="font-bold text-sm">Catat gangguan baru</span>
+          <span className="font-bold text-sm">{t('Catat gangguan baru')}</span>
           <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 2fr' }}>
             <div className="form-group">
-              <label className="form-label block mb-1 font-semibold text-xs">Tingkat</label>
+              <label className="form-label block mb-1 font-semibold text-xs">{t('Tingkat')}</label>
               <select value={scope} onChange={(e) => { setScope(e.target.value as Scope); setTargetId(''); }} className="form-control w-full text-xs">
-                {targets.odp.length > 0 && <option value="odp">ODP</option>}
-                {targets.odc.length > 0 && <option value="odc">ODC</option>}
-                <option value="router">Router</option>
+                {targets.odp.length > 0 && <option value="odp">{t('ODP')}</option>}
+                {targets.odc.length > 0 && <option value="odc">{t('ODC')}</option>}
+                <option value="router">{t('Router')}</option>
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label block mb-1 font-semibold text-xs">{SCOPE_LABEL[scope]} yang terdampak</label>
+              <label className="form-label block mb-1 font-semibold text-xs">{t('{scope} yang terdampak', { scope: SCOPE_LABEL[scope] })}</label>
               <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className="form-control w-full text-xs" required>
-                <option value="">Pilih...</option>
+                <option value="">{t('Pilih...')}</option>
                 {targets[scope].map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label block mb-1 font-semibold text-xs">Judul</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="mis. Kabel feeder putus" className="form-control w-full text-xs" required />
+            <label className="form-label block mb-1 font-semibold text-xs">{t('Judul')}</label>
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t('mis. Kabel feeder putus')} className="form-control w-full text-xs" required />
           </div>
           <div className="form-group">
-            <label className="form-label block mb-1 font-semibold text-xs">Keterangan (opsional)</label>
+            <label className="form-label block mb-1 font-semibold text-xs">{t('Keterangan (opsional)')}</label>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} className="form-control w-full text-xs" />
           </div>
           <div className="form-group">
-            <label className="form-label block mb-1 font-semibold text-xs">Perkiraan selesai (opsional)</label>
+            <label className="form-label block mb-1 font-semibold text-xs">{t('Perkiraan selesai (opsional)')}</label>
             <input type="datetime-local" value={estimatedEnd} onChange={(e) => setEstimatedEnd(e.target.value)} className="form-control w-full text-xs" />
           </div>
-          <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy || !targetId}>{busy ? 'Menyimpan...' : 'Catat Gangguan'}</button>
+          <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy || !targetId}>{busy ? t('Menyimpan...') : t('Catat Gangguan')}</button>
         </form>
       )}
 
       {recent.length > 0 && (
         <div className="card">
-          <span className="font-bold text-sm">Riwayat terakhir</span>
+          <span className="font-bold text-sm">{t('Riwayat terakhir')}</span>
           <div className="space-y-1 mt-2">
             {recent.map((i) => (
               <div key={i.id} className="flex items-center justify-between gap-2">
                 <p className="text-[10px] text-muted">
-                  {i.title} · {where(i)} · {fmt(i.startedAt)} sampai {fmt(i.resolvedAt)}
-                  {i.noticeAt && ` · dikabari ${i.noticeCount} pelanggan`}
-                  {i.resolvedNoticeAt && `, pulih dikabari ${i.resolvedNoticeCount}`}
+                  {t('{title} · {i} · {startedAt} sampai {resolvedAt}{pelanggan}{resolvedNoticeCount}', { title: i.title, i: where(i), startedAt: fmt(i.startedAt), resolvedAt: fmt(i.resolvedAt), pelanggan: i.noticeAt ? t(' · dikabari {noticeCount} pelanggan', { noticeCount: i.noticeCount }) : '', resolvedNoticeCount: i.resolvedNoticeAt ? t(', pulih dikabari {resolvedNoticeCount}', { resolvedNoticeCount: i.resolvedNoticeCount }) : '' })}
                 </p>
                 {canManage && i.noticeAt && !i.resolvedNoticeAt && (
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'resolved')}>Kabari sudah pulih</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openNotice(i, 'resolved')}>{t('Kabari sudah pulih')}</button>
                 )}
               </div>
             ))}

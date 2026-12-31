@@ -1,7 +1,8 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { apiFetch, } from '@/lib/api';
+import { apiFetch, clockTime, formatDateTime } from '@/lib/api';
 import {
   AreaChart,
   Area,
@@ -42,11 +43,11 @@ import type { LatLngTuple, Map as LeafletMap } from 'leaflet';
 import type { IpPool, LayoutLine, LayoutNode, NocRouter, NocStats, Odc, Odp, OdpCustomer, TopologyNode } from './types';
 import FormError from '@/components/FormError';
 import { escapeHtml } from '@/lib/html';
-import { zoned } from '@/lib/isp-zone';
 
 
 
 export default function NetworkDashboard() {
+  const { lang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'map' | 'tree' | 'manager' | 'noc' | 'ipam'>('map');
   
   // NOC Monitor State
@@ -145,7 +146,7 @@ export default function NetworkDashboard() {
 
     } catch (err) {
       console.error(err);
-      setError(errorMessage(err) || 'Gagal memuat data infrastruktur jaringan.');
+      setError(errorMessage(err) || t('Gagal memuat data infrastruktur jaringan.'));
     } finally {
       setLoading(false);
     }
@@ -217,17 +218,17 @@ export default function NetworkDashboard() {
       const res = await apiFetch('/api/routers/ping', { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
-        setSuccess(`Pemeriksaan selesai: ${data.online} dari ${data.total} router online.`);
+        setSuccess(t('Pemeriksaan selesai: {online} dari {total} router online.', { online: data.online, total: data.total }));
         await fetchNocRouters();
         if (selectedRouterForNoc) {
           await fetchNocStats(selectedRouterForNoc);
         }
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError('Gagal menjalankan sweep ping manual.');
+        setError(t('Gagal menjalankan sweep ping manual.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Gagal menjalankan sweep ping manual.');
+      setError(errorMessage(err) || t('Gagal menjalankan sweep ping manual.'));
     } finally {
       setPingTesting(false);
     }
@@ -647,16 +648,16 @@ export default function NetworkDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess(isEdit ? 'ODC berhasil diperbarui' : 'ODC baru berhasil dibuat');
+        setSuccess(isEdit ? t('ODC berhasil diperbarui') : t('ODC baru berhasil dibuat'));
         setShowOdcModal(false);
         setOdcForm({ id: '', name: '', location: '', lat: '', lng: '', capacity: '48', notes: '' });
         reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Terjadi kesalahan saat menyimpan ODC.');
+        setError(t(data.error || 'Terjadi kesalahan saat menyimpan ODC.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     } finally {
       saving.current = false;
     }
@@ -677,7 +678,7 @@ export default function NetworkDashboard() {
   };
 
   const handleDeleteOdc = async (id: string, name: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus ODC "${name}"? Menghapus ODC juga dapat memutus link ODP yang terhubung.`)) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus ODC "{name}"? Menghapus ODC juga dapat memutus link ODP yang terhubung.', { name }))) return;
     try {
       const res = await apiFetch('/api/network/odc', {
         method: 'POST',
@@ -685,14 +686,14 @@ export default function NetworkDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess(`ODC "${name}" berhasil dihapus.`);
+        setSuccess(t('ODC "{name}" berhasil dihapus.', { name }));
         reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Gagal menghapus ODC.');
+        setError(t(data.error || 'Gagal menghapus ODC.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     }
   };
 
@@ -721,16 +722,16 @@ export default function NetworkDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess(isEdit ? 'ODP berhasil diperbarui' : 'ODP baru berhasil dibuat');
+        setSuccess(isEdit ? t('ODP berhasil diperbarui') : t('ODP baru berhasil dibuat'));
         setShowOdpModal(false);
         setOdpForm({ id: '', name: '', odcId: '', location: '', lat: '', lng: '', capacity: '8', notes: '' });
         reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Terjadi kesalahan saat menyimpan ODP.');
+        setError(t(data.error || 'Terjadi kesalahan saat menyimpan ODP.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     } finally {
       saving.current = false;
     }
@@ -752,7 +753,7 @@ export default function NetworkDashboard() {
   };
 
   const handleDeleteOdp = async (id: string, name: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus ODP "${name}"? Pelanggan yang terhubung akan diputus port-nya.`)) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus ODP "{name}"? Pelanggan yang terhubung akan diputus port-nya.', { name }))) return;
     try {
       const res = await apiFetch('/api/network/odp', {
         method: 'POST',
@@ -760,14 +761,14 @@ export default function NetworkDashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        setSuccess(`ODP "${name}" berhasil dihapus.`);
+        setSuccess(t('ODP "{name}" berhasil dihapus.', { name }));
         reloadData();
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Gagal menghapus ODP.');
+        setError(t(data.error || 'Gagal menghapus ODP.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     }
   };
 
@@ -806,7 +807,7 @@ export default function NetworkDashboard() {
 
       const data = await res.json();
       if (data.success) {
-        setSuccess('Koneksi Port ODP berhasil diperbarui');
+        setSuccess(t('Koneksi Port ODP berhasil diperbarui'));
         setPortActionModal(null);
         setSelectedCustomerForPort('');
         
@@ -827,10 +828,10 @@ export default function NetworkDashboard() {
         
         setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(data.error || 'Gagal mengubah setting Port.');
+        setError(t(data.error || 'Gagal mengubah setting Port.'));
       }
     } catch (err) {
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem.'));
     } finally {
       setLoading(false);
     }
@@ -1002,7 +1003,7 @@ export default function NetworkDashboard() {
               {node.location && <span className="node-subtitle text-xs text-muted block truncate">{node.location}</span>}
               {node.type === 'customer' && (
                 <span className="node-subtitle text-xs text-muted block truncate">
-                  Port {node.port} • {node.packageName || 'Tanpa Paket'} • <span className={`dBm-tag ${Number(node.attenuation) < -25 ? 'critical' : Number(node.attenuation) < -22 ? 'warning' : 'good'}`}>{node.attenuation ? `${node.attenuation} dBm` : '-'}</span>
+                  {t('Port')}{' '}{node.port} • {node.packageName || t('Tanpa Paket')} • <span className={`dBm-tag ${Number(node.attenuation) < -25 ? 'critical' : Number(node.attenuation) < -22 ? 'warning' : 'good'}`}>{node.attenuation ? t('{attenuation} dBm', { attenuation: node.attenuation }) : '-'}</span>
                 </span>
               )}
             </div>
@@ -1017,7 +1018,7 @@ export default function NetworkDashboard() {
                 setActiveTab('manager');
               }}
             >
-              <Sliders size={12} /> Port
+              <Sliders size={12} />{' '}{t('Port')}
             </button>
           )}
         </div>
@@ -1055,42 +1056,41 @@ export default function NetworkDashboard() {
         <div className="kpi-card card">
           <div className="kpi-icon" style={{ background: 'var(--purple-bg)', color: 'var(--purple)' }}><Server size={24} /></div>
           <div>
-            <span className="text-muted text-xs uppercase font-bold tracking-wider">Total ODC</span>
+            <span className="text-muted text-xs uppercase font-bold tracking-wider">{t('Total ODC')}</span>
             <h3 className="text-2xl font-black mt-1">{odcs.length}</h3>
-            <span className="text-xs text-muted block mt-1">Kabin Pusat Distribusi</span>
+            <span className="text-xs text-muted block mt-1">{t('Kabin Pusat Distribusi')}</span>
           </div>
         </div>
 
         <div className="kpi-card card">
           <div className="kpi-icon" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}><Network size={24} /></div>
           <div>
-            <span className="text-muted text-xs uppercase font-bold tracking-wider">Total ODP</span>
+            <span className="text-muted text-xs uppercase font-bold tracking-wider">{t('Total ODP')}</span>
             <h3 className="text-2xl font-black mt-1">{odps.length}</h3>
-            <span className="text-xs text-muted block mt-1">Splicing / Splitter Box</span>
+            <span className="text-xs text-muted block mt-1">{t('Splicing / Splitter Box')}</span>
           </div>
         </div>
 
         <div className="kpi-card card">
           <div className="kpi-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}><Activity size={24} /></div>
           <div>
-            <span className="text-muted text-xs uppercase font-bold tracking-wider">Port Terpakai</span>
+            <span className="text-muted text-xs uppercase font-bold tracking-wider">{t('Port Terpakai')}</span>
             <h3 className="text-2xl font-black mt-1">
               {odps.reduce((acc, o) => acc + (o.customers?.length || 0), 0)} / {odps.reduce((acc, o) => acc + (o.capacity || 8), 0)}
             </h3>
             <span className="text-xs text-success block mt-1 font-semibold">
-              {Math.round((odps.reduce((acc, o) => acc + (o.customers?.length || 0), 0) / (odps.reduce((acc, o) => acc + (o.capacity || 8), 0) || 1)) * 100)}% Efisiensi Port
-            </span>
+              {t('{capacity}% Efisiensi Port', { capacity: Math.round((odps.reduce((acc, o) => acc + (o.customers?.length || 0), 0) / (odps.reduce((acc, o) => acc + (o.capacity || 8), 0) || 1)) * 100) })}</span>
           </div>
         </div>
 
         <div className="kpi-card card">
           <div className="kpi-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><AlertTriangle size={24} /></div>
           <div>
-            <span className="text-muted text-xs uppercase font-bold tracking-wider">Redaman Buruk</span>
+            <span className="text-muted text-xs uppercase font-bold tracking-wider">{t('Redaman Buruk')}</span>
             <h3 className="text-2xl font-black mt-1 text-warning">
               {odps.reduce((acc, o) => acc + (o.customers?.filter((c) => Number(c.attenuation) < -24.0).length || 0), 0)}
             </h3>
-            <span className="text-xs text-muted block mt-1">Di bawah -24.0 dBm (RFT)</span>
+            <span className="text-xs text-muted block mt-1">{t('Di bawah -24.0 dBm (RFT)')}</span>
           </div>
         </div>
       </div>
@@ -1103,36 +1103,36 @@ export default function NetworkDashboard() {
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'map' ? 'active' : ''}`}
               onClick={() => setActiveTab('map')}
             >
-              <Map size={16} /> Peta Jaringan & ODP
+              <Map size={16} />{' '}{t('Peta Jaringan & ODP')}
             </button>
             <button
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'tree' ? 'active' : ''}`}
               onClick={() => setActiveTab('tree')}
             >
-              <Network size={16} /> Topologi Pohon
+              <Network size={16} />{' '}{t('Topologi Pohon')}
             </button>
             <button
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'manager' ? 'active' : ''}`}
               onClick={() => setActiveTab('manager')}
             >
-              <Sliders size={16} /> Kelola Hardware & Port
+              <Sliders size={16} />{' '}{t('Kelola Hardware & Port')}
             </button>
             <button
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'noc' ? 'active' : ''}`}
               onClick={() => setActiveTab('noc')}
             >
-              <Activity size={16} /> Dashboard NOC & SLA Router
+              <Activity size={16} />{' '}{t('Dashboard NOC & SLA Router')}
             </button>
             <button
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'ipam' ? 'active' : ''}`}
               onClick={() => setActiveTab('ipam')}
             >
-              <Database size={16} /> IPAM & DHCP Pool
+              <Database size={16} />{' '}{t('IPAM & DHCP Pool')}
             </button>
           </div>
 
           <button className="btn btn-ghost btn-sm flex items-center gap-1.5" onClick={fetchData} disabled={loading}>
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Segarkan
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />{' '}{t('Segarkan')}
           </button>
         </div>
 
@@ -1141,13 +1141,13 @@ export default function NetworkDashboard() {
           <div className="map-tab-content">
             <div className="map-info-banner flex justify-between items-center bg-dark p-3 rounded-lg mb-4 border">
               <span className="text-sm text-muted flex items-center gap-2">
-                <MapPin size={16} className="text-info" /> Peta interaktif menggambarkan letak ODC (Kabin) dan ODP (Splitter). Garis menunjukkan tarikan kabel optik feeder.
+                <MapPin size={16} className="text-info" />{' '}{t('Peta interaktif menggambarkan letak ODC (Kabin) dan ODP (Splitter). Garis menunjukkan tarikan kabel optik feeder.')}
               </span>
               <div className="map-legend flex gap-3 text-xs font-semibold">
-                <span className="flex items-center gap-1"><span className="legend-dot odc">🏢</span> ODC Site</span>
-                <span className="flex items-center gap-1"><span className="legend-dot odp">⚡</span> ODP Box</span>
-                <span className="flex items-center gap-1"><span className="legend-dot active">🏠</span> Aktif</span>
-                <span className="flex items-center gap-1"><span className="legend-dot isolir">🔒</span> Isolir</span>
+                <span className="flex items-center gap-1"><span className="legend-dot odc">🏢</span>{' '}{t('ODC Site')}</span>
+                <span className="flex items-center gap-1"><span className="legend-dot odp">⚡</span>{' '}{t('ODP Box')}</span>
+                <span className="flex items-center gap-1"><span className="legend-dot active">🏠</span>{' '}{t('Aktif')}</span>
+                <span className="flex items-center gap-1"><span className="legend-dot isolir">🔒</span>{' '}{t('Isolir')}</span>
               </div>
             </div>
 
@@ -1157,7 +1157,7 @@ export default function NetworkDashboard() {
               <div className="search-box relative flex items-center">
                 <input
                   type="text"
-                  placeholder="Cari ODP, Pelanggan, atau PPPoE..."
+                  placeholder={t('Cari ODP, Pelanggan, atau PPPoE...')}
                   value={mapSearch}
                   onChange={(e) => setMapSearch(e.target.value)}
                   className="form-control pl-9 w-full text-sm py-2"
@@ -1176,16 +1176,16 @@ export default function NetworkDashboard() {
 
               {/* Status filter dropdown */}
               <div className="filter-box flex items-center gap-2">
-                <span className="text-xs text-muted whitespace-nowrap font-semibold">Filter Redaman:</span>
+                <span className="text-xs text-muted whitespace-nowrap font-semibold">{t('Filter Redaman:')}</span>
                 <select
                   value={mapFilterStatus}
                   onChange={(e) => setMapFilterStatus(e.target.value as typeof mapFilterStatus)}
                   className="form-control text-sm py-2 px-3"
                 >
-                  <option value="all">Semua ODP & Pelanggan</option>
-                  <option value="critical">🔴 Sinyal Kritis (≤ -27 dBm)</option>
-                  <option value="warning">🟡 Peringatan (≤ -22 dBm)</option>
-                  <option value="isolir">🔒 Terisolir (Nonaktif/Isolir)</option>
+                  <option value="all">{t('Semua ODP & Pelanggan')}</option>
+                  <option value="critical">{t('🔴 Sinyal Kritis (≤ -27 dBm)')}</option>
+                  <option value="warning">{t('🟡 Peringatan (≤ -22 dBm)')}</option>
+                  <option value="isolir">{t('🔒 Terisolir (Nonaktif/Isolir)')}</option>
                 </select>
               </div>
 
@@ -1193,16 +1193,16 @@ export default function NetworkDashboard() {
               <div className="flex justify-end items-center gap-3 text-xs">
                 <div className="stats-badge px-2.5 py-1.5 rounded bg-dark border border-danger text-danger font-bold flex items-center gap-1" style={{ borderColor: 'rgba(239, 68, 68, 0.3)' }}>
                   <span className="w-2 h-2 rounded-full bg-danger animate-pulse"></span>
-                  Kritis: {
+                  {t('Kritis:')}{' '}{
                     odps.reduce((acc, odp) => {
                       const hasCrit = odp.customers?.some((c) => (c.attenuation ? Number(c.attenuation) : 0) <= -27);
                       return acc + (hasCrit ? 1 : 0);
                     }, 0)
-                  } ODP
+                  }{' '}{t('ODP')}
                 </div>
                 <div className="stats-badge px-2.5 py-1.5 rounded bg-dark border border-warning text-warning font-bold flex items-center gap-1" style={{ borderColor: 'rgba(245, 158, 11, 0.3)' }}>
                   <span className="w-2 h-2 rounded-full bg-warning animate-pulse"></span>
-                  Warning: {
+                  {t('Warning:')}{' '}{
                     odps.reduce((acc, odp) => {
                       const hasWarn = odp.customers?.some((c) => {
                         const att = c.attenuation ? Number(c.attenuation) : 0;
@@ -1210,7 +1210,7 @@ export default function NetworkDashboard() {
                       });
                       return acc + (hasWarn ? 1 : 0);
                     }, 0)
-                  } ODP
+                  }{' '}{t('ODP')}
                 </div>
               </div>
             </div>
@@ -1220,7 +1220,7 @@ export default function NetworkDashboard() {
                 {!isLeafletReady && (
                   <div className="flex flex-col items-center justify-center h-full text-muted">
                     <RefreshCw className="animate-spin mb-3" size={32} />
-                    <span>Memuat Peta Leaflet.js...</span>
+                    <span>{t('Memuat Peta Leaflet.js...')}</span>
                   </div>
                 )}
               </div>
@@ -1236,7 +1236,7 @@ export default function NetworkDashboard() {
                 <Search size={18} className="absolute left-3 top-2.5 text-muted" />
                 <input
                   type="text"
-                  placeholder="Cari ODC, ODP, atau pelanggan PPPoE dalam topologi..."
+                  placeholder={t('Cari ODC, ODP, atau pelanggan PPPoE dalam topologi...')}
                   value={treeSearch}
                   onChange={(e) => setTreeSearch(e.target.value)}
                   className="form-control pl-10 w-full"
@@ -1249,13 +1249,13 @@ export default function NetworkDashboard() {
                     className={`btn btn-xs flex items-center gap-1 px-2.5 py-1.5 rounded ${treeViewMode === 'svg' ? 'btn-primary' : 'btn-ghost text-subtle'}`}
                     onClick={() => setTreeViewMode('svg')}
                   >
-                    <Eye size={12} /> Visual Grafis (SVG)
+                    <Eye size={12} />{' '}{t('Visual Grafis (SVG)')}
                   </button>
                   <button
                     className={`btn btn-xs flex items-center gap-1 px-2.5 py-1.5 rounded ${treeViewMode === 'list' ? 'btn-primary' : 'btn-ghost text-subtle'}`}
                     onClick={() => setTreeViewMode('list')}
                   >
-                    <List size={12} /> Tampilan Daftar
+                    <List size={12} />{' '}{t('Tampilan Daftar')}
                   </button>
                 </div>
                 <button
@@ -1265,7 +1265,7 @@ export default function NetworkDashboard() {
                     setTreeSearch('');
                   }}
                 >
-                  Expand Semua
+                  {t('Expand Semua')}
                 </button>
               </div>
             </div>
@@ -1275,7 +1275,7 @@ export default function NetworkDashboard() {
                 {topologyTree ? (
                   renderTreeNode(topologyTree)
                 ) : (
-                  <div className="text-center text-muted p-10">Topologi kosong. Pastikan Anda telah mengonfigurasi ODC/ODP.</div>
+                  <div className="text-center text-muted p-10">{t('Topologi kosong. Pastikan Anda telah mengonfigurasi ODC/ODP.')}</div>
                 )}
               </div>
             ) : (
@@ -1285,18 +1285,18 @@ export default function NetworkDashboard() {
                   {/* Zoom controls banner */}
                   <div className="flex flex-wrap gap-2 justify-between items-center bg-darker p-2 rounded-t-lg border border-b-0 text-xs text-muted">
                     <span className="flex items-center gap-1.5 font-medium pl-2">
-                      <Info size={14} className="text-info" /> Double-click node ODC/ODP untuk toggle collapse. Klik untuk melihat detail node.
+                      <Info size={14} className="text-info" />{' '}{t('Double-click node ODC/ODP untuk toggle collapse. Klik untuk melihat detail node.')}
                     </span>
                     <div className="flex items-center gap-2 pr-2">
                       <button className="btn btn-ghost btn-xs flex items-center gap-1 px-1.5 rounded" onClick={() => setZoomScale(Math.max(0.5, zoomScale - 0.15))}>
-                        <ZoomOut size={12} /> Zoom Out
+                        <ZoomOut size={12} />{' '}{t('Zoom Out')}
                       </button>
                       <span className="font-bold w-9 text-center">{Math.round(zoomScale * 100)}%</span>
                       <button className="btn btn-ghost btn-xs flex items-center gap-1 px-1.5 rounded" onClick={() => setZoomScale(Math.min(1.5, zoomScale + 0.15))}>
-                        <ZoomIn size={12} /> Zoom In
+                        <ZoomIn size={12} />{' '}{t('Zoom In')}
                       </button>
                       <button className="btn btn-ghost btn-xs flex items-center gap-1 px-1.5 rounded" onClick={() => setZoomScale(1.0)}>
-                        <Maximize2 size={12} /> Reset
+                        <Maximize2 size={12} />{' '}{t('Reset')}
                       </button>
                     </div>
                   </div>
@@ -1408,8 +1408,7 @@ export default function NetworkDashboard() {
                                         y="22"
                                         className="topology-svg-subtext"
                                       >
-                                        {node.attenuation} dBm
-                                      </text>
+                                        {t('{attenuation} dBm', { attenuation: node.attenuation })}</text>
                                     )}
 
                                     {node.type === 'odp' && (
@@ -1426,8 +1425,7 @@ export default function NetworkDashboard() {
                                         y="26"
                                         className="topology-svg-subtext"
                                       >
-                                        {node.rawNode.children?.length || 0} ODP
-                                      </text>
+                                        {t('{length} ODP', { length: node.rawNode.children?.length || 0 })}</text>
                                     )}
 
                                     {node.hasChildren && (
@@ -1446,7 +1444,7 @@ export default function NetworkDashboard() {
                         );
                       })()
                     ) : (
-                      <div className="text-center text-muted p-10">Topologi kosong. Pastikan Anda telah mengonfigurasi ODC/ODP.</div>
+                      <div className="text-center text-muted p-10">{t('Topologi kosong. Pastikan Anda telah mengonfigurasi ODC/ODP.')}</div>
                     )}
                   </div>
                 </div>
@@ -1457,7 +1455,7 @@ export default function NetworkDashboard() {
                     <div>
                       <div className="flex justify-between items-center mb-4 border-b pb-3">
                         <h4 className="font-bold text-[13px] flex items-center gap-2 text-primary">
-                          <Info size={16} /> Informasi Node
+                          <Info size={16} />{' '}{t('Informasi Node')}
                         </h4>
                         <button className="btn btn-ghost btn-xs btn-icon text-muted" onClick={() => setSelectedTopologyNode(null)}>
                           <X size={16} />
@@ -1476,7 +1474,7 @@ export default function NetworkDashboard() {
                         <div className="space-y-2.5 text-xs">
                           {selectedTopologyNode.location && (
                             <div className="flex justify-between border-b border-dashed pb-2">
-                              <span className="text-muted">Lokasi</span>
+                              <span className="text-muted">{t('Lokasi')}</span>
                               <span className="font-semibold text-foreground">{selectedTopologyNode.location}</span>
                             </div>
                           )}
@@ -1484,12 +1482,12 @@ export default function NetworkDashboard() {
                           {selectedTopologyNode.type === 'odc' && (
                             <>
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Kapasitas Core</span>
-                                <span className="font-semibold text-foreground">{selectedTopologyNode.capacity} Core</span>
+                                <span className="text-muted">{t('Kapasitas Core')}</span>
+                                <span className="font-semibold text-foreground">{t('{capacity} Core', { capacity: selectedTopologyNode.capacity ?? 0 })}</span>
                               </div>
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Jumlah ODP Terkoneksi</span>
-                                <span className="font-semibold text-purple">{selectedTopologyNode.rawNode.children?.length || 0} ODP</span>
+                                <span className="text-muted">{t('Jumlah ODP Terkoneksi')}</span>
+                                <span className="font-semibold text-purple">{t('{length} ODP', { length: selectedTopologyNode.rawNode.children?.length || 0 })}</span>
                               </div>
                             </>
                           )}
@@ -1497,15 +1495,15 @@ export default function NetworkDashboard() {
                           {selectedTopologyNode.type === 'odp' && (
                             <>
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Kapasitas Port</span>
-                                <span className="font-semibold text-foreground">{selectedTopologyNode.capacity || 8} Port</span>
+                                <span className="text-muted">{t('Kapasitas Port')}</span>
+                                <span className="font-semibold text-foreground">{t('{capacity} Port', { capacity: selectedTopologyNode.capacity || 8 })}</span>
                               </div>
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Port Terpakai</span>
-                                <span className="font-semibold text-info">{selectedTopologyNode.rawNode.children?.length || 0} Port</span>
+                                <span className="text-muted">{t('Port Terpakai')}</span>
+                                <span className="font-semibold text-info">{t('{length} Port', { length: selectedTopologyNode.rawNode.children?.length || 0 })}</span>
                               </div>
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Rasio Efisiensi</span>
+                                <span className="text-muted">{t('Rasio Efisiensi')}</span>
                                 <span className="font-semibold text-success">
                                   {Math.round(((selectedTopologyNode.rawNode.children?.length || 0) / (selectedTopologyNode.capacity || 8)) * 100)}%
                                 </span>
@@ -1516,33 +1514,32 @@ export default function NetworkDashboard() {
                           {selectedTopologyNode.type === 'customer' && (
                             <>
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Status PPPoE</span>
+                                <span className="text-muted">{t('Status PPPoE')}</span>
                                 <span className={`font-bold uppercase ${selectedTopologyNode.status === 'aktif' ? 'text-success' : selectedTopologyNode.status === 'isolir' ? 'text-danger' : 'text-subtle'}`}>
                                   {selectedTopologyNode.status}
                                 </span>
                               </div>
                               {selectedTopologyNode.pppoeUser && (
                                 <div className="flex justify-between border-b border-dashed pb-2">
-                                  <span className="text-muted">Username PPPoE</span>
+                                  <span className="text-muted">{t('Username PPPoE')}</span>
                                   <span className="font-semibold text-foreground">{selectedTopologyNode.pppoeUser}</span>
                                 </div>
                               )}
                               {selectedTopologyNode.packageName && (
                                 <div className="flex justify-between border-b border-dashed pb-2">
-                                  <span className="text-muted">Paket Langganan</span>
+                                  <span className="text-muted">{t('Paket Langganan')}</span>
                                   <span className="font-semibold text-foreground">{selectedTopologyNode.packageName}</span>
                                 </div>
                               )}
                               <div className="flex justify-between border-b border-dashed pb-2">
-                                <span className="text-muted">Port Terkoneksi</span>
-                                <span className="font-semibold text-foreground">Port {selectedTopologyNode.port || '-'}</span>
+                                <span className="text-muted">{t('Port Terkoneksi')}</span>
+                                <span className="font-semibold text-foreground">{t('Port {port}', { port: selectedTopologyNode.port || '-' })}</span>
                               </div>
                               {selectedTopologyNode.attenuation && (
                                 <div className="flex justify-between border-b border-dashed pb-2">
-                                  <span className="text-muted">Redaman Fiber (ONU)</span>
+                                  <span className="text-muted">{t('Redaman Fiber (ONU)')}</span>
                                   <span className={`font-bold px-1.5 py-0.5 rounded ${Number(selectedTopologyNode.attenuation) < -25 ? 'bg-danger/15 text-danger' : Number(selectedTopologyNode.attenuation) < -22 ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success'}`}>
-                                    {selectedTopologyNode.attenuation} dBm
-                                  </span>
+                                    {t('{attenuation} dBm', { attenuation: selectedTopologyNode.attenuation })}</span>
                                 </div>
                               )}
                             </>
@@ -1560,7 +1557,7 @@ export default function NetworkDashboard() {
                             setActiveTab('manager');
                           }}
                         >
-                          <Sliders size={14} /> Kelola Port ODP
+                          <Sliders size={14} />{' '}{t('Kelola Port ODP')}
                         </button>
                       )}
                       {selectedTopologyNode.type === 'customer' && (
@@ -1568,7 +1565,7 @@ export default function NetworkDashboard() {
                           href={`/dashboard/pelanggan?search=${encodeURIComponent(selectedTopologyNode.name)}`}
                           className="btn btn-primary btn-sm flex items-center justify-center gap-1.5 w-full"
                         >
-                          <UserPlus size={14} /> Lihat Profil Pelanggan
+                          <UserPlus size={14} />{' '}{t('Lihat Profil Pelanggan')}
                         </a>
                       )}
                       {selectedTopologyNode.type !== 'noc' && selectedTopologyNode.type !== 'customer' && (
@@ -1576,7 +1573,7 @@ export default function NetworkDashboard() {
                           className="btn btn-ghost btn-sm flex items-center justify-center gap-1.5 w-full"
                           onClick={() => toggleNode(selectedTopologyNode.id)}
                         >
-                          {selectedTopologyNode.collapsed ? 'Expand Sub-Node' : 'Collapse Sub-Node'}
+                          {selectedTopologyNode.collapsed ? t('Expand Sub-Node') : t('Collapse Sub-Node')}
                         </button>
                       )}
                     </div>
@@ -1597,9 +1594,9 @@ export default function NetworkDashboard() {
               {/* ODCs Section */}
               <div className="odc-manager-section card bg-darker p-4 rounded-lg border">
                 <div className="flex justify-between items-center mb-3">
-                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Server size={18} className="text-purple" /> ODC Sites (Kabin Core)</h4>
+                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Server size={18} className="text-purple" />{' '}{t('ODC Sites (Kabin Core)')}</h4>
                   <button className="btn btn-primary btn-sm flex items-center gap-1.5" onClick={() => { setOdcModalMode('create'); setOdcForm({ id: '', name: '', location: '', lat: '', lng: '', capacity: '48', notes: '' }); setShowOdcModal(true); }}>
-                    <Plus size={14} /> Tambah ODC
+                    <Plus size={14} />{' '}{t('Tambah ODC')}
                   </button>
                 </div>
                 <div className="table-responsive">
@@ -1607,11 +1604,11 @@ export default function NetworkDashboard() {
                     <table className="w-full min-w-[520px]">
                       <thead>
                         <tr>
-                          <th>Nama ODC</th>
-                          <th>Lokasi</th>
-                          <th>Kapasitas Core</th>
-                          <th>Jumlah ODP</th>
-                          <th className="text-right">Aksi</th>
+                          <th>{t('Nama ODC')}</th>
+                          <th>{t('Lokasi')}</th>
+                          <th>{t('Kapasitas Core')}</th>
+                          <th>{t('Jumlah ODP')}</th>
+                          <th className="text-right">{t('Aksi')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1620,8 +1617,8 @@ export default function NetworkDashboard() {
                             <tr key={odc.id}>
                               <td className="font-bold text-purple">{odc.name}</td>
                               <td>{odc.location || '-'}</td>
-                              <td>{odc.capacity} Core</td>
-                              <td><span className="badge badge-info">{odc._count?.odps || 0} ODP</span></td>
+                              <td>{t('{capacity} Core', { capacity: odc.capacity })}</td>
+                              <td><span className="badge badge-info">{t('{odps} ODP', { odps: odc._count?.odps || 0 })}</span></td>
                               <td className="text-right flex justify-end gap-1.5">
                                 <button className="btn btn-ghost btn-xs btn-icon text-muted" onClick={() => handleEditOdc(odc)}><Edit size={12} /></button>
                                 <button className="btn btn-ghost btn-xs btn-icon text-danger" onClick={() => handleDeleteOdc(odc.id, odc.name)}><Trash2 size={12} /></button>
@@ -1629,7 +1626,7 @@ export default function NetworkDashboard() {
                             </tr>
                           ))
                         ) : (
-                          <tr><td colSpan={5} className="text-center text-muted">Belum ada ODC terdaftar.</td></tr>
+                          <tr><td colSpan={5} className="text-center text-muted">{t('Belum ada ODC terdaftar.')}</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -1640,9 +1637,9 @@ export default function NetworkDashboard() {
               {/* ODPs Section */}
               <div className="odp-manager-section card bg-darker p-4 rounded-lg border">
                 <div className="flex justify-between items-center mb-3">
-                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Network size={18} className="text-info" /> ODP Boxes (Splitters)</h4>
+                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Network size={18} className="text-info" />{' '}{t('ODP Boxes (Splitters)')}</h4>
                   <button className="btn btn-primary btn-sm flex items-center gap-1.5" onClick={() => { setOdpModalMode('create'); setOdpForm({ id: '', name: '', odcId: odcs[0]?.id || '', location: '', lat: '', lng: '', capacity: '8', notes: '' }); setShowOdpModal(true); }}>
-                    <Plus size={14} /> Tambah ODP
+                    <Plus size={14} />{' '}{t('Tambah ODP')}
                   </button>
                 </div>
                 <div className="table-responsive">
@@ -1650,11 +1647,11 @@ export default function NetworkDashboard() {
                     <table className="w-full min-w-[520px]">
                       <thead>
                         <tr>
-                          <th>Nama ODP</th>
-                          <th>ODC Terhubung</th>
-                          <th>Kapasitas Port</th>
-                          <th>Lokasi</th>
-                          <th className="text-right">Aksi</th>
+                          <th>{t('Nama ODP')}</th>
+                          <th>{t('ODC Terhubung')}</th>
+                          <th>{t('Kapasitas Port')}</th>
+                          <th>{t('Lokasi')}</th>
+                          <th className="text-right">{t('Aksi')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1674,7 +1671,7 @@ export default function NetworkDashboard() {
                                 <td className="text-xs max-w-37.5 truncate">{odp.location || '-'}</td>
                                 <td className="text-right flex justify-end gap-1.5">
                                   <button className="btn btn-ghost btn-xs text-muted-foreground flex items-center gap-1" onClick={() => setSelectedOdpForPorts(odp)}>
-                                    <Sliders size={12} /> Kelola Port
+                                    <Sliders size={12} />{' '}{t('Kelola Port')}
                                   </button>
                                   <button className="btn btn-ghost btn-xs btn-icon text-muted" onClick={() => handleEditOdp(odp)}><Edit size={12} /></button>
                                   <button className="btn btn-ghost btn-xs btn-icon text-danger" onClick={() => handleDeleteOdp(odp.id, odp.name)}><Trash2 size={12} /></button>
@@ -1683,7 +1680,7 @@ export default function NetworkDashboard() {
                             );
                           })
                         ) : (
-                          <tr><td colSpan={5} className="text-center text-muted">Belum ada ODP terdaftar.</td></tr>
+                          <tr><td colSpan={5} className="text-center text-muted">{t('Belum ada ODP terdaftar.')}</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -1697,20 +1694,20 @@ export default function NetworkDashboard() {
             <div className="2xl:col-span-1">
               <div className="port-utilizer-card card bg-darker p-4 rounded-lg border h-full flex flex-col">
                 <div className="border-b pb-3 mb-4">
-                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Sliders size={18} className="text-success" /> Explorer Port ODP</h4>
+                  <h4 className="font-bold text-[13px] flex items-center gap-2"><Sliders size={18} className="text-success" />{' '}{t('Explorer Port ODP')}</h4>
                   <span className="text-xs text-muted">
                     {selectedOdpForPorts
-                      ? `Menampilkan port untuk ${selectedOdpForPorts.name}`
-                      : 'Pilih ODP di daftar untuk melihat dan memetakan port pelanggan.'}
+                      ? t('Menampilkan port untuk {name}', { name: selectedOdpForPorts.name })
+                      : t('Pilih ODP di daftar untuk melihat dan memetakan port pelanggan.')}
                   </span>
                 </div>
 
                 {selectedOdpForPorts ? (
                   <div className="flex-1 flex flex-col">
                     <div className="odp-meta-info bg-dark p-3 rounded-lg mb-4 text-xs space-y-1">
-                      <div className="flex justify-between"><strong>Nama ODP:</strong> <span>{selectedOdpForPorts.name}</span></div>
-                      <div className="flex justify-between"><strong>Parent ODC:</strong> <span>{selectedOdpForPorts.odc?.name || 'Tidak ada'}</span></div>
-                      <div className="flex justify-between"><strong>Total Port:</strong> <span>{selectedOdpForPorts.capacity} Port</span></div>
+                      <div className="flex justify-between"><strong>{t('Nama ODP:')}</strong> <span>{selectedOdpForPorts.name}</span></div>
+                      <div className="flex justify-between"><strong>{t('Parent ODC:')}</strong> <span>{selectedOdpForPorts.odc?.name || t('Tidak ada')}</span></div>
+                      <div className="flex justify-between"><strong>{t('Total Port:')}</strong> <span>{t('{capacity} Port', { capacity: selectedOdpForPorts.capacity })}</span></div>
                     </div>
 
                     <div className="port-grid grid grid-cols-2 gap-3 overflow-y-auto max-h-100 pr-1">
@@ -1737,12 +1734,12 @@ export default function NetworkDashboard() {
                               <div className="port-details min-w-0">
                                 <p className="font-bold text-xs text-primary truncate">{linkedCust.name}</p>
                                 <p className={`text-xxs font-bold mt-1 ${Number(linkedCust.attenuation) < -25 ? 'text-danger' : Number(linkedCust.attenuation) < -22 ? 'text-warning' : 'text-success'}`}>
-                                  {linkedCust.attenuation ? `${linkedCust.attenuation} dBm` : '-'}
+                                  {linkedCust.attenuation ? t('{attenuation} dBm', { attenuation: linkedCust.attenuation }) : '-'}
                                 </p>
                               </div>
                             ) : (
                               <div className="port-details text-muted-foreground text-center py-1.5 text-xs flex items-center justify-center gap-1">
-                                <UserPlus size={12} /> Kosong
+                                <UserPlus size={12} />{' '}{t('Kosong')}
                               </div>
                             )}
                           </div>
@@ -1753,7 +1750,7 @@ export default function NetworkDashboard() {
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center text-center text-muted p-10">
                     <Database size={40} className="mb-3 opacity-35" />
-                    <span>Belum ada ODP terpilih. Silakan klik tombol &quot;Kelola Port&quot; pada salah satu ODP di daftar ODP.</span>
+                    <span>{t('Belum ada ODP terpilih. Silakan klik tombol "Kelola Port" pada salah satu ODP di daftar ODP.')}</span>
                   </div>
                 )}
 
@@ -1769,7 +1766,7 @@ export default function NetworkDashboard() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-dark p-4 rounded-lg border">
               <span className="text-sm text-muted flex items-center gap-2">
                 <Activity className="text-primary animate-pulse" size={16} /> 
-                Monitoring kesehatan router otomatis (RTT Ping) terintegrasi dengan alert WhatsApp & Telegram.
+                {t('Monitoring kesehatan router otomatis (RTT Ping) terintegrasi dengan alert WhatsApp & Telegram.')}
               </span>
               <button 
                 className={`btn btn-primary btn-sm flex items-center gap-1.5`} 
@@ -1777,16 +1774,16 @@ export default function NetworkDashboard() {
                 disabled={pingTesting}
               >
                 <RefreshCw size={14} className={pingTesting ? 'animate-spin' : ''} />
-                {pingTesting ? 'Memeriksa...' : 'Test Ping Semua Router'}
+                {pingTesting ? t('Memeriksa...') : t('Test Ping Semua Router')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
               {/* Router List Sidebar */}
               <div className="lg:col-span-1 card bg-darker p-4 rounded-lg border h-fit space-y-3">
-                <h4 className="font-bold text-xs text-foreground uppercase tracking-wider mb-2">Daftar Router</h4>
+                <h4 className="font-bold text-xs text-foreground uppercase tracking-wider mb-2">{t('Daftar Router')}</h4>
                 {nocRouters.length === 0 ? (
-                  <p className="text-xs text-muted">Belum ada router terdaftar.</p>
+                  <p className="text-xs text-muted">{t('Belum ada router terdaftar.')}</p>
                 ) : (
                   <div className="space-y-2">
                     {nocRouters.map((router) => {
@@ -1824,57 +1821,56 @@ export default function NetworkDashboard() {
                   nocLoading ? (
                     <div className="flex flex-col items-center justify-center py-20 text-muted">
                       <RefreshCw className="animate-spin mb-3" size={32} />
-                      <span>Memuat data performa router...</span>
+                      <span>{t('Memuat data performa router...')}</span>
                     </div>
                   ) : nocStats ? (
                     <>
                       {/* KPI Cards Row */}
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="card bg-card border p-3 rounded-lg">
-                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">SLA 24 Jam</span>
+                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">{t('SLA 24 Jam')}</span>
                           <h4 className={`text-lg font-black mt-1 ${nocStats.sla24h >= 99 ? 'text-success' : nocStats.sla24h >= 95 ? 'text-warning' : 'text-danger'}`}>
                             {nocStats.sla24h}%
                           </h4>
-                          <span className="text-xxs text-muted block mt-0.5">Uptime Konektivitas</span>
+                          <span className="text-xxs text-muted block mt-0.5">{t('Uptime Konektivitas')}</span>
                         </div>
 
                         <div className="card bg-card border p-3 rounded-lg">
-                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">SLA 7 Hari</span>
+                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">{t('SLA 7 Hari')}</span>
                           <h4 className={`text-lg font-black mt-1 ${nocStats.sla7d >= 99 ? 'text-success' : nocStats.sla7d >= 95 ? 'text-warning' : 'text-danger'}`}>
                             {nocStats.sla7d}%
                           </h4>
-                          <span className="text-xxs text-muted block mt-0.5">Kumulatif Seminggu</span>
+                          <span className="text-xxs text-muted block mt-0.5">{t('Kumulatif Seminggu')}</span>
                         </div>
 
                         <div className="card bg-card border p-3 rounded-lg">
-                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">Avg Latency (24j)</span>
+                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">{t('Avg Latency (24j)')}</span>
                           <h4 className={`text-lg font-black mt-1 ${nocStats.avgLatency24h < 50 ? 'text-success' : nocStats.avgLatency24h < 150 ? 'text-warning' : 'text-danger'}`}>
-                            {nocStats.avgLatency24h} ms
-                          </h4>
-                          <span className="text-xxs text-muted block mt-0.5">Respons Rata-rata</span>
+                            {t('{avgLatency24h} ms', { avgLatency24h: nocStats.avgLatency24h })}</h4>
+                          <span className="text-xxs text-muted block mt-0.5">{t('Respons Rata-rata')}</span>
                         </div>
 
                         <div className="card bg-card border p-3 rounded-lg">
-                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">Avg Packet Loss</span>
+                          <span className="text-muted text-xxs font-bold uppercase block tracking-wider">{t('Avg Packet Loss')}</span>
                           <h4 className={`text-lg font-black mt-1 ${nocStats.avgPacketLoss24h < 1 ? 'text-success' : nocStats.avgPacketLoss24h < 5 ? 'text-warning' : 'text-danger'}`}>
                             {nocStats.avgPacketLoss24h}%
                           </h4>
-                          <span className="text-xxs text-muted block mt-0.5">Loss Rata-rata</span>
+                          <span className="text-xxs text-muted block mt-0.5">{t('Loss Rata-rata')}</span>
                         </div>
                       </div>
 
                       {/* Charts Grid */}
                       <div className="card bg-card border p-4 rounded-lg space-y-4">
                         <div>
-                          <h4 className="text-xs font-bold text-foreground">Grafik Latensi Jaringan (24 Jam Terakhir)</h4>
-                          <p className="text-xxs text-muted">Menampilkan performa RTT ping millisecond router</p>
+                          <h4 className="text-xs font-bold text-foreground">{t('Grafik Latensi Jaringan (24 Jam Terakhir)')}</h4>
+                          <p className="text-xxs text-muted">{t('Menampilkan performa RTT ping millisecond router')}</p>
                         </div>
                         <div className="w-full h-[220px]">
                           {nocStats.logs && nocStats.logs.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
                               <AreaChart
                                 data={nocStats.logs.map((l) => ({
-                                  time: new Date(l.createdAt).toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' })),
+                                  time: clockTime(l.createdAt, lang),
                                   latency: l.status === 'offline' ? 0 : l.latency,
                                   packetLoss: l.packetLoss
                                 }))}
@@ -1923,7 +1919,7 @@ export default function NetworkDashboard() {
                             </ResponsiveContainer>
                           ) : (
                             <div className="flex items-center justify-center h-full text-xs text-muted">
-                              Belum ada data grafik yang terekam.
+                              {t('Belum ada data grafik yang terekam.')}
                             </div>
                           )}
                         </div>
@@ -1931,15 +1927,15 @@ export default function NetworkDashboard() {
 
                       {/* Recent Logs Table */}
                       <div className="card bg-card border p-4 rounded-lg space-y-3">
-                        <h4 className="text-xs font-bold text-foreground">Log Aktivitas Ping Terbaru</h4>
+                        <h4 className="text-xs font-bold text-foreground">{t('Log Aktivitas Ping Terbaru')}</h4>
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead>
                               <tr className="border-b text-muted">
-                                <th className="text-left pb-2">Waktu</th>
-                                <th className="text-left pb-2">Status</th>
-                                <th className="text-right pb-2">Latensi</th>
-                                <th className="text-right pb-2">Packet Loss</th>
+                                <th className="text-left pb-2">{t('Waktu')}</th>
+                                <th className="text-left pb-2">{t('Status')}</th>
+                                <th className="text-right pb-2">{t('Latensi')}</th>
+                                <th className="text-right pb-2">{t('Packet Loss')}</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -1951,13 +1947,7 @@ export default function NetworkDashboard() {
                                   return (
                                     <tr key={log.id} className="border-b hover:bg-dark/20">
                                       <td className="py-2 text-muted">
-                                        {new Date(log.createdAt).toLocaleString('id-ID', zoned({
-                                          day: '2-digit',
-                                          month: '2-digit',
-                                          hour: '2-digit',
-                                          minute: '2-digit',
-                                          second: '2-digit'
-                                        }))}
+                                        {formatDateTime(log.createdAt, lang)}
                                       </td>
                                       <td className="py-2">
                                         <span className={`px-2 py-0.5 rounded font-bold uppercase text-[9px] ${logStatusColor}`}>
@@ -1965,7 +1955,7 @@ export default function NetworkDashboard() {
                                         </span>
                                       </td>
                                       <td className="py-2 text-right font-semibold">
-                                        {log.status === 'offline' ? '-' : `${log.latency} ms`}
+                                        {log.status === 'offline' ? '-' : t('{latency} ms', { latency: log.latency })}
                                       </td>
                                       <td className="py-2 text-right font-semibold">
                                         {log.packetLoss}%
@@ -1976,7 +1966,7 @@ export default function NetworkDashboard() {
                               ) : (
                                 <tr>
                                   <td colSpan={4} className="text-center py-5 text-muted">
-                                    Belum ada log ping.
+                                    {t('Belum ada log ping.')}
                                   </td>
                                 </tr>
                               )}
@@ -1987,13 +1977,13 @@ export default function NetworkDashboard() {
                     </>
                   ) : (
                     <div className="flex flex-col items-center justify-center py-20 text-muted">
-                      <span>Gagal memuat statistik.</span>
+                      <span>{t('Gagal memuat statistik.')}</span>
                     </div>
                   )
                 ) : (
                   <div className="flex flex-col items-center justify-center py-20 text-muted bg-card border rounded-lg">
                     <Server size={40} className="mb-3 opacity-35" />
-                    <span>Silakan pilih router di daftar untuk melihat status detail NOC.</span>
+                    <span>{t('Silakan pilih router di daftar untuk melihat status detail NOC.')}</span>
                   </div>
                 )}
               </div>
@@ -2007,7 +1997,7 @@ export default function NetworkDashboard() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-dark p-4 rounded-lg border">
               <span className="text-sm text-muted flex items-center gap-2">
                 <Database className="text-primary" size={16} />
-                Manajemen Alamat IP (IPAM) memetakan alokasi IP Address dari DHCP server lease dan PPP active connection.
+                {t('Manajemen Alamat IP (IPAM) memetakan alokasi IP Address dari DHCP server lease dan PPP active connection.')}
               </span>
               <button 
                 className="btn btn-ghost btn-sm flex items-center gap-1.5" 
@@ -2015,16 +2005,16 @@ export default function NetworkDashboard() {
                 disabled={ipamLoading}
               >
                 <RefreshCw size={14} className={ipamLoading ? 'animate-spin' : ''} />
-                Segarkan Data Pool
+                {t('Segarkan Data Pool')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
               {/* Router List Sidebar */}
               <div className="lg:col-span-1 card bg-darker p-4 rounded-lg border h-fit space-y-3">
-                <h4 className="font-bold text-xs text-foreground uppercase tracking-wider mb-2">Pilih Router</h4>
+                <h4 className="font-bold text-xs text-foreground uppercase tracking-wider mb-2">{t('Pilih Router')}</h4>
                 {nocRouters.length === 0 ? (
-                  <p className="text-xs text-muted">Belum ada router terdaftar.</p>
+                  <p className="text-xs text-muted">{t('Belum ada router terdaftar.')}</p>
                 ) : (
                   <div className="space-y-2">
                     {nocRouters.map((router) => {
@@ -2056,7 +2046,7 @@ export default function NetworkDashboard() {
                   ipamLoading ? (
                     <div className="flex flex-col items-center justify-center py-20 text-muted">
                       <RefreshCw className="animate-spin mb-3" size={32} />
-                      <span>Memuat informasi IP pool & alokasi IP...</span>
+                      <span>{t('Memuat informasi IP pool & alokasi IP...')}</span>
                     </div>
                   ) : ipamPools.length > 0 ? (
                     <>
@@ -2116,27 +2106,27 @@ export default function NetworkDashboard() {
                                 </svg>
                                 <div className="absolute text-center">
                                   <span className="text-[13px] font-black block">{percentage}%</span>
-                                  <span className="text-[8px] text-muted block uppercase tracking-wider font-bold">Terpakai</span>
+                                  <span className="text-[8px] text-muted block uppercase tracking-wider font-bold">{t('Terpakai')}</span>
                                 </div>
                               </div>
 
                               <div className="w-full border-t pt-3 grid grid-cols-3 gap-2 text-xs">
                                 <div>
-                                  <span className="text-muted block">Total IP</span>
+                                  <span className="text-muted block">{t('Total IP')}</span>
                                   <span className="font-bold text-foreground">{pool.total}</span>
                                 </div>
                                 <div>
-                                  <span className="text-muted block">Terpakai</span>
+                                  <span className="text-muted block">{t('Terpakai')}</span>
                                   <span className="font-bold text-primary">{pool.used}</span>
                                 </div>
                                 <div>
-                                  <span className="text-muted block">Bebas</span>
+                                  <span className="text-muted block">{t('Bebas')}</span>
                                   <span className="font-bold text-success">{pool.free}</span>
                                 </div>
                               </div>
 
                               <span className={`text-xxs font-bold px-2 py-0.5 rounded-full ${badgeBg} ${badgeText}`}>
-                                {percentage >= 90 ? 'CRITICAL (>90%)' : percentage >= 75 ? 'WARNING (>75%)' : 'NORMAL'}
+                                {percentage >= 90 ? t('CRITICAL (>90%)') : percentage >= 75 ? t('WARNING (>75%)') : 'NORMAL'}
                               </span>
                             </div>
                           );
@@ -2145,17 +2135,17 @@ export default function NetworkDashboard() {
 
                       {/* Detail Table */}
                       <div className="card bg-card border p-4 rounded-lg space-y-3">
-                        <h4 className="text-xs font-bold text-foreground">Detail Kapasitas IP Address Pool</h4>
+                        <h4 className="text-xs font-bold text-foreground">{t('Detail Kapasitas IP Address Pool')}</h4>
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead>
                               <tr className="border-b text-muted">
-                                <th className="text-left pb-2">Nama Pool</th>
-                                <th className="text-left pb-2">Rentang IP</th>
-                                <th className="text-right pb-2">Total IP</th>
-                                <th className="text-right pb-2">Terpakai</th>
-                                <th className="text-right pb-2">Bebas</th>
-                                <th className="text-right pb-2">Utilisasi</th>
+                                <th className="text-left pb-2">{t('Nama Pool')}</th>
+                                <th className="text-left pb-2">{t('Rentang IP')}</th>
+                                <th className="text-right pb-2">{t('Total IP')}</th>
+                                <th className="text-right pb-2">{t('Terpakai')}</th>
+                                <th className="text-right pb-2">{t('Bebas')}</th>
+                                <th className="text-right pb-2">{t('Utilisasi')}</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2181,13 +2171,13 @@ export default function NetworkDashboard() {
                   ) : (
                     <div className="flex flex-col items-center justify-center py-20 text-muted bg-card border rounded-lg">
                       <Database size={40} className="mb-3 opacity-35" />
-                      <span>Tidak ada IP Pool yang terdeteksi di router ini.</span>
+                      <span>{t('Tidak ada IP Pool yang terdeteksi di router ini.')}</span>
                     </div>
                   )
                 ) : (
                   <div className="flex flex-col items-center justify-center py-20 text-muted bg-card border rounded-lg">
                     <Server size={40} className="mb-3 opacity-35" />
-                    <span>Silakan pilih router di daftar untuk melihat status alokasi IPAM.</span>
+                    <span>{t('Silakan pilih router di daftar untuk melihat status alokasi IPAM.')}</span>
                   </div>
                 )}
               </div>
@@ -2205,27 +2195,27 @@ export default function NetworkDashboard() {
         <div className="modal-overlay flex items-center justify-center">
           <div className="modal-content card max-w-md w-full animate-scale-up">
             <div className="flex justify-between items-center border-b pb-3 mb-4">
-              <h3 className="font-bold text-[13px]">{odcModalMode === 'edit' ? '✏️ Edit ODC Site' : '🏢 Tambah ODC Site'}</h3>
+              <h3 className="font-bold text-[13px]">{odcModalMode === 'edit' ? t('✏️ Edit ODC Site') : t('🏢 Tambah ODC Site')}</h3>
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowOdcModal(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleOdcSubmit} className="space-y-3">
               <FormError message={error} />
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Nama ODC <span className="text-danger">*</span></label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Nama ODC')}{' '}<span className="text-danger">*</span></label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. ODC-PUSAT-01"
+                  placeholder={t('e.g. ODC-PUSAT-01')}
                   value={odcForm.name}
                   onChange={(e) => setOdcForm({ ...odcForm, name: e.target.value })}
                   className="form-control w-full"
                 />
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Lokasi / Alamat</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Lokasi / Alamat')}</label>
                 <input
                   type="text"
-                  placeholder="e.g. NOC Pusat - Jember"
+                  placeholder={t('e.g. NOC Pusat - Jember')}
                   value={odcForm.location}
                   onChange={(e) => setOdcForm({ ...odcForm, location: e.target.value })}
                   className="form-control w-full"
@@ -2233,22 +2223,22 @@ export default function NetworkDashboard() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs">Latitude</label>
+                  <label className="form-label block mb-1 font-semibold text-xs">{t('Latitude')}</label>
                   <input
                     type="number"
                     step="any"
-                    placeholder="e.g. -8.1721"
+                    placeholder={'-8.1721'}
                     value={odcForm.lat}
                     onChange={(e) => setOdcForm({ ...odcForm, lat: e.target.value })}
                     className="form-control w-full"
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs">Longitude</label>
+                  <label className="form-label block mb-1 font-semibold text-xs">{t('Longitude')}</label>
                   <input
                     type="number"
                     step="any"
-                    placeholder="e.g. 113.7003"
+                    placeholder={'113.7003'}
                     value={odcForm.lng}
                     onChange={(e) => setOdcForm({ ...odcForm, lng: e.target.value })}
                     className="form-control w-full"
@@ -2256,23 +2246,23 @@ export default function NetworkDashboard() {
                 </div>
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Kapasitas Core (Splices)</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Kapasitas Core (Splices)')}</label>
                 <select
                   value={odcForm.capacity}
                   onChange={(e) => setOdcForm({ ...odcForm, capacity: e.target.value })}
                   className="form-control w-full"
                 >
-                  <option value="12">12 Core</option>
-                  <option value="24">24 Core</option>
-                  <option value="48">48 Core</option>
-                  <option value="96">96 Core</option>
-                  <option value="144">144 Core</option>
+                  <option value="12">{t('12 Core')}</option>
+                  <option value="24">{t('24 Core')}</option>
+                  <option value="48">{t('48 Core')}</option>
+                  <option value="96">{t('96 Core')}</option>
+                  <option value="144">{t('144 Core')}</option>
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Catatan Tambahan</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Catatan Tambahan')}</label>
                 <textarea
-                  placeholder="Notes..."
+                  placeholder={t('Notes...')}
                   value={odcForm.notes}
                   onChange={(e) => setOdcForm({ ...odcForm, notes: e.target.value })}
                   className="form-control w-full"
@@ -2280,8 +2270,8 @@ export default function NetworkDashboard() {
                 />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t mt-4">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowOdcModal(false)}>Batal</button>
-                <button type="submit" className="btn btn-primary btn-sm">Simpan</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowOdcModal(false)}>{t('Batal')}</button>
+                <button type="submit" className="btn btn-primary btn-sm">{t('Simpan')}</button>
               </div>
             </form>
           </div>
@@ -2293,40 +2283,40 @@ export default function NetworkDashboard() {
         <div className="modal-overlay flex items-center justify-center">
           <div className="modal-content card max-w-md w-full animate-scale-up">
             <div className="flex justify-between items-center border-b pb-3 mb-4">
-              <h3 className="font-bold text-[13px]">{odpModalMode === 'edit' ? '✏️ Edit ODP Box' : '⚡ Tambah ODP Box'}</h3>
+              <h3 className="font-bold text-[13px]">{odpModalMode === 'edit' ? t('✏️ Edit ODP Box') : t('⚡ Tambah ODP Box')}</h3>
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowOdpModal(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleOdpSubmit} className="space-y-3">
               <FormError message={error} />
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Nama ODP <span className="text-danger">*</span></label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Nama ODP')}{' '}<span className="text-danger">*</span></label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. ODP-PATRANG-01"
+                  placeholder={t('e.g. ODP-PATRANG-01')}
                   value={odpForm.name}
                   onChange={(e) => setOdpForm({ ...odpForm, name: e.target.value })}
                   className="form-control w-full"
                 />
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Hubungkan ke ODC Parent</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Hubungkan ke ODC Parent')}</label>
                 <select
                   value={odpForm.odcId}
                   onChange={(e) => setOdpForm({ ...odpForm, odcId: e.target.value })}
                   className="form-control w-full"
                 >
-                  <option value="">-- Tanpa Hubungan ODC --</option>
+                  <option value="">{t('-- Tanpa Hubungan ODC --')}</option>
                   {odcs.map(o => (
                     <option key={o.id} value={o.id}>{o.name}</option>
                   ))}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Lokasi / Alamat</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Lokasi / Alamat')}</label>
                 <input
                   type="text"
-                  placeholder="e.g. Jl. Flamboyan - Sumbersari"
+                  placeholder={t('e.g. Jl. Flamboyan - Sumbersari')}
                   value={odpForm.location}
                   onChange={(e) => setOdpForm({ ...odpForm, location: e.target.value })}
                   className="form-control w-full"
@@ -2334,22 +2324,22 @@ export default function NetworkDashboard() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs">Latitude</label>
+                  <label className="form-label block mb-1 font-semibold text-xs">{t('Latitude')}</label>
                   <input
                     type="number"
                     step="any"
-                    placeholder="e.g. -8.1582"
+                    placeholder={'-8.1582'}
                     value={odpForm.lat}
                     onChange={(e) => setOdpForm({ ...odpForm, lat: e.target.value })}
                     className="form-control w-full"
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label block mb-1 font-semibold text-xs">Longitude</label>
+                  <label className="form-label block mb-1 font-semibold text-xs">{t('Longitude')}</label>
                   <input
                     type="number"
                     step="any"
-                    placeholder="e.g. 113.7029"
+                    placeholder={'113.7029'}
                     value={odpForm.lng}
                     onChange={(e) => setOdpForm({ ...odpForm, lng: e.target.value })}
                     className="form-control w-full"
@@ -2357,21 +2347,21 @@ export default function NetworkDashboard() {
                 </div>
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Kapasitas Port Pelanggan</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Kapasitas Port Pelanggan')}</label>
                 <select
                   value={odpForm.capacity}
                   onChange={(e) => setOdpForm({ ...odpForm, capacity: e.target.value })}
                   className="form-control w-full"
                 >
-                  <option value="4">4 Port (1:4 Splitter)</option>
-                  <option value="8">8 Port (1:8 Splitter)</option>
-                  <option value="16">16 Port (1:16 Splitter)</option>
+                  <option value="4">{t('4 Port (1:4 Splitter)')}</option>
+                  <option value="8">{t('8 Port (1:8 Splitter)')}</option>
+                  <option value="16">{t('16 Port (1:16 Splitter)')}</option>
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Catatan Tambahan</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Catatan Tambahan')}</label>
                 <textarea
-                  placeholder="Notes..."
+                  placeholder={t('Notes...')}
                   value={odpForm.notes}
                   onChange={(e) => setOdpForm({ ...odpForm, notes: e.target.value })}
                   className="form-control w-full"
@@ -2379,8 +2369,8 @@ export default function NetworkDashboard() {
                 />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t mt-4">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowOdpModal(false)}>Batal</button>
-                <button type="submit" className="btn btn-primary btn-sm">Simpan</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowOdpModal(false)}>{t('Batal')}</button>
+                <button type="submit" className="btn btn-primary btn-sm">{t('Simpan')}</button>
               </div>
             </form>
           </div>
@@ -2392,59 +2382,59 @@ export default function NetworkDashboard() {
         <div className="modal-overlay flex items-center justify-center">
           <div className="modal-content card max-w-sm w-full animate-scale-up">
             <div className="flex justify-between items-center border-b pb-3 mb-4">
-              <h3 className="font-bold text-[13px]">⚡ Konfigurasi Port {portActionModal.portNumber}</h3>
+              <h3 className="font-bold text-[13px]">{t('⚡ Konfigurasi Port {portNumber}', { portNumber: portActionModal.portNumber })}</h3>
               <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setPortActionModal(null)}><X size={18} /></button>
             </div>
             <form onSubmit={handleSavePort} className="space-y-3">
               <FormError message={error} />
               <div className="form-group">
-                <label className="form-label block mb-1 font-semibold text-xs">Hubungkan Pelanggan PPPoE</label>
+                <label className="form-label block mb-1 font-semibold text-xs">{t('Hubungkan Pelanggan PPPoE')}</label>
                 <select
                   value={selectedCustomerForPort}
                   onChange={(e) => setSelectedCustomerForPort(e.target.value)}
                   className="form-control w-full"
                 >
-                  <option value="">-- Kosongkan / Putus Koneksi --</option>
+                  <option value="">{t('-- Kosongkan / Putus Koneksi --')}</option>
                   {/* Show already connected customer as an option, plus all unmapped customers */}
                   {portActionModal.currentCustomerId && (() => {
                     // Try to find current customer in either mapped or independent pools
                     const curr = odps.flatMap(o => o.customers || []).find((c) => c.id === portActionModal.currentCustomerId) 
                       || independentCustomers.find((c) => c.id === portActionModal.currentCustomerId);
-                    return curr ? <option key={curr.id} value={curr.id}>{curr.name} (Pelanggan Saat Ini)</option> : null;
+                    return curr ? <option key={curr.id} value={curr.id}>{t('{name} (Pelanggan Saat Ini)', { name: curr.name })}</option> : null;
                   })()}
                   {independentCustomers.map(cust => (
-                    <option key={cust.id} value={cust.id}>{cust.name} ({cust.pppoeUser || 'Hotspot'})</option>
+                    <option key={cust.id} value={cust.id}>{cust.name} ({cust.pppoeUser || t('Hotspot')})</option>
                   ))}
                 </select>
-                <span className="text-xxs text-muted mt-1 block">Hanya menampilkan pelanggan yang belum terhubung ke port ODP manapun.</span>
+                <span className="text-xxs text-muted mt-1 block">{t('Hanya menampilkan pelanggan yang belum terhubung ke port ODP manapun.')}</span>
               </div>
               
               {selectedCustomerForPort && (
                 <div className="form-group animate-fade-in">
-                  <label className="form-label block mb-1 font-semibold text-xs">Redaman Kabel (dBm)</label>
+                  <label className="form-label block mb-1 font-semibold text-xs">{t('Redaman Kabel (dBm)')}</label>
                   <input
                     type="number"
                     step="0.1"
                     min="-40"
                     max="0"
                     required
-                    placeholder="e.g. -19.5"
+                    placeholder={'-19.5'}
                     value={attenuationInput}
                     onChange={(e) => setAttenuationInput(e.target.value)}
                     className="form-control w-full"
                   />
                   <div className="attenuation-indicators flex justify-between text-xxs font-bold mt-1">
-                    <span className="text-success">&gt; -22.0 Excellent</span>
-                    <span className="text-warning">-22.0 to -25.0 Warning</span>
-                    <span className="text-danger">&lt; -25.0 Critical</span>
+                    <span className="text-success">{t('> -22.0 Excellent')}</span>
+                    <span className="text-warning">{t('-22.0 to -25.0 Warning')}</span>
+                    <span className="text-danger">{t('< -25.0 Critical')}</span>
                   </div>
                 </div>
               )}
 
               <div className="flex justify-end gap-2 pt-3 border-t mt-4">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPortActionModal(null)}>Batal</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPortActionModal(null)}>{t('Batal')}</button>
                 <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
-                  {loading ? 'Menyimpan...' : 'Simpan Koneksi'}
+                  {loading ? t('Menyimpan...') : t('Simpan Koneksi')}
                 </button>
               </div>
             </form>

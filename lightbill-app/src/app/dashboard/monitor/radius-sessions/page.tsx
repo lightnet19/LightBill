@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -42,7 +43,7 @@ function formatBytes(bytes: number | string | bigint): string {
   return parseFloat((b / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-function calculateUptime(startTimeStr: string): string {
+function calculateUptime(startTimeStr: string, hourUnit: string): string {
   const start = new Date(startTimeStr);
   const now = new Date();
   const diffMs = now.getTime() - start.getTime();
@@ -54,7 +55,7 @@ function calculateUptime(startTimeStr: string): string {
   const secs = diffSecs % 60;
 
   if (hours > 0) {
-    return `${hours}j ${mins}m ${secs}s`;
+    return `${hours}${hourUnit} ${mins}m ${secs}s`;
   }
   if (mins > 0) {
     return `${mins}m ${secs}s`;
@@ -63,6 +64,7 @@ function calculateUptime(startTimeStr: string): string {
 }
 
 export default function RadiusSessionsMonitorPage() {
+  const { lang, t } = useLanguage();
   const [sessions, setSessions] = useState<RadiusSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [actioningId, setActioningId] = useState<string | null>(null);
@@ -116,11 +118,11 @@ export default function RadiusSessionsMonitorPage() {
   const handleAction = async (sessionId: string, action: 'kick' | 'enforce-fup' | 'reset-fup', username: string) => {
     let confirmMsg = '';
     if (action === 'kick') {
-      confirmMsg = `Putuskan paksa koneksi RADIUS pelanggan "${username}"?`;
+      confirmMsg = t('Putuskan paksa koneksi RADIUS pelanggan "{username}"?', { username });
     } else if (action === 'enforce-fup') {
-      confirmMsg = `Paksa limitasi FUP kecepatan lambat untuk "${username}" sekarang?`;
+      confirmMsg = t('Paksa limitasi FUP kecepatan lambat untuk "{username}" sekarang?', { username });
     } else {
-      confirmMsg = `Kembalikan kecepatan "${username}" ke profil normal?`;
+      confirmMsg = t('Kembalikan kecepatan "{username}" ke profil normal?', { username });
     }
 
     if (!confirm(confirmMsg)) return;
@@ -133,13 +135,13 @@ export default function RadiusSessionsMonitorPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.message || 'Aksi berhasil dieksekusi.');
+        alert(t(data.message || 'Aksi berhasil dieksekusi.'));
         loadSessions(true);
       } else {
-        alert(data.error || 'Gagal mengeksekusi aksi.');
+        alert(t(data.error || 'Gagal mengeksekusi aksi.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setActioningId(null);
     }
@@ -178,15 +180,15 @@ export default function RadiusSessionsMonitorPage() {
       {/* Header and Controls */}
       <div className="flex justify-between items-center flex-wrap gap-4 bg-card border border-border p-5 rounded-xl shadow-sm">
         <div>
-          <h2 className="text-xl font-extrabold text-foreground tracking-tight m-0">RADIUS Live Session Monitor</h2>
+          <h2 className="text-xl font-extrabold text-foreground tracking-tight m-0">{t('RADIUS Live Session Monitor')}</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Pantau sesi RADIUS aktif, penggunaan kuota real-time, dan kelola limitasi FUP (Fair Usage Policy) secara terpusat.
+            {t('Pantau sesi RADIUS aktif, penggunaan kuota real-time, dan kelola limitasi FUP (Fair Usage Policy) secara terpusat.')}
           </p>
         </div>
 
         <div className="flex gap-3 items-center flex-wrap">
           <div className="flex gap-2 items-center">
-            <span className="text-xs font-semibold text-muted-foreground">Auto Refresh (10s):</span>
+            <span className="text-xs font-semibold text-muted-foreground">{t('Auto Refresh (10s):')}</span>
             <input
               type="checkbox"
               id="autoRefresh"
@@ -201,7 +203,7 @@ export default function RadiusSessionsMonitorPage() {
             onClick={() => loadSessions()}
             disabled={loading}
           >
-            {loading ? '🔄 Menyegarkan...' : '🔄 Segarkan'}
+            {loading ? t('🔄 Menyegarkan...') : t('🔄 Segarkan')}
           </button>
         </div>
       </div>
@@ -214,7 +216,7 @@ export default function RadiusSessionsMonitorPage() {
             📡
           </div>
           <div>
-            <div className="text-xs text-muted-foreground font-semibold">Sesi Aktif Terhubung</div>
+            <div className="text-xs text-muted-foreground font-semibold">{t('Sesi Aktif Terhubung')}</div>
             <div className="text-2xl font-extrabold text-foreground mt-0.5">
               {loading && sessions.length === 0 ? '...' : totalSessions}
             </div>
@@ -227,7 +229,7 @@ export default function RadiusSessionsMonitorPage() {
             📊
           </div>
           <div>
-            <div className="text-xs text-muted-foreground font-semibold">Total Trafik Sesi Aktif</div>
+            <div className="text-xs text-muted-foreground font-semibold">{t('Total Trafik Sesi Aktif')}</div>
             <div className="text-xl font-extrabold text-foreground mt-0.5">
               {formatBytes(totalBytes)}
             </div>
@@ -240,7 +242,7 @@ export default function RadiusSessionsMonitorPage() {
             🚨
           </div>
           <div>
-            <div className="text-xs text-muted-foreground font-semibold">Sesi Terkena FUP</div>
+            <div className="text-xs text-muted-foreground font-semibold">{t('Sesi Terkena FUP')}</div>
             <div className="text-2xl font-extrabold text-foreground mt-0.5">
               {loading && sessions.length === 0 ? '...' : fupEnforcedCount}
             </div>
@@ -253,7 +255,7 @@ export default function RadiusSessionsMonitorPage() {
             🛡️
           </div>
           <div>
-            <div className="text-xs text-muted-foreground font-semibold">NAS Terhubung</div>
+            <div className="text-xs text-muted-foreground font-semibold">{t('NAS Terhubung')}</div>
             <div className="text-2xl font-extrabold text-foreground mt-0.5">
               {loading && sessions.length === 0 ? '...' : uniqueRouters}
             </div>
@@ -265,16 +267,15 @@ export default function RadiusSessionsMonitorPage() {
       <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col">
         <div className="p-4 border-b border-border flex justify-between items-center flex-wrap gap-4 bg-surface/20">
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-sm text-foreground">Daftar Sesi RADIUS Aktif</span>
+            <span className="font-extrabold text-sm text-foreground">{t('Daftar Sesi RADIUS Aktif')}</span>
             <span className="bg-primary/10 text-primary text-xxs font-bold px-2 py-0.5 rounded-full">
-              {filtered.length} Sesi Terfilter
-            </span>
+              {t('{n} Sesi Terfilter', { n: filtered.length })}</span>
           </div>
 
           <div>
             <input
               className="bg-background text-foreground border border-border rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none w-64 transition"
-              placeholder="Cari User, NAS, IP, atau MAC..."
+              placeholder={t('Cari User, NAS, IP, atau MAC...')}
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -283,32 +284,32 @@ export default function RadiusSessionsMonitorPage() {
 
         {errorMsg && (
           <div className="m-4 p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-xs font-semibold flex items-center gap-2">
-            ⚠️ {errorMsg}
+            ⚠️ {t(errorMsg)}
           </div>
         )}
 
         {loading && sessions.length === 0 ? (
           <div className="text-center text-muted-foreground text-xs py-16">
-            🔄 Memuat data sesi RADIUS dari server database...
+            {t('🔄 Memuat data sesi RADIUS dari server database...')}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center text-muted-foreground text-xs py-16">
             {sessions.length === 0
-              ? '🔌 Belum ada sesi RADIUS aktif yang terdaftar saat ini.'
-              : '🔍 Tidak ada sesi aktif yang cocok dengan pencarian Anda.'}
+              ? t('🔌 Belum ada sesi RADIUS aktif yang terdaftar saat ini.')
+              : t('🔍 Tidak ada sesi aktif yang cocok dengan pencarian Anda.')}
           </div>
         ) : (
           <div className="overflow-x-auto w-full">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-surface/40 text-muted-foreground font-semibold">
-                  <th className="px-5 py-3.5">Pelanggan / NAS</th>
-                  <th className="px-5 py-3.5">IP & MAC Address</th>
-                  <th className="px-5 py-3.5">Total Penggunaan</th>
-                  <th className="px-5 py-3.5">Uptime Sesi</th>
-                  <th className="px-5 py-3.5">Limitasi Paket</th>
-                  <th className="px-5 py-3.5">Status FUP</th>
-                  <th className="px-5 py-3.5 text-right">Aksi Kontrol</th>
+                  <th className="px-5 py-3.5">{t('Pelanggan / NAS')}</th>
+                  <th className="px-5 py-3.5">{t('IP & MAC Address')}</th>
+                  <th className="px-5 py-3.5">{t('Total Penggunaan')}</th>
+                  <th className="px-5 py-3.5">{t('Uptime Sesi')}</th>
+                  <th className="px-5 py-3.5">{t('Limitasi Paket')}</th>
+                  <th className="px-5 py-3.5">{t('Status FUP')}</th>
+                  <th className="px-5 py-3.5 text-right">{t('Aksi Kontrol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -334,9 +335,9 @@ export default function RadiusSessionsMonitorPage() {
                           <div>
                             <strong className="text-foreground text-sm font-bold">{customerName}</strong>
                             <div className="text-xxs text-muted-foreground font-medium flex items-center gap-1">
-                              <span>User: {username}</span>
+                              <span>{t('User: {username}', { username })}</span>
                               <span className="text-border">|</span>
-                              <span>NAS: {nasName}</span>
+                              <span>{t('NAS: {nasName}', { nasName })}</span>
                             </div>
                           </div>
                         </div>
@@ -362,7 +363,7 @@ export default function RadiusSessionsMonitorPage() {
 
                       <td className="px-5 py-4">
                         <span className="font-medium text-foreground text-xs bg-surface px-2 py-0.5 rounded-full border border-border">
-                          {calculateUptime(s.startTime)}
+                          {calculateUptime(s.startTime, lang === 'en' ? 'h' : 'j')}
                         </span>
                       </td>
 
@@ -370,9 +371,7 @@ export default function RadiusSessionsMonitorPage() {
                         <div className="flex flex-col gap-0.5">
                           <span className="font-bold text-foreground">{speedLimit}</span>
                           {fupLimit && (
-                            <span className="text-xxs text-muted-foreground">
-                              Limit: {fupLimit} GB (FUP: {fupRateLimit || 'Off'})
-                            </span>
+                            <span className="text-xxs text-muted-foreground">{t('Limit: {fupLimit} GB (FUP: {Off})', { fupLimit, Off: fupRateLimit || t('Off') })}</span>
                           )}
                         </div>
                       </td>
@@ -380,11 +379,11 @@ export default function RadiusSessionsMonitorPage() {
                       <td className="px-5 py-4">
                         {s.isFupEnforced ? (
                           <span className="bg-rose-500/10 text-rose-600 dark:text-rose-300 border border-rose-500/20 text-xxs font-extrabold px-2 py-0.5 rounded-full animate-pulse">
-                            🚨 FUP Enforced
+                            {t('🚨 FUP Enforced')}
                           </span>
                         ) : (
                           <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border border-emerald-500/20 text-xxs font-bold px-2 py-0.5 rounded-full">
-                            🟢 Normal
+                            {t('🟢 Normal')}
                           </span>
                         )}
                       </td>
@@ -397,7 +396,7 @@ export default function RadiusSessionsMonitorPage() {
                               onClick={() => handleAction(s.sessionId, 'reset-fup', username)}
                               disabled={actioningId !== null}
                             >
-                              {actioningId === `${s.sessionId}-reset-fup` ? 'Resetting...' : '🔓 Reset FUP'}
+                              {actioningId === `${s.sessionId}-reset-fup` ? t('Resetting...') : t('🔓 Reset FUP')}
                             </button>
                           ) : (
                             fupRateLimit && (
@@ -406,7 +405,7 @@ export default function RadiusSessionsMonitorPage() {
                                 onClick={() => handleAction(s.sessionId, 'enforce-fup', username)}
                                 disabled={actioningId !== null}
                               >
-                                {actioningId === `${s.sessionId}-enforce-fup` ? 'Enforcing...' : '🚨 Force FUP'}
+                                {actioningId === `${s.sessionId}-enforce-fup` ? t('Enforcing...') : t('🚨 Force FUP')}
                               </button>
                             )
                           )}
@@ -416,7 +415,7 @@ export default function RadiusSessionsMonitorPage() {
                             onClick={() => handleAction(s.sessionId, 'kick', username)}
                             disabled={actioningId !== null}
                           >
-                            {actioningId === `${s.sessionId}-kick` ? 'Kicking...' : '🚪 Kick Session'}
+                            {actioningId === `${s.sessionId}-kick` ? t('Kicking...') : t('🚪 Kick Session')}
                           </button>
                         </div>
                       </td>

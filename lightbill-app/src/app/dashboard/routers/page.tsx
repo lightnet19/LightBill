@@ -1,9 +1,9 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import type { SystemResource } from '@/lib/mikrotik';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatDateTime } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { zoned } from '@/lib/isp-zone';
 
 interface RouterNode {
   id: string;
@@ -68,6 +68,7 @@ const getModeStyle = (mode: string) => {
 };
 
 export default function RoutersPage() {
+  const { lang, t } = useLanguage();
   const [routers, setRouters] = useState<RouterNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -223,23 +224,23 @@ export default function RoutersPage() {
         load();
       } else {
         const data = await res.json();
-        alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal menyimpan: ${errorMessage(err)}`);
+      alert(t('Gagal menyimpan: {err}', { err: errorMessage(err) }));
     } finally {
       busy.current = false;
     }
   };
 
   const del = async (id: string, name: string) => {
-    if (!confirm(`Hapus router "${name}"? Router yang masih dipakai pelanggan, voucher, atau pendaftaran tidak bisa dihapus.`)) return;
+    if (!confirm(t('Hapus router "{name}"? Router yang masih dipakai pelanggan, voucher, atau pendaftaran tidak bisa dihapus.', { name }))) return;
     try {
       const res = await apiFetch('/api/routers', { method: 'DELETE', body: JSON.stringify({ id }) });
       if (res.ok) load();
-      else alert(`Gagal menghapus: ${(await res.json().catch(() => null))?.error || 'Terjadi kesalahan'}`);
+      else alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t((await res.json().catch(() => null))?.error || 'Terjadi kesalahan') }));
     } catch (err) {
-      alert(`Gagal menghapus: ${errorMessage(err)}`);
+      alert(t('Gagal menghapus: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -289,28 +290,28 @@ export default function RoutersPage() {
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Daftar MikroTik Router</h2>
-          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>Kelola koneksi REST API v7 dan PHP Bridge v6 ke router Anda.</p>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Daftar MikroTik Router')}</h2>
+          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>{t('Kelola koneksi REST API v7 dan PHP Bridge v6 ke router Anda.')}</p>
         </div>
-        <button className="btn btn-primary" onClick={openAdd}>+ Tambah Router</button>
+        <button className="btn btn-primary" onClick={openAdd}>{t('+ Tambah Router')}</button>
       </div>
 
       {loading ? (
-        <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat data router...</div>
+        <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Memuat data router...')}</div>
       ) : routers.length === 0 ? (
         <div className="card text-center text-muted" style={{ padding: '60px' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>🔌</div>
-          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Belum Ada Router Terdaftar</div>
-          <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Hubungkan router MikroTik pertama Anda untuk memulai manajemen pelanggan PPPoE.</p>
-          <button className="btn btn-primary btn-sm" onClick={openAdd} style={{ margin: '0 auto' }}>+ Tambah Router Sekarang</button>
+          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{t('Belum Ada Router Terdaftar')}</div>
+          <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>{t('Hubungkan router MikroTik pertama Anda untuk memulai manajemen pelanggan PPPoE.')}</p>
+          <button className="btn btn-primary btn-sm" onClick={openAdd} style={{ margin: '0 auto' }}>{t('+ Tambah Router Sekarang')}</button>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
           {routers.map(r => (
             <div className="card hover-trigger" key={r.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '210px' }}>
               <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '6px' }}>
-                <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(r)} title="Edit Router">✏️</button>
-                <button className="btn btn-ghost btn-sm btn-icon" onClick={() => del(r.id, r.name)} title="Hapus Router">🗑️</button>
+                <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(r)} title={t('Edit Router')}>✏️</button>
+                <button className="btn btn-ghost btn-sm btn-icon" onClick={() => del(r.id, r.name)} title={t('Hapus Router')}>🗑️</button>
               </div>
 
               <div>
@@ -337,14 +338,12 @@ export default function RoutersPage() {
 
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
                   <span className={`badge badge-${r.isOnline ? 'online' : 'offline'}`}>
-                    <span className="badge-dot" />{r.isOnline ? 'Online' : 'Offline'}
+                    <span className="badge-dot" />{r.isOnline ? t('Online') : t('Offline')}
                   </span>
                   <span className={`badge badge-${r.version === 'v7' ? 'success' : 'info'}`} style={{ fontWeight: 'bold' }}>
                     {r.version.toUpperCase()}
                   </span>
-                  <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>
-                    👥 {r._count.customers} Pelanggan
-                  </span>
+                  <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>{t('👥 {customers} Pelanggan', { customers: r._count.customers })}</span>
                   {(() => {
                     const style = getModeStyle(r.connectionMode || 'auto');
                     return (
@@ -356,7 +355,7 @@ export default function RoutersPage() {
                         borderStyle: 'solid',
                         fontWeight: 'bold'
                       }}>
-                        ⚙️ {getModeLabel(r.connectionMode || 'auto')}
+                        ⚙️ {t(getModeLabel(r.connectionMode || 'auto'))}
                       </span>
                     );
                   })()}
@@ -364,7 +363,7 @@ export default function RoutersPage() {
 
                 {/* Configured channels indicator row */}
                 <div style={{ display: 'flex', gap: '6px', marginBottom: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Saluran:</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{t('Saluran:')}</span>
                   <span style={{
                     fontSize: '10px',
                     padding: '2px 6px',
@@ -373,8 +372,8 @@ export default function RoutersPage() {
                     border: '1px solid rgba(255,255,255,0.1)',
                     color: 'var(--foreground)',
                     opacity: 0.9
-                  }} title={`Utama: ${r.host}:${r.port}`}>
-                    🏠 Utama
+                  }} title={t('Utama: {host}:{port}', { host: r.host, port: r.port })}>
+                    {t('🏠 Utama')}
                   </span>
                   {r.publicHost && (
                     <span style={{
@@ -385,8 +384,8 @@ export default function RoutersPage() {
                       border: '1px solid rgba(99, 102, 241, 0.3)',
                       color: 'var(--primary)',
                       opacity: 0.9
-                    }} title={`Publik: ${r.publicHost}:${r.publicPort || r.port}`}>
-                      🌐 Publik
+                    }} title={t('Publik: {publicHost}:{port}', { publicHost: r.publicHost, port: r.publicPort || r.port })}>
+                      {t('🌐 Publik')}
                     </span>
                   )}
                   {r.vpnHost && (
@@ -398,8 +397,8 @@ export default function RoutersPage() {
                       border: '1px solid hsla(var(--clr-purple) / 0.3)',
                       color: 'var(--purple)',
                       opacity: 0.9
-                    }} title={`VPN: ${r.vpnHost}:${r.vpnPort || r.port}`}>
-                      🔒 VPN
+                    }} title={t('VPN: {vpnHost}:{port}', { vpnHost: r.vpnHost, port: r.vpnPort || r.port })}>
+                      {t('🔒 VPN')}
                     </span>
                   )}
                   {r.tunnelUrl && (
@@ -411,8 +410,8 @@ export default function RoutersPage() {
                       border: '1px solid hsla(var(--clr-warning) / 0.3)',
                       color: 'var(--warning)',
                       opacity: 0.9
-                    }} title={`Tunnel: ${r.tunnelUrl}`}>
-                      ⚡ Tunnel
+                    }} title={t('Tunnel: {tunnelUrl}', { tunnelUrl: r.tunnelUrl })}>
+                      {t('⚡ Tunnel')}
                     </span>
                   )}
                 </div>
@@ -424,7 +423,7 @@ export default function RoutersPage() {
                 )}
                 {r.lastCheck && (
                   <div className="text-xs text-muted" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    🕒 <span>Cek terakhir: {new Date(r.lastCheck).toLocaleString('id-ID', zoned())}</span>
+                    🕒 <span>{t('Cek terakhir: {zoned}', { zoned: formatDateTime(r.lastCheck, lang) })}</span>
                   </div>
                 )}
               </div>
@@ -437,7 +436,7 @@ export default function RoutersPage() {
                     onClick={() => testConnection(r.id)}
                     disabled={pingingId === r.id}
                   >
-                    {pingingId === r.id ? 'Menguji...' : '🔌 Tes'}
+                    {pingingId === r.id ? t('Menguji...') : t('🔌 Tes')}
                   </button>
                   <button
                     className="btn btn-ghost btn-sm"
@@ -452,14 +451,14 @@ export default function RoutersPage() {
                     onClick={() => toggleResources(r.id)}
                     disabled={resourceLoading[r.id]}
                   >
-                    {resourceLoading[r.id] ? 'Memuat...' : '📊 Info'}
+                    {resourceLoading[r.id] ? t('Memuat...') : t('📊 Info')}
                   </button>
                   <a
                     href={`/dashboard/routers/${r.id}/sync`}
                     className="btn btn-primary btn-sm"
                     style={{ flex: 1, fontSize: '11px', padding: '6px 4px', justifyContent: 'center', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
                   >
-                    🔄 Sinkron
+                    {t('🔄 Sinkron')}
                   </a>
                 </div>
 
@@ -473,7 +472,7 @@ export default function RoutersPage() {
                     border: `1px solid ${testResult.success ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
                     marginTop: '4px'
                   }}>
-                    {testResult.message}
+                    {t(testResult.message)}
                   </div>
                 )}
 
@@ -490,18 +489,18 @@ export default function RoutersPage() {
                     fontSize: '12px'
                   }} className="animate-in">
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
-                      <span>Versi OS:</span>
+                      <span>{t('Versi OS:')}</span>
                       <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id]!.version}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
-                      <span>Uptime:</span>
+                      <span>{t('Uptime:')}</span>
                       <strong style={{ color: 'var(--foreground)' }}>{expandedResources[r.id]!.uptime}</strong>
                     </div>
 
                     {/* CPU Progress Bar */}
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: 'var(--text-muted)' }}>
-                        <span>Beban CPU:</span>
+                        <span>{t('Beban CPU:')}</span>
                         <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{expandedResources[r.id]!['cpu-load']}%</span>
                       </div>
                       <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
@@ -524,7 +523,7 @@ export default function RoutersPage() {
                       return (
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: 'var(--text-muted)' }}>
-                            <span>Memori (RAM):</span>
+                            <span>{t('Memori (RAM):')}</span>
                             <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{formatBytes(usedMem)} / {formatBytes(totalMem)} ({ramPercent.toFixed(0)}%)</span>
                           </div>
                           <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
@@ -549,7 +548,7 @@ export default function RoutersPage() {
                       return (
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: 'var(--text-muted)' }}>
-                            <span>Penyimpanan (HDD):</span>
+                            <span>{t('Penyimpanan (HDD):')}</span>
                             <span style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{formatBytes(usedHdd)} / {formatBytes(totalHdd)} ({hddPercent.toFixed(0)}%)</span>
                           </div>
                           <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
@@ -577,7 +576,7 @@ export default function RoutersPage() {
                     border: '1px solid rgba(239, 68, 68, 0.2)',
                     marginTop: '8px'
                   }}>
-                    ⚠️ {resourceError[r.id]}
+                    ⚠️ {t(resourceError[r.id] ?? '')}
                   </div>
                 )}
               </div>
@@ -590,54 +589,54 @@ export default function RoutersPage() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '580px', width: '90%' }}>
             <div className="modal-header">
-              <h3>{editing ? 'Edit Router MikroTik' : 'Tambah Router MikroTik'}</h3>
+              <h3>{editing ? t('Edit Router MikroTik') : t('Tambah Router MikroTik')}</h3>
               <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
-                <label className="form-label">Nama Router *</label>
-                <input className="form-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Contoh: RB750Gr3 - NOC Utama" />
+                <label className="form-label">{t('Nama Router *')}</label>
+                <input className="form-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={t('Contoh: RB750Gr3 - NOC Utama')} />
               </div>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Host / IP Publik *</label>
-                  <input className="form-input" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} placeholder="contoh: router.domain.com atau 103.x.x.x" />
+                  <label className="form-label">{t('Host / IP Publik *')}</label>
+                  <input className="form-input" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} placeholder={t('contoh: router.domain.com atau 103.x.x.x')} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Port API *</label>
+                  <label className="form-label">{t('Port API *')}</label>
                   <input className="form-input" type="number" value={form.port} onChange={e => setForm({ ...form, port: parseInt(e.target.value) || 0 })} />
                 </div>
               </div>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Username *</label>
+                  <label className="form-label">{t('Username *')}</label>
                   <input className="form-input" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Password *</label>
+                  <label className="form-label">{t('Password *')}</label>
                   <input className="form-input" type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
                 </div>
               </div>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Versi RouterOS *</label>
+                  <label className="form-label">{t('Versi RouterOS *')}</label>
                   <select className="form-select" value={form.version} onChange={e => setForm({ ...form, version: e.target.value })}>
-                    <option value="v7">RouterOS v7 (HTTP REST API)</option>
-                    <option value="v6">RouterOS v6 (cPanel PHP Bridge)</option>
+                    <option value="v7">{t('RouterOS v7 (HTTP REST API)')}</option>
+                    <option value="v6">{t('RouterOS v6 (cPanel PHP Bridge)')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Lokasi Penempatan</label>
-                  <input className="form-input" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="Contoh: Tower ODP 1" />
+                  <label className="form-label">{t('Lokasi Penempatan')}</label>
+                  <input className="form-input" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder={t('Contoh: Tower ODP 1')} />
                 </div>
               </div>
               
               {form.version === 'v6' && (
                 <div className="form-group animate-in">
-                  <label className="form-label" style={{ color: 'var(--warning-text)' }}>PHP Bridge Proxy URL *</label>
-                  <input className="form-input" value={form.bridgeUrl} onChange={e => setForm({ ...form, bridgeUrl: e.target.value })} placeholder="https://domain-anda.com/bridge.php" />
+                  <label className="form-label" style={{ color: 'var(--warning-text)' }}>{t('PHP Bridge Proxy URL *')}</label>
+                  <input className="form-input" value={form.bridgeUrl} onChange={e => setForm({ ...form, bridgeUrl: e.target.value })} placeholder={t('https://domain-anda.com/bridge.php')} />
                   <p className="text-sm text-muted" style={{ marginTop: '4px', fontSize: '11px' }}>
-                    Gunakan file <code>public/bridge.php</code> yang tersedia di folder proyek untuk dipasang pada server hosting cPanel Anda.
+                    {t('Gunakan file')}{' '}<code>{t('public/bridge.php')}</code>{' '}{t('yang tersedia di folder proyek untuk dipasang pada server hosting cPanel Anda.')}
                   </p>
                 </div>
               )}
@@ -654,10 +653,10 @@ export default function RoutersPage() {
                 gap: '12px'
               }}>
                 <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  🌐 Konfigurasi Multi-Channel & Failover (Opsional)
+                  {t('🌐 Konfigurasi Multi-Channel & Failover (Opsional)')}
                 </h4>
                 <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>
-                  Konfigurasikan jalur alternatif agar sistem tetap terhubung ke MikroTik Anda jika jalur utama terputus.
+                  {t('Konfigurasikan jalur alternatif agar sistem tetap terhubung ke MikroTik Anda jika jalur utama terputus.')}
                 </p>
 
                 {/* Panduan Tambah Router untuk VPN Tunnel */}
@@ -674,71 +673,71 @@ export default function RoutersPage() {
                   gap: '4px'
                 }}>
                   <span style={{ fontWeight: 600, color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    ℹ️ Panduan Konfigurasi VPN Tunnel (Port 8728)
+                    {t('ℹ️ Panduan Konfigurasi VPN Tunnel (Port 8728)')}
                   </span>
                   <span>
-                    Jika menggunakan VPN Tunnel gratis/berbayar (seperti <strong>id.tunnel.my.id</strong>):
+                    {t('Jika menggunakan VPN Tunnel gratis/berbayar (seperti')}{' '}<strong>{t('id.tunnel.my.id')}</strong>):
                   </span>
                   <span>
-                    1. Pilih Mode Koneksi: <strong>&quot;API Native via VPN Tunnel (port 8728)&quot;</strong>.
+                    {t('1. Pilih Mode Koneksi:')}{' '}<strong>{t('"API Native via VPN Tunnel (port 8728)"')}</strong>.
                   </span>
                   <span>
-                    2. Pada form di bawah, isi <strong>Host Tunnel (VPN Host)</strong> dengan host tunnel (e.g. <code>id.tunnel.my.id</code>).
+                    {t('2. Pada form di bawah, isi')}{' '}<strong>{t('Host Tunnel (VPN Host)')}</strong>{' '}{t('dengan host tunnel (e.g.')}{' '}<code>{t('id.tunnel.my.id')}</code>).
                   </span>
                   <span>
-                    3. Isi <strong>Port Tunnel (VPN Port)</strong> dengan port khusus yang diberikan (e.g. <code>11242</code> atau <code>12061</code>).
+                    {t('3. Isi')}{' '}<strong>{t('Port Tunnel (VPN Port)')}</strong>{' '}{t('dengan port khusus yang diberikan (e.g.')}{' '}<code>11242</code>{' '}{t('atau')}{' '}<code>12061</code>).
                   </span>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Mode Koneksi (Routing Mode) *</label>
+                  <label className="form-label">{t('Mode Koneksi (Routing Mode) *')}</label>
                   <select className="form-select" value={form.connectionMode} onChange={e => setForm({ ...form, connectionMode: e.target.value })}>
-                    <option value="auto">Auto (Failover Cerdas)</option>
-                    <option value="local">Lokal (Host/IP Utama Saja)</option>
-                    <option value="public">IP Publik / DDNS Saja</option>
-                    <option value="vpn">VPN HTTP REST / PHP Bridge</option>
-                    <option value="tunnel">Cloudflare Tunnel Saja</option>
-                    <option value="tunnel-api">API Native via VPN Tunnel (port 8728)</option>
-                    <option value="api">API Native Langsung (port 8728)</option>
-                    <option value="simulation">Simulasi (Sandbox)</option>
+                    <option value="auto">{t('Auto (Failover Cerdas)')}</option>
+                    <option value="local">{t('Lokal (Host/IP Utama Saja)')}</option>
+                    <option value="public">{t('IP Publik / DDNS Saja')}</option>
+                    <option value="vpn">{t('VPN HTTP REST / PHP Bridge')}</option>
+                    <option value="tunnel">{t('Cloudflare Tunnel Saja')}</option>
+                    <option value="tunnel-api">{t('API Native via VPN Tunnel (port 8728)')}</option>
+                    <option value="api">{t('API Native Langsung (port 8728)')}</option>
+                    <option value="simulation">{t('Simulasi (Sandbox)')}</option>
                   </select>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                    {form.connectionMode === 'auto' && '💡 Mencoba jalur Utama, Tunnel, Publik, lalu VPN secara berurutan sesuai kondisi hosting.'}
-                    {form.connectionMode === 'local' && '💡 Memaksa koneksi hanya melalui Host / IP Utama.'}
-                    {form.connectionMode === 'public' && '💡 Memaksa koneksi hanya melalui IP Publik / DDNS eksternal.'}
-                    {form.connectionMode === 'vpn' && '💡 Memaksa koneksi HTTP REST API (v7) atau proxy PHP Bridge (v6) melalui IP/Port VPN.'}
-                    {form.connectionMode === 'tunnel' && '💡 Memaksa koneksi hanya melalui Cloudflare Tunnel.'}
-                    {form.connectionMode === 'tunnel-api' && '💡 Memaksa koneksi API Native (port 8728) melalui VPN Tunnel pihak ketiga (seperti id.tunnel.my.id).'}
-                    {form.connectionMode === 'api' && '💡 Memaksa koneksi langsung menggunakan Port API Native (8728).'}
-                    {form.connectionMode === 'simulation' && '💡 Mode Sandbox simulasi tanpa menggunakan perangkat keras asli.'}
+                    {form.connectionMode === 'auto' && t('💡 Mencoba jalur Utama, Tunnel, Publik, lalu VPN secara berurutan sesuai kondisi hosting.')}
+                    {form.connectionMode === 'local' && t('💡 Memaksa koneksi hanya melalui Host / IP Utama.')}
+                    {form.connectionMode === 'public' && t('💡 Memaksa koneksi hanya melalui IP Publik / DDNS eksternal.')}
+                    {form.connectionMode === 'vpn' && t('💡 Memaksa koneksi HTTP REST API (v7) atau proxy PHP Bridge (v6) melalui IP/Port VPN.')}
+                    {form.connectionMode === 'tunnel' && t('💡 Memaksa koneksi hanya melalui Cloudflare Tunnel.')}
+                    {form.connectionMode === 'tunnel-api' && t('💡 Memaksa koneksi API Native (port 8728) melalui VPN Tunnel pihak ketiga (seperti id.tunnel.my.id).')}
+                    {form.connectionMode === 'api' && t('💡 Memaksa koneksi langsung menggunakan Port API Native (8728).')}
+                    {form.connectionMode === 'simulation' && t('💡 Mode Sandbox simulasi tanpa menggunakan perangkat keras asli.')}
                   </span>
                 </div>
 
                 <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                   <div className="form-group">
-                    <label className="form-label">Host / IP Publik</label>
-                    <input className="form-input" value={form.publicHost} onChange={e => setForm({ ...form, publicHost: e.target.value })} placeholder="Contoh: 103.x.x.x atau ddns.net" />
+                    <label className="form-label">{t('Host / IP Publik')}</label>
+                    <input className="form-input" value={form.publicHost} onChange={e => setForm({ ...form, publicHost: e.target.value })} placeholder={t('Contoh: 103.x.x.x atau ddns.net')} />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Port Publik</label>
-                    <input className="form-input" type="number" value={form.publicPort} onChange={e => setForm({ ...form, publicPort: e.target.value })} placeholder="443" />
+                    <label className="form-label">{t('Port Publik')}</label>
+                    <input className="form-input" type="number" value={form.publicPort} onChange={e => setForm({ ...form, publicPort: e.target.value })} placeholder={'443'} />
                   </div>
                 </div>
 
                 <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                   <div className="form-group">
-                    <label className="form-label">{form.connectionMode === 'tunnel-api' ? 'Host Tunnel' : 'IP / Host VPN'}</label>
-                    <input className="form-input" value={form.vpnHost} onChange={e => setForm({ ...form, vpnHost: e.target.value })} placeholder={form.connectionMode === 'tunnel-api' ? 'Contoh: id.tunnel.my.id' : 'Contoh: 10.x.x.x'} />
+                    <label className="form-label">{form.connectionMode === 'tunnel-api' ? t('Host Tunnel') : t('IP / Host VPN')}</label>
+                    <input className="form-input" value={form.vpnHost} onChange={e => setForm({ ...form, vpnHost: e.target.value })} placeholder={form.connectionMode === 'tunnel-api' ? t('Contoh: id.tunnel.my.id') : t('Contoh: 10.x.x.x')} />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">{form.connectionMode === 'tunnel-api' ? 'Port Tunnel' : 'Port VPN'}</label>
+                    <label className="form-label">{form.connectionMode === 'tunnel-api' ? t('Port Tunnel') : t('Port VPN')}</label>
                     <input className="form-input" type="number" value={form.vpnPort} onChange={e => setForm({ ...form, vpnPort: e.target.value })} placeholder={form.connectionMode === 'tunnel-api' ? '12061' : '443'} />
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">URL Cloudflare Tunnel</label>
-                  <input className="form-input" value={form.tunnelUrl} onChange={e => setForm({ ...form, tunnelUrl: e.target.value })} placeholder="https://router-tunnel.your-lightbill-domain.com" />
+                  <label className="form-label">{t('URL Cloudflare Tunnel')}</label>
+                  <input className="form-input" value={form.tunnelUrl} onChange={e => setForm({ ...form, tunnelUrl: e.target.value })} placeholder={t('https://router-tunnel.your-lightbill-domain.com')} />
                 </div>
               </div>
 
@@ -754,17 +753,17 @@ export default function RoutersPage() {
                 gap: '12px'
               }}>
                 <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  🔒 Mode Autentikasi (RADIUS / Lokal)
+                  {t('🔒 Mode Autentikasi (RADIUS / Lokal)')}
                 </h4>
                 <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>
-                  Pilih mode autentikasi untuk router ini. Mode lokal mem-push secret ke MikroTik. Mode RADIUS memusatkan autentikasi ke server Light.Bill.
+                  {t('Pilih mode autentikasi untuk router ini. Mode lokal mem-push secret ke MikroTik. Mode RADIUS memusatkan autentikasi ke server Light.Bill.')}
                 </p>
 
                 <div className="form-group">
-                  <label className="form-label">Mode Autentikasi *</label>
+                  <label className="form-label">{t('Mode Autentikasi *')}</label>
                   <select className="form-select" value={form.authMode} onChange={e => setForm({ ...form, authMode: e.target.value })}>
-                    <option value="local">Local API Sync (Push PPP Secret)</option>
-                    <option value="radius">RADIUS Server Terpusat (rlm_rest)</option>
+                    <option value="local">{t('Local API Sync (Push PPP Secret)')}</option>
+                    <option value="radius">{t('RADIUS Server Terpusat (rlm_rest)')}</option>
                   </select>
                 </div>
 
@@ -772,19 +771,19 @@ export default function RoutersPage() {
                   <>
                     <div className="form-grid animate-in" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                       <div className="form-group">
-                        <label className="form-label">RADIUS Secret *</label>
-                        <input className="form-input" value={form.radiusSecret} onChange={e => setForm({ ...form, radiusSecret: e.target.value })} placeholder="Contoh: testing123" />
+                        <label className="form-label">{t('RADIUS Secret *')}</label>
+                        <input className="form-input" value={form.radiusSecret} onChange={e => setForm({ ...form, radiusSecret: e.target.value })} placeholder={t('Contoh: testing123')} />
                       </div>
                       <div className="form-group">
-                        <label className="form-label">NAS IP Address *</label>
-                        <input className="form-input" value={form.nasIpAddress} onChange={e => setForm({ ...form, nasIpAddress: e.target.value })} placeholder="IP Publik/VPN MikroTik" />
+                        <label className="form-label">{t('NAS IP Address *')}</label>
+                        <input className="form-input" value={form.nasIpAddress} onChange={e => setForm({ ...form, nasIpAddress: e.target.value })} placeholder={t('IP Publik/VPN MikroTik')} />
                       </div>
                     </div>
                     <div className="form-group animate-in">
-                      <label className="form-label">Port Change of Authorization (CoA)</label>
-                      <input className="form-input" type="number" value={form.coaPort} onChange={e => setForm({ ...form, coaPort: e.target.value })} placeholder="3799" />
+                      <label className="form-label">{t('Port Change of Authorization (CoA)')}</label>
+                      <input className="form-input" type="number" value={form.coaPort} onChange={e => setForm({ ...form, coaPort: e.target.value })} placeholder={'3799'} />
                       <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                        Port CoA MikroTik (biasanya 3799). Digunakan untuk disconnect user otomatis.
+                        {t('Port CoA MikroTik (biasanya 3799). Digunakan untuk disconnect user otomatis.')}
                       </span>
                     </div>
                   </>
@@ -792,8 +791,8 @@ export default function RoutersPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan Router</label>
-                <textarea className="form-input" style={{ minHeight: '60px', resize: 'vertical' }} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="Opsional: Keterangan tambahan mengenai router ini..." />
+                <label className="form-label">{t('Catatan Router')}</label>
+                <textarea className="form-input" style={{ minHeight: '60px', resize: 'vertical' }} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder={t('Opsional: Keterangan tambahan mengenai router ini...')} />
               </div>
 
               {modalTestResult && (
@@ -805,7 +804,7 @@ export default function RoutersPage() {
                   border: `1px solid ${modalTestResult.success ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
                   fontSize: '13px'
                 }}>
-                  {modalTestResult.message}
+                  {t(modalTestResult.message)}
                 </div>
               )}
             </div>
@@ -815,12 +814,12 @@ export default function RoutersPage() {
                 onClick={testModalConnection}
                 disabled={modalTesting || !form.host || !form.username}
               >
-                {modalTesting ? 'Menguji...' : '🔌 Tes Koneksi'}
+                {modalTesting ? t('Menguji...') : t('🔌 Tes Koneksi')}
               </button>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Batal</button>
+                <button className="btn btn-ghost" onClick={() => setShowModal(false)}>{t('Batal')}</button>
                 <button className="btn btn-primary" onClick={save} disabled={!form.name || !form.host || !form.username}>
-                  Simpan Router
+                  {t('Simpan Router')}
                 </button>
               </div>
             </div>

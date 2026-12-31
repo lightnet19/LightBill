@@ -1,9 +1,9 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import { afterEffect } from '@/lib/after-effect';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatDateTime } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { zoned } from '@/lib/isp-zone';
 
 interface OltNode {
   id: string;
@@ -47,6 +47,7 @@ interface ProblematicOnt {
 }
 
 export default function OltPage() {
+  const { lang, t } = useLanguage();
   const [olts, setOlts] = useState<OltNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -114,19 +115,19 @@ export default function OltPage() {
   }, []);
 
   const triggerPollAll = async () => {
-    if (!confirm('Apakah Anda yakin ingin memicu polling status pada seluruh OLT sekarang? Proses ini dapat memakan waktu beberapa saat.')) return;
+    if (!confirm(t('Apakah Anda yakin ingin memicu polling status pada seluruh OLT sekarang? Proses ini dapat memakan waktu beberapa saat.'))) return;
     setPollingAll(true);
     try {
       const res = await apiFetch('/api/olt/health', { method: 'POST' });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(`Polling selesai! Berhasil mem-poll ${data.polledCount} ONT dengan ${data.errorCount} error.`);
+        alert(t('Polling selesai! Berhasil mem-poll {polledCount} ONT dengan {errorCount} error.', { polledCount: data.polledCount, errorCount: data.errorCount }));
         loadHealth();
       } else {
-        alert(`Gagal memicu polling: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal memicu polling: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal memicu polling: ${errorMessage(err)}`);
+      alert(t('Gagal memicu polling: {err}', { err: errorMessage(err) }));
     } finally {
       setPollingAll(false);
     }
@@ -140,10 +141,10 @@ export default function OltPage() {
         loadHealth();
       } else {
         const data = await res.json();
-        alert(`Gagal melakukan live check: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal melakukan live check: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal melakukan live check: ${errorMessage(err)}`);
+      alert(t('Gagal melakukan live check: {err}', { err: errorMessage(err) }));
     } finally {
       setPollingSingleId(null);
     }
@@ -219,17 +220,17 @@ export default function OltPage() {
         load();
       } else {
         const data = await res.json();
-        alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal menyimpan: ${errorMessage(err)}`);
+      alert(t('Gagal menyimpan: {err}', { err: errorMessage(err) }));
     } finally {
       busy.current = false;
     }
   };
 
   const del = async (id: string, name: string) => {
-    if (!confirm(`Hapus OLT "${name}"? Seluruh data ONT pelanggan terdaftar di database untuk OLT ini juga akan terhapus!`)) return;
+    if (!confirm(t('Hapus OLT "{name}"? Seluruh data ONT pelanggan terdaftar di database untuk OLT ini juga akan terhapus!', { name }))) return;
     try {
       const res = await apiFetch(`/api/olt/${id}`, {
         method: 'DELETE',
@@ -238,7 +239,7 @@ export default function OltPage() {
         load();
       } else {
         const err = await res.json();
-        alert(`Gagal menghapus: ${err.error}`);
+        alert(t('Gagal menghapus: {error}', { error: err.error }));
       }
     } catch (err) {
       console.error('Gagal menghapus OLT:', err);
@@ -330,11 +331,11 @@ export default function OltPage() {
   const getConnectionModeBadge = (mode: string) => {
     switch (mode) {
       case 'bridge':
-        return <span className="badge badge-info">🌉 Bridge Agent</span>;
+        return <span className="badge badge-info">{t('🌉 Bridge Agent')}</span>;
       case 'vpn':
-        return <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>🔒 VPN Tunnel</span>;
+        return <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>{t('🔒 VPN Tunnel')}</span>;
       default:
-        return <span className="badge badge-success">🔌 Direct L3</span>;
+        return <span className="badge badge-success">{t('🔌 Direct L3')}</span>;
     }
   };
 
@@ -342,18 +343,18 @@ export default function OltPage() {
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Sistem Monitoring OLT</h2>
-          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>Pantau kesehatan sinyal optik ONT dan konfigurasi koneksi OLT GPON.</p>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Sistem Monitoring OLT')}</h2>
+          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>{t('Pantau kesehatan sinyal optik ONT dan konfigurasi koneksi OLT GPON.')}</p>
         </div>
         {activeTab === 'perangkat' ? (
-          <button className="btn btn-primary" onClick={openAdd}>+ Tambah OLT</button>
+          <button className="btn btn-primary" onClick={openAdd}>{t('+ Tambah OLT')}</button>
         ) : (
           <div style={{ display: 'flex', gap: '8px' }}>
             <button className="btn btn-secondary btn-sm" onClick={loadHealth} disabled={loadingHealth || pollingAll}>
-              🔄 Refresh
+              {t('🔄 Refresh')}
             </button>
             <button className="btn btn-primary btn-sm" onClick={triggerPollAll} disabled={pollingAll || loadingHealth}>
-              {pollingAll ? '⏳ Polling...' : '🩺 Poll Semua OLT'}
+              {pollingAll ? t('⏳ Polling...') : t('🩺 Poll Semua OLT')}
             </button>
           </div>
         )}
@@ -381,9 +382,7 @@ export default function OltPage() {
             cursor: 'pointer',
             transition: 'all 0.2s'
           }}
-        >
-          🔌 Perangkat OLT ({olts.length})
-        </button>
+        >{t('🔌 Perangkat OLT ({n})', { n: olts.length })}</button>
         <button
           onClick={() => setActiveTab('health')}
           style={{
@@ -400,27 +399,27 @@ export default function OltPage() {
             transition: 'all 0.2s'
           }}
         >
-          🩺 Health Overview
+          {t('🩺 Health Overview')}
         </button>
       </div>
 
       {activeTab === 'perangkat' ? (
         loading ? (
-          <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat data OLT...</div>
+          <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Memuat data OLT...')}</div>
         ) : olts.length === 0 ? (
           <div className="card text-center text-muted" style={{ padding: '60px' }}>
             <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚡</div>
-            <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Belum Ada OLT Terdaftar</div>
-            <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Hubungkan OLT GPON (ZTE, Huawei, VSOL, atau Simulasi) Anda untuk memulai zero-touch ONT provisioning.</p>
-            <button className="btn btn-primary btn-sm" onClick={openAdd} style={{ margin: '0 auto' }}>+ Tambah OLT Sekarang</button>
+            <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{t('Belum Ada OLT Terdaftar')}</div>
+            <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>{t('Hubungkan OLT GPON (ZTE, Huawei, VSOL, atau Simulasi) Anda untuk memulai zero-touch ONT provisioning.')}</p>
+            <button className="btn btn-primary btn-sm" onClick={openAdd} style={{ margin: '0 auto' }}>{t('+ Tambah OLT Sekarang')}</button>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
             {olts.map(o => (
               <div className="card hover-trigger" key={o.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '240px' }}>
                 <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '6px' }}>
-                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(o)} title="Edit OLT">✏️</button>
-                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => del(o.id, o.name)} title="Hapus OLT">🗑️</button>
+                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(o)} title={t('Edit OLT')}>✏️</button>
+                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => del(o.id, o.name)} title={t('Hapus OLT')}>🗑️</button>
                 </div>
 
                 <div>
@@ -442,14 +441,14 @@ export default function OltPage() {
                     <div>
                       <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--foreground)' }}>{o.name}</div>
                       <div className="text-sm text-muted" style={{ fontFamily: 'var(--font-mono)' }}>
-                        {o.connectMode === 'bridge' ? (o.agentUrl || 'Bridge Mode') : `${o.host}:${o.port}`}
+                        {o.connectMode === 'bridge' ? (o.agentUrl || t('Bridge Mode')) : `${o.host}:${o.port}`}
                       </div>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
                     <span className={`badge badge-${o.isActive ? 'online' : 'offline'}`}>
-                      <span className="badge-dot" />{o.isActive ? 'Aktif' : 'Non-Aktif'}
+                      <span className="badge-dot" />{o.isActive ? t('Aktif') : t('Non-Aktif')}
                     </span>
                     <span className="badge badge-info" style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>
                       {o.vendor}
@@ -459,18 +458,16 @@ export default function OltPage() {
                         {o.model}
                       </span>
                     )}
-                    <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>
-                      📡 {o._count.ontDevices} ONT
-                    </span>
+                    <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>{t('📡 {ontDevices} ONT', { ontDevices: o._count.ontDevices })}</span>
                     {getConnectionModeBadge(o.connectMode)}
                   </div>
 
                   <div className="text-xs text-muted" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {o.connectMode !== 'bridge' && (
-                      <div>Protokol: <span style={{ fontFamily: 'var(--font-mono)' }}>{o.protocol.toUpperCase()}</span></div>
+                      <div>{t('Protokol:')}{' '}<span style={{ fontFamily: 'var(--font-mono)' }}>{o.protocol.toUpperCase()}</span></div>
                     )}
                     {o.connectMode === 'vpn' && o.vpnType && (
-                      <div>Tipe VPN: <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{o.vpnType}</span></div>
+                      <div>{t('Tipe VPN:')}{' '}<span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{o.vpnType}</span></div>
                     )}
                   </div>
                 </div>
@@ -483,14 +480,14 @@ export default function OltPage() {
                       onClick={() => testConnection(o.id)}
                       disabled={testingId === o.id}
                     >
-                      {testingId === o.id ? 'Menguji...' : '🔌 Tes Koneksi'}
+                      {testingId === o.id ? t('Menguji...') : t('🔌 Tes Koneksi')}
                     </button>
                     <a
                       href={`/dashboard/olt/${o.id}`}
                       className="btn btn-primary btn-sm"
                       style={{ flex: 1, fontSize: '11px', padding: '6px 4px', justifyContent: 'center', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
                     >
-                      🔍 Detail & ONT
+                      {t('🔍 Detail & ONT')}
                     </a>
                   </div>
 
@@ -504,11 +501,11 @@ export default function OltPage() {
                       border: `1px solid ${testResult.success ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
                       marginTop: '4px'
                     }}>
-                      <div>{testResult.message}</div>
+                      <div>{t(testResult.message)}</div>
                       {testResult.success && testResult.systemInfo && (
                         <div style={{ marginTop: '6px', fontSize: '10px', color: 'var(--text-muted)' }}>
-                          <div>Hostname: {testResult.systemInfo.hostname}</div>
-                          <div>Versi: {testResult.systemInfo.version}</div>
+                          <div>{t('Hostname: {hostname}', { hostname: testResult.systemInfo.hostname ?? '-' })}</div>
+                          <div>{t('Versi: {version}', { version: testResult.systemInfo.version ?? '-' })}</div>
                         </div>
                       )}
                     </div>
@@ -521,10 +518,10 @@ export default function OltPage() {
       ) : (
         /* Health Overview Tab */
         loadingHealth && !healthData ? (
-          <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat status kesehatan ONT...</div>
+          <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Memuat status kesehatan ONT...')}</div>
         ) : !healthData ? (
           <div className="card text-center text-muted" style={{ padding: '60px' }}>
-            <div>Tidak ada data status kesehatan. Klik &quot;Poll Semua OLT&quot; untuk memulai scanning pertama.</div>
+            <div>{t('Tidak ada data status kesehatan. Klik "Poll Semua OLT" untuk memulai scanning pertama.')}</div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -540,7 +537,7 @@ export default function OltPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: 800 }}>{healthData.summary.total}</div>
-                  <div className="text-xs text-muted">Total Terdaftar</div>
+                  <div className="text-xs text-muted">{t('Total Terdaftar')}</div>
                 </div>
               </div>
 
@@ -550,7 +547,7 @@ export default function OltPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--success)' }}>{healthData.summary.online}</div>
-                  <div className="text-xs text-muted">Sinyal Normal</div>
+                  <div className="text-xs text-muted">{t('Sinyal Normal')}</div>
                 </div>
               </div>
 
@@ -560,7 +557,7 @@ export default function OltPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--warning)' }}>{healthData.summary.warning}</div>
-                  <div className="text-xs text-muted">Sinyal Lemah (Warning)</div>
+                  <div className="text-xs text-muted">{t('Sinyal Lemah (Warning)')}</div>
                 </div>
               </div>
 
@@ -570,7 +567,7 @@ export default function OltPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--danger)' }}>{healthData.summary.critical}</div>
-                  <div className="text-xs text-muted">Sinyal Kritis (Critical)</div>
+                  <div className="text-xs text-muted">{t('Sinyal Kritis (Critical)')}</div>
                 </div>
               </div>
 
@@ -580,7 +577,7 @@ export default function OltPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-muted)' }}>{healthData.summary.offline}</div>
-                  <div className="text-xs text-muted">Offline / LOS</div>
+                  <div className="text-xs text-muted">{t('Offline / LOS')}</div>
                 </div>
               </div>
             </div>
@@ -588,30 +585,29 @@ export default function OltPage() {
             {/* Problematic ONTs Table */}
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
               <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontWeight: 700, fontSize: '15px' }}>Daftar ONT Bermasalah / Butuh Perhatian</div>
+                <div style={{ fontWeight: 700, fontSize: '15px' }}>{t('Daftar ONT Bermasalah / Butuh Perhatian')}</div>
                 <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>
-                  {healthData.problematicOnts.length} Perangkat Bermasalah
-                </span>
+                  {t('{n} Perangkat Bermasalah', { n: healthData.problematicOnts.length })}</span>
               </div>
 
               {healthData.problematicOnts.length === 0 ? (
                 <div style={{ padding: '40px', color: 'var(--text-muted)', textAlign: 'center' }}>
                   <div style={{ fontSize: '24px', marginBottom: '8px' }}>🎉</div>
-                  <div style={{ fontWeight: 600, color: 'var(--foreground)' }}>Seluruh ONT Sehat Walafiat!</div>
-                  <p className="text-sm">Tidak ada sinyal optik drop atau perangkat offline terdeteksi saat ini.</p>
+                  <div style={{ fontWeight: 600, color: 'var(--foreground)' }}>{t('Seluruh ONT Sehat Walafiat!')}</div>
+                  <p className="text-sm">{t('Tidak ada sinyal optik drop atau perangkat offline terdeteksi saat ini.')}</p>
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Pelanggan</th>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>OLT / Port</th>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>SN & ONU ID</th>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Rx Power (Sinyal)</th>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Status / Alert</th>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Terakhir Dipolling</th>
-                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>Aksi</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>{t('Pelanggan')}</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>{t('OLT / Port')}</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>{t('SN & ONU ID')}</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>{t('Rx Power (Sinyal)')}</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>{t('Status / Alert')}</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>{t('Terakhir Dipolling')}</th>
+                        <th style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>{t('Aksi')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -634,18 +630,17 @@ export default function OltPage() {
                             <td style={{ padding: '14px 20px' }}>
                               <div style={{ fontWeight: 600 }}>{ont.customerName}</div>
                               {ont.pppoeUser && (
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                                  PPPoE: {ont.pppoeUser}
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{t('PPPoE: {pppoeUser}', { pppoeUser: ont.pppoeUser })}
                                 </div>
                               )}
                             </td>
                             <td style={{ padding: '14px 20px' }}>
                               <div style={{ fontWeight: 500 }}>{ont.oltName}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Port: {ont.ponPort}</div>
+                              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{t('Port: {ponPort}', { ponPort: ont.ponPort })}</div>
                             </td>
                             <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
                               <div>{ont.sn || '-'}</div>
-                              <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>ONU ID: {ont.onuId ?? '-'}</div>
+                              <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{t('ONU ID: {onuId}', { onuId: ont.onuId ?? '-' })}</div>
                             </td>
                             <td style={{ padding: '14px 20px' }}>
                               {ont.rxPower !== null ? (
@@ -657,8 +652,7 @@ export default function OltPage() {
                                   fontWeight: 700,
                                   fontSize: '13px'
                                 }}>
-                                  {ont.rxPower.toFixed(2)} dBm
-                                </span>
+                                  {t('{rxPower} dBm', { rxPower: ont.rxPower.toFixed(2) })}</span>
                               ) : (
                                 <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>N/A</span>
                               )}
@@ -668,13 +662,12 @@ export default function OltPage() {
                                 {ont.status}
                               </span>
                               {ont.lastAlertLevel && ont.lastAlertLevel !== 'normal' && (
-                                <div style={{ fontSize: '10px', color: 'var(--danger)', marginTop: '4px' }}>
-                                  🚨 Alert: {ont.lastAlertLevel.toUpperCase()}
+                                <div style={{ fontSize: '10px', color: 'var(--danger)', marginTop: '4px' }}>{t('🚨 Alert: {lastAlertLevel}', { lastAlertLevel: ont.lastAlertLevel.toUpperCase() })}
                                 </div>
                               )}
                             </td>
                             <td style={{ padding: '14px 20px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                              {ont.lastPolled ? new Date(ont.lastPolled).toLocaleString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit' })) : '-'}
+                              {ont.lastPolled ? formatDateTime(ont.lastPolled, lang) : '-'}
                             </td>
                             <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                               <button
@@ -682,7 +675,7 @@ export default function OltPage() {
                                 onClick={() => pollSingleOnt(ont.oltId, ont.id)}
                                 disabled={pollingSingleId === ont.id}
                               >
-                                {pollingSingleId === ont.id ? '⌛ Live Checking...' : '🔄 Live Check'}
+                                {pollingSingleId === ont.id ? t('⌛ Live Checking...') : t('🔄 Live Check')}
                               </button>
                             </td>
                           </tr>
@@ -701,36 +694,36 @@ export default function OltPage() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '580px', width: '90%' }}>
             <div className="modal-header">
-              <h3>{editing ? 'Edit Perangkat OLT' : 'Tambah Perangkat OLT'}</h3>
+              <h3>{editing ? t('Edit Perangkat OLT') : t('Tambah Perangkat OLT')}</h3>
               <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
-                <label className="form-label">Nama OLT *</label>
-                <input className="form-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Contoh: OLT ZTE C320 Kantor Utama" />
+                <label className="form-label">{t('Nama OLT *')}</label>
+                <input className="form-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={t('Contoh: OLT ZTE C320 Kantor Utama')} />
               </div>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Vendor *</label>
+                  <label className="form-label">{t('Vendor *')}</label>
                   <select className="form-select" value={form.vendor} onChange={e => setForm({ ...form, vendor: e.target.value })}>
-                    <option value="simulation">Simulasi (Sandbox)</option>
-                    <option value="zte">ZTE GPON OLT (C300/C320)</option>
-                    <option value="huawei">Huawei GPON OLT (MA5608T/MA5683T)</option>
-                    <option value="vsol">VSOL GPON OLT (V1600G/V2802)</option>
+                    <option value="simulation">{t('Simulasi (Sandbox)')}</option>
+                    <option value="zte">{t('ZTE GPON OLT (C300/C320)')}</option>
+                    <option value="huawei">{t('Huawei GPON OLT (MA5608T/MA5683T)')}</option>
+                    <option value="vsol">{t('VSOL GPON OLT (V1600G/V2802)')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Tipe/Model</label>
-                  <input className="form-input" value={form.model} onChange={e => setForm({ ...form, model: e.target.value })} placeholder="Contoh: C320, MA5608T, V1600G" />
+                  <label className="form-label">{t('Tipe/Model')}</label>
+                  <input className="form-input" value={form.model} onChange={e => setForm({ ...form, model: e.target.value })} placeholder={t('Contoh: C320, MA5608T, V1600G')} />
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Mode Konektivitas *</label>
+                <label className="form-label">{t('Mode Konektivitas *')}</label>
                 <select className="form-select" value={form.connectMode} onChange={e => setForm({ ...form, connectMode: e.target.value as OltNode['connectMode'] })}>
-                  <option value="direct">Direct L2/L3 Routing (IP Lokal/Publik Langsung)</option>
-                  <option value="vpn">VPN Tunnel (L2TP, OpenVPN, WireGuard)</option>
-                  <option value="bridge">OLT Bridge Agent (Bypass NAT / Port Forwarding)</option>
+                  <option value="direct">{t('Direct L2/L3 Routing (IP Lokal/Publik Langsung)')}</option>
+                  <option value="vpn">{t('VPN Tunnel (L2TP, OpenVPN, WireGuard)')}</option>
+                  <option value="bridge">{t('OLT Bridge Agent (Bypass NAT / Port Forwarding)')}</option>
                 </select>
               </div>
 
@@ -766,32 +759,32 @@ export default function OltPage() {
                       ? 'rgba(245, 158, 11, 0.9)' 
                       : 'var(--primary)'
                 }}>
-                  {form.connectMode === 'direct' && '🔌 Mode 1: Direct L2/L3 Routing'}
-                  {form.connectMode === 'vpn' && '🔒 Mode 2: VPN Tunnel (Remote)'}
-                  {form.connectMode === 'bridge' && '🌉 Mode 3: OLT Bridge Agent (Bypass NAT)'}
+                  {form.connectMode === 'direct' && t('🔌 Mode 1: Direct L2/L3 Routing')}
+                  {form.connectMode === 'vpn' && t('🔒 Mode 2: VPN Tunnel (Remote)')}
+                  {form.connectMode === 'bridge' && t('🌉 Mode 3: OLT Bridge Agent (Bypass NAT)')}
                 </div>
                 <p style={{ margin: 0, fontSize: '12px', lineHeight: '1.5', color: 'var(--text-muted)' }}>
-                  {form.connectMode === 'direct' && 'Cocok jika server LNB dan OLT berada dalam satu jaringan lokal atau memiliki routing langsung. Pastikan IP OLT dapat di-ping dan port CLI (Telnet/SSH) dapat diakses langsung tanpa hambatan firewall.'}
-                  {form.connectMode === 'vpn' && 'Cocok untuk OLT cabang remote. Hubungkan router cabang ke router pusat via VPN (L2TP, OpenVPN, WireGuard), lalu pastikan rute menuju IP Management OLT di cabang tujuan sudah dideklarasikan.'}
-                  {form.connectMode === 'bridge' && 'Solusi terbaik tanpa VPN dan IP Publik! Cukup deploy aplikasi Bridge Agent di Raspberry Pi / server lokal yang se-jaringan dengan OLT. Panduan instalasi dan deployment otomatis sistem dapat dilihat pada docs/olt_connectivity_guide.md.'}
+                  {form.connectMode === 'direct' && t('Cocok jika server LNB dan OLT berada dalam satu jaringan lokal atau memiliki routing langsung. Pastikan IP OLT dapat di-ping dan port CLI (Telnet/SSH) dapat diakses langsung tanpa hambatan firewall.')}
+                  {form.connectMode === 'vpn' && t('Cocok untuk OLT cabang remote. Hubungkan router cabang ke router pusat via VPN (L2TP, OpenVPN, WireGuard), lalu pastikan rute menuju IP Management OLT di cabang tujuan sudah dideklarasikan.')}
+                  {form.connectMode === 'bridge' && t('Solusi terbaik tanpa VPN dan IP Publik! Cukup deploy aplikasi Bridge Agent di Raspberry Pi / server lokal yang se-jaringan dengan OLT. Panduan instalasi dan deployment otomatis sistem dapat dilihat pada docs/olt_connectivity_guide.md.')}
                 </p>
               </div>
 
               {form.connectMode === 'vpn' && (
                 <div className="card" style={{ padding: '12px', background: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.2)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label" style={{ color: 'var(--warning-text)' }}>Tipe VPN Tunnel *</label>
+                    <label className="form-label" style={{ color: 'var(--warning-text)' }}>{t('Tipe VPN Tunnel *')}</label>
                     <select className="form-select" value={form.vpnType} onChange={e => setForm({ ...form, vpnType: e.target.value })}>
-                      <option value="none">-- Pilih Tipe VPN --</option>
-                      <option value="l2tp">L2TP / IPsec</option>
-                      <option value="ovpn">OpenVPN</option>
-                      <option value="wireguard">WireGuard</option>
-                      <option value="other">Tipe VPN Lainnya</option>
+                      <option value="none">{t('-- Pilih Tipe VPN --')}</option>
+                      <option value="l2tp">{t('L2TP / IPsec')}</option>
+                      <option value="ovpn">{t('OpenVPN')}</option>
+                      <option value="wireguard">{t('WireGuard')}</option>
+                      <option value="other">{t('Tipe VPN Lainnya')}</option>
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label" style={{ color: 'var(--warning-text)' }}>Catatan / Konfigurasi VPN</label>
-                    <textarea className="form-input" style={{ minHeight: '60px', resize: 'vertical' }} value={form.vpnNotes} onChange={e => setForm({ ...form, vpnNotes: e.target.value })} placeholder="Catatan alamat IP gateway VPN, port, dll..." />
+                    <label className="form-label" style={{ color: 'var(--warning-text)' }}>{t('Catatan / Konfigurasi VPN')}</label>
+                    <textarea className="form-input" style={{ minHeight: '60px', resize: 'vertical' }} value={form.vpnNotes} onChange={e => setForm({ ...form, vpnNotes: e.target.value })} placeholder={t('Catatan alamat IP gateway VPN, port, dll...')} />
                   </div>
                 </div>
               )}
@@ -799,15 +792,15 @@ export default function OltPage() {
               {form.connectMode === 'bridge' ? (
                 <div className="card" style={{ padding: '12px', background: 'rgba(99, 102, 241, 0.05)', border: '1px solid rgba(99, 102, 241, 0.2)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label" style={{ color: 'var(--primary)' }}>URL Bridge Agent *</label>
-                    <input className="form-input" value={form.agentUrl} onChange={e => setForm({ ...form, agentUrl: e.target.value })} placeholder="Contoh: http://192.168.10.200:9090 atau https://bridge.isp.net" />
+                    <label className="form-label" style={{ color: 'var(--primary)' }}>{t('URL Bridge Agent *')}</label>
+                    <input className="form-input" value={form.agentUrl} onChange={e => setForm({ ...form, agentUrl: e.target.value })} placeholder={t('Contoh: http://192.168.10.200:9090 atau https://bridge.isp.net')} />
                   </div>
                   <div className="form-group">
-                    <label className="form-label" style={{ color: 'var(--primary)' }}>Access Token Bridge Agent *</label>
-                    <input className="form-input" type="password" value={form.agentToken} onChange={e => setForm({ ...form, agentToken: e.target.value })} placeholder="Masukkan token akses Bridge Agent..." />
+                    <label className="form-label" style={{ color: 'var(--primary)' }}>{t('Access Token Bridge Agent *')}</label>
+                    <input className="form-input" type="password" value={form.agentToken} onChange={e => setForm({ ...form, agentToken: e.target.value })} placeholder={t('Masukkan token akses Bridge Agent...')} />
                   </div>
                   <div className="text-xs text-muted">
-                    💡 <strong>Bridge Agent</strong> adalah microservice ringan yang dipasang di dalam jaringan lokal OLT untuk menjembatani perintah CLI tanpa perlu VPN atau port forwarding.
+                    💡 <strong>{t('Bridge Agent')}</strong>{' '}{t('adalah microservice ringan yang dipasang di dalam jaringan lokal OLT untuk menjembatani perintah CLI tanpa perlu VPN atau port forwarding.')}
                   </div>
                 </div>
               ) : null}
@@ -816,19 +809,19 @@ export default function OltPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                     <div className="form-group">
-                      <label className="form-label">Management IP / Host *</label>
-                      <input className="form-input" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} placeholder="Contoh: 192.168.100.2" />
+                      <label className="form-label">{t('Management IP / Host *')}</label>
+                      <input className="form-input" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} placeholder={t('Contoh: 192.168.100.2')} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Port *</label>
+                      <label className="form-label">{t('Port *')}</label>
                       <input className="form-input" type="number" value={form.port} onChange={e => setForm({ ...form, port: parseInt(e.target.value) || 23 })} />
                     </div>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Protokol Management *</label>
+                    <label className="form-label">{t('Protokol Management *')}</label>
                     <select className="form-select" value={form.protocol} onChange={e => setForm({ ...form, protocol: e.target.value })}>
-                      <option value="telnet">Telnet</option>
-                      <option value="ssh">SSH</option>
+                      <option value="telnet">{t('Telnet')}</option>
+                      <option value="ssh">{t('SSH')}</option>
                     </select>
                   </div>
                 </div>
@@ -838,19 +831,19 @@ export default function OltPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                     <div className="form-group">
-                      <label className="form-label">IP Lokal OLT (Dari Sisi Bridge) *</label>
-                      <input className="form-input" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} placeholder="Contoh: 192.168.1.10" />
+                      <label className="form-label">{t('IP Lokal OLT (Dari Sisi Bridge) *')}</label>
+                      <input className="form-input" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} placeholder={t('Contoh: 192.168.1.10')} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Port Lokal *</label>
+                      <label className="form-label">{t('Port Lokal *')}</label>
                       <input className="form-input" type="number" value={form.port} onChange={e => setForm({ ...form, port: parseInt(e.target.value) || 23 })} />
                     </div>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Protokol CLI Lokal *</label>
+                    <label className="form-label">{t('Protokol CLI Lokal *')}</label>
                     <select className="form-select" value={form.protocol} onChange={e => setForm({ ...form, protocol: e.target.value })}>
-                      <option value="telnet">Telnet</option>
-                      <option value="ssh">SSH</option>
+                      <option value="telnet">{t('Telnet')}</option>
+                      <option value="ssh">{t('SSH')}</option>
                     </select>
                   </div>
                 </div>
@@ -858,25 +851,25 @@ export default function OltPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Username CLI OLT *</label>
+                  <label className="form-label">{t('Username CLI OLT *')}</label>
                   <input className="form-input" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Password CLI OLT *</label>
+                  <label className="form-label">{t('Password CLI OLT *')}</label>
                   <input className="form-input" type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
                 </div>
               </div>
               
               {(form.vendor === 'zte' || form.vendor === 'huawei' || form.vendor === 'vsol') && (
                 <div className="form-group">
-                  <label className="form-label">Enable Password (Jika Diperlukan)</label>
-                  <input className="form-input" type="password" value={form.enablePass} onChange={e => setForm({ ...form, enablePass: e.target.value })} placeholder="Masukkan password enable / super user..." />
+                  <label className="form-label">{t('Enable Password (Jika Diperlukan)')}</label>
+                  <input className="form-input" type="password" value={form.enablePass} onChange={e => setForm({ ...form, enablePass: e.target.value })} placeholder={t('Masukkan password enable / super user...')} />
                 </div>
               )}
 
               <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
                 <input type="checkbox" id="isActive" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />
-                <label htmlFor="isActive" style={{ fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>Aktifkan OLT ini untuk Integrasi Sistem</label>
+                <label htmlFor="isActive" style={{ fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>{t('Aktifkan OLT ini untuk Integrasi Sistem')}</label>
               </div>
 
               {modalTestResult && (
@@ -888,7 +881,7 @@ export default function OltPage() {
                   border: `1px solid ${modalTestResult.success ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
                   fontSize: '13px'
                 }}>
-                  {modalTestResult.message}
+                  {t(modalTestResult.message)}
                 </div>
               )}
             </div>
@@ -898,12 +891,12 @@ export default function OltPage() {
                 onClick={testModalConnection}
                 disabled={modalTesting || (form.connectMode === 'bridge' ? (!form.agentUrl || !form.agentToken) : !form.host) || !form.username}
               >
-                {modalTesting ? 'Menguji...' : '🔌 Tes Koneksi'}
+                {modalTesting ? t('Menguji...') : t('🔌 Tes Koneksi')}
               </button>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Batal</button>
+                <button className="btn btn-ghost" onClick={() => setShowModal(false)}>{t('Batal')}</button>
                 <button className="btn btn-primary" onClick={save} disabled={!form.name || (form.connectMode === 'bridge' ? (!form.agentUrl || !form.agentToken) : !form.host) || !form.username}>
-                  Simpan OLT
+                  {t('Simpan OLT')}
                 </button>
               </div>
             </div>

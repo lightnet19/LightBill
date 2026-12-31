@@ -1,13 +1,13 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useCallback, use, useEffectEvent } from 'react';
 import { useIsClient } from '@/lib/use-is-client';
 import { afterEffect } from '@/lib/after-effect';
-import { apiFetch, clockTime } from '@/lib/api';
+import { apiFetch, clockTime, formatDateTime } from '@/lib/api';
 import RegisterModal from './register-modal';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
 import { errorMessage } from '@/lib/errors';
-import { zoned } from '@/lib/isp-zone';
 
 interface OltDetails {
   id: string;
@@ -76,6 +76,7 @@ interface ZtpProfile {
 interface NamedRef { id: string; name: string }
 
 export default function OltDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { lang, t } = useLanguage();
   const { id: oltId } = use(params);
 
   const [olt, setOlt] = useState<OltDetails | null>(null);
@@ -155,10 +156,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
           setZtpPackageId(data.packages[0].id);
         }
       } else {
-        setZtpError(data.error || 'Gagal memuat konfigurasi ZTP.');
+        setZtpError(t(data.error || 'Gagal memuat konfigurasi ZTP.'));
       }
     } catch (err) {
-      setZtpError(errorMessage(err) || 'Koneksi error.');
+      setZtpError(errorMessage(err) || t('Koneksi error.'));
     } finally {
       setLoadingZtp(false);
     }
@@ -193,17 +194,17 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         setEditingZtpId(null);
         loadZtpData();
       } else {
-        setZtpError(data.error || 'Gagal menyimpan profil ZTP.');
+        setZtpError(t(data.error || 'Gagal menyimpan profil ZTP.'));
       }
     } catch (err) {
-      setZtpError(errorMessage(err) || 'Koneksi error.');
+      setZtpError(errorMessage(err) || t('Koneksi error.'));
     } finally {
       setLoadingZtp(false);
     }
   };
 
   const handleDeleteZtp = async (profileId: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus profil ZTP ini? Auto-ZTP untuk port PON ini akan dinonaktifkan.')) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus profil ZTP ini? Auto-ZTP untuk port PON ini akan dinonaktifkan.'))) return;
     setLoadingZtp(true);
     setZtpError(null);
     try {
@@ -214,10 +215,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       if (res.ok && data.success) {
         loadZtpData();
       } else {
-        setZtpError(data.error || 'Gagal menghapus profil ZTP.');
+        setZtpError(t(data.error || 'Gagal menghapus profil ZTP.'));
       }
     } catch (err) {
-      setZtpError(errorMessage(err) || 'Koneksi error.');
+      setZtpError(errorMessage(err) || t('Koneksi error.'));
     } finally {
       setLoadingZtp(false);
     }
@@ -277,10 +278,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       if (res.ok) {
         setUncfgOnts(data);
       } else {
-        setDiscoveryError(data.error || 'Gagal memuat unconfigured ONT.');
+        setDiscoveryError(t(data.error || 'Gagal memuat unconfigured ONT.'));
       }
     } catch (err) {
-      setDiscoveryError(errorMessage(err) || 'Koneksi error.');
+      setDiscoveryError(errorMessage(err) || t('Koneksi error.'));
     } finally {
       setLoadingDiscovery(false);
     }
@@ -295,10 +296,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       if (res.ok && data.success) {
         setSystemInfo(data.systemInfo);
       } else {
-        setSystemError(data.error || 'Gagal memuat informasi system hardware OLT.');
+        setSystemError(t(data.error || 'Gagal memuat informasi system hardware OLT.'));
       }
     } catch (err) {
-      setSystemError(errorMessage(err) || 'Koneksi error.');
+      setSystemError(errorMessage(err) || t('Koneksi error.'));
     } finally {
       setLoadingSystem(false);
     }
@@ -320,52 +321,52 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         // With an error these are the last known values, not a live reading.
         const { error, ...ont } = updated;
         setOnts(prev => prev.map(o => o.id === ontId ? ont : o));
-        if (error) alert(`${error}\n\nYang tampil adalah data terakhir yang tersimpan.`);
+        if (error) alert(t("{error}\n\nYang tampil adalah data terakhir yang tersimpan.", { error }));
       } else {
-        alert(updated.error || 'Gagal merefresh status ONT.');
+        alert(t(updated.error || 'Gagal merefresh status ONT.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setPollingId(null);
     }
   };
 
   const rebootOnt = async (ontId: string, sn: string) => {
-    if (!confirm(`Apakah Anda yakin ingin me-reboot ONT dengan Serial Number ${sn}? Sinyal reboot akan dikirimkan langsung.`)) return;
+    if (!confirm(t('Apakah Anda yakin ingin me-reboot ONT dengan Serial Number {sn}? Sinyal reboot akan dikirimkan langsung.', { sn }))) return;
     setRebootingId(ontId);
     try {
       const res = await apiFetch(`/api/olt/${oltId}/ont/${ontId}/reboot`, { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
-        alert('Perintah reboot berhasil dikirim!');
+        alert(t('Perintah reboot berhasil dikirim!'));
         pollOntStatus(ontId);
       } else {
-        alert(data.error || 'Gagal me-reboot ONT.');
+        alert(t(data.error || 'Gagal me-reboot ONT.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setRebootingId(null);
     }
   };
 
   const deleteOnt = async (ontId: string, sn: string) => {
-    if (!confirm(`Hapus registrasi ONT ${sn} dari OLT fisik dan database? Tindakan ini akan memutus koneksi internet pelanggan.`)) return;
+    if (!confirm(t('Hapus registrasi ONT {sn} dari OLT fisik dan database? Tindakan ini akan memutus koneksi internet pelanggan.', { sn }))) return;
     setDeletingId(ontId);
     try {
       const url = `/api/olt/${oltId}/ont/${ontId}`;
       let res = await apiFetch(url, { method: 'DELETE' });
       let data = res.ok ? null : await res.json();
       if (data?.canRemoveRecord) {
-        if (!confirm(`${data.error}\n\nHapus dari database saja? Pilih ini hanya bila OLT sudah tidak dipakai atau ONT ini sudah tidak ada di OLT. Bila masih terdaftar di OLT, ONT tetap menyala.`)) return;
+        if (!confirm(t("{error}\n\nHapus dari database saja? Pilih ini hanya bila OLT sudah tidak dipakai atau ONT ini sudah tidak ada di OLT. Bila masih terdaftar di OLT, ONT tetap menyala.", { error: t(data.error || '') }))) return;
         res = await apiFetch(`${url}?recordOnly=1`, { method: 'DELETE' });
         data = res.ok ? null : await res.json();
       }
       if (res.ok) setOnts(prev => prev.filter(o => o.id !== ontId));
-      else alert(data?.error || 'Gagal menghapus registrasi ONT.');
+      else alert(t(data?.error || 'Gagal menghapus registrasi ONT.'));
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setDeletingId(null);
     }
@@ -400,15 +401,15 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
   };
 
   if (loading) {
-    return <div className="text-center text-muted" style={{ padding: '100px' }}>Memuat detail OLT dan ONT terdaftar...</div>;
+    return <div className="text-center text-muted" style={{ padding: '100px' }}>{t('Memuat detail OLT dan ONT terdaftar...')}</div>;
   }
 
   if (!olt) {
     return (
       <div className="card text-center text-muted" style={{ padding: '60px' }}>
-        <h3>OLT Tidak Ditemukan</h3>
-        <p className="text-sm">Perangkat OLT yang dicari tidak tersedia atau Anda tidak memiliki akses.</p>
-        <Link href="/dashboard/olt" className="btn btn-primary btn-sm" style={{ margin: '12px auto 0 auto' }}>Kembali ke Daftar</Link>
+        <h3>{t('OLT Tidak Ditemukan')}</h3>
+        <p className="text-sm">{t('Perangkat OLT yang dicari tidak tersedia atau Anda tidak memiliki akses.')}</p>
+        <Link href="/dashboard/olt" className="btn btn-primary btn-sm" style={{ margin: '12px auto 0 auto' }}>{t('Kembali ke Daftar')}</Link>
       </div>
     );
   }
@@ -424,12 +425,12 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800 }}>{olt.name}</h2>
             </div>
             <p className="text-sm text-muted" style={{ margin: '6px 0 0 0' }}>
-              Vendor: <strong style={{ textTransform: 'uppercase' }}>{olt.vendor}</strong> | Host: <strong>{olt.host}:{olt.port}</strong> | Protokol: <strong>{olt.protocol.toUpperCase()}</strong>
+              {t('Vendor:')}{' '}<strong style={{ textTransform: 'uppercase' }}>{olt.vendor}</strong>{' '}{t('| Host:')}{' '}<strong>{olt.host}:{olt.port}</strong>{' '}{t('| Protokol:')}{' '}<strong>{olt.protocol.toUpperCase()}</strong>
             </p>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button className="btn btn-ghost btn-sm" onClick={() => activeTab === 'discovery' ? loadDiscovery() : activeTab === 'system' ? loadSystemInfo() : loadOltAndOnts()}>
-              🔄 Refresh Halaman
+              {t('🔄 Refresh Halaman')}
             </button>
           </div>
         </div>
@@ -441,36 +442,33 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
           className={`btn btn-sm ${activeTab === 'registered' ? 'btn-primary' : 'btn-ghost'}`}
           style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
           onClick={() => setActiveTab('registered')}
-        >
-          👥 ONT Terdaftar ({onts.length})
-        </button>
+        >{t('👥 ONT Terdaftar ({n})', { n: onts.length })}</button>
         <button
           className={`btn btn-sm ${activeTab === 'discovery' ? 'btn-primary' : 'btn-ghost'}`}
           style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
           onClick={() => setActiveTab('discovery')}
-        >
-          ⚡ Discovery ONT Baru {uncfgOnts.length > 0 && `(${uncfgOnts.length})`}
+        >{t('⚡ Discovery ONT Baru {length}', { length: uncfgOnts.length > 0 ? `(${uncfgOnts.length})` : '' })}
         </button>
         <button
           className={`btn btn-sm ${activeTab === 'system' ? 'btn-primary' : 'btn-ghost'}`}
           style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
           onClick={() => setActiveTab('system')}
         >
-          📊 Status Hardware
+          {t('📊 Status Hardware')}
         </button>
         <button
           className={`btn btn-sm ${activeTab === 'history' ? 'btn-primary' : 'btn-ghost'}`}
           style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
           onClick={() => setActiveTab('history')}
         >
-          📈 Histori Sinyal
+          {t('📈 Histori Sinyal')}
         </button>
         <button
           className={`btn btn-sm ${activeTab === 'ztp' ? 'btn-primary' : 'btn-ghost'}`}
           style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
           onClick={() => setActiveTab('ztp')}
         >
-          ⚙️ Auto ZTP Profiles
+          {t('⚙️ Auto ZTP Profiles')}
         </button>
       </div>
 
@@ -480,22 +478,22 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
           {onts.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '60px' }}>
               <div style={{ fontSize: '32px', marginBottom: '12px' }}>📡</div>
-              <div style={{ fontWeight: 700 }}>Belum Ada ONT Terdaftar</div>
-              <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Registrasikan ONT baru dari tab &quot;Discovery ONT Baru&quot; untuk menghubungkan pelanggan.</p>
+              <div style={{ fontWeight: 700 }}>{t('Belum Ada ONT Terdaftar')}</div>
+              <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>{t('Registrasikan ONT baru dari tab "Discovery ONT Baru" untuk menghubungkan pelanggan.')}</p>
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.01)' }}>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>Pelanggan & PPPoE</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>Serial Number</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>PON Port & ONU ID</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>Tipe</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>Status Koneksi</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>Rx Power</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>Last Check</th>
-                    <th style={{ padding: '14px 16px', fontSize: '13px', textAlign: 'right' }}>Aksi</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('Pelanggan & PPPoE')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('Serial Number')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('PON Port & ONU ID')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('Tipe')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('Status Koneksi')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('Rx Power')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px' }}>{t('Last Check')}</th>
+                    <th style={{ padding: '14px 16px', fontSize: '13px', textAlign: 'right' }}>{t('Aksi')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -505,18 +503,18 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                         {o.customer ? (
                           <div>
                             <div style={{ fontWeight: 700, fontSize: '14px' }}>{o.customer.name}</div>
-                            <div className="text-xs text-muted" style={{ fontFamily: 'var(--font-mono)' }}>{o.customer.pppoeUser || 'Hotspot'}</div>
+                            <div className="text-xs text-muted" style={{ fontFamily: 'var(--font-mono)' }}>{o.customer.pppoeUser || t('Hotspot')}</div>
                           </div>
                         ) : (
-                          <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '13px' }}>Tanpa pelanggan</span>
+                          <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '13px' }}>{t('Tanpa pelanggan')}</span>
                         )}
                       </td>
                       <td style={{ padding: '14px 16px', fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 600 }}>
                         {o.sn}
                       </td>
                       <td style={{ padding: '14px 16px', fontSize: '13px' }}>
-                        <div>Port {o.ponPort}</div>
-                        <div className="text-xs text-muted">ONU ID: {o.onuId}</div>
+                        <div>{t('Port {ponPort}', { ponPort: o.ponPort })}</div>
+                        <div className="text-xs text-muted">{t('ONU ID: {onuId}', { onuId: o.onuId ?? '-' })}</div>
                       </td>
                       <td style={{ padding: '14px 16px', fontSize: '13px' }}>
                         {o.onuType}
@@ -524,14 +522,14 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                       <td style={{ padding: '14px 16px' }}>
                         <span className={`badge ${getStatusBadgeClass(o.status)}`}>
                           <span className="badge-dot" style={{ backgroundColor: o.status.toLowerCase() === 'los' ? '#ef4444' : undefined }} />
-                          {o.status.toUpperCase()}
+                          {t(o.status).toUpperCase()}
                         </span>
                       </td>
                       <td style={{ padding: '14px 16px', fontWeight: 800, color: getRxPowerColor(o.rxPower) }}>
-                        {o.rxPower !== null ? `${o.rxPower} dBm` : '-'}
+                        {o.rxPower !== null ? t('{rxPower} dBm', { rxPower: o.rxPower }) : '-'}
                       </td>
                       <td style={{ padding: '14px 16px', fontSize: '11px', color: 'var(--text-muted)' }}>
-                        {o.lastPolled ? clockTime(o.lastPolled) : '-'}
+                        {o.lastPolled ? clockTime(o.lastPolled, lang) : '-'}
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
@@ -539,23 +537,23 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                             className="btn btn-ghost btn-sm"
                             onClick={() => pollOntStatus(o.id)}
                             disabled={pollingId === o.id}
-                            title="Refresh optical power status"
+                            title={t('Refresh optical power status')}
                           >
-                            {pollingId === o.id ? 'Refres...' : '🔄 Live Check'}
+                            {pollingId === o.id ? t('Refres...') : t('🔄 Live Check')}
                           </button>
                           <button
                             className="btn btn-ghost btn-sm"
                             onClick={() => rebootOnt(o.id, o.sn || '')}
                             disabled={rebootingId === o.id}
-                            title="Reboot ONT"
+                            title={t('Reboot ONT')}
                           >
-                            {rebootingId === o.id ? 'Rebooting...' : '🔌 Reboot'}
+                            {rebootingId === o.id ? t('Rebooting...') : t('🔌 Reboot')}
                           </button>
                           <button
                             className="btn btn-ghost btn-sm btn-icon"
                             onClick={() => deleteOnt(o.id, o.sn || '')}
                             disabled={deletingId === o.id}
-                            title="Hapus Registrasi"
+                            title={t('Hapus Registrasi')}
                             style={{ color: 'var(--danger)' }}
                           >
                             🗑️
@@ -574,14 +572,14 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       {activeTab === 'discovery' && (
         <div className="card" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>ONT Belum Teregistrasi (Discovered)</h3>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>{t('ONT Belum Teregistrasi (Discovered)')}</h3>
             <button className="btn btn-ghost btn-sm" onClick={loadDiscovery} disabled={loadingDiscovery}>
-              {loadingDiscovery ? 'Mencari...' : '🔄 Pindai Ulang'}
+              {loadingDiscovery ? t('Mencari...') : t('🔄 Pindai Ulang')}
             </button>
           </div>
 
           {loadingDiscovery ? (
-            <div className="text-center text-muted" style={{ padding: '60px' }}>Mendeteksi unconfigured ONT dari port fisik OLT...</div>
+            <div className="text-center text-muted" style={{ padding: '60px' }}>{t('Mendeteksi unconfigured ONT dari port fisik OLT...')}</div>
           ) : discoveryError ? (
             <div style={{
               padding: '16px',
@@ -591,22 +589,22 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               color: 'var(--danger)',
               fontSize: '13px'
             }}>
-              ⚠️ {discoveryError}
+              ⚠️ {t(discoveryError)}
             </div>
           ) : uncfgOnts.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '40px' }}>
               <div style={{ fontSize: '28px', marginBottom: '8px' }}>🎉</div>
-              <div style={{ fontWeight: 700 }}>Tidak Ada ONT Baru Terdeteksi</div>
-              <p className="text-xs">Seluruh ONT yang terhubung secara fisik telah diregistrasikan.</p>
+              <div style={{ fontWeight: 700 }}>{t('Tidak Ada ONT Baru Terdeteksi')}</div>
+              <p className="text-xs">{t('Seluruh ONT yang terhubung secara fisik telah diregistrasikan.')}</p>
             </div>
           ) : (
             <div style={{ overflowX: 'auto', marginTop: '12px' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.01)' }}>
-                    <th style={{ padding: '12px 14px', fontSize: '13px' }}>Serial Number (SN)</th>
-                    <th style={{ padding: '12px 14px', fontSize: '13px' }}>Discovered Port</th>
-                    <th style={{ padding: '12px 14px', fontSize: '13px', textAlign: 'right' }}>Aksi</th>
+                    <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('Serial Number (SN)')}</th>
+                    <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('Discovered Port')}</th>
+                    <th style={{ padding: '12px 14px', fontSize: '13px', textAlign: 'right' }}>{t('Aksi')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -615,12 +613,11 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                       <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                         {u.sn}
                       </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        PON Port {u.ponPort}
+                      <td style={{ padding: '12px 14px' }}>{t('PON Port {ponPort}', { ponPort: u.ponPort })}
                       </td>
                       <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                         <button className="btn btn-primary btn-sm" onClick={() => triggerRegister(u.sn, u.ponPort)}>
-                          ⚡ Register ONT
+                          {t('⚡ Register ONT')}
                         </button>
                       </td>
                     </tr>
@@ -635,14 +632,14 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       {activeTab === 'system' && (
         <div className="card" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>Status Hardware & Informasi System OLT</h3>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>{t('Status Hardware & Informasi System OLT')}</h3>
             <button className="btn btn-ghost btn-sm" onClick={loadSystemInfo} disabled={loadingSystem}>
-              {loadingSystem ? 'Memperbarui...' : '🔄 Live Poll'}
+              {loadingSystem ? t('Memperbarui...') : t('🔄 Live Poll')}
             </button>
           </div>
 
           {loadingSystem ? (
-            <div className="text-center text-muted" style={{ padding: '60px' }}>Menghubungi OLT untuk mengambil data hardware live...</div>
+            <div className="text-center text-muted" style={{ padding: '60px' }}>{t('Menghubungi OLT untuk mengambil data hardware live...')}</div>
           ) : systemError ? (
             <div style={{
               padding: '16px',
@@ -652,32 +649,32 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               color: 'var(--danger)',
               fontSize: '13px'
             }}>
-              ⚠️ {systemError}
+              ⚠️ {t(systemError)}
             </div>
           ) : systemInfo ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }} className="animate-in">
               <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'rgba(255,255,255,0.02)' }}>
-                <h4 style={{ margin: 0, color: 'var(--primary)', fontSize: '14px' }}>Informasi Sistem</h4>
+                <h4 style={{ margin: 0, color: 'var(--primary)', fontSize: '14px' }}>{t('Informasi Sistem')}</h4>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span className="text-muted text-sm">Hostname:</span>
+                  <span className="text-muted text-sm">{t('Hostname:')}</span>
                   <strong className="text-sm">{systemInfo.hostname}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span className="text-muted text-sm">Versi Software:</span>
+                  <span className="text-muted text-sm">{t('Versi Software:')}</span>
                   <strong className="text-sm">{systemInfo.version}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span className="text-muted text-sm">Uptime:</span>
+                  <span className="text-muted text-sm">{t('Uptime:')}</span>
                   <strong className="text-sm" style={{ textAlign: 'right' }}>{systemInfo.uptime || '-'}</strong>
                 </div>
               </div>
 
               <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px', background: 'rgba(255,255,255,0.02)' }}>
-                <h4 style={{ margin: 0, color: 'var(--primary)', fontSize: '14px' }}>Utilisasi Hardware</h4>
+                <h4 style={{ margin: 0, color: 'var(--primary)', fontSize: '14px' }}>{t('Utilisasi Hardware')}</h4>
                 {systemInfo.cpuUsage !== undefined && (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span className="text-muted text-sm">Beban CPU:</span>
+                      <span className="text-muted text-sm">{t('Beban CPU:')}</span>
                       <strong className="text-sm">{systemInfo.cpuUsage}%</strong>
                     </div>
                     <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
@@ -688,7 +685,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                 {systemInfo.memUsage !== undefined && (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span className="text-muted text-sm">Memori (RAM):</span>
+                      <span className="text-muted text-sm">{t('Memori (RAM):')}</span>
                       <strong className="text-sm">{systemInfo.memUsage}%</strong>
                     </div>
                     <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
@@ -698,7 +695,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                 )}
                 {systemInfo.temperature !== undefined && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
-                    <span className="text-muted text-sm">Suhu Chassis:</span>
+                    <span className="text-muted text-sm">{t('Suhu Chassis:')}</span>
                     <strong className="text-sm" style={{ color: systemInfo.temperature > 55 ? 'var(--danger)' : 'var(--success)' }}>
                       {systemInfo.temperature} °C
                     </strong>
@@ -707,7 +704,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               </div>
             </div>
           ) : (
-            <div className="text-center text-muted">Klik &quot;Live Poll&quot; untuk melihat status hardware live OLT.</div>
+            <div className="text-center text-muted">{t('Klik "Live Poll" untuk melihat status hardware live OLT.')}</div>
           )}
         </div>
       )}
@@ -715,15 +712,15 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
       {activeTab === 'history' && (
         <div className="card animate-in" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>📈 Tren Histori Sinyal (Rx Power)</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>{t('📈 Tren Histori Sinyal (Rx Power)')}</h3>
             <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>
-              Lihat grafik perubahan redaman (Rx Power) ONT dari waktu ke waktu untuk mendeteksi degradasi kualitas kabel FO.
+              {t('Lihat grafik perubahan redaman (Rx Power) ONT dari waktu ke waktu untuk mendeteksi degradasi kualitas kabel FO.')}
             </p>
           </div>
 
           <div className="form-group" style={{ maxWidth: '450px' }}>
             <label className="form-label" style={{ fontWeight: 600, fontSize: '13px', display: 'block', marginBottom: '8px' }}>
-              Pilih Perangkat ONT
+              {t('Pilih Perangkat ONT')}
             </label>
             <select
               className="form-select"
@@ -738,10 +735,10 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                 color: 'var(--foreground)'
               }}
             >
-              <option value="">-- Pilih ONT --</option>
+              <option value="">{t('-- Pilih ONT --')}</option>
               {onts.map(o => (
                 <option key={o.id} value={o.id}>
-                  {o.customer?.name || 'Tanpa Pelanggan'} ({o.sn}) - Port {o.ponPort}:{o.onuId || '-'}
+                  {t('{Pelanggan} ({sn}) - Port {ponPort}:{onuId}', { Pelanggan: o.customer?.name || t('Tanpa Pelanggan'), sn: o.sn ?? '-', ponPort: o.ponPort ?? '-', onuId: o.onuId || '-' })}
                 </option>
               ))}
             </select>
@@ -749,41 +746,39 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
           {!selectedOntId ? (
             <div className="text-center text-muted" style={{ padding: '40px 20px', background: 'rgba(255,255,255,0.01)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)' }}>
-              Silakan pilih salah satu ONT di atas untuk memuat data grafik histori sinyal.
+              {t('Silakan pilih salah satu ONT di atas untuk memuat data grafik histori sinyal.')}
             </div>
           ) : loadingHistory ? (
             <div className="text-center text-muted" style={{ padding: '40px 20px' }}>
-              Memuat histori sinyal dari database...
+              {t('Memuat histori sinyal dari database...')}
             </div>
           ) : historyFailed ? (
             <div className="text-center text-danger" style={{ padding: '40px 20px' }}>
-              Histori sinyal ONT ini gagal dimuat. Pilih ulang ONT-nya untuk mencoba lagi.
+              {t('Histori sinyal ONT ini gagal dimuat. Pilih ulang ONT-nya untuk mencoba lagi.')}
             </div>
           ) : !historyData || !historyData.history || historyData.history.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '40px 20px', background: 'rgba(255,255,255,0.01)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)' }}>
-              Belum ada data histori sinyal untuk ONT ini. Data histori dikumpulkan secara berkala setiap 10 menit oleh cron job.
+              {t('Belum ada data histori sinyal untuk ONT ini. Data histori dikumpulkan secara berkala setiap 10 menit oleh cron job.')}
             </div>
           ) : (
             <div>
               {/* Info Stats */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '20px' }}>
                 <div className="card" style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)' }}>
-                  <div className="text-xs text-muted">Sinyal Terakhir</div>
+                  <div className="text-xs text-muted">{t('Sinyal Terakhir')}</div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: getRxPowerColor(historyData.history[0]?.rxPower) }}>
-                    {historyData.history[0]?.rxPower !== null ? `${historyData.history[0].rxPower} dBm` : '-'}
+                    {historyData.history[0]?.rxPower !== null ? t('{rxPower} dBm', { rxPower: historyData.history[0].rxPower }) : '-'}
                   </div>
                 </div>
                 <div className="card" style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)' }}>
-                  <div className="text-xs text-muted">Threshold Warning</div>
+                  <div className="text-xs text-muted">{t('Threshold Warning')}</div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--warning)' }}>
-                    {historyData.thresholds.warn} dBm
-                  </div>
+                    {t('{warn} dBm', { warn: historyData.thresholds.warn })}</div>
                 </div>
                 <div className="card" style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)' }}>
-                  <div className="text-xs text-muted">Threshold Critical</div>
+                  <div className="text-xs text-muted">{t('Threshold Critical')}</div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--danger)' }}>
-                    {historyData.thresholds.crit} dBm
-                  </div>
+                    {t('{crit} dBm', { crit: historyData.thresholds.crit })}</div>
                 </div>
               </div>
 
@@ -793,12 +788,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={[...historyData.history].reverse().map(h => ({
-                        waktu: new Date(h.recordedAt).toLocaleString('id-ID', zoned({
-                          day: '2-digit',
-                          month: '2-digit',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })),
+                        waktu: formatDateTime(h.recordedAt, lang),
                         'Rx Power': h.rxPower,
                         'Tx Power': h.txPower
                       }))}
@@ -845,9 +835,9 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
         <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>⚙️ Auto ZTP (Zero-Touch Provisioning) Profiles</h3>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>{t('⚙️ Auto ZTP (Zero-Touch Provisioning) Profiles')}</h3>
               <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>
-                Atur konfigurasi otomatis untuk mendeteksi dan mengaktivasi ONT baru secara mandiri berdasarkan Port PON.
+                {t('Atur konfigurasi otomatis untuk mendeteksi dan mengaktivasi ONT baru secara mandiri berdasarkan Port PON.')}
               </p>
             </div>
             {!showZtpForm && (
@@ -869,7 +859,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                   setShowZtpForm(true);
                 }}
               >
-                ➕ Tambah Profil Baru
+                {t('➕ Tambah Profil Baru')}
               </button>
             )}
           </div>
@@ -883,36 +873,36 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               color: 'var(--danger)',
               fontSize: '13px'
             }}>
-              ⚠️ {ztpError}
+              ⚠️ {t(ztpError)}
             </div>
           )}
 
           {showZtpForm ? (
             <form onSubmit={handleSaveZtp} className="card animate-in" style={{ padding: '20px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700 }}>
-                {editingZtpId ? 'Edit Profil ZTP' : 'Buat Profil ZTP Baru'}
+                {editingZtpId ? t('Edit Profil ZTP') : t('Buat Profil ZTP Baru')}
               </h4>
               
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    PON Port
+                    {t('PON Port')}
                   </label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="ALL atau 1/1/1"
+                    placeholder={t('ALL atau 1/1/1')}
                     value={ztpPonPort}
                     onChange={(e) => setZtpPonPort(e.target.value)}
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                     required
                   />
-                  <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>Gunakan &quot;ALL&quot; untuk mencocokkan semua port PON di OLT ini.</span>
+                  <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>{t('Gunakan "ALL" untuk mencocokkan semua port PON di OLT ini.')}</span>
                 </div>
 
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    Router MikroTik Target
+                    {t('Router MikroTik Target')}
                   </label>
                   <select
                     className="form-select"
@@ -921,7 +911,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                     required
                   >
-                    <option value="">-- Pilih Router --</option>
+                    <option value="">{t('-- Pilih Router --')}</option>
                     {routers.map(r => (
                       <option key={r.id} value={r.id}>{r.name}</option>
                     ))}
@@ -930,7 +920,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    Paket PPPoE Default
+                    {t('Paket PPPoE Default')}
                   </label>
                   <select
                     className="form-select"
@@ -939,7 +929,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                     required
                   >
-                    <option value="">-- Pilih Paket --</option>
+                    <option value="">{t('-- Pilih Paket --')}</option>
                     {packages.map(p => (
                       <option key={p.id} value={p.id}>{p.name} ({p.profileName})</option>
                     ))}
@@ -948,7 +938,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    VLAN ID PPPoE
+                    {t('VLAN ID PPPoE')}
                   </label>
                   <input
                     type="number"
@@ -964,7 +954,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    Line Profile OLT
+                    {t('Line Profile OLT')}
                   </label>
                   <input
                     type="text"
@@ -977,7 +967,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    Service Profile OLT
+                    {t('Service Profile OLT')}
                   </label>
                   <input
                     type="text"
@@ -990,7 +980,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                    Mode OMCI (ONT)
+                    {t('Mode OMCI (ONT)')}
                   </label>
                   <select
                     className="form-select"
@@ -998,8 +988,8 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     onChange={(e) => setZtpOmciMode(e.target.value as 'router' | 'bridge')}
                     style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
                   >
-                    <option value="router">Router (PPPoE Dialer di ONT)</option>
-                    <option value="bridge">Bridge (PPPoE Dialer di Router/AP Pelanggan)</option>
+                    <option value="router">{t('Router (PPPoE Dialer di ONT)')}</option>
+                    <option value="bridge">{t('Bridge (PPPoE Dialer di Router/AP Pelanggan)')}</option>
                   </select>
                 </div>
 
@@ -1011,7 +1001,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     onChange={(e) => setZtpIsEnabled(e.target.checked)}
                   />
                   <label htmlFor="ztpIsEnabled" style={{ fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
-                    Aktifkan Auto-ZTP Untuk PON Port Ini
+                    {t('Aktifkan Auto-ZTP Untuk PON Port Ini')}
                   </label>
                 </div>
               </div>
@@ -1035,7 +1025,7 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     onChange={(e) => setZtpEnableHotspot(e.target.checked)}
                   />
                   <label htmlFor="ztpEnableHotspot" style={{ fontSize: '14px', fontWeight: 700, cursor: 'pointer', color: 'var(--primary)' }}>
-                    📶 Aktifkan Hotspot Voucher (Multi-SSID)
+                    {t('📶 Aktifkan Hotspot Voucher (Multi-SSID)')}
                   </label>
                 </div>
 
@@ -1043,12 +1033,12 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginTop: '4px' }} className="animate-in">
                     <div className="form-group">
                       <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                        VLAN ID Hotspot
+                        {t('VLAN ID Hotspot')}
                       </label>
                       <input
                         type="number"
                         className="form-input"
-                        placeholder="Contoh: 200"
+                        placeholder={t('Contoh: 200')}
                         value={ztpHotspotVlanId}
                         onChange={(e) => setZtpHotspotVlanId(e.target.value)}
                         style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
@@ -1057,12 +1047,12 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                     </div>
                     <div className="form-group">
                       <label className="form-label" style={{ fontWeight: 600, fontSize: '12px', display: 'block', marginBottom: '6px' }}>
-                        Nama SSID Hotspot (WiFi Kedua)
+                        {t('Nama SSID Hotspot (WiFi Kedua)')}
                       </label>
                       <input
                         type="text"
                         className="form-input"
-                        placeholder="Contoh: Net.Bill Hotspot@Gratis"
+                        placeholder={t('Contoh: Net.Bill Hotspot@Gratis')}
                         value={ztpHotspotSsid}
                         onChange={(e) => setZtpHotspotSsid(e.target.value)}
                         style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--foreground)' }}
@@ -1075,35 +1065,35 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
 
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowZtpForm(false)}>
-                  Batal
+                  {t('Batal')}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={loadingZtp}>
-                  {loadingZtp ? 'Menyimpan...' : 'Simpan Profil'}
+                  {loadingZtp ? t('Menyimpan...') : t('Simpan Profil')}
                 </button>
               </div>
             </form>
           ) : (
             <>
               {loadingZtp ? (
-                <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat konfigurasi ZTP...</div>
+                <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Memuat konfigurasi ZTP...')}</div>
               ) : ztpProfiles.length === 0 ? (
                 <div className="text-center text-muted" style={{ padding: '40px', background: 'rgba(255,255,255,0.01)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)' }}>
                   <div style={{ fontSize: '28px', marginBottom: '8px' }}>⚡</div>
-                  <div style={{ fontWeight: 700 }}>Belum Ada Profil Auto-ZTP</div>
-                  <p className="text-xs">Klik &quot;Tambah Profil Baru&quot; untuk mengotomatisasi registrasi ONT baru secara instan.</p>
+                  <div style={{ fontWeight: 700 }}>{t('Belum Ada Profil Auto-ZTP')}</div>
+                  <p className="text-xs">{t('Klik "Tambah Profil Baru" untuk mengotomatisasi registrasi ONT baru secara instan.')}</p>
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.01)' }}>
-                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>PON Port</th>
-                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>Router Target</th>
-                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>Paket Default</th>
-                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>PPPoE VLAN</th>
-                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>Hotspot Multi-SSID</th>
-                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>Status</th>
-                        <th style={{ padding: '12px 14px', fontSize: '13px', textAlign: 'right' }}>Aksi</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('PON Port')}</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('Router Target')}</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('Paket Default')}</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('PPPoE VLAN')}</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('Hotspot Multi-SSID')}</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px' }}>{t('Status')}</th>
+                        <th style={{ padding: '12px 14px', fontSize: '13px', textAlign: 'right' }}>{t('Aksi')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1118,22 +1108,19 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                           <td style={{ padding: '12px 14px', fontSize: '13px' }}>
                             {p.package?.name || '-'}
                           </td>
-                          <td style={{ padding: '12px 14px', fontSize: '13px' }}>
-                            VLAN {p.vlanId}
+                          <td style={{ padding: '12px 14px', fontSize: '13px' }}>{t('VLAN {vlanId}', { vlanId: p.vlanId })}
                           </td>
                           <td style={{ padding: '12px 14px', fontSize: '13px' }}>
                             {p.enableHotspot ? (
-                              <span style={{ color: 'var(--primary)', fontWeight: 600 }}>
-                                ✅ SSID: {p.hotspotSsid} (VLAN {p.hotspotVlanId})
-                              </span>
+                              <span style={{ color: 'var(--primary)', fontWeight: 600 }}>{t('✅ SSID: {hotspotSsid} (VLAN {hotspotVlanId})', { hotspotSsid: p.hotspotSsid ?? '', hotspotVlanId: p.hotspotVlanId ?? '-' })}</span>
                             ) : (
-                              <span className="text-muted">Nonaktif</span>
+                              <span className="text-muted">{t('Nonaktif')}</span>
                             )}
                           </td>
                           <td style={{ padding: '12px 14px' }}>
                             <span className={`badge ${p.isEnabled ? 'badge-online' : 'badge-offline'}`}>
                               <span className="badge-dot" />
-                              {p.isEnabled ? 'Aktif' : 'Nonaktif'}
+                              {p.isEnabled ? t('Aktif') : t('Nonaktif')}
                             </span>
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'right' }}>
@@ -1156,14 +1143,14 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                                   setShowZtpForm(true);
                                 }}
                               >
-                                Edit
+                                {t('Edit')}
                               </button>
                               <button
                                 className="btn btn-ghost btn-sm"
                                 style={{ color: 'var(--danger)' }}
                                 onClick={() => handleDeleteZtp(p.id)}
                               >
-                                Hapus
+                                {t('Hapus')}
                               </button>
                             </div>
                           </td>

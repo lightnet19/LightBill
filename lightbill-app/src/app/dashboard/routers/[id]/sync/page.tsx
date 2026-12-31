@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useParams, useRouter } from 'next/navigation';
@@ -49,6 +50,7 @@ interface SyncData {
 }
 
 export default function RouterSyncPage() {
+  const { t } = useLanguage();
   const params = useParams();
   const router = useRouter();
   const routerId = params.id as string;
@@ -103,13 +105,13 @@ export default function RouterSyncPage() {
       });
       const resJson = await res.json();
       if (res.ok) {
-        alert(resJson.message);
+        alert(t(resJson.message));
         loadData();
       } else {
-        alert(`Gagal: ${resJson.error}`);
+        alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(`Gagal: ${errorMessage(err)}`);
+      alert(t('Gagal: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`push-${customerId}`]: false }));
     }
@@ -118,7 +120,7 @@ export default function RouterSyncPage() {
   // Push ALL DB customers to MikroTik
   const handlePushAll = async () => {
     if (!data || data.categories.onlyInDb.length === 0) return;
-    if (!confirm(`Apakah Anda yakin ingin mem-push semua ${data.categories.onlyInDb.length} pelanggan ini ke MikroTik?`)) return;
+    if (!confirm(t('Apakah Anda yakin ingin mem-push semua {n} pelanggan ini ke MikroTik?', { n: data.categories.onlyInDb.length }))) return;
 
     setLoading(true);
     let successCount = 0;
@@ -140,7 +142,7 @@ export default function RouterSyncPage() {
       }
     }
 
-    alert(`Proses selesai!\nSukses: ${successCount} pelanggan\nGagal: ${failCount} pelanggan`);
+    alert(t("Proses selesai!\nSukses: {successCount} pelanggan\nGagal: {failCount} pelanggan", { successCount, failCount }));
     loadData();
   };
 
@@ -157,13 +159,13 @@ export default function RouterSyncPage() {
       });
       const resJson = await res.json();
       if (res.ok) {
-        alert(resJson.message);
+        alert(t(resJson.message));
         loadData();
       } else {
-        alert(`Gagal: ${resJson.error}`);
+        alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(`Gagal: ${errorMessage(err)}`);
+      alert(t('Gagal: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`fix-${customerId}`]: false }));
     }
@@ -172,7 +174,7 @@ export default function RouterSyncPage() {
   // Fix ALL mismatched items
   const handleFixAll = async () => {
     if (!data || data.categories.mismatched.length === 0) return;
-    if (!confirm(`Apakah Anda yakin ingin memperbaiki semua ${data.categories.mismatched.length} profil pelanggan di MikroTik?`)) return;
+    if (!confirm(t('Apakah Anda yakin ingin memperbaiki semua {n} profil pelanggan di MikroTik?', { n: data.categories.mismatched.length }))) return;
 
     setLoading(true);
     let successCount = 0;
@@ -194,13 +196,13 @@ export default function RouterSyncPage() {
       }
     }
 
-    alert(`Proses perbaikan selesai!\nSukses: ${successCount} pelanggan\nGagal: ${failCount} pelanggan`);
+    alert(t("Proses perbaikan selesai!\nSukses: {successCount} pelanggan\nGagal: {failCount} pelanggan", { successCount, failCount }));
     loadData();
   };
 
   // Delete orphaned secret from MikroTik directly
   const handleDeleteMk = async (username: string) => {
-    if (!confirm(`Hapus akun "${username}" langsung dari MikroTik? Akun ini tidak ada di database billing.`)) return;
+    if (!confirm(t('Hapus akun "{username}" langsung dari MikroTik? Akun ini tidak ada di database billing.', { username }))) return;
     setActionLoading(prev => ({ ...prev, [`del-${username}`]: true }));
     try {
       const res = await apiFetch(`/api/routers/${routerId}/sync/actions`, {
@@ -212,13 +214,13 @@ export default function RouterSyncPage() {
       });
       const resJson = await res.json();
       if (res.ok) {
-        alert(resJson.message);
+        alert(t(resJson.message));
         loadData();
       } else {
-        alert(`Gagal: ${resJson.error}`);
+        alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(`Gagal: ${errorMessage(err)}`);
+      alert(t('Gagal: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`del-${username}`]: false }));
     }
@@ -252,14 +254,14 @@ export default function RouterSyncPage() {
       });
       const resJson = await res.json();
       if (res.ok) {
-        alert(resJson.message);
+        alert(t(resJson.message));
         setImportingItem(null);
         loadData();
       } else {
-        alert(`Gagal: ${resJson.error}`);
+        alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(`Gagal: ${errorMessage(err)}`);
+      alert(t('Gagal: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`import-${importingItem.username}`]: false }));
     }
@@ -275,34 +277,33 @@ export default function RouterSyncPage() {
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <button className="btn btn-ghost btn-sm" onClick={() => router.push('/dashboard/routers')} style={{ marginBottom: '8px', padding: '4px 8px' }}>
-            ← Kembali ke Router
+            {t('← Kembali ke Router')}
           </button>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>
-            Sinkronisasi PPPoE: {loading ? 'Memuat...' : data?.routerName}
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Sinkronisasi PPPoE: {routerName}', { routerName: loading ? t('Memuat...') : data?.routerName ?? '' })}
           </h2>
           <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>
-            Bandingkan akun PPPoE di MikroTik vs database billing untuk memastikan tidak ada akun bodong atau profil salah.
+            {t('Bandingkan akun PPPoE di MikroTik vs database billing untuk memastikan tidak ada akun bodong atau profil salah.')}
           </p>
         </div>
         {!loading && !error && (
           <button className="btn btn-ghost btn-sm" onClick={loadData}>
-            🔄 Refresh Data
+            {t('🔄 Refresh Data')}
           </button>
         )}
       </div>
 
       {loading ? (
-        <div className="text-center text-muted" style={{ padding: '80px' }}>Menghubungi MikroTik & menyinkronkan data...</div>
+        <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Menghubungi MikroTik & menyinkronkan data...')}</div>
       ) : error ? (
         <div className="card text-center" style={{ padding: '40px', borderColor: 'var(--danger)' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</div>
-          <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: '8px' }}>Koneksi MikroTik Bermasalah</div>
+          <div style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: '8px' }}>{t('Koneksi MikroTik Bermasalah')}</div>
           <p className="text-sm text-muted" style={{ maxWidth: '460px', margin: '0 auto 16px auto' }}>
-            {error}
+            {t(error)}
           </p>
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-            <button className="btn btn-primary btn-sm" onClick={loadData}>Coba Lagi</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => router.push('/dashboard/routers')}>Pengaturan Router</button>
+            <button className="btn btn-primary btn-sm" onClick={loadData}>{t('Coba Lagi')}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => router.push('/dashboard/routers')}>{t('Pengaturan Router')}</button>
           </div>
         </div>
       ) : data ? (
@@ -310,19 +311,19 @@ export default function RouterSyncPage() {
           {/* Summary Dashboard Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
             <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span className="text-sm text-muted">Total DB Billing</span>
+              <span className="text-sm text-muted">{t('Total DB Billing')}</span>
               <span style={{ fontSize: '24px', fontWeight: 800 }}>{data.summary.totalDb}</span>
             </div>
             <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span className="text-sm text-muted">Total MikroTik Secret</span>
+              <span className="text-sm text-muted">{t('Total MikroTik Secret')}</span>
               <span style={{ fontSize: '24px', fontWeight: 800 }}>{data.summary.totalMikrotik}</span>
             </div>
             <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', borderColor: data.summary.onlyInDb > 0 ? 'rgba(245, 158, 11, 0.25)' : 'var(--border)' }}>
-              <span className="text-sm text-muted" style={{ color: data.summary.onlyInDb > 0 ? 'var(--warning-text)' : 'var(--text-muted)' }}>Belum di MikroTik</span>
+              <span className="text-sm text-muted" style={{ color: data.summary.onlyInDb > 0 ? 'var(--warning-text)' : 'var(--text-muted)' }}>{t('Belum di MikroTik')}</span>
               <span style={{ fontSize: '24px', fontWeight: 800, color: data.summary.onlyInDb > 0 ? 'var(--warning-text)' : 'var(--foreground)' }}>{data.summary.onlyInDb}</span>
             </div>
             <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', borderColor: data.summary.mismatched > 0 ? 'rgba(239, 68, 68, 0.25)' : 'var(--border)' }}>
-              <span className="text-sm text-muted" style={{ color: data.summary.mismatched > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>Mismatched Profile</span>
+              <span className="text-sm text-muted" style={{ color: data.summary.mismatched > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{t('Mismatched Profile')}</span>
               <span style={{ fontSize: '24px', fontWeight: 800, color: data.summary.mismatched > 0 ? 'var(--danger)' : 'var(--foreground)' }}>{data.summary.mismatched}</span>
             </div>
           </div>
@@ -345,7 +346,7 @@ export default function RouterSyncPage() {
                 gap: '6px'
               }}
             >
-              Belum di MikroTik <span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>{data.summary.onlyInDb}</span>
+              {t('Belum di MikroTik')}{' '}<span className="badge badge-warning" style={{ color: 'var(--warning-text)' }}>{data.summary.onlyInDb}</span>
             </button>
             <button
               onClick={() => setActiveTab('mismatched')}
@@ -363,7 +364,7 @@ export default function RouterSyncPage() {
                 gap: '6px'
               }}
             >
-              Mismatched <span className="badge badge-danger" style={{ background: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)' }}>{data.summary.mismatched}</span>
+              {t('Mismatched')}{' '}<span className="badge badge-danger" style={{ background: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)' }}>{data.summary.mismatched}</span>
             </button>
             <button
               onClick={() => setActiveTab('onlyInMikrotik')}
@@ -381,7 +382,7 @@ export default function RouterSyncPage() {
                 gap: '6px'
               }}
             >
-              Hanya di MikroTik <span className="badge badge-info" style={{ color: 'var(--primary)' }}>{data.summary.onlyInMikrotik}</span>
+              {t('Hanya di MikroTik')}{' '}<span className="badge badge-info" style={{ color: 'var(--primary)' }}>{data.summary.onlyInMikrotik}</span>
             </button>
             <button
               onClick={() => setActiveTab('match')}
@@ -399,7 +400,7 @@ export default function RouterSyncPage() {
                 gap: '6px'
               }}
             >
-              Tersinkron <span className="badge badge-success" style={{ background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)' }}>{data.summary.match}</span>
+              {t('Tersinkron')}{' '}<span className="badge badge-success" style={{ background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)' }}>{data.summary.match}</span>
             </button>
           </div>
 
@@ -407,26 +408,26 @@ export default function RouterSyncPage() {
           {activeTab === 'onlyInDb' && (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h4 style={{ margin: 0, fontSize: '15px' }}>Pelanggan terdaftar di DB Billing tapi belum dibuat di MikroTik</h4>
+                <h4 style={{ margin: 0, fontSize: '15px' }}>{t('Pelanggan terdaftar di DB Billing tapi belum dibuat di MikroTik')}</h4>
                 {data.categories.onlyInDb.length > 0 && (
                   <button className="btn btn-primary btn-sm" onClick={handlePushAll}>
-                    🚀 Push Semua ke MikroTik
+                    {t('🚀 Push Semua ke MikroTik')}
                   </button>
                 )}
               </div>
 
               {data.categories.onlyInDb.length === 0 ? (
-                <div className="text-center text-muted" style={{ padding: '40px' }}>Semua pelanggan DB sudah sinkron di MikroTik! ✨</div>
+                <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Semua pelanggan DB sudah sinkron di MikroTik! ✨')}</div>
               ) : (
                 <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left' }}>Pelanggan</th>
-                      <th style={{ textAlign: 'left' }}>Username PPPoE</th>
-                      <th style={{ textAlign: 'left' }}>Password</th>
-                      <th style={{ textAlign: 'left' }}>Profil / Paket</th>
-                      <th style={{ textAlign: 'left' }}>Status Billing</th>
-                      <th style={{ textAlign: 'right' }}>Aksi</th>
+                      <th style={{ textAlign: 'left' }}>{t('Pelanggan')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Username PPPoE')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Password')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Profil / Paket')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Status Billing')}</th>
+                      <th style={{ textAlign: 'right' }}>{t('Aksi')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -450,7 +451,7 @@ export default function RouterSyncPage() {
                             onClick={() => handlePush(item.id!)}
                             disabled={actionLoading[`push-${item.id}`]}
                           >
-                            {actionLoading[`push-${item.id}`] ? 'Memproses...' : 'Push ke MikroTik'}
+                            {actionLoading[`push-${item.id}`] ? t('Memproses...') : t('Push ke MikroTik')}
                           </button>
                         </td>
                       </tr>
@@ -465,26 +466,26 @@ export default function RouterSyncPage() {
           {activeTab === 'mismatched' && (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h4 style={{ margin: 0, fontSize: '15px' }}>Ditemukan perbedaan konfigurasi antara DB Billing dengan MikroTik</h4>
+                <h4 style={{ margin: 0, fontSize: '15px' }}>{t('Ditemukan perbedaan konfigurasi antara DB Billing dengan MikroTik')}</h4>
                 {data.categories.mismatched.length > 0 && (
                   <button className="btn btn-primary btn-sm" onClick={handleFixAll} style={{ background: 'var(--danger)', borderColor: 'var(--danger)' }}>
-                    🛠 Perbaiki Semua di MikroTik
+                    {t('🛠 Perbaiki Semua di MikroTik')}
                   </button>
                 )}
               </div>
 
               {data.categories.mismatched.length === 0 ? (
-                <div className="text-center text-muted" style={{ padding: '40px' }}>Tidak ada ketidakcocokan konfigurasi! 👏</div>
+                <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Tidak ada ketidakcocokan konfigurasi! 👏')}</div>
               ) : (
                 <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left' }}>Pelanggan</th>
-                      <th style={{ textAlign: 'left' }}>Username PPPoE</th>
-                      <th style={{ textAlign: 'center' }}>Sandi (DB vs MK)</th>
-                      <th style={{ textAlign: 'center' }}>Profil PPP (DB vs MK)</th>
-                      <th style={{ textAlign: 'center' }}>Status (DB vs MK)</th>
-                      <th style={{ textAlign: 'right' }}>Aksi</th>
+                      <th style={{ textAlign: 'left' }}>{t('Pelanggan')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Username PPPoE')}</th>
+                      <th style={{ textAlign: 'center' }}>{t('Sandi (DB vs MK)')}</th>
+                      <th style={{ textAlign: 'center' }}>{t('Profil PPP (DB vs MK)')}</th>
+                      <th style={{ textAlign: 'center' }}>{t('Status (DB vs MK)')}</th>
+                      <th style={{ textAlign: 'right' }}>{t('Aksi')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -498,14 +499,14 @@ export default function RouterSyncPage() {
                             color: item.mismatches?.password ? 'var(--danger)' : 'inherit',
                             fontWeight: item.mismatches?.password ? 'bold' : 'normal'
                           }}>
-                            {item.dbPassword} vs {item.mkPassword}
+                            {t('{dbPassword} vs {mkPassword}', { dbPassword: item.dbPassword ?? '-', mkPassword: item.mkPassword ?? '-' })}
                           </span>
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <span className={`badge ${item.mismatches?.profile ? 'badge-danger' : 'badge-info'}`} style={{ marginRight: '6px' }}>
                             {item.dbProfile}
                           </span>
-                          <span>vs</span>
+                          <span>{t('vs')}</span>
                           <span className="badge badge-ghost" style={{ marginLeft: '6px' }}>
                             {item.mkProfile}
                           </span>
@@ -514,9 +515,9 @@ export default function RouterSyncPage() {
                           <span className={`badge badge-${item.dbStatus === 'active' ? 'online' : 'offline'}`} style={{ marginRight: '6px' }}>
                             {item.dbStatus}
                           </span>
-                          <span>vs</span>
+                          <span>{t('vs')}</span>
                           <span className={`badge badge-${!item.mkDisabled ? 'online' : 'offline'}`} style={{ marginLeft: '6px' }}>
-                            {!item.mkDisabled ? 'Enabled' : 'Disabled'}
+                            {!item.mkDisabled ? t('Enabled') : t('Disabled')}
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
@@ -526,7 +527,7 @@ export default function RouterSyncPage() {
                             onClick={() => handleFix(item.dbId!)}
                             disabled={actionLoading[`fix-${item.dbId}`]}
                           >
-                            {actionLoading[`fix-${item.dbId}`] ? 'Memproses...' : 'Perbaiki di MikroTik'}
+                            {actionLoading[`fix-${item.dbId}`] ? t('Memproses...') : t('Perbaiki di MikroTik')}
                           </button>
                         </td>
                       </tr>
@@ -540,20 +541,20 @@ export default function RouterSyncPage() {
           {/* TAB 3: Only in MikroTik (Hanya di MikroTik / Orphaned Secrets) */}
           {activeTab === 'onlyInMikrotik' && (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <h4 style={{ margin: 0, fontSize: '15px' }}>Daftar akun PPPoE di MikroTik yang TIDAK terdaftar di DB Billing Light.Bill</h4>
+              <h4 style={{ margin: 0, fontSize: '15px' }}>{t('Daftar akun PPPoE di MikroTik yang TIDAK terdaftar di DB Billing Light.Bill')}</h4>
 
               {data.categories.onlyInMikrotik.length === 0 ? (
-                <div className="text-center text-muted" style={{ padding: '40px' }}>Tidak ada akun liar di MikroTik router ini! 🛡️</div>
+                <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Tidak ada akun liar di MikroTik router ini! 🛡️')}</div>
               ) : (
                 <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left' }}>Username PPPoE</th>
-                      <th style={{ textAlign: 'left' }}>Password</th>
-                      <th style={{ textAlign: 'left' }}>Profil / Kecepatan</th>
-                      <th style={{ textAlign: 'left' }}>Comment MikroTik</th>
-                      <th style={{ textAlign: 'left' }}>Status MikroTik</th>
-                      <th style={{ textAlign: 'right' }}>Aksi</th>
+                      <th style={{ textAlign: 'left' }}>{t('Username PPPoE')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Password')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Profil / Kecepatan')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Comment MikroTik')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Status MikroTik')}</th>
+                      <th style={{ textAlign: 'right' }}>{t('Aksi')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -565,7 +566,7 @@ export default function RouterSyncPage() {
                         <td style={{ fontSize: '12px' }} className="text-muted">{item.comment || '-'}</td>
                         <td>
                           <span className={`badge badge-${!item.disabled ? 'online' : 'offline'}`}>
-                            {!item.disabled ? 'Enabled' : 'Disabled'}
+                            {!item.disabled ? t('Enabled') : t('Disabled')}
                           </span>
                         </td>
                         <td style={{ textAlign: 'right', display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
@@ -574,7 +575,7 @@ export default function RouterSyncPage() {
                             onClick={() => openImport(item)}
                             disabled={actionLoading[`import-${item.username}`]}
                           >
-                            📥 Impor ke DB
+                            {t('📥 Impor ke DB')}
                           </button>
                           <button
                             className="btn btn-ghost btn-xs"
@@ -582,7 +583,7 @@ export default function RouterSyncPage() {
                             onClick={() => handleDeleteMk(item.username)}
                             disabled={actionLoading[`del-${item.username}`]}
                           >
-                            {actionLoading[`del-${item.username}`] ? 'Menghapus...' : 'Hapus'}
+                            {actionLoading[`del-${item.username}`] ? t('Menghapus...') : t('Hapus')}
                           </button>
                         </td>
                       </tr>
@@ -596,20 +597,20 @@ export default function RouterSyncPage() {
           {/* TAB 4: Matched (Sudah Sinkron) */}
           {activeTab === 'match' && (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <h4 style={{ margin: 0, fontSize: '15px' }}>Daftar akun PPPoE yang sudah sinkron sepenuhnya antara DB Billing & MikroTik</h4>
+              <h4 style={{ margin: 0, fontSize: '15px' }}>{t('Daftar akun PPPoE yang sudah sinkron sepenuhnya antara DB Billing & MikroTik')}</h4>
 
               {data.categories.match.length === 0 ? (
-                <div className="text-center text-muted" style={{ padding: '40px' }}>Belum ada akun terverifikasi sinkron.</div>
+                <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Belum ada akun terverifikasi sinkron.')}</div>
               ) : (
                 <table style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left' }}>Nama Pelanggan</th>
-                      <th style={{ textAlign: 'left' }}>Username PPPoE</th>
-                      <th style={{ textAlign: 'left' }}>Profil / Paket</th>
-                      <th style={{ textAlign: 'left' }}>Komentar</th>
-                      <th style={{ textAlign: 'left' }}>Status</th>
-                      <th style={{ textAlign: 'right' }}>Verifikasi</th>
+                      <th style={{ textAlign: 'left' }}>{t('Nama Pelanggan')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Username PPPoE')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Profil / Paket')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Komentar')}</th>
+                      <th style={{ textAlign: 'left' }}>{t('Status')}</th>
+                      <th style={{ textAlign: 'right' }}>{t('Verifikasi')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -619,8 +620,8 @@ export default function RouterSyncPage() {
                         <td style={{ fontFamily: 'var(--font-mono)' }}>{item.username}</td>
                         <td><span className="badge badge-success">{item.dbProfile}</span></td>
                         <td style={{ fontSize: '11px' }} className="text-muted">{item.comment}</td>
-                        <td><span className="badge badge-online">Sinkron</span></td>
-                        <td style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 800 }}>✓ Cocok</td>
+                        <td><span className="badge badge-online">{t('Sinkron')}</span></td>
+                        <td style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 800 }}>{t('✓ Cocok')}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -634,31 +635,31 @@ export default function RouterSyncPage() {
             <div className="modal-overlay" onClick={() => setImportingItem(null)}>
               <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px' }}>
                 <div className="modal-header">
-                  <h3>Impor Akun PPPoE ke DB</h3>
+                  <h3>{t('Impor Akun PPPoE ke DB')}</h3>
                   <button className="modal-close" onClick={() => setImportingItem(null)}>✕</button>
                 </div>
                 <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <p className="text-sm text-muted" style={{ marginBottom: '8px' }}>
-                    Buat profil pelanggan baru di Light.Bill menggunakan kredensial PPPoE dari router.
+                    {t('Buat profil pelanggan baru di Light.Bill menggunakan kredensial PPPoE dari router.')}
                   </p>
                   
                   <div className="form-group">
-                    <label className="form-label">Username PPPoE (MikroTik)</label>
+                    <label className="form-label">{t('Username PPPoE (MikroTik)')}</label>
                     <input className="form-input" value={importingItem.username} disabled style={{ fontFamily: 'var(--font-mono)', background: 'var(--border)' }} />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Sandi PPPoE (MikroTik)</label>
+                    <label className="form-label">{t('Sandi PPPoE (MikroTik)')}</label>
                     <input className="form-input" value={importingItem.password || ''} disabled style={{ fontFamily: 'var(--font-mono)', background: 'var(--border)' }} />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Nama Pelanggan *</label>
-                    <input className="form-input" value={importForm.name} onChange={e => setImportForm({ ...importForm, name: e.target.value })} placeholder="Masukkan nama asli pelanggan..." />
+                    <label className="form-label">{t('Nama Pelanggan *')}</label>
+                    <input className="form-input" value={importForm.name} onChange={e => setImportForm({ ...importForm, name: e.target.value })} placeholder={t('Masukkan nama asli pelanggan...')} />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Paket Tagihan *</label>
+                    <label className="form-label">{t('Paket Tagihan *')}</label>
                     <select className="form-select" value={importForm.packageId} onChange={e => setImportForm({ ...importForm, packageId: e.target.value })}>
                       {data.packages.map(p => (
                         <option key={p.id} value={p.id}>{p.name} ({p.profileName})</option>
@@ -667,9 +668,9 @@ export default function RouterSyncPage() {
                   </div>
                 </div>
                 <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                  <button className="btn btn-ghost" onClick={() => setImportingItem(null)}>Batal</button>
+                  <button className="btn btn-ghost" onClick={() => setImportingItem(null)}>{t('Batal')}</button>
                   <button className="btn btn-primary" onClick={handleImportSubmit} disabled={!importForm.name || !importForm.packageId}>
-                    Impor Sekarang
+                    {t('Impor Sekarang')}
                   </button>
                 </div>
               </div>

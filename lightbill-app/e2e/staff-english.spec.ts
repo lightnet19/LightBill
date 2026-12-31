@@ -97,3 +97,20 @@ test('tickets, live chat, WhatsApp and templates read in English', async ({ brow
     expect(text.match(/\b(Pelanggan|Tagihan|Semua|Gagal|Memuat|Hapus|Simpan|Pilih|Kirim|Pesan)\b/g), tab).toBeNull();
   }
 });
+
+test('the network pages read in English', async ({ browser }, info) => {
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.getByRole('button', { name: 'English' }).click();
+  const main = page.locator('main');
+  for (const [url, expected] of [['/dashboard/monitor', 'PPPoE active connection monitor'], ['/dashboard/monitor/traffic', 'Interface traffic & top users'], ['/dashboard/monitor/radius-sessions', 'RADIUS live session monitor'], ['/dashboard/routers', 'MikroTik routers'], ['/dashboard/olt', 'OLT monitoring'], ['/dashboard/paket', 'Total plans'], ['/dashboard/hotspot', 'Voucher batches'], ['/dashboard/network', 'Network & ODP map'], ['/dashboard/gangguan', 'Record a new outage']]) {
+    await page.goto(url);
+    await expect(main.getByText(expected).first(), url).toBeVisible();
+    await expect(main.getByText(/Memuat/), url).toHaveCount(0);
+    // Options and table cells hold names staff typed.
+    await main.locator('option, td').evaluateAll((all) => all.forEach((e) => { e.textContent = ''; }));
+    const words = (await main.innerText()).match(/\b(Pelanggan|Tagihan|Semua|Gagal|Memuat|Hapus|Simpan|Pilih|Belum|Tambah|Daftar|Sinkron)\b/g);
+    expect(words, url).toBeNull();
+    expect((await auditPage(page, url)).issues, url).toEqual([]);
+  }
+});
