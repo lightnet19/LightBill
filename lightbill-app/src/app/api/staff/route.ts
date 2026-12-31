@@ -78,7 +78,7 @@ export async function POST(request: Request) {
       target.id === user.id || user.role === 'owner' || (ROLE_RANK[target.role as Role] ?? 0) < actorRank;
 
     if (action === 'create') {
-      if (!name || !username || !password || !role) {
+      if (!String(name ?? '').trim() || !String(username ?? '').trim() || !password || !role) {
         return NextResponse.json(
           { success: false, error: 'Nama, username, password, dan role harus diisi.' },
           { status: 400 }
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'update') {
-      if (!id || !name || !username || !role) {
+      if (!id || !String(name ?? '').trim() || !String(username ?? '').trim() || !role) {
         return NextResponse.json(
           { success: false, error: 'ID, nama, username, dan role harus diisi.' },
           { status: 400 }

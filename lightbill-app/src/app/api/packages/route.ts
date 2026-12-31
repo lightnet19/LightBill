@@ -7,7 +7,7 @@ import { Action } from '@/lib/permissions';
 import { isGone, isStillReferenced } from '@/lib/prisma-errors';
 import { toMikrotikRate } from '@/lib/rate-limit-format';
 
-function invalidPackage(body: { price?: unknown; validDays?: unknown; sharedUsers?: unknown; fupLimit?: unknown; fupRateLimit?: string }) {
+function invalidPackage(body: { name?: unknown; speed?: unknown; profileName?: unknown; price?: unknown; validDays?: unknown; sharedUsers?: unknown; fupLimit?: unknown; fupRateLimit?: string }) {
   for (const [value, label] of [[body.validDays, 'Masa aktif'], [body.sharedUsers, 'Shared users'], [body.fupLimit, 'Batas FUP']]) {
     if (value !== undefined && value !== null && value !== '' && !(Number(value) >= 0)) {
       return Response.json({ error: `${label} tidak boleh negatif.` }, { status: 400 });
@@ -15,6 +15,10 @@ function invalidPackage(body: { price?: unknown; validDays?: unknown; sharedUser
     if (value && !Number.isInteger(Number(value))) {
       return Response.json({ error: `${label} harus bilangan bulat.` }, { status: 400 });
     }
+  }
+  // The forms require these, but the browser lets spaces through.
+  if ([body.name, body.speed, body.profileName].some((v) => typeof v === 'string' && !v.trim())) {
+    return Response.json({ error: 'Nama, kecepatan, dan profil paket harus diisi.' }, { status: 400 });
   }
   if (body.price !== undefined && (!Number.isInteger(body.price) || Number(body.price) < 0)) {
     return Response.json({ error: 'Harga paket harus bilangan bulat 0 atau lebih.' }, { status: 400 });

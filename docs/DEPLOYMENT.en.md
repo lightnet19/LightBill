@@ -534,7 +534,7 @@ Only when routers and OLTs are reachable from the internet (public IP or VPN) an
 2. Import the repository into Vercel, root directory `lightbill-app`.
 3. Set the environment variables as in 3.3, plus `RATE_LIMIT_STORE=db` and `TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
 4. Create the ISP and owner with `scripts/create-tenant.ts` from your computer.
-5. Cron is configured in `vercel.json`. The free plan allows only 2 jobs; keep `invoices` and `network-ping`, or use an external cron service with the header `Authorization: Bearer <CRON_SECRET>`.
+5. Cron is configured in `vercel.json`. The free (Hobby) plan only accepts **once-a-day** schedules; a more frequent one makes the deployment fail. On the free plan, leave only `invoices` in `vercel.json` and call the other four jobs from an external cron service, using `POST` and the header `Authorization: Bearer <CRON_SECRET>`. The Pro plan can use `vercel.json` as it is.
 
 Limits: Vercel's file system is not persistent, so receipt uploads and self-hosted WhatsApp do not work.
 

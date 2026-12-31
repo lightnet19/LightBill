@@ -532,7 +532,7 @@ Gunakan hanya bila router dan OLT dapat dijangkau dari internet (IP publik/VPN) 
 2. Import repo di Vercel, root directory `lightbill-app`.
 3. Isi environment variables seperti 3.3, ditambah `RATE_LIMIT_STORE=db` dan `TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
 4. Buat ISP dan owner dengan `scripts/create-tenant.ts` dari komputer Anda (memakai `DATABASE_URL` PostgreSQL).
-5. Cron diatur di `vercel.json`. Paket gratis hanya mengizinkan 2 cron; pertahankan `invoices` dan `network-ping`, atau pakai layanan cron eksternal dengan header `Authorization: Bearer <CRON_SECRET>`.
+5. Cron diatur di `vercel.json`. Paket gratis (Hobby) hanya menerima jadwal **sekali sehari**; jadwal yang lebih sering membuat deploy gagal. Di paket gratis, sisakan `invoices` saja di `vercel.json`, lalu panggil empat cron lainnya dari layanan cron eksternal dengan metode `POST` dan header `Authorization: Bearer <CRON_SECRET>`. Paket Pro dapat memakai `vercel.json` apa adanya.
 
 Keterbatasan: filesystem Vercel tidak persisten, sehingga unggah bukti transfer dan WhatsApp self-hosted tidak berfungsi.
 
