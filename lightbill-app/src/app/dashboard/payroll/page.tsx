@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import MoneyInput from '@/components/MoneyInput';
 import { money, moneySymbol } from '@/lib/isp-money';
 import type { StoredUser } from '@/lib/use-stored-user';
@@ -10,8 +11,8 @@ import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { errorMessage } from '@/lib/errors';
 import FormError from '@/components/FormError';
 import { Action, can } from '@/lib/permissions';
-import { ispDate, zoned } from '@/lib/isp-zone';
 import { periodOf } from '@/lib/time';
+import { ispDate } from '@/lib/isp-zone';
 
 interface PayrollProfile {
   id: string;
@@ -57,6 +58,7 @@ interface IncentiveLog {
 }
 
 export default function PayrollPage() {
+  const { t, date } = useLanguage();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [loading, setLoading] = useState(true);
   
@@ -159,7 +161,7 @@ export default function PayrollPage() {
     } finally {
       if (!outdated()) {
         setLoading(false);
-        setLoadError(failed ? `Data gaji periode ${selectedPeriod} gagal dimuat. Muat ulang halaman ini.` : '');
+        setLoadError(failed ? t('Data gaji periode {selectedPeriod} gagal dimuat. Muat ulang halaman ini.', { selectedPeriod }) : '');
       }
     }
   };
@@ -178,14 +180,14 @@ export default function PayrollPage() {
       });
       if (res.ok) {
         const { slipsUpdated } = await res.json();
-        alert(`Pengaturan HR berhasil diperbarui!${slipsUpdated ? ` Potongan pada ${slipsUpdated} slip yang belum dibayar ikut disesuaikan.` : ''}`);
+        alert(t('Pengaturan HR berhasil diperbarui!{disesuaikan}', { disesuaikan: slipsUpdated ? ` Potongan pada ${slipsUpdated} slip yang belum dibayar ikut disesuaikan.` : '' }));
         loadAllData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Gagal memperbarui pengaturan');
+        alert(t(data.error || 'Gagal memperbarui pengaturan'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan sistem');
+      alert(errorMessage(err) || t('Terjadi kesalahan sistem'));
     }
   };
 
@@ -220,10 +222,10 @@ export default function PayrollPage() {
         loadAllData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Gagal menyimpan profil gaji');
+        alert(t(data.error || 'Gagal menyimpan profil gaji'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan sistem');
+      alert(errorMessage(err) || t('Terjadi kesalahan sistem'));
     }
   };
 
@@ -242,15 +244,15 @@ export default function PayrollPage() {
       if (res.ok) {
         const { carried = [] } = await res.json() as { carried?: { name: string; amount: number }[] };
         if (carried.length > 0) {
-          alert(`Termasuk susulan bulan lalu (absensi dan insentif setelah gajinya dibayar):\n${carried.map((c) => `- ${c.name}: ${money(c.amount)}`).join('\n')}`);
+          alert(t("Termasuk susulan bulan lalu (absensi dan insentif setelah gajinya dibayar):\n{n}", { n: carried.map((c) => `- ${c.name}: ${money(c.amount)}`).join('\n') }));
         }
         loadAllData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Gagal men-generate penggajian');
+        alert(t(data.error || 'Gagal men-generate penggajian'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan');
+      alert(errorMessage(err) || t('Terjadi kesalahan'));
     } finally {
       setGenerating(false);
     }
@@ -259,7 +261,7 @@ export default function PayrollPage() {
   const handleMarkAsPaid = async (payrollId: string) => {
     if (!hasSession()) return;
 
-    if (!confirm('Apakah Anda yakin ingin menandai slip gaji ini sebagai Lunas (PAID)?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin menandai slip gaji ini sebagai Lunas (PAID)?'))) return;
 
     try {
       const res = await apiFetch('/api/hr/payrolls/generate', {
@@ -273,10 +275,10 @@ export default function PayrollPage() {
         loadAllData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Gagal mengubah status');
+        alert(t(data.error || 'Gagal mengubah status'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan');
+      alert(errorMessage(err) || t('Terjadi kesalahan'));
     }
   };
 
@@ -302,10 +304,10 @@ export default function PayrollPage() {
         loadAllData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Gagal menyimpan potongan');
+        alert(t(data.error || 'Gagal menyimpan potongan'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan');
+      alert(errorMessage(err) || t('Terjadi kesalahan'));
     }
   };
 
@@ -328,8 +330,8 @@ export default function PayrollPage() {
     return (
       <div className="flex items-center justify-center p-8">
         <div className="text-center">
-          <div className="text-xl font-semibold mb-0.5">Memuat data...</div>
-          <div className="text-sm text-muted">Harap tunggu sebentar</div>
+          <div className="text-xl font-semibold mb-0.5">{t('Memuat data...')}</div>
+          <div className="text-sm text-muted">{t('Harap tunggu sebentar')}</div>
         </div>
       </div>
     );
@@ -354,11 +356,11 @@ export default function PayrollPage() {
         gap: '16px'
       }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>💰 Modul HR, Penggajian & Insentif</h3>
-          <p className="text-muted text-xs" style={{ margin: '4px 0 0 0' }}>Kelola gaji, bonus SLA tiket, dan komisi instalasi lapangan.</p>
+          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>{t('💰 Modul HR, Penggajian & Insentif')}</h3>
+          <p className="text-muted text-xs" style={{ margin: '4px 0 0 0' }}>{t('Kelola gaji, bonus SLA tiket, dan komisi instalasi lapangan.')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <label className="text-sm" style={{ fontWeight: '500' }}>Periode Bulan:</label>
+          <label className="text-sm" style={{ fontWeight: '500' }}>{t('Periode Bulan:')}</label>
           <input 
             type="month" 
             value={selectedPeriod} 
@@ -386,28 +388,28 @@ export default function PayrollPage() {
               className={`btn ${activeTab === 'run' ? 'btn-primary' : 'btn-ghost'}`} 
               onClick={() => setActiveTab('run')}
             >
-              🔄 Bulanan & Gaji
+              {t('🔄 Bulanan & Gaji')}
             </button>
             <button 
               className={`btn ${activeTab === 'profiles' ? 'btn-primary' : 'btn-ghost'}`} 
               onClick={() => setActiveTab('profiles')}
             >
-              👷 Profil Gaji Staf
+              {t('👷 Profil Gaji Staf')}
             </button>
             <button 
               className={`btn ${activeTab === 'settings' ? 'btn-primary' : 'btn-ghost'}`} 
               onClick={() => setActiveTab('settings')}
             >
-              ⚙️ Pengaturan HR
+              {t('⚙️ Pengaturan HR')}
             </button>
           </div>
 
           {activeTab === 'settings' && (
             <div className="card" style={{ maxWidth: '600px', margin: '0 auto', background: 'var(--bg-card)', padding: '24px', borderRadius: '12px' }}>
-              <h4 style={{ margin: '0 0 16px 0', fontSize: '16px' }}>Pengaturan Kebijakan HR & Gaji</h4>
+              <h4 style={{ margin: '0 0 16px 0', fontSize: '16px' }}>{t('Pengaturan Kebijakan HR & Gaji')}</h4>
               <form onSubmit={handleUpdateSettings}>
                 <div className="form-group mb-4">
-                  <label className="label text-sm mb-1 block">Batas SLA Tiket Gangguan (Jam)</label>
+                  <label className="label text-sm mb-1 block">{t('Batas SLA Tiket Gangguan (Jam)')}</label>
                   <input 
                     type="number"
                     value={hrSettings.payrollTicketSlaHours}
@@ -416,36 +418,36 @@ export default function PayrollPage() {
                     required
                     style={{ width: '100%' }}
                   />
-                  <small className="text-muted text-xs">Tiket gangguan yang diselesaikan dalam rentang jam ini akan mendapatkan insentif.</small>
+                  <small className="text-muted text-xs">{t('Tiket gangguan yang diselesaikan dalam rentang jam ini akan mendapatkan insentif.')}</small>
                 </div>
                 
                 <div className="form-group mb-4">
-                  <label className="label text-sm mb-1 block">Mode Perhitungan Uang Harian / Absensi</label>
+                  <label className="label text-sm mb-1 block">{t('Mode Perhitungan Uang Harian / Absensi')}</label>
                   <select 
                     value={hrSettings.payrollAttendanceMode}
                     onChange={(e) => setHrSettings({ ...hrSettings, payrollAttendanceMode: e.target.value })}
                     className="form-control"
                     style={{ width: '100%' }}
                   >
-                    <option value="IN_ONLY">Check-In Saja (Hadir bila melakukan masuk pagi)</option>
-                    <option value="IN_AND_OUT">Check-In & Check-Out (Hadir jika melakukan absensi masuk & pulang)</option>
+                    <option value="IN_ONLY">{t('Check-In Saja (Hadir bila melakukan masuk pagi)')}</option>
+                    <option value="IN_AND_OUT">{t('Check-In & Check-Out (Hadir jika melakukan absensi masuk & pulang)')}</option>
                   </select>
                 </div>
 
                 <div className="form-group mb-6">
-                  <label className="label text-sm mb-1 block">Metode Potongan / Pajak Penghasilan</label>
+                  <label className="label text-sm mb-1 block">{t('Metode Potongan / Pajak Penghasilan')}</label>
                   <select 
                     value={hrSettings.payrollTaxDeduction}
                     onChange={(e) => setHrSettings({ ...hrSettings, payrollTaxDeduction: e.target.value })}
                     className="form-control"
                     style={{ width: '100%' }}
                   >
-                    <option value="NONE">Tidak Ada Potongan Otomatis</option>
-                    <option value="PERCENTAGE">Potongan PPH Otomatis (5% dari Gaji Pokok)</option>
+                    <option value="NONE">{t('Tidak Ada Potongan Otomatis')}</option>
+                    <option value="PERCENTAGE">{t('Potongan PPH Otomatis (5% dari Gaji Pokok)')}</option>
                   </select>
                 </div>
 
-                <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Simpan Pengaturan</button>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>{t('Simpan Pengaturan')}</button>
               </form>
             </div>
           )}
@@ -456,13 +458,13 @@ export default function PayrollPage() {
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
-                      <th style={{ padding: '12px 8px' }}>Karyawan</th>
-                      <th style={{ padding: '12px 8px' }}>Peran</th>
-                      <th style={{ padding: '12px 8px' }}>Gaji Pokok</th>
-                      <th style={{ padding: '12px 8px' }}>Uang Harian / Hari</th>
-                      <th style={{ padding: '12px 8px' }}>Komisi Tiket (SLA)</th>
-                      <th style={{ padding: '12px 8px' }}>Komisi Instalasi</th>
-                      <th style={{ padding: '12px 8px', textAlign: 'center' }}>Aksi</th>
+                      <th style={{ padding: '12px 8px' }}>{t('Karyawan')}</th>
+                      <th style={{ padding: '12px 8px' }}>{t('Peran')}</th>
+                      <th style={{ padding: '12px 8px' }}>{t('Gaji Pokok')}</th>
+                      <th style={{ padding: '12px 8px' }}>{t('Uang Harian / Hari')}</th>
+                      <th style={{ padding: '12px 8px' }}>{t('Komisi Tiket (SLA)')}</th>
+                      <th style={{ padding: '12px 8px' }}>{t('Komisi Instalasi')}</th>
+                      <th style={{ padding: '12px 8px', textAlign: 'center' }}>{t('Aksi')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -502,7 +504,7 @@ export default function PayrollPage() {
                             className="btn btn-outline btn-xs"
                             onClick={() => handleOpenEditProfile(staff)}
                           >
-                            ✏️ Atur Gaji
+                            {t('✏️ Atur Gaji')}
                           </button>
                         </td>
                       </tr>
@@ -525,12 +527,12 @@ export default function PayrollPage() {
                 }}>
                   <div className="card" style={{ background: 'var(--bg-card)', width: '100%', maxWidth: '480px', padding: '24px', borderRadius: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-                      <h4 style={{ margin: 0 }}>Pengaturan Profil Gaji: {editingProfile.name}</h4>
+                      <h4 style={{ margin: 0 }}>{t('Pengaturan Profil Gaji: {name}', { name: editingProfile.name })}</h4>
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingProfile(null)}>×</button>
                     </div>
                     <form onSubmit={handleSaveProfile}>
                       <div className="form-group mb-3">
-                        <label className="text-xs mb-1 block">Gaji Pokok ({moneySymbol()})</label>
+                        <label className="text-xs mb-1 block">{t('Gaji Pokok ({moneySymbol})', { moneySymbol: moneySymbol() })}</label>
                         <MoneyInput
                           value={profileForm.baseSalary}
                           onChange={(amount) => setProfileForm({ ...profileForm, baseSalary: Number(amount) })}
@@ -540,7 +542,7 @@ export default function PayrollPage() {
                         />
                       </div>
                       <div className="form-group mb-3">
-                        <label className="text-xs mb-1 block">Uang Harian / Hari Kehadiran ({moneySymbol()})</label>
+                        <label className="text-xs mb-1 block">{t('Uang Harian / Hari Kehadiran ({moneySymbol})', { moneySymbol: moneySymbol() })}</label>
                         <MoneyInput
                           value={profileForm.dailyAllowance}
                           onChange={(amount) => setProfileForm({ ...profileForm, dailyAllowance: Number(amount) })}
@@ -550,7 +552,7 @@ export default function PayrollPage() {
                         />
                       </div>
                       <div className="form-group mb-3">
-                        <label className="text-xs mb-1 block">Insentif Per Tiket Selesai (SLA) ({moneySymbol()})</label>
+                        <label className="text-xs mb-1 block">{t('Insentif Per Tiket Selesai (SLA) ({moneySymbol})', { moneySymbol: moneySymbol() })}</label>
                         <MoneyInput
                           value={profileForm.ticketIncentive}
                           onChange={(amount) => setProfileForm({ ...profileForm, ticketIncentive: Number(amount) })}
@@ -560,7 +562,7 @@ export default function PayrollPage() {
                         />
                       </div>
                       <div className="form-group mb-5">
-                        <label className="text-xs mb-1 block">Insentif Per Pelanggan Baru (Instalasi) ({moneySymbol()})</label>
+                        <label className="text-xs mb-1 block">{t('Insentif Per Pelanggan Baru (Instalasi) ({moneySymbol})', { moneySymbol: moneySymbol() })}</label>
                         <MoneyInput
                           value={profileForm.installIncentive}
                           onChange={(amount) => setProfileForm({ ...profileForm, installIncentive: Number(amount) })}
@@ -569,7 +571,7 @@ export default function PayrollPage() {
                           style={{ width: '100%' }}
                         />
                       </div>
-                      <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Simpan Konfigurasi</button>
+                      <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>{t('Simpan Konfigurasi')}</button>
                     </form>
                   </div>
                 </div>
@@ -580,34 +582,34 @@ export default function PayrollPage() {
           {activeTab === 'run' && (
             <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <h4 style={{ margin: 0, fontSize: '16px' }}>Daftar Penggajian Staf Periode {selectedPeriod}</h4>
+                <h4 style={{ margin: 0, fontSize: '16px' }}>{t('Daftar Penggajian Staf Periode {selectedPeriod}', { selectedPeriod })}</h4>
                 <button 
                   className="btn btn-primary" 
                   onClick={handleGeneratePayroll}
                   disabled={generating}
                 >
-                  {generating ? 'Memproses...' : '🔄 Hitung & Generate Gaji'}
+                  {generating ? t('Memproses...') : t('🔄 Hitung & Generate Gaji')}
                 </button>
               </div>
 
               {payrolls.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
                   <div style={{ fontSize: '32px', marginBottom: '8px' }}>📂</div>
-                  <div>Belum ada draf gaji untuk periode ini. Silakan klik &quot;Hitung & Generate Gaji&quot; di atas.</div>
+                  <div>{t('Belum ada draf gaji untuk periode ini. Silakan klik ”Hitung & Generate Gaji” di atas.')}</div>
                 </div>
               ) : (
                 <div className="table-responsive">
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
-                        <th style={{ padding: '12px 8px' }}>Karyawan</th>
-                        <th style={{ padding: '12px 8px' }}>Gaji Pokok</th>
-                        <th style={{ padding: '12px 8px' }}>Uang Harian</th>
-                        <th style={{ padding: '12px 8px' }}>Komisi Lapangan</th>
-                        <th style={{ padding: '12px 8px' }}>Potongan/Pajak</th>
-                        <th style={{ padding: '12px 8px' }}>Gaji Bersih (Net)</th>
-                        <th style={{ padding: '12px 8px', textAlign: 'center' }}>Status</th>
-                        <th style={{ padding: '12px 8px', textAlign: 'center' }}>Aksi</th>
+                        <th style={{ padding: '12px 8px' }}>{t('Karyawan')}</th>
+                        <th style={{ padding: '12px 8px' }}>{t('Gaji Pokok')}</th>
+                        <th style={{ padding: '12px 8px' }}>{t('Uang Harian')}</th>
+                        <th style={{ padding: '12px 8px' }}>{t('Komisi Lapangan')}</th>
+                        <th style={{ padding: '12px 8px' }}>{t('Potongan/Pajak')}</th>
+                        <th style={{ padding: '12px 8px' }}>{t('Gaji Bersih (Net)')}</th>
+                        <th style={{ padding: '12px 8px', textAlign: 'center' }}>{t('Status')}</th>
+                        <th style={{ padding: '12px 8px', textAlign: 'center' }}>{t('Aksi')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -627,7 +629,7 @@ export default function PayrollPage() {
                                 <button 
                                   onClick={() => handleEditDeduction(pay)}
                                   style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px' }}
-                                  title="Edit Potongan/Pajak"
+                                  title={t('Edit Potongan/Pajak')}
                                 >
                                   ✏️
                                 </button>
@@ -637,7 +639,7 @@ export default function PayrollPage() {
                           <td style={{ padding: '12px 8px', fontWeight: 'bold', color: '#10b981' }}>{money(pay.netSalary)}</td>
                           <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                             <span className={`badge ${pay.status === 'PAID' ? 'bg-success' : 'bg-warning'}`}>
-                              {pay.status === 'PAID' ? 'Lunas (PAID)' : 'Draft'}
+                              {pay.status === 'PAID' ? t('Lunas (PAID)') : t('Draft')}
                             </span>
                           </td>
                           <td style={{ padding: '12px 8px', textAlign: 'center' }}>
@@ -646,10 +648,10 @@ export default function PayrollPage() {
                                 className="btn btn-outline btn-xs"
                                 onClick={() => handleMarkAsPaid(pay.id)}
                               >
-                                ✅ Tandai Lunas
+                                {t('✅ Tandai Lunas')}
                               </button>
                             ) : (
-                              <span className="text-muted text-xs">Selesai</span>
+                              <span className="text-muted text-xs">{t('Selesai')}</span>
                             )}
                           </td>
                         </tr>
@@ -673,11 +675,11 @@ export default function PayrollPage() {
                 }}>
                   <div className="card" style={{ background: 'var(--bg-card)', width: '100%', maxWidth: '380px', padding: '24px', borderRadius: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-                      <h4 style={{ margin: 0 }}>Edit Potongan: {editingDeductionPayroll.staff?.name}</h4>
+                      <h4 style={{ margin: 0 }}>{t('Edit Potongan: {name}', { name: editingDeductionPayroll.staff?.name })}</h4>
                       <button className="text-muted" style={{ background: 'none', border: 'none', fontSize: '20px' }} onClick={() => setEditingDeductionPayroll(null)}>×</button>
                     </div>
                     <div className="form-group mb-5">
-                      <label className="text-xs mb-1 block">Jumlah Potongan / Pajak ({moneySymbol()})</label>
+                      <label className="text-xs mb-1 block">{t('Jumlah Potongan / Pajak ({moneySymbol})', { moneySymbol: moneySymbol() })}</label>
                       <MoneyInput
                         value={deductionAmount}
                         onChange={(amount) => setDeductionAmount(Number(amount))}
@@ -686,7 +688,7 @@ export default function PayrollPage() {
                         style={{ width: '100%' }}
                       />
                     </div>
-                    <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={handleSaveDeduction}>Simpan Potongan</button>
+                    <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={handleSaveDeduction}>{t('Simpan Potongan')}</button>
                   </div>
                 </div>
               )}
@@ -699,8 +701,8 @@ export default function PayrollPage() {
           {!myPayroll ? (
             <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', padding: '40px', textAlign: 'center', color: 'var(--text-secondary)' }}>
               <div style={{ fontSize: '32px', marginBottom: '8px' }}>📂</div>
-              <h4>Data Gaji Belum Dibuat</h4>
-              <p className="text-xs">Slip gaji untuk periode bulan ini belum di-generate oleh admin HR.</p>
+              <h4>{t('Data Gaji Belum Dibuat')}</h4>
+              <p className="text-xs">{t('Slip gaji untuk periode bulan ini belum di-generate oleh admin HR.')}</p>
             </div>
           ) : (
             <div>
@@ -714,58 +716,58 @@ export default function PayrollPage() {
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '16px', marginBottom: '20px' }}>
                   <div>
-                    <h4 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold' }}>SLIP GAJI KARYAWAN</h4>
-                    <span className="text-xs text-muted">Periode: {formatPeriodIndonesian(myPayroll.period)}</span>
+                    <h4 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold' }}>{t('SLIP GAJI KARYAWAN')}</h4>
+                    <span className="text-xs text-muted">{t('Periode: {period}', { period: formatPeriodIndonesian(myPayroll.period) })}</span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span className={`badge ${myPayroll.status === 'PAID' ? 'bg-success' : 'bg-warning'}`}>
-                      {myPayroll.status === 'PAID' ? 'LUNAS / PAID' : 'PENDING DRAF'}
+                      {myPayroll.status === 'PAID' ? t('LUNAS / PAID') : t('PENDING DRAF')}
                     </span>
-                    <div className="text-xs text-muted" style={{ marginTop: '4px' }}>{user?.tenantName || 'Light.Bill'}</div>
+                    <div className="text-xs text-muted" style={{ marginTop: '4px' }}>{user?.tenantName || t('Light.Bill')}</div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 mb-6" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
                   <div>
-                    <span className="text-xs text-muted block">Nama Karyawan</span>
+                    <span className="text-xs text-muted block">{t('Nama Karyawan')}</span>
                     <strong className="text-sm block">{user?.name}</strong>
-                    <span className="text-xs block text-muted" style={{ textTransform: 'capitalize' }}>Jabatan: {user?.role}</span>
+                    <span className="text-xs block text-muted" style={{ textTransform: 'capitalize' }}>{t('Jabatan: {role}', { role: user?.role ?? '-' })}</span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <span className="text-xs text-muted block">ID Karyawan</span>
+                    <span className="text-xs text-muted block">{t('ID Karyawan')}</span>
                     <strong className="text-sm block">#{myPayroll.staffId.slice(-8).toUpperCase()}</strong>
                   </div>
                 </div>
 
                 <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', marginBottom: '12px' }}>
-                  <h5 style={{ margin: 0, fontSize: '14px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>RINCIAN GAJI & PENERIMAAN</h5>
+                  <h5 style={{ margin: 0, fontSize: '14px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>{t('RINCIAN GAJI & PENERIMAAN')}</h5>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span className="text-sm">Gaji Pokok</span>
+                    <span className="text-sm">{t('Gaji Pokok')}</span>
                     <span className="text-sm">{money(myPayroll.baseSalary)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span className="text-sm">Uang Harian / Uang Makan</span>
+                    <span className="text-sm">{t('Uang Harian / Uang Makan')}</span>
                     <span className="text-sm">{money(myPayroll.totalAllowance)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span className="text-sm">Insentif & Komisi Lapangan</span>
+                    <span className="text-sm">{t('Insentif & Komisi Lapangan')}</span>
                     <span className="text-sm" style={{ color: '#10b981' }}>+ {money(myPayroll.totalIncentive)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px' }}>
-                    <span className="text-sm">Potongan Pajak / Lain-lain</span>
+                    <span className="text-sm">{t('Potongan Pajak / Lain-lain')}</span>
                     <span className="text-sm" style={{ color: '#ef4444' }}>- {money(myPayroll.totalDeduction)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px' }}>
-                    <strong className="text-base">Gaji Bersih Diterima (Net)</strong>
+                    <strong className="text-base">{t('Gaji Bersih Diterima (Net)')}</strong>
                     <strong className="text-base" style={{ color: '#10b981', fontSize: '18px' }}>{money(myPayroll.netSalary)}</strong>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-                  <button className="btn btn-outline btn-sm no-print" onClick={handlePrintPayslip}>🖨️ Cetak / Unduh Slip Gaji</button>
+                  <button className="btn btn-outline btn-sm no-print" onClick={handlePrintPayslip}>{t('🖨️ Cetak / Unduh Slip Gaji')}</button>
                 </div>
               </div>
 
@@ -776,28 +778,28 @@ export default function PayrollPage() {
                 padding: '20px',
                 border: '1px solid var(--border-color)'
               }}>
-                <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>📋 Rincian Pekerjaan Lapangan & Komisi</h4>
+                <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 'bold' }}>{t('📋 Rincian Pekerjaan Lapangan & Komisi')}</h4>
                 
                 {myIncentives.length === 0 ? (
-                  <p className="text-muted text-xs">Belum ada komisi/insentif yang tercatat untuk pekerjaan lapangan bulan ini.</p>
+                  <p className="text-muted text-xs">{t('Belum ada komisi/insentif yang tercatat untuk pekerjaan lapangan bulan ini.')}</p>
                 ) : (
                   <div className="table-responsive">
                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                       <thead>
                         <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
-                          <th style={{ padding: '8px' }}>Tanggal</th>
-                          <th style={{ padding: '8px' }}>Tipe Pekerjaan</th>
-                          <th style={{ padding: '8px' }}>ID Referensi</th>
-                          <th style={{ padding: '8px', textAlign: 'right' }}>Nilai Komisi</th>
+                          <th style={{ padding: '8px' }}>{t('Tanggal')}</th>
+                          <th style={{ padding: '8px' }}>{t('Tipe Pekerjaan')}</th>
+                          <th style={{ padding: '8px' }}>{t('ID Referensi')}</th>
+                          <th style={{ padding: '8px', textAlign: 'right' }}>{t('Nilai Komisi')}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {myIncentives.map(item => (
                           <tr key={item.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                            <td style={{ padding: '8px' }}>{new Date(item.createdAt).toLocaleDateString('id-ID', zoned())}</td>
+                            <td style={{ padding: '8px' }}>{date(item.createdAt)}</td>
                             <td style={{ padding: '8px' }}>
                               <span className={`badge ${item.type === 'TICKET_RESOLVED' ? 'bg-primary' : 'bg-success'}`}>
-                                {item.type === 'TICKET_RESOLVED' ? 'SLA Trouble Ticket' : 'Registrasi Pelanggan Baru'}
+                                {item.type === 'TICKET_RESOLVED' ? t('SLA Trouble Ticket') : t('Registrasi Pelanggan Baru')}
                               </span>
                             </td>
                             <td style={{ padding: '8px' }}>

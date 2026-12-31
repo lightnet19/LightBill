@@ -1,4 +1,6 @@
 'use client';
+import { intlLocale } from '@/lib/i18n';
+import { useLanguage } from '@/components/LanguageProvider';
 import MoneyInput from '@/components/MoneyInput';
 import { toUnits } from '@/lib/money';
 import { ispCurrency, money, moneySymbol } from '@/lib/isp-money';
@@ -8,7 +10,6 @@ import { apiFetch, dateInputValue } from '@/lib/api';
 import { toCsv } from '@/lib/csv';
 import Link from 'next/link';
 import { errorMessage } from '@/lib/errors';
-import { zoned } from '@/lib/isp-zone';
 
 interface FinancialSummary {
   invoiceIncome: number;
@@ -19,6 +20,7 @@ interface FinancialSummary {
 }
 
 interface MonthlyChartItem {
+  period?: string;
   name: string;
   income: number;
   expense: number;
@@ -41,6 +43,7 @@ interface RawExpense {
 }
 
 export default function FinancePage() {
+  const { t, date, lang } = useLanguage();
   const [loading, setLoading] = useState(true);
 
   // Financial metrics
@@ -95,7 +98,7 @@ export default function FinancePage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         setExpenseForm({
           action: 'create',
           id: '',
@@ -106,17 +109,17 @@ export default function FinancePage() {
         });
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setExpenseActionLoading(false);
     }
   };
 
   const handleExpenseDelete = async (id: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus catatan pengeluaran ini?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus catatan pengeluaran ini?'))) return;
     try {
       const res = await apiFetch('/api/expenses', {
         method: 'POST',
@@ -124,22 +127,22 @@ export default function FinancePage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
   // Export functions
   const exportToCSV = (type: 'incomes' | 'expenses') => {
-    const date = (d: string) => new Date(d).toLocaleDateString('id-ID', zoned());
+    const day = (d: string) => date(d);
     const csv = type === 'incomes'
-      ? toCsv(['Sumber', 'Nama Pembayar', `Jumlah (${ispCurrency()})`, 'Tanggal'], incomesList.map((i) => [i.source, i.name, toUnits(i.amount, ispCurrency()), date(i.date)]))
-      : toCsv(['Kategori', 'Keterangan', `Jumlah (${ispCurrency()})`, 'Tanggal'], expensesList.map((e) => [e.category, e.description, toUnits(e.amount, ispCurrency()), date(e.date)]));
+      ? toCsv([t('Sumber'), t('Nama Pembayar'), t('Jumlah ({ispCurrency})', { ispCurrency: ispCurrency() }), t('Tanggal')], incomesList.map((i) => [i.source, i.name, toUnits(i.amount, ispCurrency()), day(i.date)]))
+      : toCsv([t('Kategori'), t('Keterangan'), t('Jumlah ({ispCurrency})', { ispCurrency: ispCurrency() }), t('Tanggal')], expensesList.map((e) => [e.category, e.description, toUnits(e.amount, ispCurrency()), day(e.date)]));
 
     // A Blob, not a data: URL, which ends at the first "#" in the text.
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -164,16 +167,16 @@ export default function FinancePage() {
       {/* Header & Page Title */}
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--foreground)' }}>💵 Pembukuan Kas & Laba Rugi</h2>
+          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--foreground)' }}>{t('💵 Pembukuan Kas & Laba Rugi')}</h2>
           <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>
-            Pantau pertumbuhan pendapatan ISP, catat pengeluaran operasional, absorsi komisi mitra, dan ekspor laporan neraca laba-rugi secara dinamis.
+            {t('Pantau pertumbuhan pendapatan ISP, catat pengeluaran operasional, absorsi komisi mitra, dan ekspor laporan neraca laba-rugi secara dinamis.')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <Link href="/dashboard/finance/laporan" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
-            📊 Laporan Matrix & Analisis
+            {t('📊 Laporan Matrix & Analisis')}
           </Link>
-          <button className="btn btn-ghost" onClick={loadData} disabled={loading}>🔄 Segarkan</button>
+          <button className="btn btn-ghost" onClick={loadData} disabled={loading}>{t('🔄 Segarkan')}</button>
         </div>
       </div>
 
@@ -182,7 +185,7 @@ export default function FinancePage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--success)' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📈</div>
           <div>
-            <div className="text-xs text-muted">Total Pendapatan (Gross)</div>
+            <div className="text-xs text-muted">{t('Total Pendapatan (Gross)')}</div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--success)', marginTop: '2px' }}>{money(summary.totalIncome)}</div>
           </div>
         </div>
@@ -190,7 +193,7 @@ export default function FinancePage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--error)' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.15)', color: 'var(--error)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📉</div>
           <div>
-            <div className="text-xs text-muted">Total Pengeluaran Operasional</div>
+            <div className="text-xs text-muted">{t('Total Pengeluaran Operasional')}</div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--error)', marginTop: '2px' }}>{money(summary.totalExpense)}</div>
           </div>
         </div>
@@ -198,7 +201,7 @@ export default function FinancePage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--primary)' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>⚖️</div>
           <div>
-            <div className="text-xs text-muted">Laba Bersih (Net Profit)</div>
+            <div className="text-xs text-muted">{t('Laba Bersih (Net Profit)')}</div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>
               <span style={{ color: summary.netProfit >= 0 ? 'var(--success)' : 'var(--error)' }}>
                 {money(summary.netProfit)}
@@ -213,19 +216,19 @@ export default function FinancePage() {
         
         {/* Monthly Profit/Loss Chart (Beautiful CSS Bar Chart Visualization) */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>📊 Visualisasi Neraca Laba Rugi</h3>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>{t('📊 Visualisasi Neraca Laba Rugi')}</h3>
           
           {chartData.length === 0 ? (
-            <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada data transaksi yang tercatat untuk visualisasi grafik.</div>
+            <div className="text-center text-muted" style={{ padding: '60px 0' }}>{t('Belum ada data transaksi yang tercatat untuk visualisasi grafik.')}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--glass-bg)', padding: '10px 16px', borderRadius: 'var(--radius-sm)' }}>
                 <div style={{ display: 'flex', gap: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
-                    <span style={{ display: 'inline-block', width: '10px', height: '10px', background: 'var(--success)', borderRadius: '2px' }}></span> Pendapatan
+                    <span style={{ display: 'inline-block', width: '10px', height: '10px', background: 'var(--success)', borderRadius: '2px' }}></span>{' '}{t('Pendapatan')}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
-                    <span style={{ display: 'inline-block', width: '10px', height: '10px', background: 'var(--error)', borderRadius: '2px' }}></span> Pengeluaran
+                    <span style={{ display: 'inline-block', width: '10px', height: '10px', background: 'var(--error)', borderRadius: '2px' }}></span>{' '}{t('Pengeluaran')}
                   </div>
                 </div>
               </div>
@@ -239,7 +242,7 @@ export default function FinancePage() {
 
                   return (
                     <div key={item.name} style={{ display: 'grid', gridTemplateColumns: '80px 1fr', alignItems: 'center', gap: '12px' }}>
-                      <div className="text-xs font-bold">{item.name}</div>
+                      <div className="text-xs font-bold">{item.period ? new Intl.DateTimeFormat(intlLocale(lang), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${item.period}-15T00:00:00Z`)) : item.name}</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <div style={{ flex: 1, background: 'rgba(255,255,255,0.05)', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
@@ -264,33 +267,33 @@ export default function FinancePage() {
 
         {/* Expenses CRUD Form */}
         <div className="card">
-          <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>➕ Catat Pengeluaran Operasional</h3>
+          <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>{t('➕ Catat Pengeluaran Operasional')}</h3>
           <form onSubmit={handleExpenseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="form-group">
-              <label className="form-label">Kategori Pengeluaran *</label>
+              <label className="form-label">{t('Kategori Pengeluaran *')}</label>
               <select className="form-select" value={expenseForm.category} onChange={e => setExpenseForm({ ...expenseForm, category: e.target.value })}>
-                <option value="Belanja Alat / Kabel">🔌 Belanja Alat / Kabel Jaringan</option>
-                <option value="Gaji Karyawan">👷 Gaji / Upah Karyawan</option>
-                <option value="Sewa Tiang">🗼 Sewa Tiang Jaringan</option>
-                <option value="Listrik / Internet">⚡ Listrik & Bandwidth ISP</option>
-                <option value="Biaya Kantor">🏢 Biaya Operasional Kantor</option>
-                <option value="Lainnya">📦 Lainnya / Lain-Lain</option>
+                <option value="Belanja Alat / Kabel">{t('🔌 Belanja Alat / Kabel Jaringan')}</option>
+                <option value="Gaji Karyawan">{t('👷 Gaji / Upah Karyawan')}</option>
+                <option value="Sewa Tiang">{t('🗼 Sewa Tiang Jaringan')}</option>
+                <option value="Listrik / Internet">{t('⚡ Listrik & Bandwidth ISP')}</option>
+                <option value="Biaya Kantor">{t('🏢 Biaya Operasional Kantor')}</option>
+                <option value="Lainnya">{t('📦 Lainnya / Lain-Lain')}</option>
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Nominal Pengeluaran ({moneySymbol()}) *</label>
-              <MoneyInput className="form-input" placeholder="misal: 250000" value={expenseForm.amount} onChange={amount => setExpenseForm({ ...expenseForm, amount })} required />
+              <label className="form-label">{t('Nominal Pengeluaran ({moneySymbol}) *', { moneySymbol: moneySymbol() })}</label>
+              <MoneyInput className="form-input" placeholder={t('misal: 250000')} value={expenseForm.amount} onChange={amount => setExpenseForm({ ...expenseForm, amount })} required />
             </div>
             <div className="form-group">
-              <label className="form-label">Tanggal Transaksi *</label>
+              <label className="form-label">{t('Tanggal Transaksi *')}</label>
               <input className="form-input" type="date" value={expenseForm.date} onChange={e => setExpenseForm({ ...expenseForm, date: e.target.value })} required />
             </div>
             <div className="form-group">
-              <label className="form-label">Keterangan / Keterangan Tambahan</label>
-              <textarea className="form-input" rows={3} placeholder="misal: Pembelian Patchcord FO 100 pcs untuk ODP Krajan" value={expenseForm.description} onChange={e => setExpenseForm({ ...expenseForm, description: e.target.value })} />
+              <label className="form-label">{t('Keterangan / Keterangan Tambahan')}</label>
+              <textarea className="form-input" rows={3} placeholder={t('misal: Pembelian Patchcord FO 100 pcs untuk ODP Krajan')} value={expenseForm.description} onChange={e => setExpenseForm({ ...expenseForm, description: e.target.value })} />
             </div>
             <button className="btn btn-primary" type="submit" disabled={expenseActionLoading} style={{ marginTop: '4px' }}>
-              {expenseActionLoading ? 'Menyimpan...' : '✓ Simpan Transaksi'}
+              {expenseActionLoading ? t('Menyimpan...') : t('✓ Simpan Transaksi')}
             </button>
           </form>
         </div>
@@ -303,28 +306,28 @@ export default function FinancePage() {
         {/* Inflow Ledger (Pemasukkan Buku Kas) */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>📈 Buku Kas Masuk (Pemasukkan)</h3>
-            <button className="btn btn-ghost btn-sm" onClick={() => exportToCSV('incomes')}>📥 Ekspor CSV</button>
+            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>{t('📈 Buku Kas Masuk (Pemasukkan)')}</h3>
+            <button className="btn btn-ghost btn-sm" onClick={() => exportToCSV('incomes')}>{t('📥 Ekspor CSV')}</button>
           </div>
 
           <div className="table-container" style={{ maxHeight: '350px', overflowY: 'auto' }}>
             <table className="data-table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th>Tanggal</th>
-                  <th>Sumber / Keterangan</th>
-                  <th style={{ textAlign: 'right' }}>Jumlah</th>
+                  <th>{t('Tanggal')}</th>
+                  <th>{t('Sumber / Keterangan')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Jumlah')}</th>
                 </tr>
               </thead>
               <tbody>
                 {incomesList.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="text-center text-muted" style={{ padding: '40px 0' }}>Belum ada pemasukkan terdaftar.</td>
+                    <td colSpan={3} className="text-center text-muted" style={{ padding: '40px 0' }}>{t('Belum ada pemasukkan terdaftar.')}</td>
                   </tr>
                 ) : (
                   incomesList.map((inc, index) => (
                     <tr key={index}>
-                      <td><code style={{ fontSize: '11px' }}>{new Date(inc.date).toLocaleDateString('id-ID', zoned())}</code></td>
+                      <td><code style={{ fontSize: '11px' }}>{date(inc.date)}</code></td>
                       <td>
                         <div style={{ fontWeight: 'bold' }}>👤 {inc.name}</div>
                         <span className="text-xs text-muted">🏷️ {inc.source}</span>
@@ -341,29 +344,29 @@ export default function FinancePage() {
         {/* Outflow Ledger (Pengeluaran Buku Kas) */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>📉 Buku Kas Keluar (Pengeluaran)</h3>
-            <button className="btn btn-ghost btn-sm" onClick={() => exportToCSV('expenses')}>📥 Ekspor CSV</button>
+            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>{t('📉 Buku Kas Keluar (Pengeluaran)')}</h3>
+            <button className="btn btn-ghost btn-sm" onClick={() => exportToCSV('expenses')}>{t('📥 Ekspor CSV')}</button>
           </div>
 
           <div className="table-container" style={{ maxHeight: '350px', overflowY: 'auto' }}>
             <table className="data-table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th>Tanggal</th>
-                  <th>Kategori / Deskripsi</th>
-                  <th style={{ textAlign: 'right' }}>Jumlah</th>
-                  <th style={{ textAlign: 'right' }}>Aksi</th>
+                  <th>{t('Tanggal')}</th>
+                  <th>{t('Kategori / Deskripsi')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Jumlah')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Aksi')}</th>
                 </tr>
               </thead>
               <tbody>
                 {expensesList.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-center text-muted" style={{ padding: '40px 0' }}>Belum ada pengeluaran terdaftar.</td>
+                    <td colSpan={4} className="text-center text-muted" style={{ padding: '40px 0' }}>{t('Belum ada pengeluaran terdaftar.')}</td>
                   </tr>
                 ) : (
                   expensesList.map((exp) => (
                     <tr key={exp.id}>
-                      <td><code style={{ fontSize: '11px' }}>{new Date(exp.date).toLocaleDateString('id-ID', zoned())}</code></td>
+                      <td><code style={{ fontSize: '11px' }}>{date(exp.date)}</code></td>
                       <td>
                         <div style={{ fontWeight: 'bold' }}>📂 {exp.category}</div>
                         {exp.description && <span className="text-xs text-muted">📝 {exp.description}</span>}

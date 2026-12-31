@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState } from 'react';
 import { Database, Download, Upload, History, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -8,6 +9,7 @@ import RestoreTab from './components/RestoreTab';
 import BackupHistory from './components/BackupHistory';
 
 export default function BackupRestorePage() {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'export' | 'restore' | 'history'>('export');
 
   return (
@@ -21,19 +23,17 @@ export default function BackupRestorePage() {
           <div>
             <h3 className="flex items-center gap-2">
               <Database size={20} style={{ color: 'var(--primary)' }} />
-              Backup &amp; Restore Data
+              {t('Backup & Restore Data')}
             </h3>
-            <p>Amankan data ISP Anda dengan mengekspornya ke format ZIP/CSV atau pulihkan data dari salinan cadangan.</p>
+            <p>{t('Amankan data ISP Anda dengan mengekspornya ke format ZIP/CSV atau pulihkan data dari salinan cadangan.')}</p>
           </div>
         </div>
       </div>
 
       <div className="alert alert-warning" role="note" style={{ marginBottom: 16 }}>
         <div>
-          <strong>Ini bukan backup penuh.</strong> Berkas ZIP hanya berisi router, paket, staf, pelanggan, tagihan, dan pengeluaran.
-          Yang tidak ikut antara lain voucher hotspot, mitra, payroll, inventaris, tiket, riwayat pembayaran, data OLT/ODP, dan pengaturan ISP.
-          Untuk pindah server atau pemulihan bencana, cadangkan database, folder bukti transfer, sesi WhatsApp, dan berkas
-          <code> .env </code> di server (panduan deployment, bagian 8.1).
+          <strong>{t('Ini bukan backup penuh.')}</strong>{' '}{t('Berkas ZIP hanya berisi router, paket, staf, pelanggan, tagihan, dan pengeluaran. Yang tidak ikut antara lain voucher hotspot, mitra, payroll, inventaris, tiket, riwayat pembayaran, data OLT/ODP, dan pengaturan ISP. Untuk pindah server atau pemulihan bencana, cadangkan database, folder bukti transfer, sesi WhatsApp, dan berkas')}
+          <code>{' '}{t('.env')}{' '}</code>{' '}{t('di server (panduan deployment, bagian 8.1).')}
         </div>
       </div>
 
@@ -45,7 +45,7 @@ export default function BackupRestorePage() {
           style={{ gap: 6 }}
         >
           <Download size={14} />
-          Ekspor Data (Backup)
+          {t('Ekspor Data (Backup)')}
         </button>
         <button
           onClick={() => setActiveTab('restore')}
@@ -53,7 +53,7 @@ export default function BackupRestorePage() {
           style={{ gap: 6 }}
         >
           <Upload size={14} />
-          Impor Data (Restore)
+          {t('Impor Data (Restore)')}
         </button>
         <button
           onClick={() => setActiveTab('history')}
@@ -61,7 +61,7 @@ export default function BackupRestorePage() {
           style={{ gap: 6 }}
         >
           <History size={14} />
-          Riwayat Backup &amp; Log
+          {t('Riwayat Backup & Log')}
         </button>
       </div>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api';
 import { 
@@ -28,6 +29,7 @@ interface ChangelogVersion {
 }
 
 export default function ChangelogPage() {
+  const { t } = useLanguage();
   const [versions, setVersions] = useState<ChangelogVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -102,15 +104,15 @@ export default function ChangelogPage() {
         <div>
           <h3 className="flex items-center gap-2">
             <GitBranch size={20} style={{ color: 'var(--primary)' }} /> 
-            Version History &amp; Changelog
+            {t('Version History & Changelog')}
           </h3>
           <p>
-            Pantau riwayat pembaruan fitur, perbaikan sistem, dan evolusi platform Light.Bill.
+            {t('Pantau riwayat pembaruan fitur, perbaikan sistem, dan evolusi platform Light.Bill.')}
           </p>
         </div>
       </div>
 
-      {error && <div className="alert alert-error animate-fade-in">⚠️ {error}</div>}
+      {error && <div className="alert alert-error animate-fade-in">⚠️ {t(error)}</div>}
 
       {loading ? (
         <div className="space-y-4">
@@ -127,7 +129,7 @@ export default function ChangelogPage() {
         </div>
       ) : versions.length === 0 ? (
         <div className="card text-center text-muted" style={{ padding: '40px' }}>
-          Belum ada catatan versi terdaftar.
+          {t('Belum ada catatan versi terdaftar.')}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -170,7 +172,7 @@ export default function ChangelogPage() {
                     fontWeight: 700
                   }}>
                     <Sparkles size={10} />
-                    Versi Terbaru
+                    {t('Versi Terbaru')}
                   </div>
                 )}
 
@@ -187,7 +189,7 @@ export default function ChangelogPage() {
                     color: 'var(--text-muted)' 
                   }}>
                     <Calendar size={12} />
-                    <span>Dirilis pada {ver.date}</span>
+                    <span>{t('Dirilis pada {date}', { date: ver.date })}</span>
                   </div>
                 </div>
 
@@ -239,7 +241,7 @@ export default function ChangelogPage() {
                   </div>
                 ) : (
                   <p style={{ margin: '16px 0 0 0', fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                    Tidak ada log detail untuk versi ini.
+                    {t('Tidak ada log detail untuk versi ini.')}
                   </p>
                 )}
               </div>

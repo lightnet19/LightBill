@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState, useRef } from 'react';
 import { Upload, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
 import { getUser } from '@/lib/api';
@@ -15,6 +16,7 @@ interface RestoreStats {
 }
 
 export default function RestoreTab() {
+  const { t } = useLanguage();
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'add' | 'overwrite' | 'reset'>('add');
   const [autoInvoice, setAutoInvoice] = useState(false);
@@ -37,7 +39,7 @@ export default function RestoreTab() {
         setFile(droppedFile);
         setError('');
       } else {
-        setError('Hanya mendukung berkas cadangan berekstensi .zip atau .csv');
+        setError(t('Hanya mendukung berkas cadangan berekstensi .zip atau .csv'));
       }
     }
   };
@@ -56,7 +58,7 @@ export default function RestoreTab() {
   const handleRestore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) {
-      setError('Silakan pilih berkas ZIP atau CSV cadangan terlebih dahulu.');
+      setError(t('Silakan pilih berkas ZIP atau CSV cadangan terlebih dahulu.'));
       return;
     }
 
@@ -64,7 +66,7 @@ export default function RestoreTab() {
     if (mode === 'reset') {
       const tenantSlug: string = getUser()?.tenantSlug || '';
       confirmSlug = window.prompt(
-        `PERINGATAN KRITIS: Opsi "Reset" akan menghapus seluruh data yang ada pada modul yang sedang Anda impor sebelum memulihkan data baru. Tindakan ini tidak dapat dibatalkan.\n\nKetik slug ISP Anda (${tenantSlug}) untuk melanjutkan:`
+        t('PERINGATAN KRITIS: Opsi "Reset" akan menghapus seluruh data yang ada pada modul yang sedang Anda impor sebelum memulihkan data baru. Tindakan ini tidak dapat dibatalkan.\n\nKetik slug ISP Anda ({tenantSlug}) untuk melanjutkan:', { tenantSlug })
       ) || '';
       if (!confirmSlug) return;
     }
@@ -96,7 +98,7 @@ export default function RestoreTab() {
         throw new Error(data.error || 'Pemulihan data gagal.');
       }
 
-      setSuccess('Restorasi data berhasil diselesaikan!');
+      setSuccess(t('Restorasi data berhasil diselesaikan!'));
       setStats({
         processedFiles: data.processedFiles || [],
         created: data.created || 0,
@@ -108,7 +110,7 @@ export default function RestoreTab() {
       setFile(null); // Clear file selection
     } catch (err) {
       console.error(err);
-      setError(errorMessage(err) || 'Terjadi kesalahan saat mengunggah atau memproses berkas restorasi.');
+      setError(errorMessage(err) || t('Terjadi kesalahan saat mengunggah atau memproses berkas restorasi.'));
     } finally {
       setLoading(false);
     }
@@ -118,13 +120,13 @@ export default function RestoreTab() {
     <div className="card overflow-hidden" style={{ padding: 0 }}>
       <div className="card-header">
         <div>
-          <div className="font-semibold" style={{ fontSize: 14 }}>Konfigurasi Restorasi Data (Restore)</div>
-          <div className="text-xs text-muted">Unggah ZIP hasil ekspor Light.Bill untuk memulihkan modul database</div>
+          <div className="font-semibold" style={{ fontSize: 14 }}>{t('Konfigurasi Restorasi Data (Restore)')}</div>
+          <div className="text-xs text-muted">{t('Unggah ZIP hasil ekspor Light.Bill untuk memulihkan modul database')}</div>
         </div>
       </div>
 
       <div className="card-body">
-        {error && <div className="alert alert-error mb-4">⚠️ {error}</div>}
+        {error && <div className="alert alert-error mb-4">⚠️ {t(error)}</div>}
         {success && <div className="alert alert-success mb-4">✅ {success}</div>}
 
         <form onSubmit={handleRestore} className="space-y-5">
@@ -152,24 +154,22 @@ export default function RestoreTab() {
             </div>
             {file ? (
               <div>
-                <span className="font-semibold text-sm" style={{ color: 'var(--success)' }}>
-                  Berkas Siap: {file.name}
+                <span className="font-semibold text-sm" style={{ color: 'var(--success)' }}>{t('Berkas Siap: {name}', { name: file.name })}
                 </span>
                 <span className="text-xs text-muted block mt-1">
-                  {(file.size / 1024).toFixed(1)} KB
-                </span>
+                  {t('{size} KB', { size: (file.size / 1024).toFixed(1) })}</span>
               </div>
             ) : (
               <div>
-                <span className="font-semibold text-sm block">Tarik &amp; Lepaskan berkas di sini</span>
-                <span className="text-xs text-muted mt-1 block">Atau klik untuk memilih berkas (.zip atau .csv) dari penyimpanan Anda</span>
+                <span className="font-semibold text-sm block">{t('Tarik & Lepaskan berkas di sini')}</span>
+                <span className="text-xs text-muted mt-1 block">{t('Atau klik untuk memilih berkas (.zip atau .csv) dari penyimpanan Anda')}</span>
               </div>
             )}
           </div>
 
           {/* Mode Configuration */}
           <div className="space-y-3">
-            <span className="font-semibold text-sm block">Resolusi Konflik Data</span>
+            <span className="font-semibold text-sm block">{t('Resolusi Konflik Data')}</span>
             <div className="space-y-2.5">
               {/* Mode Add */}
               <label
@@ -187,9 +187,9 @@ export default function RestoreTab() {
                   style={{ marginTop: 3, accentColor: 'var(--primary)' }}
                 />
                 <div>
-                  <span className="font-semibold text-xs block">Tambahkan Data Baru (Add Only)</span>
+                  <span className="font-semibold text-xs block">{t('Tambahkan Data Baru (Add Only)')}</span>
                   <span className="text-xs text-muted mt-0.5 block">
-                    Hanya mengimpor rekaman data yang ID-nya belum ada di database. Rekaman data lama tidak disentuh.
+                    {t('Hanya mengimpor rekaman data yang ID-nya belum ada di database. Rekaman data lama tidak disentuh.')}
                   </span>
                 </div>
               </label>
@@ -210,9 +210,9 @@ export default function RestoreTab() {
                   style={{ marginTop: 3, accentColor: 'var(--primary)' }}
                 />
                 <div>
-                  <span className="font-semibold text-xs block">Timpa Data Lama (Overwrite/Upsert)</span>
+                  <span className="font-semibold text-xs block">{t('Timpa Data Lama (Overwrite/Upsert)')}</span>
                   <span className="text-xs text-muted mt-0.5 block">
-                    Memperbarui nilai rekaman lama jika ID cocok, dan menambahkan rekaman baru jika ID belum ada.
+                    {t('Memperbarui nilai rekaman lama jika ID cocok, dan menambahkan rekaman baru jika ID belum ada.')}
                   </span>
                 </div>
               </label>
@@ -234,10 +234,10 @@ export default function RestoreTab() {
                 />
                 <div>
                   <span className="font-semibold text-xs block text-danger flex items-center gap-1">
-                    <AlertTriangle size={12} /> Hapus &amp; Muat Ulang (Reset)
+                    <AlertTriangle size={12} />{' '}{t('Hapus & Muat Ulang (Reset)')}
                   </span>
                   <span className="text-xs text-muted mt-0.5 block">
-                    Mengosongkan (purge) seluruh baris pada modul yang diunggah terlebih dahulu sebelum memulihkan data baru.
+                    {t('Mengosongkan (purge) seluruh baris pada modul yang diunggah terlebih dahulu sebelum memulihkan data baru.')}
                   </span>
                 </div>
               </label>
@@ -257,10 +257,10 @@ export default function RestoreTab() {
             />
             <div>
               <label htmlFor="auto-invoice" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                Hasilkan Tagihan Bulanan Otomatis untuk Pelanggan Baru
+                {t('Hasilkan Tagihan Bulanan Otomatis untuk Pelanggan Baru')}
               </label>
               <span className="text-xs text-muted leading-relaxed mt-1 block">
-                Jika diaktifkan, sistem akan otomatis membuat tagihan berstatus **DRAFT** bulan berjalan untuk setiap pelanggan baru yang berhasil diimpor.
+                {t('Jika diaktifkan, sistem akan otomatis membuat tagihan berstatus **DRAFT** bulan berjalan untuk setiap pelanggan baru yang berhasil diimpor.')}
               </span>
             </div>
           </div>
@@ -276,10 +276,10 @@ export default function RestoreTab() {
             />
             <div>
               <label htmlFor="restore-staff-passwords" className="font-semibold cursor-pointer text-sm" style={{ display: 'block' }}>
-                Pulihkan Password Karyawan dari Backup
+                {t('Pulihkan Password Karyawan dari Backup')}
               </label>
               <span className="text-xs text-muted leading-relaxed mt-1 block">
-                Hanya untuk file backup yang Anda buat sendiri. Jika tidak dicentang, akun karyawan dari staff.csv dibuat nonaktif dengan password acak dan harus diatur ulang. Akun owner tidak pernah diimpor.
+                {t('Hanya untuk file backup yang Anda buat sendiri. Jika tidak dicentang, akun karyawan dari staff.csv dibuat nonaktif dengan password acak dan harus diatur ulang. Akun owner tidak pernah diimpor.')}
               </span>
             </div>
           </div>
@@ -295,12 +295,12 @@ export default function RestoreTab() {
               {loading ? (
                 <>
                   <div className="spinner spinner-sm" />
-                  Memulihkan Data...
+                  {t('Memulihkan Data...')}
                 </>
               ) : (
                 <>
                   <RefreshCw size={16} />
-                  Mulai Proses Restore
+                  {t('Mulai Proses Restore')}
                 </>
               )}
             </button>
@@ -312,25 +312,25 @@ export default function RestoreTab() {
           <div className="mt-6 p-4 rounded-lg border animate-fade-in" style={{ borderColor: 'var(--success)', background: 'rgba(var(--success-rgb), 0.02)' }}>
             <div className="flex items-center gap-2 mb-4 text-success">
               <CheckCircle size={18} />
-              <span className="font-semibold text-sm">Laporan Hasil Pemulihan</span>
+              <span className="font-semibold text-sm">{t('Laporan Hasil Pemulihan')}</span>
             </div>
 
             <div className="grid grid-cols-4 gap-3 text-center mb-4">
               <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
-                <span className="text-xs text-muted block">Dibuat</span>
+                <span className="text-xs text-muted block">{t('Dibuat')}</span>
                 <span className="font-bold text-lg text-primary">{stats.created}</span>
               </div>
               <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
-                <span className="text-xs text-muted block">Diperbarui</span>
+                <span className="text-xs text-muted block">{t('Diperbarui')}</span>
                 <span className="font-bold text-lg style-success" style={{ color: 'var(--success)' }}>{stats.updated}</span>
               </div>
               <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
-                <span className="text-xs text-muted block">Dilewati</span>
+                <span className="text-xs text-muted block">{t('Dilewati')}</span>
                 <span className="font-bold text-lg text-muted">{stats.skipped}</span>
               </div>
               {mode === 'reset' && (
                 <div className="p-2 rounded" style={{ background: 'var(--bg-input)' }}>
-                  <span className="text-xs text-muted block">Dihapus</span>
+                  <span className="text-xs text-muted block">{t('Dihapus')}</span>
                   <span className="font-bold text-lg text-danger">{stats.deleted}</span>
                 </div>
               )}
@@ -338,11 +338,11 @@ export default function RestoreTab() {
 
             <div className="space-y-1.5 text-xs text-muted">
               <div>
-                <strong>Modul Terproses:</strong> {stats.processedFiles.join(', ') || '-'}
+                <strong>{t('Modul Terproses:')}</strong> {stats.processedFiles.join(', ') || '-'}
               </div>
               {stats.errors.length > 0 && (
                 <div className="mt-2">
-                  <strong className="text-danger block mb-1">Catatan/Peringatan selama restore:</strong>
+                  <strong className="text-danger block mb-1">{t('Catatan/Peringatan selama restore:')}</strong>
                   <ul className="list-disc pl-4 space-y-0.5 text-danger">
                     {stats.errors.map((err, idx) => (
                       <li key={idx}>{err}</li>

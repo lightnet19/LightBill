@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState } from 'react';
 import { Download, Calendar, ShieldAlert } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -15,6 +16,7 @@ const AVAILABLE_MODULES = [
 ];
 
 export default function ExportTab() {
+  const { t } = useLanguage();
   const [selectedModules, setSelectedModules] = useState<string[]>(
     AVAILABLE_MODULES.map(m => m.id)
   );
@@ -44,7 +46,7 @@ export default function ExportTab() {
   const handleExport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedModules.length === 0) {
-      setError('Pilih minimal satu modul untuk diekspor.');
+      setError(t('Pilih minimal satu modul untuk diekspor.'));
       return;
     }
 
@@ -82,10 +84,10 @@ export default function ExportTab() {
       window.URL.revokeObjectURL(url);
       a.remove();
 
-      setSuccess('Backup berhasil diekspor dan diunduh!');
+      setSuccess(t('Backup berhasil diekspor dan diunduh!'));
     } catch (err) {
       console.error(err);
-      setError(errorMessage(err) || 'Terjadi kesalahan sistem saat melakukan ekspor.');
+      setError(errorMessage(err) || t('Terjadi kesalahan sistem saat melakukan ekspor.'));
     } finally {
       setLoading(false);
     }
@@ -97,13 +99,13 @@ export default function ExportTab() {
     <div className="card overflow-hidden" style={{ padding: 0 }}>
       <div className="card-header">
         <div>
-          <div className="font-semibold" style={{ fontSize: 14 }}>Konfigurasi Ekspor Backup</div>
-          <div className="text-xs text-muted">Pilih modul data yang ingin dicadangkan menjadi format CSV di dalam ZIP</div>
+          <div className="font-semibold" style={{ fontSize: 14 }}>{t('Konfigurasi Ekspor Backup')}</div>
+          <div className="text-xs text-muted">{t('Pilih modul data yang ingin dicadangkan menjadi format CSV di dalam ZIP')}</div>
         </div>
       </div>
 
       <div className="card-body">
-        {error && <div className="alert alert-error mb-4">⚠️ {error}</div>}
+        {error && <div className="alert alert-error mb-4">⚠️ {t(error)}</div>}
         {success && <div className="alert alert-success mb-4">✅ {success}</div>}
 
         <form onSubmit={handleExport} className="space-y-5">
@@ -118,10 +120,10 @@ export default function ExportTab() {
                 style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--primary)' }}
               />
               <label htmlFor="select-all-modules" className="font-semibold cursor-pointer" style={{ fontSize: 13 }}>
-                Pilih Semua Modul Data
+                {t('Pilih Semua Modul Data')}
               </label>
             </div>
-            <span className="text-xs text-muted">{selectedModules.length} dari {AVAILABLE_MODULES.length} modul terpilih</span>
+            <span className="text-xs text-muted">{t('{n} dari {n2} modul terpilih', { n: selectedModules.length, n2: AVAILABLE_MODULES.length })}</span>
           </div>
 
           {/* Module List Grid */}
@@ -145,8 +147,8 @@ export default function ExportTab() {
                     style={{ width: 16, height: 16, marginTop: 2, cursor: 'pointer', accentColor: 'var(--primary)' }}
                   />
                   <div>
-                    <div className="font-semibold text-sm">{mod.label}</div>
-                    <div className="text-xs text-muted mt-0.5">{mod.desc}</div>
+                    <div className="font-semibold text-sm">{t(mod.label)}</div>
+                    <div className="text-xs text-muted mt-0.5">{t(mod.desc)}</div>
                   </div>
                 </div>
               );
@@ -159,14 +161,14 @@ export default function ExportTab() {
           <div className="space-y-3">
             <div className="flex items-center gap-1.5">
               <Calendar size={14} style={{ color: 'var(--primary)' }} />
-              <span className="font-semibold text-sm">Filter Rentang Waktu (Opsional)</span>
+              <span className="font-semibold text-sm">{t('Filter Rentang Waktu (Opsional)')}</span>
             </div>
             <p className="text-xs text-muted">
-              Penyaringan tanggal hanya diterapkan pada modul <strong>Tagihan &amp; Invoice</strong> serta <strong>Log Pengeluaran (Expense)</strong>. Modul lain akan tetap diekspor secara utuh.
+              {t('Penyaringan tanggal hanya diterapkan pada modul')}{' '}<strong>{t('Tagihan & Invoice')}</strong>{' '}{t('serta')}{' '}<strong>{t('Log Pengeluaran (Expense)')}</strong>{t('. Modul lain akan tetap diekspor secara utuh.')}
             </p>
             <div className="grid grid-cols-2 gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
               <div className="form-group mb-0">
-                <label className="form-label">Tanggal Mulai</label>
+                <label className="form-label">{t('Tanggal Mulai')}</label>
                 <input
                   type="date"
                   className="form-control"
@@ -175,7 +177,7 @@ export default function ExportTab() {
                 />
               </div>
               <div className="form-group mb-0">
-                <label className="form-label">Tanggal Akhir</label>
+                <label className="form-label">{t('Tanggal Akhir')}</label>
                 <input
                   type="date"
                   className="form-control"
@@ -189,7 +191,7 @@ export default function ExportTab() {
           <div className="info-panel flex items-start gap-2" style={{ borderLeft: '3px solid var(--warning)' }}>
             <ShieldAlert size={16} className="text-warning" style={{ flexShrink: 0, marginTop: 1 }} />
             <p className="text-xs text-muted leading-relaxed">
-              Arsip cadangan (backup) ini berisi data sensitif seperti detail tagihan, nama pelanggan, hingga kata sandi PPPoE. Mohon simpan berkas ZIP di tempat yang aman dan jangan disebarluaskan.
+              {t('Arsip cadangan (backup) ini berisi data sensitif seperti detail tagihan, nama pelanggan, hingga kata sandi PPPoE. Mohon simpan berkas ZIP di tempat yang aman dan jangan disebarluaskan.')}
             </p>
           </div>
 
@@ -202,7 +204,7 @@ export default function ExportTab() {
                 style={{ marginTop: 2, accentColor: 'var(--primary)' }}
               />
               <span className="text-muted leading-relaxed">
-                Sertakan password karyawan (hash) agar akun bisa dipulihkan apa adanya. Hanya owner yang dapat memakai opsi ini; tanpa opsi ini akun hasil restore harus diberi password baru.
+                {t('Sertakan password karyawan (hash) agar akun bisa dipulihkan apa adanya. Hanya owner yang dapat memakai opsi ini; tanpa opsi ini akun hasil restore harus diberi password baru.')}
               </span>
             </label>
           )}
@@ -218,12 +220,12 @@ export default function ExportTab() {
               {loading ? (
                 <>
                   <div className="spinner spinner-sm" />
-                  Mengunduh Backup...
+                  {t('Mengunduh Backup...')}
                 </>
               ) : (
                 <>
                   <Download size={16} />
-                  Ekspor &amp; Unduh ZIP
+                  {t('Ekspor & Unduh ZIP')}
                 </>
               )}
             </button>

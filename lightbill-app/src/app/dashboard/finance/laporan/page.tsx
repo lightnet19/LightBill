@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useState } from 'react';
 import Link from 'next/link';
 import MonthlyMatrixReport from './components/MonthlyMatrixReport';
@@ -7,6 +8,7 @@ import YearlyReport from './components/YearlyReport';
 import { dateInputValue } from '@/lib/api';
 
 export default function LaporanKeuanganPage() {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'monthly' | 'daily' | 'yearly'>('monthly');
   const [selectedDate, setSelectedDate] = useState<string>(() => dateInputValue());
 
@@ -21,12 +23,12 @@ export default function LaporanKeuanganPage() {
       {/* Back Button & Title Header */}
       <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <Link href="/dashboard/finance" className="btn btn-ghost" style={{ padding: '8px 12px', fontSize: '14px', textDecoration: 'none' }}>
-          ← Kembali Ke Pembukuan
+          {t('← Kembali Ke Pembukuan')}
         </Link>
         <div>
-          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--foreground)' }}>📊 Laporan & Analitik Keuangan</h2>
+          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--foreground)' }}>{t('📊 Laporan & Analitik Keuangan')}</h2>
           <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>
-            Pantau arus kas harian, bulanan, dan tahunan serta bandingkan performa keuangan ISP secara presisi.
+            {t('Pantau arus kas harian, bulanan, dan tahunan serta bandingkan performa keuangan ISP secara presisi.')}
           </p>
         </div>
       </div>
@@ -47,7 +49,7 @@ export default function LaporanKeuanganPage() {
             transition: 'all 0.2s',
           }}
         >
-          📅 Bulanan (Matrix Kalender)
+          {t('📅 Bulanan (Matrix Kalender)')}
         </button>
         <button
           onClick={() => setActiveTab('daily')}
@@ -63,7 +65,7 @@ export default function LaporanKeuanganPage() {
             transition: 'all 0.2s',
           }}
         >
-          📆 Harian (Rincian Kas)
+          {t('📆 Harian (Rincian Kas)')}
         </button>
         <button
           onClick={() => setActiveTab('yearly')}
@@ -79,7 +81,7 @@ export default function LaporanKeuanganPage() {
             transition: 'all 0.2s',
           }}
         >
-          📈 Tahunan (Grafik Komparasi)
+          {t('📈 Tahunan (Grafik Komparasi)')}
         </button>
       </div>
 

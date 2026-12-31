@@ -1,10 +1,11 @@
 'use client';
+import { translate, type Language } from '@/lib/i18n';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDate, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
-import { zoned } from '@/lib/isp-zone';
 
 interface Staff {
   id: string;
@@ -42,7 +43,12 @@ interface Job {
   staff: { id: string; name: string };
 }
 
+/** "Koordinat (lat, lng)" of a GPS reading. */
+const coordinates = ({ lat, lng }: { lat: number; lng: number }, lang: Language) =>
+  translate('Koordinat ({lat}, {lng})', lang, { lat: lat.toFixed(5), lng: lng.toFixed(5) });
+
 export default function StaffPage() {
+  const { t, lang, ispLanguage, date } = useLanguage();
   const [activeTab, setActiveTab] = useState<'karyawan' | 'absensi' | 'tugas'>('karyawan');
   const [loading, setLoading] = useState(true);
 
@@ -146,7 +152,7 @@ export default function StaffPage() {
       (position) => {
         const { latitude, longitude } = position.coords;
         setGpsLocation({ lat: latitude, lng: longitude });
-        setGpsAddress(`Koordinat (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`);
+        setGpsAddress(''); // shown and saved from the coordinates
         setGpsLoading(false);
         // Pre-fill job coords too
         setJobForm(prev => ({ ...prev, lat: latitude.toString(), lng: longitude.toString() }));
@@ -172,14 +178,14 @@ export default function StaffPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true });
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setStaffActionLoading(false);
     }
@@ -198,19 +204,19 @@ export default function StaffPage() {
   };
 
   const handleTotpReset = async (staff: Staff) => {
-    if (!confirm(`Reset 2FA untuk ${staff.name}? Gunakan hanya bila ponsel/aplikasi authenticator-nya hilang. Sesi akun tersebut akan diakhiri.`)) return;
+    if (!confirm(t('Reset 2FA untuk {name}? Gunakan hanya bila ponsel/aplikasi authenticator-nya hilang. Sesi akun tersebut akan diakhiri.', { name: staff.name }))) return;
     try {
       const res = await apiFetch('/api/staff', { method: 'POST', body: JSON.stringify({ action: 'reset_totp', id: staff.id }) });
       const data = await res.json();
-      alert(res.ok ? data.message : `Gagal: ${data.error}`);
+      alert(res.ok ? t(data.message) : t('Gagal: {error}', { error: t(data.error || '') }));
       if (res.ok) await loadData();
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
   const handleStaffDelete = async (id: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus karyawan ini?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus karyawan ini?'))) return;
     try {
       const res = await apiFetch('/api/staff', {
         method: 'POST',
@@ -218,13 +224,13 @@ export default function StaffPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -236,18 +242,18 @@ export default function StaffPage() {
           type,
           lat: gpsLocation?.lat,
           lng: gpsLocation?.lng,
-          address: gpsLocation ? gpsAddress : null,
+          address: gpsLocation ? coordinates(gpsLocation, ispLanguage) : null,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -261,14 +267,14 @@ export default function StaffPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         setJobForm({ action: 'create', id: '', staffId: '', title: '', description: '', type: 'install', lat: '', lng: '', address: '' });
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setJobActionLoading(false);
     }
@@ -289,15 +295,15 @@ export default function StaffPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         setCompletionModalJob(null);
         setClosingNotes('');
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -313,18 +319,18 @@ export default function StaffPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
   const handleJobDelete = async (id: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus tugas ini?')) return;
+    if (!confirm(t('Apakah Anda yakin ingin menghapus tugas ini?'))) return;
     try {
       const res = await apiFetch('/api/jobs', {
         method: 'POST',
@@ -332,13 +338,13 @@ export default function StaffPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
+        alert(t(data.message));
         await loadData();
       } else {
-        alert(`Gagal: ${data.error}`);
+        alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -350,7 +356,7 @@ export default function StaffPage() {
       kasir: '💵 Kasir Keuangan',
       teknisi: '🔧 Teknisi Lapangan',
     };
-    return map[role] || role;
+    return t(map[role] || role);
   };
 
   // Stats calculation
@@ -374,13 +380,13 @@ export default function StaffPage() {
       {/* Header & Page Title */}
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--foreground)' }}>👥 Karyawan & Penugasan Lapangan</h2>
+          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--foreground)' }}>{t('👥 Karyawan & Penugasan Lapangan')}</h2>
           <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>
-            Kelola data staf ISP, absensi koordinat GPS presisi, serta pembagian Work Order penugasan teknisi lapangan.
+            {t('Kelola data staf ISP, absensi koordinat GPS presisi, serta pembagian Work Order penugasan teknisi lapangan.')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button className="btn btn-ghost" onClick={loadData} disabled={loading}>🔄 Segarkan</button>
+          <button className="btn btn-ghost" onClick={loadData} disabled={loading}>{t('🔄 Segarkan')}</button>
         </div>
       </div>
 
@@ -390,8 +396,8 @@ export default function StaffPage() {
           <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--primary)' }}>
             <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>👷</div>
             <div>
-              <div className="text-xs text-muted">Teknisi Jaringan Aktif</div>
-              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{totalTechnicians} Orang</div>
+              <div className="text-xs text-muted">{t('Teknisi Jaringan Aktif')}</div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{t('{totalTechnicians} Orang', { totalTechnicians })}</div>
             </div>
           </div>
         )}
@@ -400,8 +406,8 @@ export default function StaffPage() {
           <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--warning)' }}>
             <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>📋</div>
             <div>
-              <div className="text-xs text-muted">Tugas Dalam Pengerjaan</div>
-              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{activeJobsCount} Antrean</div>
+              <div className="text-xs text-muted">{t('Tugas Dalam Pengerjaan')}</div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{t('{activeJobsCount} Antrean', { activeJobsCount })}</div>
             </div>
           </div>
         )}
@@ -410,8 +416,8 @@ export default function StaffPage() {
           <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px', borderLeft: '4px solid var(--success)' }}>
             <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>✓</div>
             <div>
-              <div className="text-xs text-muted">Tugas Selesai Terpasang</div>
-              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{completedJobsCount} Pekerjaan</div>
+              <div className="text-xs text-muted">{t('Tugas Selesai Terpasang')}</div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--foreground)', marginTop: '2px' }}>{t('{completedJobsCount} Pekerjaan', { completedJobsCount })}</div>
             </div>
           </div>
         )}
@@ -420,17 +426,13 @@ export default function StaffPage() {
       {/* Tabs Menu */}
       <div className="tabs" style={{ display: 'flex', borderBottom: '1px solid var(--border)', gap: '8px', paddingBottom: '2px' }}>
         {canViewStaff && (
-          <button className={`tab-btn ${activeTab === 'karyawan' ? 'active' : ''}`} onClick={() => setActiveTab('karyawan')}>
-            👥 Struktur & Hak Staf ({staffList.length})
-          </button>
+          <button className={`tab-btn ${activeTab === 'karyawan' ? 'active' : ''}`} onClick={() => setActiveTab('karyawan')}>{t('👥 Struktur & Hak Staf ({n})', { n: staffList.length })}</button>
         )}
         <button className={`tab-btn ${activeTab === 'absensi' ? 'active' : ''}`} onClick={() => setActiveTab('absensi')}>
-          📍 Absensi GPS Real-time
+          {t('📍 Absensi GPS Real-time')}
         </button>
         {canViewJobs && (
-          <button className={`tab-btn ${activeTab === 'tugas' ? 'active' : ''}`} onClick={() => setActiveTab('tugas')}>
-            🛠️ Work Order Tugas Teknisi ({jobList.length})
-          </button>
+          <button className={`tab-btn ${activeTab === 'tugas' ? 'active' : ''}`} onClick={() => setActiveTab('tugas')}>{t('🛠️ Work Order Tugas Teknisi ({n})', { n: jobList.length })}</button>
         )}
       </div>
 
@@ -440,41 +442,41 @@ export default function StaffPage() {
           {canManageStaff && (
           <div className="card">
             <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>
-              {staffForm.action === 'create' ? '➕ Tambah Staf Baru' : '📝 Ubah Data Staf'}
+              {staffForm.action === 'create' ? t('➕ Tambah Staf Baru') : t('📝 Ubah Data Staf')}
             </h3>
             <form onSubmit={handleStaffSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
-                <label className="form-label">Nama Lengkap *</label>
-                <input className="form-input" placeholder="misal: Anton Wijaya" value={staffForm.name} onChange={e => setStaffForm({ ...staffForm, name: e.target.value })} required />
+                <label className="form-label">{t('Nama Lengkap *')}</label>
+                <input className="form-input" placeholder={t('misal: Anton Wijaya')} value={staffForm.name} onChange={e => setStaffForm({ ...staffForm, name: e.target.value })} required />
               </div>
               <div className="form-group">
-                <label className="form-label">Username Login *</label>
-                <input className="form-input" placeholder="misal: anton_noc" value={staffForm.username} onChange={e => setStaffForm({ ...staffForm, username: e.target.value })} required />
+                <label className="form-label">{t('Username Login *')}</label>
+                <input className="form-input" placeholder={t('misal: anton_noc')} value={staffForm.username} onChange={e => setStaffForm({ ...staffForm, username: e.target.value })} required />
               </div>
               <div className="form-group">
-                <label className="form-label">Password *</label>
-                <input className="form-input" type="password" placeholder={staffForm.action === 'create' ? 'Password login staf...' : 'Kosongkan jika sandi tidak diubah'} value={staffForm.password} onChange={e => setStaffForm({ ...staffForm, password: e.target.value })} required={staffForm.action === 'create'} />
+                <label className="form-label">{t('Password *')}</label>
+                <input className="form-input" type="password" placeholder={staffForm.action === 'create' ? t('Password login staf...') : t('Kosongkan jika sandi tidak diubah')} value={staffForm.password} onChange={e => setStaffForm({ ...staffForm, password: e.target.value })} required={staffForm.action === 'create'} />
               </div>
               <div className="form-group">
-                <label className="form-label">Peran Hak Akses (Role) *</label>
+                <label className="form-label">{t('Peran Hak Akses (Role) *')}</label>
                 <select className="form-select" value={staffForm.role} onChange={e => setStaffForm({ ...staffForm, role: e.target.value })}>
-                  {staffForm.role === 'owner' && <option value="owner">👑 Pemilik</option>}
-                  <option value="admin">🛡️ Administrator (Akses Penuh)</option>
-                  <option value="noc">🖥️ NOC (Jaringan &amp; Tiket)</option>
-                  <option value="kasir">💵 Kasir Keuangan</option>
-                  <option value="teknisi">🔧 Teknisi Jaringan Lapangan</option>
+                  {staffForm.role === 'owner' && <option value="owner">{t('👑 Pemilik')}</option>}
+                  <option value="admin">{t('🛡️ Administrator (Akses Penuh)')}</option>
+                  <option value="noc">{t('🖥️ NOC (Jaringan & Tiket)')}</option>
+                  <option value="kasir">{t('💵 Kasir Keuangan')}</option>
+                  <option value="teknisi">{t('🔧 Teknisi Jaringan Lapangan')}</option>
                 </select>
               </div>
               <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input type="checkbox" checked={staffForm.isActive} onChange={e => setStaffForm({ ...staffForm, isActive: e.target.checked })} id="staff-active-check" style={{ cursor: 'pointer' }} />
-                <label htmlFor="staff-active-check" style={{ fontSize: '13px', cursor: 'pointer' }}>Status Karyawan Aktif</label>
+                <label htmlFor="staff-active-check" style={{ fontSize: '13px', cursor: 'pointer' }}>{t('Status Karyawan Aktif')}</label>
               </div>
               <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                 {staffForm.action === 'update' && (
-                  <button className="btn btn-ghost" type="button" onClick={() => setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true })}>Batal</button>
+                  <button className="btn btn-ghost" type="button" onClick={() => setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true })}>{t('Batal')}</button>
                 )}
                 <button className="btn btn-primary" type="submit" disabled={staffActionLoading} style={{ flex: 1 }}>
-                  {staffActionLoading ? 'Memproses...' : '✓ Simpan Data'}
+                  {staffActionLoading ? t('Memproses...') : t('✓ Simpan Data')}
                 </button>
               </div>
             </form>
@@ -483,17 +485,17 @@ export default function StaffPage() {
 
           {/* Staff List */}
           <div className="card">
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>👥 Struktur Karyawan Light.Bill</h3>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>{t('👥 Struktur Karyawan Light.Bill')}</h3>
             <div className="table-container">
               <table className="data-table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
-                    <th>Nama Karyawan</th>
-                    <th>Username</th>
-                    <th>Peran (Role)</th>
-                    <th>Status</th>
-                    <th>2FA</th>
-                    <th style={{ textAlign: 'right' }}>Aksi</th>
+                    <th>{t('Nama Karyawan')}</th>
+                    <th>{t('Username')}</th>
+                    <th>{t('Peran (Role)')}</th>
+                    <th>{t('Status')}</th>
+                    <th>{t('2FA')}</th>
+                    <th style={{ textAlign: 'right' }}>{t('Aksi')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -504,15 +506,15 @@ export default function StaffPage() {
                       <td><span className={`badge ${staff.role === 'admin' ? 'badge-pppoe' : staff.role === 'kasir' ? 'badge-info' : 'badge-draft'}`}>{formatRole(staff.role)}</span></td>
                       <td>
                         <span className={`badge ${staff.isActive ? 'badge-active' : 'badge-draft'}`}>
-                          {staff.isActive ? 'Aktif' : 'Nonaktif'}
+                          {staff.isActive ? t('Aktif') : t('Nonaktif')}
                         </span>
                       </td>
                       <td>
-                        <span className={`badge ${staff.totpEnabled ? 'badge-active' : 'badge-draft'}`}>{staff.totpEnabled ? 'Aktif' : '—'}</span>
+                        <span className={`badge ${staff.totpEnabled ? 'badge-active' : 'badge-draft'}`}>{staff.totpEnabled ? t('Aktif') : '—'}</span>
                       </td>
                       <td style={{ textAlign: 'right', display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
                         {canManageStaff && staff.totpEnabled && staff.id !== getUser()?.id && (
-                          <button className="btn btn-ghost btn-sm" title="Reset 2FA (ponsel hilang)" aria-label={`Reset 2FA ${staff.name}`} onClick={() => handleTotpReset(staff)}>🔐</button>
+                          <button className="btn btn-ghost btn-sm" title={t('Reset 2FA (ponsel hilang)')} aria-label={t('Reset 2FA {name}', { name: staff.name })} onClick={() => handleTotpReset(staff)}>🔐</button>
                         )}
                         {canManageStaff && (
                           <>
@@ -536,27 +538,27 @@ export default function StaffPage() {
           
           {/* Absen Form / Live GPS Card */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>📍 Mesin Absensi GPS</h3>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>{t('📍 Mesin Absensi GPS')}</h3>
             <p className="text-xs text-muted" style={{ margin: 0 }}>
-              Sistem akan memvalidasi koordinat lokasi Anda menggunakan sensor GPS bawaan perangkat. Pastikan izin akses lokasi telah aktif.
+              {t('Sistem akan memvalidasi koordinat lokasi Anda menggunakan sensor GPS bawaan perangkat. Pastikan izin akses lokasi telah aktif.')}
             </p>
 
             {/* GPS Widget */}
             <div className="card" style={{ background: 'var(--glass-bg)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', border: '1px solid var(--primary)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="text-xs font-semibold" style={{ color: 'var(--primary)' }}>Satelit GPS / Geolocation</span>
+                <span className="text-xs font-semibold" style={{ color: 'var(--primary)' }}>{t('Satelit GPS / Geolocation')}</span>
                 <button className="btn btn-ghost btn-sm" onClick={getBrowserLocation} disabled={gpsLoading}>
-                  {gpsLoading ? '🔄 Mencari...' : '🔄 Perbarui Lokasi'}
+                  {gpsLoading ? t('🔄 Mencari...') : t('🔄 Perbarui Lokasi')}
                 </button>
               </div>
 
               <div>
                 <div className="text-sm font-bold" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📍</span> {gpsAddress}
+                  <span>📍</span> {gpsLocation ? coordinates(gpsLocation, lang) : t(gpsAddress)}
                 </div>
                 {gpsLocation && (
                   <div className="text-xs text-muted" style={{ marginTop: '4px' }}>
-                    Latitude: <code>{gpsLocation.lat.toFixed(6)}</code> | Longitude: <code>{gpsLocation.lng.toFixed(6)}</code>
+                    {t('Latitude:')}{' '}<code>{gpsLocation.lat.toFixed(6)}</code>{' '}{t('| Longitude:')}{' '}<code>{gpsLocation.lng.toFixed(6)}</code>
                   </div>
                 )}
               </div>
@@ -565,10 +567,10 @@ export default function StaffPage() {
             {/* Attendance Buttons */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '16px', marginTop: '10px' }}>
               <button className="btn btn-success" onClick={() => handleAttendance('in')} style={{ padding: '16px', fontSize: '15px', fontWeight: 'bold' }}>
-                🌅 Absen Masuk Kerja
+                {t('🌅 Absen Masuk Kerja')}
               </button>
               <button className="btn btn-primary" onClick={() => handleAttendance('out')} style={{ padding: '16px', fontSize: '15px', fontWeight: 'bold' }}>
-                🌇 Absen Pulang Kerja
+                {t('🌇 Absen Pulang Kerja')}
               </button>
             </div>
           </div>
@@ -576,11 +578,11 @@ export default function StaffPage() {
           {/* Attendance History List */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>📋 Riwayat Absensi {attendanceDay ? formatDate(`${attendanceDay}T12:00:00`) : 'Hari Ini'}</h3>
-              <input type="date" className="form-input" aria-label="Tanggal absensi" style={{ width: 'auto' }} value={attendanceDay} onChange={e => showAttendanceOf(e.target.value)} />
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>{t('📋 Riwayat Absensi {Ini}', { Ini: attendanceDay ? formatDate(`${attendanceDay}T12:00:00`) : t('Hari Ini') })}</h3>
+              <input type="date" className="form-input" aria-label={t('Tanggal absensi')} style={{ width: 'auto' }} value={attendanceDay} onChange={e => showAttendanceOf(e.target.value)} />
             </div>
             {attendanceList.length === 0 ? (
-              <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada aktivitas absensi tercatat {attendanceDay ? 'pada tanggal ini' : 'hari ini'}.</div>
+              <div className="text-center text-muted" style={{ padding: '60px 0' }}>{t('Belum ada aktivitas absensi tercatat {ini}.', { ini: attendanceDay ? t('pada tanggal ini') : t('hari ini') })}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '350px', overflowY: 'auto', paddingRight: '4px' }}>
                 {attendanceList.map(att => (
@@ -591,7 +593,7 @@ export default function StaffPage() {
                         <span className="text-xs text-muted" style={{ marginLeft: '8px' }}>({formatRole(att.staff.role)})</span>
                       </div>
                       <span className={`badge ${att.type === 'in' ? 'badge-active' : 'badge-draft'}`}>
-                        {att.type === 'in' ? '🌅 MASUK' : '🌇 PULANG'}
+                        {att.type === 'in' ? t('🌅 MASUK') : t('🌇 PULANG')}
                       </span>
                     </div>
                     {att.address && (
@@ -600,7 +602,7 @@ export default function StaffPage() {
                       </div>
                     )}
                     <div className="text-xs text-muted" style={{ marginTop: '2px', textAlign: 'right' }}>
-                      🕒 {new Date(att.createdAt).toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit' }))}
+                      🕒 {date(att.createdAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </div>
                   </div>
                 ))}
@@ -616,49 +618,49 @@ export default function StaffPage() {
           
           {canManageJobs && (
           <div className="card">
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>➕ Terbitkan Work Order (Tugas Baru)</h3>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>{t('➕ Terbitkan Work Order (Tugas Baru)')}</h3>
             <form onSubmit={handleJobSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
-                <label className="form-label">Teknisi Lapangan Penerima *</label>
+                <label className="form-label">{t('Teknisi Lapangan Penerima *')}</label>
                 <select className="form-select" value={jobForm.staffId} onChange={e => setJobForm({ ...jobForm, staffId: e.target.value })} required>
-                  <option value="">-- Pilih Teknisi Lapangan --</option>
+                  <option value="">{t('-- Pilih Teknisi Lapangan --')}</option>
                   {staffList.filter(s => s.role === 'teknisi' && s.isActive).map(t => (
                     <option key={t.id} value={t.id}>🔧 {t.name}</option>
                   ))}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Judul Pekerjaan *</label>
-                <input className="form-input" placeholder="misal: Pemasangan Baru - Bpk. Slamet" value={jobForm.title} onChange={e => setJobForm({ ...jobForm, title: e.target.value })} required />
+                <label className="form-label">{t('Judul Pekerjaan *')}</label>
+                <input className="form-input" placeholder={t('misal: Pemasangan Baru - Bpk. Slamet')} value={jobForm.title} onChange={e => setJobForm({ ...jobForm, title: e.target.value })} required />
               </div>
               <div className="form-group">
-                <label className="form-label">Tipe Pekerjaan *</label>
+                <label className="form-label">{t('Tipe Pekerjaan *')}</label>
                 <select className="form-select" value={jobForm.type} onChange={e => setJobForm({ ...jobForm, type: e.target.value })}>
-                  <option value="install">➕ Pemasangan Baru (Installation)</option>
-                  <option value="repair">⚠️ Perbaikan Kerusakan (Troubleshooting)</option>
-                  <option value="maintenance">⚙️ Pemeliharaan Jaringan (Maintenance)</option>
+                  <option value="install">{t('➕ Pemasangan Baru (Installation)')}</option>
+                  <option value="repair">{t('⚠️ Perbaikan Kerusakan (Troubleshooting)')}</option>
+                  <option value="maintenance">{t('⚙️ Pemeliharaan Jaringan (Maintenance)')}</option>
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Target Lokasi / Alamat Lengkap *</label>
-                <textarea className="form-input" rows={2} placeholder="Masukkan alamat target pelanggan/gangguan..." value={jobForm.address} onChange={e => setJobForm({ ...jobForm, address: e.target.value })} required />
+                <label className="form-label">{t('Target Lokasi / Alamat Lengkap *')}</label>
+                <textarea className="form-input" rows={2} placeholder={t('Masukkan alamat target pelanggan/gangguan...')} value={jobForm.address} onChange={e => setJobForm({ ...jobForm, address: e.target.value })} required />
               </div>
               <div className="form-grid">
                 <div className="form-group">
-                  <label className="form-label">Latitude GPS</label>
-                  <input className="form-input" placeholder="-8.12345" value={jobForm.lat} onChange={e => setJobForm({ ...jobForm, lat: e.target.value })} />
+                  <label className="form-label">{t('Latitude GPS')}</label>
+                  <input className="form-input" placeholder={'-8.12345'} value={jobForm.lat} onChange={e => setJobForm({ ...jobForm, lat: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Longitude GPS</label>
-                  <input className="form-input" placeholder="113.67890" value={jobForm.lng} onChange={e => setJobForm({ ...jobForm, lng: e.target.value })} />
+                  <label className="form-label">{t('Longitude GPS')}</label>
+                  <input className="form-input" placeholder={'113.67890'} value={jobForm.lng} onChange={e => setJobForm({ ...jobForm, lng: e.target.value })} />
                 </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Deskripsi / Detail Pekerjaan</label>
-                <textarea className="form-input" rows={2} placeholder="Masukkan instruksi khusus atau rincian redaman ODP..." value={jobForm.description} onChange={e => setJobForm({ ...jobForm, description: e.target.value })} />
+                <label className="form-label">{t('Deskripsi / Detail Pekerjaan')}</label>
+                <textarea className="form-input" rows={2} placeholder={t('Masukkan instruksi khusus atau rincian redaman ODP...')} value={jobForm.description} onChange={e => setJobForm({ ...jobForm, description: e.target.value })} />
               </div>
               <button className="btn btn-primary" type="submit" disabled={jobActionLoading}>
-                {jobActionLoading ? 'Menerbitkan...' : '✓ Kirim Work Order'}
+                {jobActionLoading ? t('Menerbitkan...') : t('✓ Kirim Work Order')}
               </button>
             </form>
           </div>
@@ -666,9 +668,9 @@ export default function StaffPage() {
 
           {/* Jobs List (Work Orders Queue) */}
           <div className="card">
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>📋 Antrean Pekerjaan Teknisi</h3>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 800 }}>{t('📋 Antrean Pekerjaan Teknisi')}</h3>
             {jobList.length === 0 ? (
-              <div className="text-center text-muted" style={{ padding: '60px 0' }}>Belum ada Work Order terdaftar. {canManageJobs && 'Terbitkan tugas lewat form sebelah kiri.'}</div>
+              <div className="text-center text-muted" style={{ padding: '60px 0' }}>{t('Belum ada Work Order terdaftar. {kiri}', { kiri: canManageJobs ? t('Terbitkan tugas lewat form sebelah kiri.') : '' })}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '520px', overflowY: 'auto', paddingRight: '4px' }}>
                 {jobList.map(job => (
@@ -679,23 +681,23 @@ export default function StaffPage() {
                           {job.type === 'install' ? '➕' : job.type === 'repair' ? '⚠️' : '⚙️'} {job.title}
                         </h4>
                         <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
-                          <span className="text-xs text-muted">Teknisi: <strong>🔧 {job.staff.name}</strong></span>
-                          <span className="text-xs text-muted">Tanggal: {new Date(job.createdAt).toLocaleDateString('id-ID', zoned())}</span>
+                          <span className="text-xs text-muted">{t('Teknisi:')}{' '}<strong>🔧 {job.staff.name}</strong></span>
+                          <span className="text-xs text-muted">{t('Tanggal: {zoned}', { zoned: date(job.createdAt) })}</span>
                         </div>
                       </div>
                       <div>
                         <span className={`badge ${job.status === 'completed' ? 'badge-active' : job.status === 'in_progress' ? 'badge-info' : 'badge-draft'}`}>
-                          {job.status === 'completed' ? '✓ SELESAI' : job.status === 'in_progress' ? '⚡ SEDANG DIKERJAKAN' : '🕒 ANTRIAN'}
+                          {job.status === 'completed' ? t('✓ SELESAI') : job.status === 'in_progress' ? t('⚡ SEDANG DIKERJAKAN') : t('🕒 ANTRIAN')}
                         </span>
                       </div>
                     </div>
 
                     {job.address && (
                       <div className="text-xs" style={{ background: 'rgba(255, 255, 255, 0.05)', padding: '8px', borderRadius: '4px' }}>
-                        <strong>📍 Lokasi:</strong> {job.address}
+                        <strong>{t('📍 Lokasi:')}</strong> {job.address}
                         {job.lat && job.lng && (
                           <span style={{ display: 'block', marginTop: '2px', color: 'var(--text-muted)' }}>
-                            Koordinat: <code>{job.lat}, {job.lng}</code>
+                            {t('Koordinat:')}{' '}<code>{job.lat}, {job.lng}</code>
                           </span>
                         )}
                       </div>
@@ -709,7 +711,7 @@ export default function StaffPage() {
 
                     {job.status === 'completed' && (
                       <div className="text-xs" style={{ background: 'rgba(16, 185, 129, 0.08)', borderLeft: '3px solid var(--success)', padding: '10px', borderRadius: '4px' }}>
-                        <div style={{ fontWeight: 'bold', color: 'var(--success)' }}>✓ Hasil Pengerjaan Lapangan:</div>
+                        <div style={{ fontWeight: 'bold', color: 'var(--success)' }}>{t('✓ Hasil Pengerjaan Lapangan:')}</div>
                         <p style={{ margin: '4px 0 0 0' }}>{job.notes || '-'}</p>
                       </div>
                     )}
@@ -719,16 +721,16 @@ export default function StaffPage() {
                       <div style={{ display: 'flex', gap: '6px' }}>
                         {job.status === 'pending' && (
                           <button className="btn btn-info btn-sm" onClick={() => handleJobStatusChange(job.id, 'in_progress')}>
-                            ⚡ Kerjakan Tugas
+                            {t('⚡ Kerjakan Tugas')}
                           </button>
                         )}
                         {job.status === 'in_progress' && (
                           <button className="btn btn-success btn-sm" onClick={() => { setClosingNotes(''); setCompletionModalJob(job); }}>
-                            ✓ Tandai Selesai
+                            {t('✓ Tandai Selesai')}
                           </button>
                         )}
                       </div>
-                      <button className="btn btn-ghost btn-sm" style={{ color: 'var(--error)' }} onClick={() => handleJobDelete(job.id)}>✕ Hapus</button>
+                      <button className="btn btn-ghost btn-sm" style={{ color: 'var(--error)' }} onClick={() => handleJobDelete(job.id)}>{t('✕ Hapus')}</button>
                     </div>
                   </div>
                 ))}
@@ -743,27 +745,27 @@ export default function StaffPage() {
         <div className="modal-overlay" onClick={() => setCompletionModalJob(null)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px' }}>
             <div className="modal-header">
-              <h3>✓ Laporan Penyelesaian Tugas</h3>
+              <h3>{t('✓ Laporan Penyelesaian Tugas')}</h3>
               <button className="modal-close" onClick={() => setCompletionModalJob(null)}>✕</button>
             </div>
             <form onSubmit={handleJobCompleteSubmit}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <p className="text-sm text-muted">
-                  Tuliskan rincian hasil pengerjaan di lokasi (misal: modem terpasang, redaman red dbm, dll.).
+                  {t('Tuliskan rincian hasil pengerjaan di lokasi (misal: modem terpasang, redaman red dbm, dll.).')}
                 </p>
                 <div className="form-group">
-                  <label className="form-label">Tugas Lapangan</label>
+                  <label className="form-label">{t('Tugas Lapangan')}</label>
                   <input className="form-input" value={completionModalJob.title} disabled style={{ background: 'var(--border)' }} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Catatan Hasil Kerja Lapangan *</label>
-                  <textarea className="form-input" rows={3} placeholder="misal: ONT terpasang lancar, redaman kabel ODP ke rumah 18.5 dBm. Internet lancar 10M." value={closingNotes} onChange={e => setClosingNotes(e.target.value)} required />
+                  <label className="form-label">{t('Catatan Hasil Kerja Lapangan *')}</label>
+                  <textarea className="form-input" rows={3} placeholder={t('misal: ONT terpasang lancar, redaman kabel ODP ke rumah 18.5 dBm. Internet lancar 10M.')} value={closingNotes} onChange={e => setClosingNotes(e.target.value)} required />
                 </div>
               </div>
               <div className="modal-footer">
-                <button className="btn btn-ghost" type="button" onClick={() => setCompletionModalJob(null)}>Batal</button>
+                <button className="btn btn-ghost" type="button" onClick={() => setCompletionModalJob(null)}>{t('Batal')}</button>
                 <button className="btn btn-success" type="submit">
-                  ✓ Simpan & Tandai Selesai
+                  {t('✓ Simpan & Tandai Selesai')}
                 </button>
               </div>
             </form>
