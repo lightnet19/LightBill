@@ -198,7 +198,7 @@ export default function PaymentSuccessPortal() {
 
         {/* E-Receipt Card Container */}
         <div 
-          className="card mb-5 receipt-print-container" 
+          className="card mb-5 print-area" 
           style={{ 
             background: 'var(--glass-bg)', 
             backdropFilter: 'blur(20px)', 
@@ -324,31 +324,6 @@ export default function PaymentSuccessPortal() {
           </button>
         </div>
       </div>
-
-      <style jsx global>{`
-        @media print {
-          body {
-            background: #fff !important;
-            color: #000 !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-          .receipt-print-container {
-            background: #fff !important;
-            border: none !important;
-            color: #000 !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            backdrop-filter: none !important;
-            -webkit-backdrop-filter: none !important;
-          }
-          .receipt-print-container * {
-            color: #000 !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

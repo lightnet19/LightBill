@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Laporan kas bulanan dan kuitansi di halaman pembayaran pelanggan tercetak kosong**, juga saat disimpan sebagai PDF. Kini tercetak lengkap.
+- **Voucher terpotong di batas halaman saat dicetak**, sehingga kodenya terpisah dari kartunya. Kini setiap kartu utuh di satu halaman, dan nama yang tercetak adalah nama ISP, bukan "Light.Bill Hotspot".
+- Tombol format cetak "Thermal Strip (58mm)" untuk voucher tertindih tombol cetak, sehingga sulit atau tidak bisa ditekan.
+- **Rincian tagihan tidak berjumlah sama dengan totalnya** di halaman bayar, portal pelanggan, Billing, dan kwitansi: diskon tidak ditampilkan, PPN yang sudah termasuk harga ditulis sebagai tambahan, dan di halaman bayar harga prorata ditulis penuh.
+- Kwitansi tagihan tambahan (misalnya biaya pemasangan) tertulis sebagai langganan paket satu bulan.
+- Tagihan yang belum dibayar bisa dicetak dengan judul "Kwitansi Pembayaran". Kini tertulis "Tagihan (Belum Dibayar)".
+- Kwitansi tidak lagi menyisakan satu halaman kosong. Slip gaji mencantumkan nama ISP.
+
 ## [5.20.11] - 2026-12-31
 
 ### Fixed

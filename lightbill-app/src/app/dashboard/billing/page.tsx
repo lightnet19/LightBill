@@ -1,4 +1,6 @@
 'use client';
+import { billLines, isProrated } from '@/lib/bill-lines';
+import { EXTRA_BILL_NOTE, isExtraBill } from '@/lib/billing';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatRupiah, formatDate, manualDueDate } from '@/lib/api';
@@ -26,6 +28,7 @@ interface Invoice {
   totalAmount?: number | null;
   prorataFactor?: number | null;
   prorataNote?: string | null;
+  discountAmount?: number | null;
   customer: {
     id: string;
     name: string;
@@ -510,15 +513,9 @@ export default function BillingPage() {
                           {formatRupiah(inv.totalAmount ?? inv.amount)}
                           {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                             <div className="text-xs text-muted" style={{ fontWeight: 'normal', marginTop: '2px', lineHeight: '1.2' }}>
-                              {inv.prorataFactor && inv.prorataFactor < 1 && (
-                                <span style={{ color: '#ef4444', display: 'block', fontSize: '10px' }}>Prorata ({Math.round(inv.prorataFactor * 100)}%)</span>
-                              )}
-                              {inv.taxAmount ? (
-                                <span style={{ display: 'block', fontSize: '10px' }}>PPN ({inv.taxRate}%): +{formatRupiah(inv.taxAmount)}</span>
-                              ) : null}
-                              {inv.adminFee ? (
-                                <span style={{ display: 'block', fontSize: '10px' }}>Admin: +{formatRupiah(inv.adminFee)}</span>
-                              ) : null}
+                              {billLines(inv).map((line) => (
+                                <span key={line.label} style={{ display: 'block', fontSize: '10px' }}>{line.label}: {line.text}</span>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -602,28 +599,14 @@ export default function BillingPage() {
                 </div>
                 
                 {/* Breakdown details */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', borderTop: '1px dashed var(--border)', paddingTop: '6px', marginTop: '6px' }}>
-                  <span className="text-muted">Biaya Paket:</span>
-                  <span>{formatRupiah(selectedInvoice.amount)}</span>
+                <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '6px', marginTop: '6px' }}>
+                  {billLines(selectedInvoice).map((line) => (
+                    <div key={line.label} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                      <span className="text-muted">{line.label}:</span>
+                      <span>{line.text}</span>
+                    </div>
+                  ))}
                 </div>
-                {selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span className="text-muted">Prorata ({Math.round(selectedInvoice.prorataFactor * 100)}%):</span>
-                    <span>{formatRupiah(selectedInvoice.baseAmount ?? selectedInvoice.amount)}</span>
-                  </div>
-                )}
-                {selectedInvoice.taxAmount ? (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span className="text-muted">PPN ({selectedInvoice.taxRate}%):</span>
-                    <span>+{formatRupiah(selectedInvoice.taxAmount)}</span>
-                  </div>
-                ) : null}
-                {selectedInvoice.adminFee ? (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span className="text-muted">Biaya Admin:</span>
-                    <span>+{formatRupiah(selectedInvoice.adminFee)}</span>
-                  </div>
-                ) : null}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '14px', borderTop: '1px solid var(--border)', paddingTop: '6px', marginTop: '6px', color: 'var(--foreground)' }}>
                   <span>Total Bayar:</span>
@@ -900,7 +883,7 @@ export default function BillingPage() {
               <h3>Kwitansi Fisik / Print Preview</h3>
               <button className="modal-close" onClick={() => setShowPrintModal(false)}>✕</button>
             </div>
-            <div className="modal-body print-area" style={{ padding: '40px', background: '#fff', color: '#1e293b', fontFamily: 'sans-serif' }}>
+            <div className="modal-body print-area print-colors" style={{ padding: '40px', background: '#fff', color: '#1e293b', fontFamily: 'sans-serif' }}>
               
               {/* Receipt Template Structure */}
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #cbd5e1', paddingBottom: '20px' }}>
@@ -911,7 +894,7 @@ export default function BillingPage() {
                   </p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 800 }}>Kwitansi Pembayaran</h2>
+                  <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 800 }}>{selectedInvoice.status === 'lunas' ? 'Kwitansi Pembayaran' : 'Tagihan (Belum Dibayar)'}</h2>
                   <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748b' }}>
                     No: LNB-{selectedInvoice.id.substring(selectedInvoice.id.length - 8).toUpperCase()}
                   </span>
@@ -948,35 +931,30 @@ export default function BillingPage() {
                 <tbody>
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '12px 0' }}>
-                      <strong>{selectedInvoice.customer.package.name}</strong>
-                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Profil MikroTik: {selectedInvoice.customer.package.profileName}</div>
-                      {selectedInvoice.prorataNote && (
-                        <div style={{ fontSize: '11px', color: '#4f46e5', marginTop: '2px' }}>💡 {selectedInvoice.prorataNote}</div>
+                      {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? <strong>{EXTRA_BILL_NOTE}</strong> : (
+                        <>
+                          <strong>{selectedInvoice.customer.package.name}</strong>
+                          {selectedInvoice.prorataNote && (
+                            <div style={{ fontSize: '11px', color: '#4f46e5', marginTop: '2px' }}>
+                              {selectedInvoice.prorataNote}{isProrated(selectedInvoice) ? ` (harga sebulan ${formatRupiah(selectedInvoice.amount)})` : ''}
+                            </div>
+                          )}
+                        </>
                       )}
                     </td>
-                    <td style={{ padding: '12px 0', textAlign: 'center' }}>1 Bulan</td>
-                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold' }}>{formatRupiah(selectedInvoice.amount)}</td>
+                    <td style={{ padding: '12px 0', textAlign: 'center' }}>
+                      {isExtraBill({ prorataNote: selectedInvoice.prorataNote ?? null }) ? '-' : isProrated(selectedInvoice) ? 'Sebagian bulan' : '1 Bulan'}
+                    </td>
+                    <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold' }}>{billLines(selectedInvoice)[0].text}</td>
                   </tr>
-                  {selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1 ? (
-                    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td colSpan={2} style={{ padding: '8px 0', textAlign: 'right', color: '#475569' }}>Biaya Prorata:</td>
-                      <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: 'bold' }}>{formatRupiah(selectedInvoice.baseAmount ?? selectedInvoice.amount)}</td>
+                  {billLines(selectedInvoice).slice(1).map((line) => (
+                    <tr key={line.label} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td colSpan={2} style={{ padding: '8px 0', textAlign: 'right', color: '#475569' }}>{line.label}:</td>
+                      <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: 'bold' }}>{line.text}</td>
                     </tr>
-                  ) : null}
-                  {selectedInvoice.taxAmount ? (
-                    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td colSpan={2} style={{ padding: '8px 0', textAlign: 'right', color: '#475569' }}>PPN ({selectedInvoice.taxRate}%):</td>
-                      <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: 'bold' }}>+{formatRupiah(selectedInvoice.taxAmount)}</td>
-                    </tr>
-                  ) : null}
-                  {selectedInvoice.adminFee ? (
-                    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td colSpan={2} style={{ padding: '8px 0', textAlign: 'right', color: '#475569' }}>Biaya Admin:</td>
-                      <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: 'bold' }}>+{formatRupiah(selectedInvoice.adminFee)}</td>
-                    </tr>
-                  ) : null}
+                  ))}
                   <tr>
-                    <td colSpan={2} style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold', color: '#475569' }}>Total Pembayaran:</td>
+                    <td colSpan={2} style={{ padding: '12px 0', textAlign: 'right', fontWeight: 'bold', color: '#475569' }}>{selectedInvoice.status === 'lunas' ? 'Total Pembayaran' : 'Total Tagihan'}:</td>
                     <td style={{ padding: '12px 0', textAlign: 'right', fontWeight: 900, fontSize: '14px', color: '#4f46e5' }}>{formatRupiah(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</td>
                   </tr>
                 </tbody>
@@ -987,40 +965,21 @@ export default function BillingPage() {
                   <p style={{ margin: 0 }}>* Pembayaran dapat divalidasi langsung oleh sistem.</p>
                   <p style={{ margin: '2px 0 0 0' }}>* Terima kasih telah berlangganan{isp.name ? ` di ${isp.name}` : ''}!</p>
                 </div>
+                {selectedInvoice.status === 'lunas' && (
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ width: '60px', height: '60px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '4px', margin: '0 auto 6px auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>🛡️</div>
                   <span style={{ fontSize: '10px' }}>E-Receipt Verified</span>
                 </div>
+                )}
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
               <button className="btn btn-ghost" onClick={() => setShowPrintModal(false)}>Tutup</button>
-              <button className="btn btn-primary" onClick={() => window.print()}>🖨️ Cetak Kwitansi</button>
+              <button className="btn btn-primary" onClick={() => window.print()}>🖨️ {selectedInvoice.status === 'lunas' ? 'Cetak Kwitansi' : 'Cetak Tagihan'}</button>
             </div>
           </div>
         </div>
       )}
-
-      {/* Global Print Styling to hide everything else on standard browser print command */}
-      <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          .print-area, .print-area * {
-            visibility: visible;
-          }
-          .print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: auto;
-            background: #white !important;
-            color: #000 !important;
-          }
-        }
-      `}</style>
 
     </div>
   );

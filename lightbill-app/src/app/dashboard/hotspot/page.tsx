@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useState, useEffectEvent } from 'react';
+import { useStoredUser } from '@/lib/use-stored-user';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -59,6 +60,7 @@ interface BatchVoucher { id: string; username: string; password: string }
 type VoucherBatchDetail = VoucherBatch & { vouchers?: BatchVoucher[] };
 
 export default function HotspotPage() {
+  const ispName = useStoredUser()?.tenantName || 'Hotspot';
   const [activeTab, setActiveTab] = useState<'batches' | 'generate' | 'mitra'>('batches');
   const [loading, setLoading] = useState(true);
   // A batch takes as long as the router does; a second click would buy a second batch.
@@ -540,7 +542,7 @@ export default function HotspotPage() {
                   <div style={{ display: 'flex', alignItems: 'center', borderBottom: '2px dashed #94a3b8', paddingBottom: '8px', marginBottom: '8px', gap: '8px' }}>
                     <Image src="/Logo Light.Net.png" alt="Logo" width={28} height={28} style={{ objectFit: 'contain' }} />
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Light.Bill</div>
+                      <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{ispName}</div>
                       <div style={{ fontSize: '8px', color: '#64748b' }}>ISP Hotspot Portal</div>
                     </div>
                   </div>
@@ -727,8 +729,8 @@ export default function HotspotPage() {
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               
               {/* Actions & Print Options */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--glass-bg)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', alignItems: 'center', background: 'var(--glass-bg)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
                   <span className="text-sm font-semibold">Format Cetak:</span>
                   <button className={`btn btn-sm ${printMode === 'card' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPrintMode('card')}>🗂️ Voucher Card Grid</button>
                   <button className={`btn btn-sm ${printMode === 'thermal' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPrintMode('thermal')}>🖨️ Thermal Strip (58mm)</button>
@@ -739,7 +741,7 @@ export default function HotspotPage() {
               </div>
 
               {/* Printable Grid Area */}
-              <div id="voucher-print-area" className={`print-container ${printMode === 'thermal' ? 'thermal-mode' : 'card-mode'}`} style={{
+              <div id="voucher-print-area" className={`print-area print-colors ${printMode === 'thermal' ? 'thermal-mode' : 'card-mode'}`} style={{
                 maxHeight: '450px',
                 overflowY: 'auto',
                 padding: printMode === 'thermal' ? '20px 10px' : '16px',
@@ -763,12 +765,13 @@ export default function HotspotPage() {
                     border: printMode === 'thermal' ? 'none' : '1px solid #0f172a',
                     borderBottom: printMode === 'thermal' ? '2px dashed #cbd5e1' : '1px solid #0f172a',
                     borderRadius: printMode === 'thermal' ? '0' : '6px',
+                    breakInside: 'avoid', // never half a code on each page
                     padding: '12px 10px',
                     fontFamily: 'monospace',
                     boxShadow: printMode === 'thermal' ? 'none' : '0 2px 4px rgba(0,0,0,0.05)',
                   }}>
                     <div style={{ borderBottom: '1px dashed #cbd5e1', paddingBottom: '4px', marginBottom: '6px', fontSize: '9px', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>⚡ Light.Bill Hotspot</span>
+                      <span>⚡ {ispName}</span>
                       <span>#{idx + 1}</span>
                     </div>
 
@@ -849,28 +852,6 @@ export default function HotspotPage() {
         </div>
       )}
 
-      {/* Print Specific CSS Styles using standard HTML style tag */}
-      <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #voucher-print-area, #voucher-print-area * {
-            visibility: visible;
-          }
-          #voucher-print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            max-height: none !important;
-            overflow: visible !important;
-            background: white !important;
-            border: none !important;
-            padding: 0 !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

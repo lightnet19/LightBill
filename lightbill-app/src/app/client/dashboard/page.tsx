@@ -27,6 +27,7 @@ import {
   Copy
 } from 'lucide-react';
 import { clockTime } from '@/lib/api';
+import { billLines } from '@/lib/bill-lines';
 import { copyText } from '@/lib/clipboard';
 
 interface CustomerPackage {
@@ -103,6 +104,7 @@ interface Invoice {
   totalAmount?: number | null;
   prorataFactor?: number | null;
   prorataNote?: string | null;
+  discountAmount?: number | null;
   isPayable?: boolean;
   isSkipped?: boolean;
   lockedReason?: string | null;
@@ -1071,7 +1073,8 @@ export default function ClientDashboardPage() {
                                 (Dasar: Rp {inv.amount.toLocaleString('id-ID')}
                                 {inv.prorataFactor && inv.prorataFactor < 1 ? ` • Prorata ${Math.round(inv.prorataFactor * 100)}%` : ''}
                                 {inv.taxAmount ? ` • PPN ${inv.taxRate}%` : ''}
-                                {inv.adminFee ? ' • Admin' : ''})
+                                {inv.adminFee ? ' • Admin' : ''}
+                                {inv.discountAmount ? ` • Diskon Rp ${inv.discountAmount.toLocaleString('id-ID')}` : ''})
                               </div>
                             )}
                           </td>
@@ -1824,28 +1827,12 @@ export default function ClientDashboardPage() {
                  
                  {((selectedInvoice.totalAmount && selectedInvoice.totalAmount !== selectedInvoice.amount) || (selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1)) && (
                    <div className="border-t border-dashed border-gray-700 pt-1.5 mt-1.5 space-y-1 text-xs text-muted" style={{ borderColor: 'var(--glass-border)' }}>
-                     <div className="flex justify-between">
-                       <span>Harga Paket Dasar:</span>
-                       <span>Rp {selectedInvoice.amount.toLocaleString('id-ID')}</span>
-                     </div>
-                     {selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1 && (
-                       <div className="flex justify-between text-danger">
-                         <span>Prorata ({Math.round(selectedInvoice.prorataFactor * 100)}%):</span>
-                         <span>Rp {(selectedInvoice.baseAmount ?? selectedInvoice.amount).toLocaleString('id-ID')}</span>
+                     {billLines(selectedInvoice).map((line) => (
+                       <div key={line.label} className="flex justify-between">
+                         <span>{line.label}:</span>
+                         <span>{line.text}</span>
                        </div>
-                     )}
-                     {selectedInvoice.taxAmount ? (
-                       <div className="flex justify-between">
-                         <span>PPN ({selectedInvoice.taxRate}%):</span>
-                         <span>+Rp {selectedInvoice.taxAmount.toLocaleString('id-ID')}</span>
-                       </div>
-                     ) : null}
-                     {selectedInvoice.adminFee ? (
-                       <div className="flex justify-between">
-                         <span>Biaya Admin:</span>
-                         <span>+Rp {selectedInvoice.adminFee.toLocaleString('id-ID')}</span>
-                       </div>
-                     ) : null}
+                     ))}
                    </div>
                  )}
                </div>
@@ -2052,7 +2039,7 @@ export default function ClientDashboardPage() {
               <h3>E-Receipt Pembayaran</h3>
               <button className="modal-close" onClick={() => setViewingReceipt(null)}>✕</button>
             </div>
-            <div className="modal-body p-6 space-y-4" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
+            <div className="modal-body print-area p-6 space-y-4" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
               <div className="text-center space-y-1">
                 <h4 className="font-bold text-lg" style={{ fontFamily: 'inherit' }}>{customer?.tenant?.name || 'LIGHT.BILL ISP'}</h4>
                 <p className="text-muted">{customer?.tenant?.address || 'Koneksi Internet Fiber'}</p>
@@ -2080,25 +2067,9 @@ export default function ClientDashboardPage() {
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
               <div className="space-y-1">
-                <div className="flex justify-between"><span>Harga Paket:</span><span>Rp {viewingReceipt.amount.toLocaleString('id-ID')}</span></div>
-                {viewingReceipt.prorataFactor && viewingReceipt.prorataFactor < 1 && (
-                  <div className="flex justify-between">
-                    <span>Prorata ({Math.round(viewingReceipt.prorataFactor * 100)}%):</span>
-                    <span>Rp {(viewingReceipt.baseAmount ?? viewingReceipt.amount).toLocaleString('id-ID')}</span>
-                  </div>
-                )}
-                {viewingReceipt.taxAmount ? (
-                  <div className="flex justify-between">
-                    <span>PPN ({viewingReceipt.taxRate}%):</span>
-                    <span>+Rp {viewingReceipt.taxAmount.toLocaleString('id-ID')}</span>
-                  </div>
-                ) : null}
-                {viewingReceipt.adminFee ? (
-                  <div className="flex justify-between">
-                    <span>Biaya Admin:</span>
-                    <span>+Rp {viewingReceipt.adminFee.toLocaleString('id-ID')}</span>
-                  </div>
-                ) : null}
+                {billLines(viewingReceipt).map((line) => (
+                  <div key={line.label} className="flex justify-between"><span>{line.label}:</span><span>{line.text}</span></div>
+                ))}
               </div>
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
