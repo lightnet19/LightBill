@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.25.0] - 2026-12-31
+
 ### Added
 - **Portal mitra dalam bahasa Inggris**: mengikuti bahasa ISP, dan mitra bisa menggantinya dengan tombol ID/EN. Pemberitahuan konfirmasi deposit ke ISP juga mengikuti bahasa ISP.
 - Halaman Top-Up Saldo mitra menampilkan **rekening transfer** ISP (dari Pengaturan).
