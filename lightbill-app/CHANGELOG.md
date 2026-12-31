@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.12] - 2026-12-31
+
 ### Fixed
 - **Laporan kas bulanan dan kuitansi di halaman pembayaran pelanggan tercetak kosong**, juga saat disimpan sebagai PDF. Kini tercetak lengkap.
 - **Voucher terpotong di batas halaman saat dicetak**, sehingga kodenya terpisah dari kartunya. Kini setiap kartu utuh di satu halaman, dan nama yang tercetak adalah nama ISP, bukan "Light.Bill Hotspot".
