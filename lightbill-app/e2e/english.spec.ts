@@ -34,8 +34,8 @@ test('a customer switches to English and it stays, on every customer page', asyn
     const text = await page.locator('body').innerText();
     expect(text.match(/\b(Anda|tagihan|Tagihan|pembayaran|Pembayaran|Nomor|Pilih|Kirim|Silakan|dengan|untuk|yang|Memuat)\b/g), url).toBeNull();
   }
-  await page.goto('/login'); // staff
-  await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+  await page.goto('/client/login');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
 test('the pages follow the language of the ISP until the visitor chooses', async ({ browser }, info) => {

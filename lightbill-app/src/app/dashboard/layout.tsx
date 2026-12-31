@@ -1,11 +1,12 @@
 'use client';
-import { money } from '@/lib/isp-money';
 import { useStoredUser } from '@/lib/use-stored-user';
 import Image from 'next/image';
 import { useEffect, useState, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { logout, hasSession } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useLanguage } from '@/components/LanguageProvider';
 import { Action, can } from '@/lib/permissions';
 import { clearLoadFailures, useLoadFailed } from '@/lib/load-failures';
 
@@ -62,12 +63,13 @@ interface PendingRegistration { id: string; nickname: string }
 function LoadFailureNotice() {
   const pathname = usePathname();
   const failed = useLoadFailed();
+  const { t } = useLanguage();
   useEffect(() => clearLoadFailures, [pathname]);
   if (!failed) return null;
   return (
     <div className="alert alert-error mb-3" role="alert">
-      <span>⚠️ Sebagian data gagal dimuat, jadi daftar atau angka di halaman ini bisa tampak kosong.</span>
-      <button className="btn btn-ghost btn-sm" onClick={() => window.location.reload()}>Muat ulang</button>
+      <span>⚠️ {t('Sebagian data gagal dimuat, jadi daftar atau angka di halaman ini bisa tampak kosong.')}</span>
+      <button className="btn btn-ghost btn-sm" onClick={() => window.location.reload()}>{t('Muat ulang')}</button>
     </div>
   );
 }
@@ -75,6 +77,10 @@ function LoadFailureNotice() {
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { t, money } = useLanguage();
+  // The poll below runs for as long as the user stays; it reads the language anew each time.
+  const wording = useRef({ t, money });
+  useEffect(() => { wording.current = { t, money }; }, [t, money]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   // Refs, not state: a new list on every poll must not restart the poll itself.
@@ -146,11 +152,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               const newItems = pendingList.filter((v) => !seen.includes(v.id));
               if (newItems.length > 0) {
                 const latest = newItems[0];
-                const custName = latest.customer?.name || 'Pelanggan';
-                const estAmount = latest.amount ? `${money(latest.amount)}` : 'Nominal belum teridentifikasi';
+                const { t, money } = wording.current;
+                const custName = latest.customer?.name || t('Pelanggan');
+                const estAmount = latest.amount ? money(latest.amount) : t('Nominal belum teridentifikasi');
                 
                 // Show custom toast alert
-                setToastMessage(`📑 Bukti bayar baru dari ${custName} (${estAmount}) membutuhkan verifikasi!`);
+                setToastMessage(t('📑 Bukti bayar baru dari {name} ({amount}) membutuhkan verifikasi!', { name: custName, amount: estAmount }));
               }
             }
             
@@ -183,7 +190,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               const newItems = regs.filter((r) => !seen.includes(r.id));
               if (newItems.length > 0) {
                 const latest = newItems[0];
-                setToastMessage(`📝 Registrasi lapangan baru dari ${latest.nickname} membutuhkan persetujuan!`);
+                setToastMessage(wording.current.t('📝 Registrasi lapangan baru dari {name} membutuhkan persetujuan!', { name: latest.nickname }));
               }
             }
             seenPendingRegIds.current = pendingIds;
@@ -250,14 +257,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const normalizedPathname = pathname;
 
-  const pageTitle = (() => {
-    // The longest menu entry containing this path, so sub-pages keep their section's name.
-    const match = visibleSections
-      .flatMap((section) => section.items)
-      .filter((item) => normalizedPathname === item.href || normalizedPathname.startsWith(`${item.href}/`))
-      .sort((a, b) => b.href.length - a.href.length)[0];
-    return match?.label ?? 'Dashboard';
-  })();
+  // The longest menu entry containing this path: the one to highlight, and whose
+  // name a sub-page keeps.
+  const current = visibleSections
+    .flatMap((section) => section.items)
+    .filter((item) => normalizedPathname === item.href || normalizedPathname.startsWith(`${item.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const pageTitle = t(current?.label ?? 'Dashboard');
 
   return (
     <div className="app-layout">
@@ -282,7 +288,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         }}>
           <div style={{ fontSize: '20px' }}>🔔</div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 'bold', fontSize: '14px', marginBottom: '2px', color: '#f59e0b' }}>Notifikasi Peninjauan</div>
+            <div style={{ fontWeight: 'bold', fontSize: '14px', marginBottom: '2px', color: '#f59e0b' }}>{t('Notifikasi Peninjauan')}</div>
             <div style={{ fontSize: '13px', color: '#cbd5e1', lineHeight: '1.4' }}>{toastMessage}</div>
           </div>
           <button 
@@ -317,9 +323,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <nav className="sidebar-nav">
           {visibleSections.map(section => (
             <div className="sidebar-section" key={section.section}>
-              <div className="sidebar-section-title">{section.section}</div>
+              <div className="sidebar-section-title">{t(section.section)}</div>
               {section.items.map(item => {
-                const isActive = normalizedPathname === item.href || (item.href !== '/dashboard' && normalizedPathname.startsWith(item.href));
+                const isActive = item.href === current?.href;
                 const targetHref = item.href;
                 return (
                   <button key={item.href}
@@ -327,7 +333,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                     onClick={() => { router.push(targetHref); setSidebarOpen(false); }}
                     style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                     <span>{item.icon}</span>
-                    <span style={{ flex: 1, textAlign: 'left', marginLeft: '8px' }}>{item.label}</span>
+                    <span style={{ flex: 1, textAlign: 'left', marginLeft: '8px' }}>{t(item.label)}</span>
                     {item.href === '/dashboard/livechat' && unreadChatCount > 0 && (
                       <span className="nav-badge" style={{
                         background: '#ef4444',
@@ -380,9 +386,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <div className="sidebar-avatar">{user.name?.charAt(0)?.toUpperCase()}</div>
           <div className="sidebar-user-info">
             <div className="name">{user.name}</div>
-            <div className="role">{user.role}</div>
+            <div className="role">{t(user.role)}</div>
           </div>
-          <button className="btn btn-ghost btn-sm btn-icon" onClick={handleLogout} title="Logout">🚪</button>
+          <button className="btn btn-ghost btn-sm btn-icon" onClick={handleLogout} title={t('Keluar')}>🚪</button>
         </div>
       </aside>
 
@@ -393,8 +399,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <h2>{pageTitle}</h2>
           </div>
           <div className="main-header-actions" style={{ gap: '16px' }}>
+            <LanguageSwitcher />
             <ThemeSwitcher />
-            <span className="text-sm text-muted">{user.role === 'admin' ? '🔴' : user.role === 'kasir' ? '🔵' : '🟢'} {user.role}</span>
+            <span className="text-sm text-muted">{user.role === 'admin' ? '🔴' : user.role === 'kasir' ? '🔵' : '🟢'} {t(user.role)}</span>
           </div>
         </header>
         <main className="page-content">

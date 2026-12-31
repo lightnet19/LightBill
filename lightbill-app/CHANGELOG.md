@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Login, menu, dan beranda dashboard dalam bahasa Inggris**, mengikuti bahasa ISP; tiap staf bisa menggantinya dengan tombol ID/EN. Halaman dashboard lainnya masih berbahasa Indonesia.
+
+### Fixed
+- Teknisi dan kasir bisa membaca log aktivitas, termasuk nominal uang, lewat "Aktivitas Terbaru" di beranda, padahal halaman Log ditolak untuk mereka.
+- Dua menu tersorot sekaligus di halaman Verifikasi Bukti Bayar, Changelog, dan Setup Guide.
+- Tombol "Tinjau Tiket Gangguan" di beranda tidak rata kanan.
+
 ## [5.25.0] - 2026-12-31
 
 ### Added

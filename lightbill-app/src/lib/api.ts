@@ -3,6 +3,7 @@
  * cannot read; same-origin fetch sends it automatically. Only the non-secret
  * profile (`lnb_user`) is kept in localStorage for rendering the UI.
  */
+import { intlLocale, say, type Language } from '@/lib/i18n';
 import { setIspLocale, type IspLocale } from '@/lib/isp-money';
 import { noteLoad } from '@/lib/load-failures';
 import { addDays, type DateParts } from '@/lib/time';
@@ -120,8 +121,8 @@ export async function logout(options: { everywhere?: boolean } = {}): Promise<vo
   clearLocalSession();
 }
 
-export function formatDate(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' })).format(new Date(date));
+export function formatDate(date: string | Date, lang: Language = 'id'): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), zoned({ day: 'numeric', month: 'short', year: 'numeric' })).format(new Date(date));
 }
 
 const isoDay = (p: DateParts) => `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
@@ -149,13 +150,13 @@ export function clockTime(date: string | Date): string {
     : formatDateTime(d);
 }
 
-export function timeAgo(date: string | Date): string {
+export function timeAgo(date: string | Date, lang: Language = 'id'): string {
   const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
-  if (seconds < 60) return 'Baru saja';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} menit lalu`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} jam lalu`;
-  if (seconds < 2592000) return `${Math.floor(seconds / 86400)} hari lalu`;
-  return formatDate(date);
+  if (seconds < 60) return say(lang, 'Baru saja', 'Just now');
+  if (seconds < 3600) return say(lang, `${Math.floor(seconds / 60)} menit lalu`, `${Math.floor(seconds / 60)} min ago`);
+  if (seconds < 86400) return say(lang, `${Math.floor(seconds / 3600)} jam lalu`, `${Math.floor(seconds / 3600)} h ago`);
+  if (seconds < 2592000) return say(lang, `${Math.floor(seconds / 86400)} hari lalu`, `${Math.floor(seconds / 86400)} d ago`);
+  return formatDate(date, lang);
 }
 
 export async function login(username: string, password: string, tenantSlug?: string) {
