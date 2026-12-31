@@ -8,11 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Halaman jaringan dalam bahasa Inggris:** Monitor Koneksi, Router, OLT, Paket, Hotspot & Voucher, Network & ODP, dan Gangguan Jaringan. Keterangan deposit mitra mengikuti bahasa ISP.
 - **Halaman Tiket, Live Chat, WhatsApp, dan Template Pesan dalam bahasa Inggris.** Yang dikirim ke pelanggan (balasan cepat, catatan riwayat tiket, template baru) mengikuti bahasa ISP, bukan bahasa staf.
 - **Halaman Pelanggan, Tagihan, Verifikasi Bukti Bayar, dan Registrasi Lapangan dalam bahasa Inggris.** Tautan bayar yang dikirim dari halaman Tagihan memakai bahasa ISP.
 - **Login, menu, dan beranda dashboard dalam bahasa Inggris**, mengikuti bahasa ISP; tiap staf bisa menggantinya dengan tombol ID/EN. Halaman dashboard lainnya masih berbahasa Indonesia.
 
 ### Fixed
+- Halaman Gangguan menampilkan dan membaca waktu menurut zona perangkat, bukan zona waktu ISP, sehingga perkiraan selesai bisa bergeser.
+- Kartu "Sesi PPPoE Aktif" di Monitor Koneksi ikut berubah saat daftar dicari.
 - Catatan riwayat tiket yang dibaca pelanggan di portal tetap berbahasa Indonesia pada ISP berbahasa Inggris.
 - Tombol "Simulasi Scan" di halaman WhatsApp memanggil perintah yang tidak ada di server. Tombol dihapus.
 - Gagal menyambung, memutus, atau keluar dari gateway WhatsApp lokal tidak menampilkan pesan apa pun.

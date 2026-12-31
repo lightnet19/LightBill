@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, hasSession } from '@/lib/api';
@@ -27,6 +28,7 @@ interface TopConsumer {
 }
 
 export default function TrafficMonitorPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [routers, setRouters] = useState<RouterNode[]>([]);
@@ -130,7 +132,7 @@ export default function TrafficMonitorPage() {
             transition: 'all 0.2s'
           }}
         >
-          📡 Sesi PPPoE Aktif
+          {t('📡 Sesi PPPoE Aktif')}
         </button>
         <button 
           style={{
@@ -144,25 +146,25 @@ export default function TrafficMonitorPage() {
             fontSize: '15px'
           }}
         >
-          📈 Trafik Real-time & Top Konsumen
+          {t('📈 Trafik Real-time & Top Konsumen')}
         </button>
       </div>
 
       {/* Header and Router Selection toolbar */}
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Trafik Interface & Top Konsumen</h2>
-          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>Pantau beban bandwidth interface router dan ranking total pemakaian kuota pelanggan bulan ini.</p>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Trafik Interface & Top Konsumen')}</h2>
+          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>{t('Pantau beban bandwidth interface router dan ranking total pemakaian kuota pelanggan bulan ini.')}</p>
         </div>
         
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           {routersLoading ? (
-            <span className="text-sm text-muted">Memuat daftar router...</span>
+            <span className="text-sm text-muted">{t('Memuat daftar router...')}</span>
           ) : routers.length === 0 ? (
-            <span className="text-sm text-danger">Belum ada router terdaftar</span>
+            <span className="text-sm text-danger">{t('Belum ada router terdaftar')}</span>
           ) : (
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <span className="text-sm text-muted">Router:</span>
+              <span className="text-sm text-muted">{t('Router:')}</span>
               <select
                 className="form-select"
                 style={{ minWidth: '180px', padding: '8px 12px' }}
@@ -171,7 +173,7 @@ export default function TrafficMonitorPage() {
               >
                 {routers.map(r => (
                   <option key={r.id} value={r.id}>
-                    {r.name} ({r.isOnline ? '🟢 Online' : '🔴 Offline'})
+                    {r.name} ({r.isOnline ? t('🟢 Online') : t('🔴 Offline')})
                   </option>
                 ))}
               </select>
@@ -179,7 +181,7 @@ export default function TrafficMonitorPage() {
           )}
 
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <span className="text-sm text-muted">Interface:</span>
+            <span className="text-sm text-muted">{t('Interface:')}</span>
             {!showCustomInput ? (
               <select
                 className="form-select"
@@ -196,7 +198,7 @@ export default function TrafficMonitorPage() {
                 {presetInterfaces.map(i => (
                   <option key={i} value={i}>{i}</option>
                 ))}
-                <option value="custom">✏️ Kustom...</option>
+                <option value="custom">{t('✏️ Kustom...')}</option>
               </select>
             ) : (
               <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
@@ -204,7 +206,7 @@ export default function TrafficMonitorPage() {
                   type="text"
                   className="form-input"
                   style={{ width: '110px', padding: '8px 12px' }}
-                  placeholder="Nama interface"
+                  placeholder={t('Nama interface')}
                   value={customInterface}
                   onChange={e => setCustomInterface(e.target.value)}
                 />
@@ -215,7 +217,7 @@ export default function TrafficMonitorPage() {
                     setShowCustomInput(false);
                     setSelectedInterface('ether1');
                   }}
-                  title="Kembali ke Pilihan"
+                  title={t('Kembali ke Pilihan')}
                 >
                   ✕
                 </button>
@@ -245,11 +247,9 @@ export default function TrafficMonitorPage() {
         {selectedRouterId && activeInterface && (
           <div>
             <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span className="badge badge-info" style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>
-                Router: {selectedRouter?.name}
+              <span className="badge badge-info" style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>{t('Router: {name}', { name: selectedRouter?.name ?? '' })}
               </span>
-              <span className="badge badge-primary" style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>
-                Interface: {activeInterface}
+              <span className="badge badge-primary" style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>{t('Interface: {activeInterface}', { activeInterface })}
               </span>
             </div>
             {token && (
@@ -274,42 +274,42 @@ export default function TrafficMonitorPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <Users size={20} className="text-primary" />
               <span style={{ fontWeight: 800, color: 'var(--foreground)', fontSize: '16px' }}>
-                Konsumen Bandwidth Teratas Bulan Ini
+                {t('Konsumen Bandwidth Teratas Bulan Ini')}
               </span>
             </div>
             <span className="badge badge-info" style={{ borderRadius: '20px', fontWeight: 600 }}>
-              Top 10 Penggunaan Terbanyak
+              {t('Top 10 Penggunaan Terbanyak')}
             </span>
           </div>
 
           {errorMsg && (
             <div style={{ margin: '20px', padding: '14px', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
-              ⚠️ {errorMsg}
+              ⚠️ {t(errorMsg)}
             </div>
           )}
 
           {loadingConsumers ? (
             <div className="text-center text-muted" style={{ padding: '60px' }}>
               <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px auto', display: 'block' }} />
-              Memuat data akumulasi pemakaian kuota...
+              {t('Memuat data akumulasi pemakaian kuota...')}
             </div>
           ) : topConsumers.length === 0 ? (
             <div className="text-center text-muted" style={{ padding: '60px' }}>
-              📭 Belum ada rekaman pemakaian data (GiB) untuk pelanggan di router ini pada bulan ini.
-              <p className="text-xs text-muted mt-1">Pastikan cron job bandwidth monitor berjalan untuk mengakumulasi pemakaian.</p>
+              {t('📭 Belum ada rekaman pemakaian data (GiB) untuk pelanggan di router ini pada bulan ini.')}
+              <p className="text-xs text-muted mt-1">{t('Pastikan cron job bandwidth monitor berjalan untuk mengakumulasi pemakaian.')}</p>
             </div>
           ) : (
             <div className="table-responsive">
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Peringkat</th>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Nama Pelanggan</th>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Username PPPoE</th>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Paket</th>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>Download (In)</th>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>Upload (Out)</th>
-                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>Total Kuota</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Peringkat')}</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Nama Pelanggan')}</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Username PPPoE')}</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('Paket')}</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>{t('Download (In)')}</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>{t('Upload (Out)')}</th>
+                    <th style={{ padding: '16px 20px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', textAlign: 'right' }}>{t('Total Kuota')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -345,18 +345,15 @@ export default function TrafficMonitorPage() {
                           <span className="badge badge-info">{c.packageName}</span>
                         </td>
                         <td style={{ padding: '16px 20px', textAlign: 'right', fontWeight: 500, color: 'var(--text-muted)' }}>
-                          {c.downloadGiB} GiB
-                        </td>
+                          {t('{downloadGiB} GiB', { downloadGiB: c.downloadGiB })}</td>
                         <td style={{ padding: '16px 20px', textAlign: 'right', fontWeight: 500, color: 'var(--text-muted)' }}>
-                          {c.uploadGiB} GiB
-                        </td>
+                          {t('{uploadGiB} GiB', { uploadGiB: c.uploadGiB })}</td>
                         <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                           <strong style={{ 
                             color: index === 0 ? 'var(--warning)' : 'var(--primary)',
                             fontSize: '14px' 
                           }}>
-                            {c.totalGiB} GiB
-                          </strong>
+                            {t('{totalGiB} GiB', { totalGiB: c.totalGiB })}</strong>
                         </td>
                       </tr>
                     );

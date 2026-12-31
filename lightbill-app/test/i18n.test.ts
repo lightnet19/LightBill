@@ -25,6 +25,7 @@ const FILES = [
   'app/dashboard/pelanggan/page.tsx', 'app/dashboard/billing/page.tsx', 'app/dashboard/finance/verifikasi/page.tsx', 'app/dashboard/registrasi/page.tsx',
   'app/dashboard/tickets/page.tsx', 'app/dashboard/livechat/page.tsx', 'app/dashboard/whatsapp/page.tsx', 'app/dashboard/templates/page.tsx',
   'app/dashboard/whatsapp/AiAgentCard.tsx', 'app/dashboard/whatsapp/StaffHoldSetting.tsx',
+  'app/dashboard/gangguan/page.tsx', 'app/dashboard/hotspot/page.tsx', 'app/dashboard/monitor/page.tsx', 'app/dashboard/monitor/radius-sessions/page.tsx', 'app/dashboard/monitor/traffic/page.tsx', 'app/dashboard/network/page.tsx', 'app/dashboard/olt/[id]/page.tsx', 'app/dashboard/olt/[id]/register-modal.tsx', 'app/dashboard/olt/page.tsx', 'app/dashboard/paket/page.tsx', 'app/dashboard/routers/[id]/sync/page.tsx', 'app/dashboard/routers/page.tsx',
   'components/BandwidthVisualizer.tsx', 'components/ThemeSwitcher.tsx', 'components/ManualTransfer.tsx',
 ];
 /** The same in both languages. */

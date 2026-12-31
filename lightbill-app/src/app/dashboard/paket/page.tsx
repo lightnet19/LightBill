@@ -1,6 +1,7 @@
 'use client';
+import { useLanguage } from '@/components/LanguageProvider';
 import MoneyInput from '@/components/MoneyInput';
-import { money, moneySymbol, rupiahDefault } from '@/lib/isp-money';
+import { moneySymbol, rupiahDefault } from '@/lib/isp-money';
 import { useEffect, useState, useCallback, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -26,6 +27,7 @@ interface Package {
 }
 
 export default function PaketPage() {
+  const { t, money } = useLanguage();
   const [packages, setPackages] = useState<Package[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -105,7 +107,7 @@ export default function PaketPage() {
     if (busy.current) return;
     const users = editing?._count?.customers ?? 0;
     if (editing && users > 0 && (form.profileName !== editing.profileName || form.speed !== editing.speed)
-      && !confirm(`${users} pelanggan memakai paket ini. Perubahan profil (atau kecepatan, di router RADIUS) diterapkan otomatis dan bertahap; koneksi pelanggan aktif tersambung ulang sebentar. Lanjutkan?`)) return;
+      && !confirm(t('{users} pelanggan memakai paket ini. Perubahan profil (atau kecepatan, di router RADIUS) diterapkan otomatis dan bertahap; koneksi pelanggan aktif tersambung ulang sebentar. Lanjutkan?', { users }))) return;
     busy.current = true;
     try {
       const method = editing ? 'PUT' : 'POST';
@@ -119,20 +121,20 @@ export default function PaketPage() {
         const { customersToSync } = await res.json();
         setShowModal(false);
         loadPackages();
-        if (customersToSync > 0) alert(`Paket tersimpan. ${customersToSync} pelanggan aktif akan disesuaikan otomatis di router secara bertahap.`);
+        if (customersToSync > 0) alert(t('Paket tersimpan. {customersToSync} pelanggan aktif akan disesuaikan otomatis di router secara bertahap.', { customersToSync }));
       } else {
         const data = await res.json();
-        alert(`Gagal menyimpan paket: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyimpan paket: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal menyimpan: ${errorMessage(err)}`);
+      alert(t('Gagal menyimpan: {err}', { err: errorMessage(err) }));
     } finally {
       busy.current = false;
     }
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Hapus paket "${name}"? Pelanggan yang saat ini menggunakan paket ini mungkin perlu disesuaikan kembali.`)) return;
+    if (!confirm(t('Hapus paket "{name}"? Pelanggan yang saat ini menggunakan paket ini mungkin perlu disesuaikan kembali.', { name }))) return;
     try {
       const res = await apiFetch('/api/packages', {
         method: 'DELETE',
@@ -142,10 +144,10 @@ export default function PaketPage() {
         loadPackages();
       } else {
         const data = await res.json();
-        alert(`Gagal menghapus: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Gagal menghapus: ${errorMessage(err)}`);
+      alert(t('Gagal menghapus: {err}', { err: errorMessage(err) }));
     }
   };
 
@@ -180,10 +182,10 @@ export default function PaketPage() {
           { label: 'Hotspot / Voucher', value: stats.hotspot, color: 'var(--info)', icon: '📶' },
           { label: 'Paket Nonaktif', value: stats.inactive, color: 'var(--danger)', icon: '🚫' },
         ].map(s => (
-          <div className="kpi-card" key={s.label} style={{ '--kpi-color': s.color, padding: '16px 20px' } as React.CSSProperties}>
+          <div className="kpi-card" key={t(s.label)} style={{ '--kpi-color': s.color, padding: '16px 20px' } as React.CSSProperties}>
             <div className="kpi-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
               <div>
-                <div className="kpi-label">{s.label}</div>
+                <div className="kpi-label">{t(s.label)}</div>
                 <div className="kpi-value" style={{ fontSize: '24px', fontWeight: 800, marginTop: '4px' }}>{s.value}</div>
               </div>
               <div style={{ fontSize: '28px', opacity: 0.8 }}>{s.icon}</div>
@@ -198,7 +200,7 @@ export default function PaketPage() {
           <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }}>🔍</span>
           <input
             className="form-input"
-            placeholder="Cari nama paket, speed, profile..."
+            placeholder={t('Cari nama paket, speed, profile...')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{ paddingLeft: '36px', width: '100%' }}
@@ -210,39 +212,39 @@ export default function PaketPage() {
           value={filterType}
           onChange={e => setFilterType(e.target.value)}
         >
-          <option value="">Semua Tipe</option>
-          <option value="pppoe">PPPoE (Rumahan)</option>
-          <option value="hotspot">Hotspot (Voucher)</option>
-          <option value="dhcp">DHCP / Static</option>
+          <option value="">{t('Semua Tipe')}</option>
+          <option value="pppoe">{t('PPPoE (Rumahan)')}</option>
+          <option value="hotspot">{t('Hotspot (Voucher)')}</option>
+          <option value="dhcp">{t('DHCP / Static')}</option>
         </select>
-        <button className="btn btn-primary" onClick={openAdd}>+ Tambah Paket</button>
+        <button className="btn btn-primary" onClick={openAdd}>{t('+ Tambah Paket')}</button>
       </div>
 
       {/* Package List Table */}
       {loading ? (
-        <div className="text-center text-muted" style={{ padding: '80px' }}>Memuat data paket...</div>
+        <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Memuat data paket...')}</div>
       ) : filteredPackages.length === 0 ? (
         <div className="card text-center text-muted" style={{ padding: '60px' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>📦</div>
-          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Belum Ada Paket Layanan</div>
-          <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>Buat konfigurasi paket internet untuk dihubungkan ke profile MikroTik Anda.</p>
-          <button className="btn btn-primary btn-sm" onClick={openAdd} style={{ margin: '0 auto' }}>+ Buat Paket Sekarang</button>
+          <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{t('Belum Ada Paket Layanan')}</div>
+          <p className="text-sm" style={{ margin: '8px 0 16px 0' }}>{t('Buat konfigurasi paket internet untuk dihubungkan ke profile MikroTik Anda.')}</p>
+          <button className="btn btn-primary btn-sm" onClick={openAdd} style={{ margin: '0 auto' }}>{t('+ Buat Paket Sekarang')}</button>
         </div>
       ) : (
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Nama Paket</th>
-                <th>Tipe</th>
-                <th>Kecepatan</th>
-                <th>Tarif / Harga</th>
-                <th>MikroTik Profile</th>
-                <th>Masa Aktif</th>
-                <th>Batas User</th>
-                <th>FUP Limit</th>
-                <th>Status</th>
-                <th>Pelanggan</th>
+                <th>{t('Nama Paket')}</th>
+                <th>{t('Tipe')}</th>
+                <th>{t('Kecepatan')}</th>
+                <th>{t('Tarif / Harga')}</th>
+                <th>{t('MikroTik Profile')}</th>
+                <th>{t('Masa Aktif')}</th>
+                <th>{t('Batas User')}</th>
+                <th>{t('FUP Limit')}</th>
+                <th>{t('Status')}</th>
+                <th>{t('Pelanggan')}</th>
                 <th style={{ width: '80px' }}></th>
               </tr>
             </thead>
@@ -258,8 +260,8 @@ export default function PaketPage() {
                       {p.type}
                     </span>
                     {p.type === 'hotspot' && p.macLock && (
-                      <span className="badge badge-nonaktif" style={{ marginLeft: '4px', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase' }} title="MAC Lock Aktif">
-                        🔒 Lock
+                      <span className="badge badge-nonaktif" style={{ marginLeft: '4px', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase' }} title={t('MAC Lock Aktif')}>
+                        {t('🔒 Lock')}
                       </span>
                     )}
                   </td>
@@ -270,29 +272,27 @@ export default function PaketPage() {
                       {p.profileName}
                     </code>
                   </td>
-                  <td className="text-sm">{p.validDays} Hari</td>
-                  <td className="text-sm">{p.sharedUsers} User</td>
+                  <td className="text-sm">{t('{validDays} Hari', { validDays: p.validDays })}</td>
+                  <td className="text-sm">{t('{sharedUsers} User', { sharedUsers: p.sharedUsers })}</td>
                   <td className="text-sm">
                     {p.fupLimit ? (
-                      <span style={{ fontWeight: 600, color: 'var(--warning-text)' }}>{p.fupLimit} GB</span>
+                      <span style={{ fontWeight: 600, color: 'var(--warning-text)' }}>{t('{fupLimit} GB', { fupLimit: p.fupLimit })}</span>
                     ) : (
-                      <span className="text-muted">Unlimited</span>
+                      <span className="text-muted">{t('Unlimited')}</span>
                     )}
                   </td>
                   <td>
                     <span className={`badge badge-${p.isActive ? 'active' : 'nonaktif'}`}>
-                      <span className="badge-dot" />{p.isActive ? 'Aktif' : 'Nonaktif'}
+                      <span className="badge-dot" />{p.isActive ? t('Aktif') : t('Nonaktif')}
                     </span>
                   </td>
                   <td>
-                    <span className="badge badge-warning" style={{ fontSize: '11px', color: 'var(--warning-text)' }}>
-                      👥 {p._count?.customers || 0} Pelanggan
-                    </span>
+                    <span className="badge badge-warning" style={{ fontSize: '11px', color: 'var(--warning-text)' }}>{t('👥 {customers} Pelanggan', { customers: p._count?.customers || 0 })}</span>
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                      <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(p)} title="Edit Paket">✏️</button>
-                      <button className="btn btn-ghost btn-sm btn-icon" onClick={() => handleDelete(p.id, p.name)} title="Hapus Paket" disabled={p._count?.customers ? p._count.customers > 0 : false}>🗑️</button>
+                      <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(p)} title={t('Edit Paket')}>✏️</button>
+                      <button className="btn btn-ghost btn-sm btn-icon" onClick={() => handleDelete(p.id, p.name)} title={t('Hapus Paket')} disabled={p._count?.customers ? p._count.customers > 0 : false}>🗑️</button>
                     </div>
                   </td>
                 </tr>
@@ -307,67 +307,67 @@ export default function PaketPage() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '580px', width: '90%' }}>
             <div className="modal-header">
-              <h3>{editing ? 'Edit Paket Layanan' : 'Tambah Paket Layanan'}</h3>
+              <h3>{editing ? t('Edit Paket Layanan') : t('Tambah Paket Layanan')}</h3>
               <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Nama Paket *</label>
+                  <label className="form-label">{t('Nama Paket *')}</label>
                   <input
                     className="form-input"
                     value={form.name}
                     onChange={e => setForm({ ...form, name: e.target.value })}
-                    placeholder="Contoh: Paket Family 20M"
+                    placeholder={t('Contoh: Paket Family 20M')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Tipe Layanan *</label>
+                  <label className="form-label">{t('Tipe Layanan *')}</label>
                   <select
                     className="form-select"
                     value={form.type}
                     onChange={e => setForm({ ...form, type: e.target.value })}
                   >
-                    <option value="pppoe">PPPoE (Rumahan)</option>
-                    <option value="hotspot">Hotspot (Voucher)</option>
-                    <option value="dhcp">DHCP / Static</option>
+                    <option value="pppoe">{t('PPPoE (Rumahan)')}</option>
+                    <option value="hotspot">{t('Hotspot (Voucher)')}</option>
+                    <option value="dhcp">{t('DHCP / Static')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Kecepatan (Bandwidth) *</label>
+                  <label className="form-label">{t('Kecepatan (Bandwidth) *')}</label>
                   <input
                     className="form-input"
                     value={form.speed}
                     onChange={e => setForm({ ...form, speed: e.target.value })}
-                    placeholder="Contoh: 20 Mbps atau 10M/10M"
+                    placeholder={t('Contoh: 20 Mbps atau 10M/10M')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Harga Bulanan / Tarif ({moneySymbol()}) *</label>
+                  <label className="form-label">{t('Harga Bulanan / Tarif ({moneySymbol}) *', { moneySymbol: moneySymbol() })}</label>
                   <MoneyInput
                     className="form-input"
                     value={form.price}
                     onChange={amount => setForm({ ...form, price: Number(amount) })}
-                    placeholder="Contoh: 150000"
+                    placeholder={t('Contoh: 150000')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Nama Profile MikroTik *</label>
+                  <label className="form-label">{t('Nama Profile MikroTik *')}</label>
                   <input
                     className="form-input"
                     value={form.profileName}
                     onChange={e => setForm({ ...form, profileName: e.target.value })}
-                    placeholder="Sesuaikan dengan profile di Winbox"
+                    placeholder={t('Sesuaikan dengan profile di Winbox')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Masa Aktif (Hari) *</label>
+                  <label className="form-label">{t('Masa Aktif (Hari) *')}</label>
                   <input
                     className="form-input"
                     type="number"
@@ -379,7 +379,7 @@ export default function PaketPage() {
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Shared Users (Batas User)</label>
+                  <label className="form-label">{t('Shared Users (Batas User)')}</label>
                   <input
                     className="form-input"
                     type="number"
@@ -388,36 +388,36 @@ export default function PaketPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">FUP Limit (GB)</label>
+                  <label className="form-label">{t('FUP Limit (GB)')}</label>
                   <input
                     className="form-input"
                     type="number"
                     value={form.fupLimit}
                     onChange={e => setForm({ ...form, fupLimit: e.target.value === '' ? '' : parseInt(e.target.value) || 0 })}
-                    placeholder="Kosongkan jika Unlimited"
+                    placeholder={t('Kosongkan jika Unlimited')}
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Kecepatan Setelah FUP (router RADIUS)</label>
+                  <label className="form-label">{t('Kecepatan Setelah FUP (router RADIUS)')}</label>
                   <input
                     className="form-input"
                     value={form.fupRateLimit}
                     onChange={e => setForm({ ...form, fupRateLimit: e.target.value })}
-                    placeholder="Contoh: 2M/2M"
+                    placeholder={t('Contoh: 2M/2M')}
                   />
                 </div>
               </div>
 
               <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Status Paket</label>
+                  <label className="form-label">{t('Status Paket')}</label>
                   <select
                     className="form-select"
                     value={form.isActive ? 'aktif' : 'nonaktif'}
                     onChange={e => setForm({ ...form, isActive: e.target.value === 'aktif' })}
                   >
-                    <option value="aktif">Aktif</option>
-                    <option value="nonaktif">Nonaktif</option>
+                    <option value="aktif">{t('Aktif')}</option>
+                    <option value="nonaktif">{t('Nonaktif')}</option>
                   </select>
                 </div>
                 {form.type === 'hotspot' ? (
@@ -429,36 +429,36 @@ export default function PaketPage() {
                         onChange={e => setForm({ ...form, macLock: e.target.checked })}
                         style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
                       />
-                      <span>🔒 Wajibkan MAC Lock</span>
+                      <span>{t('🔒 Wajibkan MAC Lock')}</span>
                     </label>
-                    <span className="text-xs text-muted" style={{ marginTop: '4px' }}>Mengunci voucher ke perangkat pertama yang login.</span>
+                    <span className="text-xs text-muted" style={{ marginTop: '4px' }}>{t('Mengunci voucher ke perangkat pertama yang login.')}</span>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', fontSize: '11px', color: 'var(--muted)', marginTop: '20px' }}>
-                    <span>* Kosongkan FUP Limit jika paket tidak membatasi kuota bulanan.</span>
+                    <span>{t('* Kosongkan FUP Limit jika paket tidak membatasi kuota bulanan.')}</span>
                   </div>
                 )}
               </div>
 
               <div className="form-group">
-                <label className="form-label">Deskripsi Paket</label>
+                <label className="form-label">{t('Deskripsi Paket')}</label>
                 <textarea
                   className="form-input"
                   style={{ minHeight: '60px', resize: 'vertical' }}
                   value={form.description}
                   onChange={e => setForm({ ...form, description: e.target.value })}
-                  placeholder="Keterangan tambahan atau rincian layanan..."
+                  placeholder={t('Keterangan tambahan atau rincian layanan...')}
                 />
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>{t('Batal')}</button>
               <button
                 className="btn btn-primary"
                 onClick={handleSave}
                 disabled={!form.name || !form.speed || !form.profileName || form.price <= 0}
               >
-                {editing ? 'Simpan Perubahan' : 'Buat Paket'}
+                {editing ? t('Simpan Perubahan') : t('Buat Paket')}
               </button>
             </div>
           </div>

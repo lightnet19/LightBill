@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
@@ -26,6 +27,7 @@ interface ActiveConnection {
 }
 
 export default function ConnectionMonitorPage() {
+  const { t } = useLanguage();
   const [routers, setRouters] = useState<RouterNode[]>([]);
   const [selectedRouterId, setSelectedRouterId] = useState<string>('');
   const [activeConnections, setActiveConnections] = useState<ActiveConnection[]>([]);
@@ -90,7 +92,7 @@ export default function ConnectionMonitorPage() {
 
           setTrafficData(prev => {
             const next = [...prev];
-            const timeStr = new Date().toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+            const timeStr = new Intl.DateTimeFormat('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit' })).format(new Date());
             next.push({ time: timeStr, rx, tx });
             if (next.length > 60) next.shift(); // Keep last 10 minutes (60 points * 10s)
             return next;
@@ -162,7 +164,7 @@ export default function ConnectionMonitorPage() {
   // Disconnect/Kick a user
   const handleKick = async (username: string) => {
     if (!selectedRouterId) return;
-    if (!confirm(`Putuskan koneksi PPPoE aktif untuk "${username}"?\nPelanggan akan mengalami disconnect sesaat lalu modem/router mereka akan terhubung kembali secara otomatis.`)) return;
+    if (!confirm(t("Putuskan koneksi PPPoE aktif untuk \"{username}\"?\nPelanggan akan mengalami disconnect sesaat lalu modem/router mereka akan terhubung kembali secara otomatis.", { username }))) return;
 
     setActioningUser(username);
     try {
@@ -172,13 +174,13 @@ export default function ConnectionMonitorPage() {
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.message || 'Koneksi berhasil diputus.');
+        alert(t(data.message || 'Koneksi berhasil diputus.'));
         pollData();
       } else {
-        alert(data.error || 'Gagal memutus koneksi aktif.');
+        alert(t(data.error || 'Gagal memutus koneksi aktif.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || 'Terjadi kesalahan jaringan.');
+      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setActioningUser(null);
     }
@@ -197,7 +199,7 @@ export default function ConnectionMonitorPage() {
   const selectedRouter = routers.find(r => r.id === selectedRouterId);
 
   // Compute stats
-  const totalClientsActive = filtered.length;
+  const totalClientsActive = activeConnections.length;
   
   // Summing up PPPoE clients usage
   const totalDownloadActive = activeConnections.reduce((sum, c) => sum + (c.rxBps || 0), 0);
@@ -226,18 +228,18 @@ export default function ConnectionMonitorPage() {
       {/* Header and Router Selection toolbar */}
       <div className="flex justify-between items-center flex-wrap gap-4 bg-card border border-border p-4 rounded-xl shadow-sm">
         <div>
-          <h2 className="text-xl font-extrabold text-foreground tracking-tight m-0">PPPoE Active Connection Monitor</h2>
-          <p className="text-xs text-muted-foreground mt-1">Pantau sesi pelanggan PPPoE yang sedang aktif dan grafik bandwidth secara real-time pada router MikroTik.</p>
+          <h2 className="text-xl font-extrabold text-foreground tracking-tight m-0">{t('PPPoE Active Connection Monitor')}</h2>
+          <p className="text-xs text-muted-foreground mt-1">{t('Pantau sesi pelanggan PPPoE yang sedang aktif dan grafik bandwidth secara real-time pada router MikroTik.')}</p>
         </div>
         
         <div className="flex gap-3 items-center flex-wrap">
           {routersLoading ? (
-            <span className="text-xs text-muted-foreground">Memuat daftar router...</span>
+            <span className="text-xs text-muted-foreground">{t('Memuat daftar router...')}</span>
           ) : routers.length === 0 ? (
-            <span className="text-xs text-destructive font-medium">Belum ada router terdaftar</span>
+            <span className="text-xs text-destructive font-medium">{t('Belum ada router terdaftar')}</span>
           ) : (
             <div className="flex gap-2 items-center">
-              <span className="text-xs font-medium text-muted-foreground">Pilih Router:</span>
+              <span className="text-xs font-medium text-muted-foreground">{t('Pilih Router:')}</span>
               <select
                 className="bg-background text-foreground border border-border rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none font-semibold transition"
                 value={selectedRouterId}
@@ -245,7 +247,7 @@ export default function ConnectionMonitorPage() {
               >
                 {routers.map(r => (
                   <option key={r.id} value={r.id}>
-                    {r.name} ({r.isOnline ? '🟢 Online' : '🔴 Offline'})
+                    {r.name} ({r.isOnline ? t('🟢 Online') : t('🔴 Offline')})
                   </option>
                 ))}
               </select>
@@ -253,17 +255,17 @@ export default function ConnectionMonitorPage() {
           )}
 
           <div className="flex gap-2 items-center">
-            <span className="text-xs font-medium text-muted-foreground">Interface WAN:</span>
+            <span className="text-xs font-medium text-muted-foreground">{t('Interface WAN:')}</span>
             <select
               className="bg-background text-foreground border border-border rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none font-semibold transition"
               value={selectedInterface}
               onChange={e => setSelectedInterface(e.target.value)}
             >
-              <option value="ether1">ether1</option>
-              <option value="ether2">ether2</option>
-              <option value="ether3">ether3</option>
-              <option value="wlan1">wlan1</option>
-              <option value="bridge">bridge</option>
+              <option value="ether1">{t('ether1')}</option>
+              <option value="ether2">{t('ether2')}</option>
+              <option value="ether3">{t('ether3')}</option>
+              <option value="wlan1">{t('wlan1')}</option>
+              <option value="bridge">{t('bridge')}</option>
             </select>
           </div>
 
@@ -271,9 +273,9 @@ export default function ConnectionMonitorPage() {
             className="btn btn-secondary btn-sm"
             onClick={pollData}
             disabled={loading || !selectedRouterId}
-            title="Muat Ulang Data Sekarang"
+            title={t('Muat Ulang Data Sekarang')}
           >
-            {loading ? '🔄 memproses...' : '🔄 Segarkan'}
+            {loading ? t('🔄 memproses...') : t('🔄 Segarkan')}
           </button>
         </div>
       </div>
@@ -286,7 +288,7 @@ export default function ConnectionMonitorPage() {
               📡
             </div>
             <div>
-              <div className="text-xs text-muted-foreground font-medium">Sesi PPPoE Aktif</div>
+              <div className="text-xs text-muted-foreground font-medium">{t('Sesi PPPoE Aktif')}</div>
               <div className="text-2xl font-extrabold text-foreground mt-0.5">
                 {loading && activeConnections.length === 0 ? '...' : totalClientsActive}
               </div>
@@ -298,11 +300,11 @@ export default function ConnectionMonitorPage() {
               ⬇️
             </div>
             <div>
-              <div className="text-xs text-muted-foreground font-medium">Live Download WAN</div>
+              <div className="text-xs text-muted-foreground font-medium">{t('Live Download WAN')}</div>
               <div className="text-xl font-extrabold text-foreground mt-0.5">
                 {formatBps(wanRx)}
               </div>
-              <div className="text-xxs text-muted-foreground mt-0.5">Total Klien: {formatBps(totalDownloadActive)}</div>
+              <div className="text-xxs text-muted-foreground mt-0.5">{t('Total Klien: {totalDownloadActive}', { totalDownloadActive: formatBps(totalDownloadActive) })}</div>
             </div>
           </div>
 
@@ -311,11 +313,11 @@ export default function ConnectionMonitorPage() {
               ⬆️
             </div>
             <div>
-              <div className="text-xs text-muted-foreground font-medium">Live Upload WAN</div>
+              <div className="text-xs text-muted-foreground font-medium">{t('Live Upload WAN')}</div>
               <div className="text-xl font-extrabold text-foreground mt-0.5">
                 {formatBps(wanTx)}
               </div>
-              <div className="text-xxs text-muted-foreground mt-0.5">Total Klien: {formatBps(totalUploadActive)}</div>
+              <div className="text-xxs text-muted-foreground mt-0.5">{t('Total Klien: {totalUploadActive}', { totalUploadActive: formatBps(totalUploadActive) })}</div>
             </div>
           </div>
 
@@ -324,7 +326,7 @@ export default function ConnectionMonitorPage() {
               ⏱️
             </div>
             <div>
-              <div className="text-xs text-muted-foreground font-medium">Auto Refresh (10s)</div>
+              <div className="text-xs text-muted-foreground font-medium">{t('Auto Refresh (10s)')}</div>
               <div className="flex items-center gap-2 mt-1.5">
                 <input
                   type="checkbox"
@@ -334,7 +336,7 @@ export default function ConnectionMonitorPage() {
                   onChange={e => setAutoRefresh(e.target.checked)}
                 />
                 <label htmlFor="autoRefresh" className="text-xs font-semibold text-muted-foreground cursor-pointer">
-                  {autoRefresh ? 'Aktif' : 'Nonaktif'}
+                  {autoRefresh ? t('Aktif') : t('Nonaktif')}
                 </label>
               </div>
             </div>
@@ -354,13 +356,12 @@ export default function ConnectionMonitorPage() {
       <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col">
         <div className="p-4 border-b border-border flex justify-between items-center flex-wrap gap-4 bg-surface/20">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-sm text-foreground">Daftar Sesi Aktif</span>
+            <span className="font-bold text-sm text-foreground">{t('Daftar Sesi Aktif')}</span>
             <span className="bg-primary/10 text-primary text-xxs font-semibold px-2 py-0.5 rounded-full">
-              {filtered.length} Sesi Terfilter
-            </span>
+              {t('{n} Sesi Terfilter', { n: filtered.length })}</span>
             {topUser && ((topUser.rxBps || 0) > 1000000) && (
               <span className="bg-amber-500/10 text-amber-600 dark:text-amber-300 text-xxs font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                🔥 Top User: <strong className="font-extrabold">{topUser.name}</strong> ({formatBps((topUser.rxBps || 0) + (topUser.txBps || 0))})
+                {t('🔥 Top User:')}{' '}<strong className="font-extrabold">{topUser.name}</strong> ({formatBps((topUser.rxBps || 0) + (topUser.txBps || 0))})
               </span>
             )}
           </div>
@@ -368,7 +369,7 @@ export default function ConnectionMonitorPage() {
           <div>
             <input
               className="bg-background text-foreground border border-border rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none w-64 transition"
-              placeholder="Cari User, IP, atau Caller ID..."
+              placeholder={t('Cari User, IP, atau Caller ID...')}
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -377,30 +378,30 @@ export default function ConnectionMonitorPage() {
 
         {errorMsg && (
           <div className="m-4 p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-xs font-semibold flex items-center gap-2">
-            ⚠️ {errorMsg}
+            ⚠️ {t(errorMsg)}
           </div>
         )}
 
         {loading && activeConnections.length === 0 ? (
           <div className="text-center text-muted-foreground text-xs py-16">
-            🔄 Menghubungi router dan mengambil data koneksi aktif...
+            {t('🔄 Menghubungi router dan mengambil data koneksi aktif...')}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center text-muted-foreground text-xs py-16">
-            {activeConnections.length === 0 ? '🔌 Tidak ada koneksi PPPoE aktif pada router saat ini.' : '🔍 Tidak ada sesi aktif yang cocok dengan kriteria pencarian.'}
+            {activeConnections.length === 0 ? t('🔌 Tidak ada koneksi PPPoE aktif pada router saat ini.') : t('🔍 Tidak ada sesi aktif yang cocok dengan kriteria pencarian.')}
           </div>
         ) : (
           <div className="overflow-x-auto w-full">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-surface/40 text-muted-foreground font-semibold">
-                  <th className="px-5 py-3">Username PPPoE</th>
-                  <th className="px-5 py-3">Alamat IP</th>
-                  <th className="px-5 py-3">Caller ID / MAC</th>
-                  <th className="px-5 py-3">Live Download (Rx)</th>
-                  <th className="px-5 py-3">Live Upload (Tx)</th>
-                  <th className="px-5 py-3">Uptime</th>
-                  <th className="px-5 py-3 text-right">Aksi</th>
+                  <th className="px-5 py-3">{t('Username PPPoE')}</th>
+                  <th className="px-5 py-3">{t('Alamat IP')}</th>
+                  <th className="px-5 py-3">{t('Caller ID / MAC')}</th>
+                  <th className="px-5 py-3">{t('Live Download (Rx)')}</th>
+                  <th className="px-5 py-3">{t('Live Upload (Tx)')}</th>
+                  <th className="px-5 py-3">{t('Uptime')}</th>
+                  <th className="px-5 py-3 text-right">{t('Aksi')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -460,7 +461,7 @@ export default function ConnectionMonitorPage() {
                           onClick={() => handleKick(c.name)}
                           disabled={actioningUser === c.name}
                         >
-                          {actioningUser === c.name ? 'Memutus...' : '🚪 Kick User'}
+                          {actioningUser === c.name ? t('Memutus...') : t('🚪 Kick User')}
                         </button>
                       </td>
                     </tr>
