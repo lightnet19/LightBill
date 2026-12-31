@@ -234,7 +234,7 @@ export default function TemplatesPage() {
       )}
 
       {/* Notifications */}
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
       {/* Main Grid Interface */}

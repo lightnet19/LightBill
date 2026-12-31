@@ -99,7 +99,7 @@ export default function VerificationPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(data.message);
+        alert(t(data.message || ''));
         setNotes('');
         setSelectedId(null);
         await loadData();
@@ -107,7 +107,7 @@ export default function VerificationPage() {
         alert(t('❌ Gagal: {sistem}', { sistem: t(data.error || 'Terjadi kesalahan sistem.') }));
       }
     } catch (err) {
-      alert(t('❌ Error: {err}', { err: errorMessage(err) || String(err) }));
+      alert(t('❌ Error: {err}', { err: t(errorMessage(err)) || String(err) }));
     } finally {
       setSubmitting(false);
     }

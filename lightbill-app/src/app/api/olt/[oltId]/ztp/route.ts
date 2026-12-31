@@ -19,7 +19,7 @@ export async function GET(
     where: { id: oltId, tenantId: user.tenantId },
   });
   if (!olt) {
-    return NextResponse.json({ error: 'OLT not found' }, { status: 404 });
+    return NextResponse.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
 
   const [profiles, routers, packages] = await Promise.all([
@@ -63,7 +63,7 @@ export async function POST(
     where: { id: oltId, tenantId: user.tenantId },
   });
   if (!olt) {
-    return NextResponse.json({ error: 'OLT not found' }, { status: 404 });
+    return NextResponse.json({ error: 'OLT tidak ditemukan.' }, { status: 404 });
   }
 
   const body = await req.json();
@@ -83,7 +83,7 @@ export async function POST(
   } = body;
 
   if (!ponPort || !routerId || !packageId || !vlanId) {
-    return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+    return NextResponse.json({ error: 'Parameter wajib belum lengkap.' }, { status: 400 });
   }
   try {
     validateZtpProfileInput(body);
@@ -197,7 +197,7 @@ export async function DELETE(
   const profileId = searchParams.get('profileId');
 
   if (!profileId) {
-    return NextResponse.json({ error: 'Missing profile ID' }, { status: 400 });
+    return NextResponse.json({ error: 'ID profil wajib diisi.' }, { status: 400 });
   }
 
   const profile = await prisma.oltZtpProfile.findFirst({
@@ -205,7 +205,7 @@ export async function DELETE(
   });
 
   if (!profile) {
-    return NextResponse.json({ error: 'ZTP profile not found' }, { status: 404 });
+    return NextResponse.json({ error: 'Profil ZTP tidak ditemukan.' }, { status: 404 });
   }
 
   await prisma.oltZtpProfile.delete({

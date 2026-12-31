@@ -49,7 +49,7 @@ export async function GET(
     });
 
     if (!conversation) {
-      return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Percakapan tidak ditemukan.' }, { status: 404 });
     }
 
     // Mark as read by staff
@@ -58,7 +58,7 @@ export async function GET(
     return NextResponse.json(conversation);
   } catch (err) {
     console.error('Error fetching conversation details:', err);
-    return NextResponse.json({ error: 'Failed to fetch conversation' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal memuat percakapan.' }, { status: 500 });
   }
 }
 
@@ -73,14 +73,14 @@ export async function POST(
   const { conversationId } = await params;
 
   const owned = await prisma.chatConversation.findFirst({ where: { id: conversationId, tenantId: user.tenantId }, select: { id: true, status: true, customerId: true } });
-  if (!owned) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+  if (!owned) return NextResponse.json({ error: 'Percakapan tidak ditemukan.' }, { status: 404 });
 
   try {
     const body = await req.json();
     const { content, contentType = 'text', metadata } = body;
 
     if (!content) {
-      return NextResponse.json({ error: 'Content is required' }, { status: 400 });
+      return NextResponse.json({ error: 'Pesan tidak boleh kosong.' }, { status: 400 });
     }
 
     // A reply to a closed chat reopens it. Left closed, the customer's answer
@@ -106,7 +106,7 @@ export async function POST(
     return NextResponse.json(message, { status: 201 });
   } catch (err) {
     console.error('Error sending message:', err);
-    return NextResponse.json({ error: 'Failed to send message' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal mengirim pesan.' }, { status: 500 });
   }
 }
 
@@ -121,7 +121,7 @@ export async function PUT(
   const { conversationId } = await params;
 
   const owned = await prisma.chatConversation.findFirst({ where: { id: conversationId, tenantId: user.tenantId }, select: { id: true } });
-  if (!owned) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+  if (!owned) return NextResponse.json({ error: 'Percakapan tidak ditemukan.' }, { status: 404 });
 
   try {
     const body = await req.json();
@@ -139,9 +139,9 @@ export async function PUT(
       return NextResponse.json(updated);
     }
 
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
   } catch (err) {
     console.error('Error updating conversation:', err);
-    return NextResponse.json({ error: 'Failed to update conversation' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal memperbarui percakapan.' }, { status: 500 });
   }
 }

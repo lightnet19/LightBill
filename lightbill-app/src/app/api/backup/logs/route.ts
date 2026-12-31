@@ -22,6 +22,6 @@ export async function GET(request: Request) {
     return NextResponse.json(logs);
   } catch (error) {
     console.error('Error fetching backup logs:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Terjadi kesalahan internal sistem.' }, { status: 500 });
   }
 }

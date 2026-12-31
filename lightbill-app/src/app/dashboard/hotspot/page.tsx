@@ -184,7 +184,7 @@ export default function HotspotPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setLoading(false);
       setGenerating(false);
@@ -201,7 +201,7 @@ export default function HotspotPage() {
         alert(t('Gagal mengambil data detail batch.'));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
     }
   };
@@ -226,7 +226,7 @@ export default function HotspotPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setMitraActionLoading(false);
     }
@@ -255,7 +255,7 @@ export default function HotspotPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setMitraActionLoading(false);
     }
@@ -276,7 +276,7 @@ export default function HotspotPage() {
       alert(res.ok ? t(data.message) : t('Gagal: {error}', { error: t(data.error || '') }));
       await loadData();
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setMitraActionLoading(false);
     }

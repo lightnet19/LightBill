@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const { deviceId } = body;
 
   if (!deviceId) {
-    return Response.json({ error: 'Device ID is required' }, { status: 400 });
+    return Response.json({ error: 'ID perangkat wajib diisi.' }, { status: 400 });
   }
 
   const device = await prisma.deviceAsset.findFirst({
@@ -20,16 +20,16 @@ export async function POST(req: NextRequest) {
   });
 
   if (!device) {
-    return Response.json({ error: 'Device not found' }, { status: 404 });
+    return Response.json({ error: 'Perangkat tidak ditemukan.' }, { status: 404 });
   }
 
   if (device.status !== 'PENDING_HANDOVER') {
-    return Response.json({ error: 'Device is not pending handover confirmation' }, { status: 400 });
+    return Response.json({ error: 'Perangkat ini tidak sedang menunggu konfirmasi serah terima.' }, { status: 400 });
   }
 
   // Allow either the assigned staff member or an inventory manager to confirm
   if (device.staffId !== user.id && !can(user, Action.MANAGE_INVENTORY)) {
-    return Response.json({ error: 'Unauthorized to confirm handover for this device' }, { status: 403 });
+    return Response.json({ error: 'Anda tidak berwenang mengonfirmasi serah terima perangkat ini.' }, { status: 403 });
   }
 
   const confirmed = await prisma.deviceAsset.updateMany({

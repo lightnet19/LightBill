@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const manifest: { file: string; rows: number; sha256: string }[] = [];
 
     if (!modules || !Array.isArray(modules) || modules.length === 0) {
-      return NextResponse.json({ error: 'At least one module must be selected' }, { status: 400 });
+      return NextResponse.json({ error: 'Pilih minimal satu modul.' }, { status: 400 });
     }
 
     // archiver v8 has no default export or factory function; use the class.
@@ -167,6 +167,6 @@ export async function POST(request: Request) {
 
   } catch (error) {
     console.error('Backup export error:', error);
-    return serverError(error, 'api/backup/export', 'Backup failed');
+    return serverError(error, 'api/backup/export', 'Gagal membuat backup.');
   }
 }

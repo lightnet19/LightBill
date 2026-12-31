@@ -345,7 +345,7 @@ export default function RestoreTab() {
                   <strong className="text-danger block mb-1">{t('Catatan/Peringatan selama restore:')}</strong>
                   <ul className="list-disc pl-4 space-y-0.5 text-danger">
                     {stats.errors.map((err, idx) => (
-                      <li key={idx}>{err}</li>
+                      <li key={idx}>{t(err)}</li>
                     ))}
                   </ul>
                 </div>

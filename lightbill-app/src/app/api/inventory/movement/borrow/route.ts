@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const { deviceIds, staffId, description } = body;
 
   if (!deviceIds || !Array.isArray(deviceIds) || deviceIds.length === 0 || !staffId) {
-    return Response.json({ error: 'Missing required fields' }, { status: 400 });
+    return Response.json({ error: 'Data wajib belum lengkap.' }, { status: 400 });
   }
 
   const staff = await prisma.staff.findFirst({
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!staff) {
-    return Response.json({ error: 'Staff not found' }, { status: 404 });
+    return Response.json({ error: 'Karyawan tidak ditemukan.' }, { status: 404 });
   }
 
   const tenant = await prisma.tenant.findUnique({
@@ -40,12 +40,12 @@ export async function POST(req: NextRequest) {
     });
 
     if (!device) {
-      errors.push(`Device ID ${id} not found.`);
+      errors.push(`Perangkat dengan ID ${id} tidak ditemukan.`);
       continue;
     }
 
     if (device.status !== 'AVAILABLE') {
-      errors.push(`Device ${device.brand} ${device.model} (SN: ${device.sn}) is not available (Current status: ${device.status}).`);
+      errors.push(`Perangkat ${device.brand} ${device.model} (SN: ${device.sn}) tidak tersedia (status: ${device.status}).`);
       continue;
     }
 
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       data: { status: targetStatus, staffId },
     });
     if (taken.count === 0) {
-      errors.push(`Device ${device.brand} ${device.model} (SN: ${device.sn}) was just taken.`);
+      errors.push(`Perangkat ${device.brand} ${device.model} (SN: ${device.sn}) baru saja diambil orang lain.`);
       continue;
     }
     const updated = await prisma.deviceAsset.findUniqueOrThrow({ where: { id } });

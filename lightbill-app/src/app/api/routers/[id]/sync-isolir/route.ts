@@ -76,6 +76,6 @@ export async function GET(
     });
   } catch (error) {
     console.error('[Sync Isolir API Error]:', error);
-    return new Response('Internal Server Error', { status: 500 });
+    return new Response('Terjadi kesalahan internal sistem.', { status: 500 });
   }
 }

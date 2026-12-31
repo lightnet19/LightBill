@@ -27,7 +27,7 @@ export async function POST(
   });
 
   if (!ont) {
-    return Response.json({ error: 'ONT not found' }, { status: 404 });
+    return Response.json({ error: 'ONT tidak ditemukan.' }, { status: 404 });
   }
 
   const client = getOltClient(ont.olt);
@@ -45,7 +45,7 @@ export async function POST(
       },
     });
 
-    return Response.json({ success: true, message: 'ONT reboot signal sent successfully' });
+    return Response.json({ success: true, message: 'Sinyal reboot ONT berhasil dikirim.' });
   } catch (error) {
     try {
       await client.disconnect();

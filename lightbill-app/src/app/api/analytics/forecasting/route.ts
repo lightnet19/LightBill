@@ -172,7 +172,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!tenant) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
     }
 
     // 1. Fetch Paid Invoices
@@ -343,6 +343,6 @@ export async function GET(req: NextRequest) {
       narrativeReport: narrative,
     });
   } catch (error) {
-    return serverError(error, 'api/analytics/forecasting', 'Internal Server Error');
+    return serverError(error, 'api/analytics/forecasting', 'Terjadi kesalahan internal sistem.');
   }
 }

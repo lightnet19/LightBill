@@ -99,6 +99,7 @@ export function customerInputError(errors: FieldErrors): Response | null {
     pppoePass: 'Password PPPoE', email: 'Email', billingDayFixed: 'Tanggal tagih', status: 'Status',
     billingMode: 'Mode tagihan', paymentType: 'Tipe pembayaran', installDate: 'Tanggal pasang', activatedAt: 'Tanggal aktivasi',
   };
-  const summary = Object.entries(errors).map(([f, m]) => `${LABELS[f] ?? f}: ${m}`).join(' ');
+  // One field a line: the page translates them one by one (lib/i18n.ts).
+  const summary = Object.entries(errors).map(([f, m]) => `${LABELS[f] ?? f}: ${m}`).join('\n');
   return Response.json({ error: `Data tidak valid. ${summary}`, fields: errors }, { status: 400 });
 }

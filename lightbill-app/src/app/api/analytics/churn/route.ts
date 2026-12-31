@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!tenant) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
     }
 
     const body = await req.json().catch(() => ({}));
@@ -337,6 +337,6 @@ export async function POST(req: NextRequest) {
       results,
     });
   } catch (error) {
-    return serverError(error, 'api/analytics/churn', 'Internal Server Error');
+    return serverError(error, 'api/analytics/churn', 'Terjadi kesalahan internal sistem.');
   }
 }

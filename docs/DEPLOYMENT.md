@@ -1,5 +1,7 @@
 # Panduan Deploy Light.Bill 5.0
 
+[English](DEPLOYMENT.en.md)
+
 Panduan ini membawa Anda dari server kosong sampai Light.Bill melayani pelanggan, lalu menjelaskan upgrade dari versi 4.x dan perawatan rutin. Semua perintah ditulis untuk Ubuntu 22.04/24.04 atau Debian 12.
 
 **Pilih jalur Anda:**
@@ -442,15 +444,23 @@ Masuk sebagai pengguna aplikasi:
 sudo -u lightbill -s
 ```
 
-Database yang dibuat dengan `prisma db push` (semua instalasi 4.x):
+Database 4.x dibuat dengan `prisma db push`, jadi belum punya riwayat migrasi. Skemanya sama dengan migrasi `0001_init`: tandai migrasi itu sudah diterapkan, lalu jalankan sisanya. **Jangan menjalankan `prisma db push`** dengan kode versi baru; database akan berubah di luar riwayat migrasi.
+
+Periksa dulu username PPPoE ganda (lihat 8.2):
 
 ```bash
-npx prisma db push
+npx tsx --env-file=.env scripts/check-duplicates.ts
 ```
 
 ```bash
 npx prisma migrate resolve --applied 0001_init
 ```
+
+```bash
+npx prisma migrate deploy
+```
+
+> **Sudah terlanjur memakai `db push`** (langkah panduan versi lama), sehingga `migrate deploy` gagal karena kolom sudah ada? Pastikan skemanya sama persis dengan `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`. Bila keluar `No difference detected`, tandai semua migrasi sebagai sudah diterapkan: `for m in prisma/migrations/0*; do npx prisma migrate resolve --applied "$(basename "$m")"; done`. Cara ini melewati perbaikan data lama: jalankan juga perintah `UPDATE` di dalam `migration.sql` milik `0007`, `0013`, `0015`, dan `0020`.
 
 Isi kunci periode tagihan. Jalankan tanpa `--apply` dulu dan baca laporan tagihan ganda:
 

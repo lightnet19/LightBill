@@ -111,7 +111,7 @@ export default function RouterSyncPage() {
         alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`push-${customerId}`]: false }));
     }
@@ -165,7 +165,7 @@ export default function RouterSyncPage() {
         alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`fix-${customerId}`]: false }));
     }
@@ -220,7 +220,7 @@ export default function RouterSyncPage() {
         alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`del-${username}`]: false }));
     }
@@ -261,7 +261,7 @@ export default function RouterSyncPage() {
         alert(t('Gagal: {error}', { error: t(resJson.error) }));
       }
     } catch (err) {
-      alert(t('Gagal: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setActionLoading(prev => ({ ...prev, [`import-${importingItem.username}`]: false }));
     }

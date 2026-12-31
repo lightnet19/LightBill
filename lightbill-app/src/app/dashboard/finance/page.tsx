@@ -112,7 +112,7 @@ export default function FinancePage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setExpenseActionLoading(false);
     }
@@ -133,7 +133,7 @@ export default function FinancePage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 

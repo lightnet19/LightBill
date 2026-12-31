@@ -1,5 +1,7 @@
 # Panduan Berkontribusi (Contributing Guide)
 
+[English](CONTRIBUTING.en.md)
+
 Terima kasih telah tertarik untuk berkontribusi dalam pengembangan **Light.Bill**! Kami menyambut segala bentuk kontribusi, mulai dari melaporkan bug, menyempurnakan dokumentasi, hingga menulis fitur baru.
 
 ---

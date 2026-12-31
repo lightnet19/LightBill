@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   const { category, brand, model, items, supplier, purchaseDate, warrantyExpiry, notes } = body;
 
   if (!category || !brand || !model || !items || !Array.isArray(items) || items.length === 0) {
-    return Response.json({ error: 'Missing required fields' }, { status: 400 });
+    return Response.json({ error: 'Data wajib belum lengkap.' }, { status: 400 });
   }
 
   if (items.length > MAX_ITEMS) {
@@ -70,14 +70,14 @@ export async function POST(req: NextRequest) {
 
   for (const item of items) {
     if (!item || typeof item.sn !== 'string' || !item.sn.trim()) {
-      errors.push(`Serial Number is required for all items.`);
+      errors.push('Serial Number wajib diisi untuk semua perangkat.');
       continue;
     }
     const existing = await prisma.deviceAsset.findFirst({
       where: { tenantId: user.tenantId, sn: item.sn.trim() },
     });
     if (existing) {
-      errors.push(`Serial Number ${item.sn} already exists.`);
+      errors.push(`Serial Number ${item.sn} sudah terdaftar.`);
       continue;
     }
 

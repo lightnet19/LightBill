@@ -185,7 +185,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setStaffActionLoading(false);
     }
@@ -211,7 +211,7 @@ export default function StaffPage() {
       alert(res.ok ? t(data.message) : t('Gagal: {error}', { error: t(data.error || '') }));
       if (res.ok) await loadData();
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -230,7 +230,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -253,7 +253,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -274,7 +274,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     } finally {
       setJobActionLoading(false);
     }
@@ -303,7 +303,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -325,7 +325,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 
@@ -344,7 +344,7 @@ export default function StaffPage() {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
       }
     } catch (err) {
-      alert(t('Error: {err}', { err: errorMessage(err) }));
+      alert(t('Error: {err}', { err: t(errorMessage(err)) }));
     }
   };
 

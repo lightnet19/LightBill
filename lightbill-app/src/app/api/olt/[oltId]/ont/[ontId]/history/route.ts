@@ -23,7 +23,7 @@ export async function GET(
   });
 
   if (!ont) {
-    return NextResponse.json({ error: 'ONT not found' }, { status: 404 });
+    return NextResponse.json({ error: 'ONT tidak ditemukan.' }, { status: 404 });
   }
 
   // Fetch history records

@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tenant) {
-    return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
   }
 
   return NextResponse.json(tenant);
@@ -70,6 +70,6 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ ...updated, slipsUpdated });
   } catch (error) {
-    return serverError(error, 'api/hr/settings', 'Internal Server Error');
+    return serverError(error, 'api/hr/settings', 'Terjadi kesalahan internal sistem.');
   }
 }

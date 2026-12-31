@@ -27,7 +27,7 @@ export async function GET(
     });
 
     if (!customer) {
-      return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
     }
 
     const [sessions, total] = await prisma.$transaction([
@@ -73,7 +73,7 @@ export async function GET(
   } catch (error) {
     console.error('Customer Sessions API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch sessions' },
+      { error: 'Gagal memuat riwayat sesi.' },
       { status: 500 }
     );
   }

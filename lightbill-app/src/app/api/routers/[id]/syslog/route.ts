@@ -27,7 +27,7 @@ export async function GET(
     });
 
     if (!router) {
-      return NextResponse.json({ error: 'Router not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Router tidak ditemukan.' }, { status: 404 });
     }
 
     const client = getRouterClient(router as RouterWithConnectionOptions);
@@ -37,7 +37,7 @@ export async function GET(
   } catch (error) {
     console.error('Syslog API Error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch syslog' },
+      { error: 'Gagal memuat log router.' },
       { status: 500 }
     );
   }

@@ -107,7 +107,7 @@ export default function ClientLoginPage() {
         <form className="login-form" onSubmit={handleLogin}>
           {otpStep ? (
             <>
-              {otpInfo && <div className="text-sm text-muted" style={{ textAlign: 'center', marginBottom: 8 }}>{otpInfo}</div>}
+              {otpInfo && <div className="text-sm text-muted" style={{ textAlign: 'center', marginBottom: 8 }}>{t(otpInfo)}</div>}
               <div className="form-group">
                 <label className="form-label" htmlFor="otp">{t('Kode Verifikasi')}</label>
                 <input

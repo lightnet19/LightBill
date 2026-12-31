@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tenant) {
-    return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
   }
 
   const onts = await prisma.ontDevice.findMany({
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!tenant) {
-    return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    return NextResponse.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
   }
 
   const { polledCount, errorCount } = await pollTenantOnts(tenant);

@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Jumlah stok harus angka 0 atau lebih.' }, { status: 400 });
   }
   if (!category || typeof name !== 'string' || !name.trim() || unit === undefined) {
-    return Response.json({ error: 'Missing required fields' }, { status: 400 });
+    return Response.json({ error: 'Data wajib belum lengkap.' }, { status: 400 });
   }
 
   // Check if name already exists for this tenant
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (existing) {
-    return Response.json({ error: 'Consumable with this name and category already exists' }, { status: 400 });
+    return Response.json({ error: 'Barang dengan nama dan kategori ini sudah ada.' }, { status: 400 });
   }
 
   const consumable = await prisma.consumableStock.create({

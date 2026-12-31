@@ -127,7 +127,7 @@ export default function PaketPage() {
         alert(t('Gagal menyimpan paket: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal menyimpan: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal menyimpan: {err}', { err: t(errorMessage(err)) }));
     } finally {
       busy.current = false;
     }
@@ -147,7 +147,7 @@ export default function PaketPage() {
         alert(t('Gagal menghapus: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(t('Gagal menghapus: {err}', { err: errorMessage(err) }));
+      alert(t('Gagal menghapus: {err}', { err: t(errorMessage(err)) }));
     }
   };
 

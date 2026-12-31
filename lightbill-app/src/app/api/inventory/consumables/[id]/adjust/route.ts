@@ -17,10 +17,10 @@ export async function POST(
 
   const change = parseFloat(quantityChange);
   if (!Number.isFinite(change) || change === 0) {
-    return Response.json({ error: 'Invalid quantity change' }, { status: 400 });
+    return Response.json({ error: 'Perubahan jumlah tidak valid.' }, { status: 400 });
   }
   if (action !== undefined && !/^[A-Z_]{1,30}$/.test(String(action))) {
-    return Response.json({ error: 'Invalid action' }, { status: 400 });
+    return Response.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
   }
 
   const consumable = await prisma.consumableStock.findFirst({
@@ -28,7 +28,7 @@ export async function POST(
   });
 
   if (!consumable) {
-    return Response.json({ error: 'Consumable item not found' }, { status: 404 });
+    return Response.json({ error: 'Barang habis pakai tidak ditemukan.' }, { status: 404 });
   }
 
   // Conditional, so two adjustments at once both count and never go below 0.
@@ -37,7 +37,7 @@ export async function POST(
     data: { quantity: { increment: change } },
   });
   if (changed.count === 0) {
-    return Response.json({ error: 'Cannot reduce stock below 0' }, { status: 400 });
+    return Response.json({ error: 'Stok tidak boleh kurang dari 0.' }, { status: 400 });
   }
   const updated = await prisma.consumableStock.findUniqueOrThrow({ where: { id } });
   const newQuantity = updated.quantity;

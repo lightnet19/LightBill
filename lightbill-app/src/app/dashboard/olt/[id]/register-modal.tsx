@@ -104,7 +104,7 @@ export default function RegisterModal({ oltId, prefillSn, prefillPon, onClose, o
                 border: '1px solid rgba(239, 68, 68, 0.2)',
                 fontSize: '13px'
               }}>
-                ⚠️ {error}
+                ⚠️ {t(error)}
               </div>
             )}
 

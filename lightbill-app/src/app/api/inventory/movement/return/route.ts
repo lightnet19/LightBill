@@ -12,11 +12,11 @@ export async function POST(req: NextRequest) {
   const { deviceId, targetStatus, description } = body;
 
   if (!deviceId || !targetStatus) {
-    return Response.json({ error: 'Device ID and Target Status are required' }, { status: 400 });
+    return Response.json({ error: 'ID perangkat dan status tujuan wajib diisi.' }, { status: 400 });
   }
 
   if (targetStatus !== 'AVAILABLE' && targetStatus !== 'DAMAGED' && targetStatus !== 'IN_REPAIR') {
-    return Response.json({ error: 'Invalid Target Status' }, { status: 400 });
+    return Response.json({ error: 'Status tujuan tidak dikenal.' }, { status: 400 });
   }
 
   const device = await prisma.deviceAsset.findFirst({
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!device) {
-    return Response.json({ error: 'Device not found' }, { status: 404 });
+    return Response.json({ error: 'Perangkat tidak ditemukan.' }, { status: 404 });
   }
 
   // Technicians may only return devices assigned to them.

@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const { deviceId, customerId, consumables, description } = body;
 
   if (!customerId) {
-    return Response.json({ error: 'Customer ID is required' }, { status: 400 });
+    return Response.json({ error: 'ID Pelanggan wajib diisi.' }, { status: 400 });
   }
 
   const customer = await prisma.customer.findFirst({
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!customer) {
-    return Response.json({ error: 'Customer not found' }, { status: 404 });
+    return Response.json({ error: 'Pelanggan tidak ditemukan.' }, { status: 404 });
   }
 
   // Everything below happens in one transaction: an installation takes its
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       let installedDevice = null;
       if (deviceId) {
         const device = await tx.deviceAsset.findFirst({ where: { id: deviceId, tenantId: user.tenantId } });
-        if (!device) throw new InstallError(404, 'Device not found');
+        if (!device) throw new InstallError(404, 'Perangkat tidak ditemukan.');
 
         // Technicians may only install devices assigned to them.
         if (device.staffId !== user.id && !can(user, Action.MANAGE_INVENTORY)) {

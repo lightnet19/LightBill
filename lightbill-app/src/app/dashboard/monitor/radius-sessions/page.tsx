@@ -141,7 +141,7 @@ export default function RadiusSessionsMonitorPage() {
         alert(t(data.error || 'Gagal mengeksekusi aksi.'));
       }
     } catch (err) {
-      alert(errorMessage(err) || t('Terjadi kesalahan jaringan.'));
+      alert(t(errorMessage(err)) || t('Terjadi kesalahan jaringan.'));
     } finally {
       setActioningId(null);
     }

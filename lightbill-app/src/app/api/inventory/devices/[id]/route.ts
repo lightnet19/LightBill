@@ -33,7 +33,7 @@ export async function PUT(
   });
 
   if (!existingDevice) {
-    return Response.json({ error: 'Device not found' }, { status: 404 });
+    return Response.json({ error: 'Perangkat tidak ditemukan.' }, { status: 404 });
   }
 
   if ([purchaseDate, warrantyExpiry].some((d) => d && !parseDay(d, user.timezone))) {
@@ -45,7 +45,7 @@ export async function PUT(
       where: { tenantId: user.tenantId, sn: sn.trim(), NOT: { id } },
     });
     if (snConflict) {
-      return Response.json({ error: `Serial Number ${sn.trim()} already exists` }, { status: 400 });
+      return Response.json({ error: `Serial Number ${sn.trim()} sudah terdaftar.` }, { status: 400 });
     }
   }
 
@@ -97,7 +97,7 @@ export async function DELETE(
   });
 
   if (!existingDevice) {
-    return Response.json({ error: 'Device not found' }, { status: 404 });
+    return Response.json({ error: 'Perangkat tidak ditemukan.' }, { status: 404 });
   }
 
   // Someone still has it: deleting would lose track of the ISP's property.

@@ -1038,7 +1038,7 @@ export default function NetworkDashboard() {
       {error && (
         <div className="alert alert-danger flex items-center gap-3 mb-5 animate-fade-in">
           <AlertTriangle size={20} />
-          <span>{error}</span>
+          <span>{t(error)}</span>
           <button className="btn btn-ghost btn-sm ml-auto" onClick={() => setError(null)}><X size={16} /></button>
         </div>
       )}

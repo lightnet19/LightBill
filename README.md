@@ -2,6 +2,8 @@
 
 # 🌐 Light.Bill
 
+**Bahasa Indonesia** · [English](README.en.md)
+
 ### Platform Billing, CRM & Network Automation ISP
 
 *Gratis. Open-source. Self-hosted. Siap produksi.*
@@ -113,7 +115,7 @@ Dibangun di atas **Next.js App Router**, **Prisma ORM**, dan **TypeScript**, Lig
 | **Payment** | Midtrans / Xendit / Tripay / Duitku / SumoPod | Multi-gateway dengan webhook |
 | **Grafik** | Recharts | Monitoring bandwidth & keuangan |
 | **Styling** | Tailwind CSS v4 (utility) + `globals.css` (token HSL & komponen) + CSS Modules (halaman beli voucher) | Tema gelap/terang, responsif hingga 390px |
-| **Testing** | Vitest + GitHub Actions | 1.200+ test: otorisasi, pembayaran, keamanan |
+| **Testing** | Vitest + GitHub Actions | 2.300+ test: otorisasi, pembayaran, keamanan |
 | **Deployment** | Vercel / VPS + PM2 | Fleksibel sesuai infrastruktur |
 
 ---
@@ -233,7 +235,7 @@ Pelanggan cukup menulis ke nomor WhatsApp ISP dan dijawab seperti oleh admin ata
 
 ## 🤖 AI Agent API & MCP Integration
 
-Light.Bill punya API lengkap (128 route) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
+Light.Bill punya API lengkap (131 route) dan **MCP Server resmi** — sehingga AI agents (Hermes/ARKA, Claude, n8n, custom script) bisa mengelola seluruh platform: pelanggan, karyawan, router MikroTik, OLT, tagihan, payment gateway, inventaris, dan lainnya.
 
 ### AI Agent API Key (`X-AI-Key`)
 
@@ -311,7 +313,7 @@ LightBill/
 │   ├── scripts/                # create-tenant, reencrypt, migrasi data upgrade
 │   ├── src/
 │   │   ├── app/                # App Router: halaman & API routes
-│   │   │   ├── api/            # 128 endpoint API
+│   │   │   ├── api/            # 131 endpoint API
 │   │   │   ├── dashboard/      # Dashboard staf
 │   │   │   ├── reseller/       # Portal reseller
 │   │   │   ├── client/         # Portal mandiri pelanggan

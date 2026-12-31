@@ -125,7 +125,7 @@ export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; on
           </div>
         </div>
 
-        {message && <p className={`text-xs ${message.ok ? 'text-success' : 'text-danger'}`}>{message.text}</p>}
+        {message && <p className={`text-xs ${message.ok ? 'text-success' : 'text-danger'}`}>{t(message.text)}</p>}
 
         <button type="submit" className="btn btn-primary btn-sm w-full" disabled={saving}>
           {saving ? t('Menyimpan...') : t('Simpan Pengaturan Agen AI')}
