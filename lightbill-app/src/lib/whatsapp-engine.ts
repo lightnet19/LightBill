@@ -260,7 +260,7 @@ export interface WhatsAppSettings {
 }
 
 function applySettings(waEngine: GlobalWhatsAppState, t: {
-  timezone: string | null; country: string; currency: string; waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
+  timezone: string | null; country: string; currency: string; language: string; waGatewayMode: string; waApiUrl: string | null; waApiKey: string | null; waPhoneNumber: string | null;
   waBotEnabled: boolean; waBlastConfig: string | null;
 }) {
   Object.assign(waEngine, localeOf(t));
@@ -275,7 +275,7 @@ function applySettings(waEngine: GlobalWhatsAppState, t: {
 }
 
 const SETTINGS_SELECT = {
-  timezone: true, country: true, currency: true, waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
+  timezone: true, country: true, currency: true, language: true, waGatewayMode: true, waApiUrl: true, waApiKey: true, waPhoneNumber: true, waBotEnabled: true, waBlastConfig: true,
 } as const;
 
 /** Loads the gateway settings an ISP saved into its engine. */

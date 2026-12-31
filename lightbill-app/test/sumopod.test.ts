@@ -137,7 +137,7 @@ describe('SumoPod checkout', () => {
     const order = await createHotspotOrder({ tenant, pkg, routerId: FX.routerId, phone: '6281299990000' });
     if (!order.ok) throw new Error(order.error);
     await pay(order.invoiceId);
-    expect(sent[0].body.success_return_url).toMatch(`/hotspot/buy?token=${order.token}`);
+    expect(sent[0].body.success_return_url).toMatch(`&token=${order.token}`);
     expect(await notify('payment.completed', orderId(), pkg.price)).toBe(200);
     const status = await call(hotspotStatus.GET, `/api/payment/hotspot/status?token=${order.token}`);
     expect(status.json.status).toBe('PAID');

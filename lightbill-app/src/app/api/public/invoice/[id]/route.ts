@@ -1,6 +1,7 @@
 import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { voucherPage } from '@/lib/payment/hotspot-order';
 import { limitByIp } from '@/lib/rate-limit';
 import { createMockTransaction } from '@/lib/payment/simulator-engine';
 import { createTripayTransaction } from '@/lib/payment/tripay-engine';
@@ -32,6 +33,12 @@ async function oldestBills(invoice: { id: string; tenantId: string; customerId: 
   return bills.length === count && bills[0].id === invoice.id ? bills : null;
 }
 
+/** Where the payer returns to: the invoice, or for a voucher the page that shows its code. */
+const paidPage = (req: NextRequest, invoice: { id: string; externalId: string | null; tenant: { slug: string; lnbServerUrl: string | null } }) => {
+  const base = getServerBaseUrl(req, invoice.tenant);
+  return invoice.externalId?.startsWith('HOT-') ? voucherPage(base, invoice.tenant.slug, invoice.externalId) : `${base}/invoice/${invoice.id}?kembali=1`;
+};
+
 const parseBills = (v: unknown) => {
   const n = Number(v);
   return Number.isInteger(n) && n > 1 && n <= 60 ? n : 1;
@@ -54,6 +61,7 @@ export async function GET(
             id: true,
             name: true,
             status: true,
+            suspendType: true,
             package: { select: { price: true } }
           }
         },
@@ -63,10 +71,12 @@ export async function GET(
             name: true,
             slug: true,
             paymentGateway: true,
+            phone: true,
+            manualTransferInfo: true,
             chargeFeeToCustomer: true,
             midtransClientKey: true,
             midtransIsProduction: true,
-            timezone: true, country: true, currency: true,
+            timezone: true, country: true, currency: true, language: true,
             enablePPN: true, ppnRate: true, ppnType: true,
             enableAdminFee: true, adminFeeType: true, adminFeeValue: true
           }
@@ -127,7 +137,7 @@ export async function GET(
         if (bills) combined = { count, total: bills.reduce((sum, inv) => sum + invoiceTotal(inv), 0) };
       }
     }
-    const { id: customerId, name, status: customerStatus } = invoice.customer;
+    const { id: customerId, name, status: customerStatus, suspendType } = invoice.customer;
     const t = invoice.tenant;
 
     return Response.json({
@@ -146,12 +156,13 @@ export async function GET(
         prorataNote: invoice.prorataNote,
         totalAmount: invoice.totalAmount ?? invoice.amount + (invoice.taxAmount ?? 0) + (invoice.adminFee ?? 0),
         status: invoice.status,
+        isPayable: PAYABLE_STATUSES.includes(invoice.status),
         dueDate: invoice.dueDate,
         paidDate: invoice.paidDate
       },
-      customer: { id: customerId, name, status: customerStatus },
+      customer: { id: customerId, name, status: customerStatus, suspendType },
       tenant: {
-        id: t.id, name: t.name, slug: t.slug, ...localeOf(t), paymentGateway: t.paymentGateway, chargeFeeToCustomer: t.chargeFeeToCustomer,
+        id: t.id, name: t.name, slug: t.slug, ...localeOf(t), phone: t.phone, manualTransferInfo: t.manualTransferInfo, paymentGateway: t.paymentGateway, chargeFeeToCustomer: t.chargeFeeToCustomer,
         midtransClientKey: t.midtransClientKey, midtransIsProduction: t.midtransIsProduction
       },
       transaction: mappedTransaction
@@ -278,7 +289,7 @@ export async function POST(
         customerPhone: invoice.customer.phone || undefined,
         customerEmail: invoice.customer.email || undefined,
         callbackUrl: `${serverUrl}/api/payment/duitku/webhook`,
-        returnUrl: `${serverUrl}/invoice/${invoice.id}`
+        returnUrl: `${serverUrl}/invoice/${invoice.id}?kembali=1`
       });
 
       paymentUrl = tx.paymentUrl || `/invoice/${invoice.id}?ref=${tx.externalRef}`;
@@ -296,10 +307,7 @@ export async function POST(
         orderId: uniqueOrderId,
         invoiceIds: bills.map((inv) => inv.id),
         amount,
-        // A voucher buyer goes back to the page that shows the code.
-        returnUrl: invoice.externalId?.startsWith('HOT-')
-          ? `${getServerBaseUrl(req, tenant)}/hotspot/buy?token=${invoice.externalId}`
-          : `${page}?kembali=1`,
+        returnUrl: paidPage(req, invoice),
         cancelUrl: page,
       });
       if (!created) return Response.json({ error: 'Gagal menghubungi server SumoPod.' }, { status: 502 });
@@ -377,7 +385,7 @@ export async function POST(
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined
           },
-          success_redirect_url: `${getServerBaseUrl(req, tenant)}/invoice/${invoice.id}`,
+          success_redirect_url: paidPage(req, invoice),
           failure_redirect_url: `${getServerBaseUrl(req, tenant)}/invoice/${invoice.id}`
         })
       });

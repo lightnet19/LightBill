@@ -1,10 +1,12 @@
 'use client';
 
-import { ispCountry, money, phoneExample, setIspLocale } from '@/lib/isp-money';
+import { ispCountry, phoneExample } from '@/lib/isp-money';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { User, Phone, MapPin, Award, CheckCircle, AlertCircle, Sparkles, Navigation } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useLanguage } from '@/components/LanguageProvider';
 import { pppoeUsername } from '@/lib/pppoe-username';
 
 interface PackageInfo {
@@ -15,6 +17,7 @@ interface PackageInfo {
 }
 
 export default function PublicSelfRegistration() {
+  const { t, money, setIsp } = useLanguage();
   const params = useParams();
   const router = useRouter();
   const tenantSlug = params.tenantSlug as string;
@@ -53,13 +56,13 @@ export default function PublicSelfRegistration() {
           return;
         }
 
-        setIspLocale(data.locale);
+        setIsp(data.locale);
         setTenantName(data.tenantName);
         setPackages(data.packages);
         
         // Populate referral code if available
         const urlParams = new URLSearchParams(window.location.search);
-        const refParam = urlParams.get('ref') || localStorage.getItem('lnb_referral_code') || '';
+        const refParam = urlParams.get('ref') || (localStorage.getItem('lnb_referral_tenant_slug') === tenantSlug && localStorage.getItem('lnb_referral_code')) || '';
         
         setForm(prev => ({ 
           ...prev, 
@@ -74,6 +77,7 @@ export default function PublicSelfRegistration() {
     };
 
     fetchInitData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- changing the language must not reset the form
   }, [tenantSlug]);
 
 
@@ -96,7 +100,7 @@ export default function PublicSelfRegistration() {
 
   const grabLocation = () => {
     if (!navigator.geolocation) {
-      alert('Browser Anda tidak mendukung deteksi lokasi.');
+      alert(t('Browser Anda tidak mendukung deteksi lokasi.'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -108,7 +112,7 @@ export default function PublicSelfRegistration() {
         }));
       },
       () => {
-        alert('Gagal mendapatkan lokasi. Pastikan izin lokasi telah aktif.');
+        alert(t('Gagal mendapatkan lokasi. Pastikan izin lokasi telah aktif.'));
       }
     );
   };
@@ -164,7 +168,7 @@ export default function PublicSelfRegistration() {
       <div className="login-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
         <div className="card text-center" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', padding: '40px' }}>
           <div className="spinner mb-4" style={{ margin: '0 auto 16px' }}></div>
-          <p className="text-muted">Memuat data registrasi {tenantName}...</p>
+          <p className="text-muted">{t('Memuat data registrasi')} {tenantName}...</p>
         </div>
       </div>
     );
@@ -180,22 +184,22 @@ export default function PublicSelfRegistration() {
 
         <div className="card text-center" style={{ width: '100%', maxWidth: '500px', background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', zIndex: 1 }}>
           <CheckCircle className="mb-4" style={{ width: '64px', height: '64px', color: 'var(--success)', margin: '0 auto 16px' }} />
-          <h2 className="text-2xl font-bold mb-2">Pendaftaran Berhasil!</h2>
+          <h2 className="text-2xl font-bold mb-2">{t('Pendaftaran Berhasil!')}</h2>
           <p className="text-sm text-muted mb-6">
-            Pengajuan pendaftaran Anda di <strong>{tenantName}</strong> telah diterima dan sedang menunggu persetujuan admin.
+            {t('Pengajuan pendaftaran Anda di')} <strong>{tenantName}</strong> {t('telah diterima dan sedang menunggu persetujuan admin.')}
           </p>
 
           <div className="p-4 rounded-md mb-6 text-left" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)' }}>
-            <p className="text-xs text-muted mb-1">Nama Pelanggan:</p>
+            <p className="text-xs text-muted mb-1">{t('Nama Pelanggan:')}</p>
             <p className="font-semibold text-sm mb-3">{form.nameKtp}</p>
 
-            <p className="text-xs text-muted mb-1">Rencana Username PPPoE:</p>
+            <p className="text-xs text-muted mb-1">{t('Rencana Username PPPoE:')}</p>
             <p className="font-mono text-sm mb-3" style={{ color: 'var(--primary-clr)' }}>{pppoeUserPreview}</p>
 
-            <p className="text-xs text-muted mb-1">No. WhatsApp:</p>
+            <p className="text-xs text-muted mb-1">{t('No. WhatsApp:')}</p>
             <p className="font-semibold text-sm mb-3">{form.phone}</p>
 
-            <p className="text-xs text-muted mb-1">Alamat Pemasangan:</p>
+            <p className="text-xs text-muted mb-1">{t('Alamat Pemasangan:')}</p>
             <p className="font-semibold text-sm text-muted mb-0">{form.address}</p>
           </div>
 
@@ -205,7 +209,7 @@ export default function PublicSelfRegistration() {
               onClick={() => router.push(`/bayar/${tenantSlug}`)}
               style={{ width: '100%' }}
             >
-              Kembali ke Portal Tagihan
+              {t('Kembali ke Portal Tagihan')}
             </button>
           </div>
         </div>
@@ -216,6 +220,7 @@ export default function PublicSelfRegistration() {
   return (
     <div className="login-page" style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', minHeight: '100vh', overflowY: 'auto' }}>
       <div className="login-theme-wrapper" style={{ alignSelf: 'flex-end', marginBottom: '16px' }}>
+        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
 
@@ -232,15 +237,15 @@ export default function PublicSelfRegistration() {
               ⚡
             </div>
             <div>
-              <h1 className="text-xl font-bold mb-0">Registrasi Mandiri</h1>
-              <p className="text-xs text-muted">Gabung Sebagai Pelanggan Baru di {tenantName}</p>
+              <h1 className="text-xl font-bold mb-0">{t('Registrasi Mandiri')}</h1>
+              <p className="text-xs text-muted">{t('Gabung Sebagai Pelanggan Baru di')} {tenantName}</p>
             </div>
           </div>
 
           {error && (
             <div className="login-error mb-5 flex items-start gap-2" style={{ margin: '0 0 20px 0' }}>
               <AlertCircle className="shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
-              <span>{error}</span>
+              <span>{t(error)}</span>
             </div>
           )}
 
@@ -249,12 +254,12 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <User style={{ width: '14px', height: '14px' }} />
-                  <span>Nama Lengkap (Sesuai {indonesia ? 'KTP' : 'Identitas'}) <span className="text-danger">*</span></span>
+                  <span>{t('Nama Lengkap (Sesuai')} {indonesia ? t('KTP') : t('Identitas')}) <span className="text-danger">*</span></span>
                 </label>
                 <input
                   name="nameKtp"
                   className="form-input"
-                  placeholder="Contoh: Budi Santoso"
+                  placeholder={t('Contoh: Budi Santoso')}
                   value={form.nameKtp}
                   onChange={handleInputChange}
                   required
@@ -264,17 +269,17 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <User style={{ width: '14px', height: '14px' }} />
-                  <span>Nama Panggilan <span className="text-danger">*</span></span>
+                  <span>{t('Nama Panggilan')} <span className="text-danger">*</span></span>
                 </label>
                 <input
                   name="nickname"
                   className="form-input"
-                  placeholder="Contoh: budi"
+                  placeholder={t('Contoh: budi')}
                   value={form.nickname}
                   onChange={handleNicknameChange}
                   required
                 />
-                <span className="text-xxs text-muted block mt-1">Hanya huruf kecil dan angka.</span>
+                <span className="text-xxs text-muted block mt-1">{t('Hanya huruf kecil dan angka.')}</span>
               </div>
             </div>
 
@@ -282,12 +287,12 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <Phone style={{ width: '14px', height: '14px' }} />
-                  <span>Nomor WhatsApp Aktif <span className="text-danger">*</span></span>
+                  <span>{t('Nomor WhatsApp Aktif')} <span className="text-danger">*</span></span>
                 </label>
                 <input
                   name="phone"
                   className="form-input"
-                  placeholder={`Contoh: ${phoneExample()}`}
+                  placeholder={t('Contoh: {example}', { example: t(phoneExample()) })}
                   value={form.phone}
                   onChange={handleInputChange}
                   required
@@ -297,30 +302,30 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <Award style={{ width: '14px', height: '14px' }} />
-                  <span>{indonesia ? 'Nomor NIK KTP' : 'Nomor Identitas'} <span className="text-danger">*</span></span>
+                  <span>{indonesia ? t('Nomor NIK KTP') : t('Nomor Identitas')} <span className="text-danger">*</span></span>
                 </label>
                 <input
                   name="idNumber"
                   className="form-input"
-                  placeholder={indonesia ? '16 Digit Nomor KTP' : 'Nomor identitas resmi'}
+                  placeholder={indonesia ? t('16 Digit Nomor KTP') : t('Nomor identitas resmi')}
                   value={form.idNumber}
                   onChange={handleIdNumberChange}
                   required
                 />
-                {indonesia && <span className="text-xxs text-muted block mt-1">Harus tepat 16 digit angka.</span>}
+                {indonesia && <span className="text-xxs text-muted block mt-1">{t('Harus tepat 16 digit angka.')}</span>}
               </div>
             </div>
 
             <div className="form-group">
               <label className="form-label font-semibold flex items-center gap-1.5">
                 <MapPin style={{ width: '14px', height: '14px' }} />
-                <span>Alamat Lengkap Pemasangan <span className="text-danger">*</span></span>
+                <span>{t('Alamat Lengkap Pemasangan')} <span className="text-danger">*</span></span>
               </label>
               <textarea
                 name="address"
                 className="form-input"
                 rows={3}
-                placeholder="Tuliskan nama jalan, RT/RW, nomor rumah, kelurahan, kecamatan"
+                placeholder={t('Tuliskan nama jalan, RT/RW, nomor rumah, kelurahan, kecamatan')}
                 value={form.address}
                 onChange={handleInputChange}
                 required
@@ -329,7 +334,7 @@ export default function PublicSelfRegistration() {
 
             <div className="grid-2 gap-4">
               <div className="form-group">
-                <label className="form-label font-semibold">Paket Layanan Yang Diinginkan <span className="text-danger">*</span></label>
+                <label className="form-label font-semibold">{t('Paket Layanan Yang Diinginkan')} <span className="text-danger">*</span></label>
                 <select
                   name="packageId"
                   className="form-input"
@@ -339,7 +344,7 @@ export default function PublicSelfRegistration() {
                 >
                   {packages.map(pkg => (
                     <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} - {pkg.speed} ({money(pkg.price)}/bln)
+                      {pkg.name} - {pkg.speed} ({money(pkg.price)}{t('/bln)')}
                     </option>
                   ))}
                 </select>
@@ -348,12 +353,12 @@ export default function PublicSelfRegistration() {
               <div className="form-group">
                 <label className="form-label font-semibold flex items-center gap-1.5">
                   <Sparkles style={{ width: '14px', height: '14px', color: 'var(--warning)' }} />
-                  <span>Kode Referral (Opsional)</span>
+                  <span>{t('Kode Referral (Opsional)')}</span>
                 </label>
                 <input
                   name="referralCode"
                   className="form-input text-primary font-bold"
-                  placeholder="Contoh: REF-XXXX-YYYY"
+                  placeholder={t('Contoh: REF-XXXX-YYYY')}
                   value={form.referralCode}
                   onChange={e => setForm(prev => ({ ...prev, referralCode: e.target.value.trim().toUpperCase() }))}
                 />
@@ -361,13 +366,13 @@ export default function PublicSelfRegistration() {
             </div>
 
             <div className="form-group">
-              <label className="form-label font-semibold">Koordinat Lokasi Pemasangan (Opsional)</label>
+              <label className="form-label font-semibold">{t('Koordinat Lokasi Pemasangan (Opsional)')}</label>
               <div className="flex gap-2">
                 <div style={{ flex: 1 }}>
                   <input
                     name="lat"
                     className="form-input"
-                    placeholder="Latitude (Garis Lintang)"
+                    placeholder={t('Latitude (Garis Lintang)')}
                     value={form.lat}
                     onChange={handleInputChange}
                   />
@@ -376,7 +381,7 @@ export default function PublicSelfRegistration() {
                   <input
                     name="lng"
                     className="form-input"
-                    placeholder="Longitude (Garis Bujur)"
+                    placeholder={t('Longitude (Garis Bujur)')}
                     value={form.lng}
                     onChange={handleInputChange}
                   />
@@ -388,18 +393,18 @@ export default function PublicSelfRegistration() {
                   style={{ whiteSpace: 'nowrap' }}
                 >
                   <Navigation style={{ width: '14px', height: '14px' }} />
-                  <span>Dapatkan Lokasi</span>
+                  <span>{t('Dapatkan Lokasi')}</span>
                 </button>
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label font-semibold">Catatan Tambahan (Opsional)</label>
+              <label className="form-label font-semibold">{t('Catatan Tambahan (Opsional)')}</label>
               <textarea
                 name="notes"
                 className="form-input"
                 rows={2}
-                placeholder="Catatan detail penunjuk arah rumah, warna cat rumah, dsb..."
+                placeholder={t('Catatan detail penunjuk arah rumah, warna cat rumah, dsb...')}
                 value={form.notes}
                 onChange={handleInputChange}
               />
@@ -407,9 +412,9 @@ export default function PublicSelfRegistration() {
 
             {/* PREVIEW ACCOUNT */}
             <div className="p-4 rounded-md" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px dashed var(--glass-border)' }}>
-              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Informasi Akun Internet Anda Nanti</h3>
+              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">{t('Informasi Akun Internet Anda Nanti')}</h3>
               <div className="flex justify-between items-center text-xs">
-                <span>Rencana Username PPPoE:</span>
+                <span>{t('Rencana Username PPPoE:')}</span>
                 <span className="font-mono font-bold text-primary">{pppoeUserPreview}</span>
               </div>
             </div>
@@ -421,7 +426,7 @@ export default function PublicSelfRegistration() {
                 onClick={() => router.push(`/bayar/${tenantSlug}`)}
                 style={{ flex: 1 }}
               >
-                Batal
+                {t('Batal')}
               </button>
               <button
                 type="submit"
@@ -429,7 +434,7 @@ export default function PublicSelfRegistration() {
                 disabled={submitLoading}
                 style={{ flex: 2 }}
               >
-                {submitLoading ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran'}
+                {submitLoading ? t('Mengirim Pendaftaran...') : t('Kirim Pendaftaran')}
               </button>
             </div>
           </form>

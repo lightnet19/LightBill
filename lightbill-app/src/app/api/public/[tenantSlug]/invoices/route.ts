@@ -132,6 +132,7 @@ export async function GET(
         phone: tenant.phone,
         address: tenant.address,
         paymentGateway: tenant.paymentGateway,
+        manualTransferInfo: tenant.manualTransferInfo,
         midtransClientKey: tenant.midtransClientKey,
         midtransIsProduction: tenant.midtransIsProduction,
         enablePPN: tenant.enablePPN,

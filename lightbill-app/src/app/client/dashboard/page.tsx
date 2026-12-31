@@ -1,10 +1,11 @@
 'use client';
-import { ispCurrency, money, setIspLocale } from '@/lib/isp-money';
+import { ispCurrency } from '@/lib/isp-money';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useLanguage } from '@/components/LanguageProvider';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { 
   Wifi, 
@@ -27,12 +28,11 @@ import {
   Gift,
   Copy
 } from 'lucide-react';
-import { clockTime } from '@/lib/api';
 import { billLines } from '@/lib/bill-lines';
 import { invoiceCode, ticketCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
-import { addMonths } from '@/lib/time';
-import { ispDate, zoned } from '@/lib/isp-zone';
+import { addMonths, periodOf } from '@/lib/time';
+import { ispDate } from '@/lib/isp-zone';
 
 interface CustomerPackage {
   id: string;
@@ -80,6 +80,7 @@ interface Customer {
   ipAddress: string | null;
   macAddress: string | null;
   status: string;
+  suspendType: string | null;
   attenuation: number | null;
   odpPort: number | null;
   odp: Odp | null;
@@ -132,11 +133,6 @@ interface SupportTicket {
   messages: TicketMessage[];
 }
 
-const indonesianMonths = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-];
-
 interface ReferralReward {
   id: string;
   referrerId: string;
@@ -156,6 +152,7 @@ interface ChatMessage {
 }
 
 export default function ClientDashboardPage() {
+  const { t, lang, money, number, period, date, time, setIsp } = useLanguage();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -381,7 +378,7 @@ export default function ClientDashboardPage() {
         return;
       }
       setErrorMsg('');
-      setIspLocale(data.customer?.tenant);
+      setIsp(data.customer?.tenant);
       setCustomer(data.customer);
       setEmailInput(data.customer?.email || '');
       setInvoices(data.invoices);
@@ -516,7 +513,7 @@ export default function ClientDashboardPage() {
   };
 
   const handleUnlinkTelegram = async () => {
-    if (!token || !confirm('Apakah Anda yakin ingin mematikan notifikasi Telegram?')) return;
+    if (!token || !confirm(t('Apakah Anda yakin ingin mematikan notifikasi Telegram?'))) return;
     setLoadingTelegramPairing(true);
     try {
       const res = await fetch('/api/client/telegram-pairing', {
@@ -567,7 +564,7 @@ export default function ClientDashboardPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal membuat invoice checkout.');
+        alert(t(data.error || 'Gagal membuat invoice checkout.'));
         setCheckoutLoading(false);
         return;
       }
@@ -584,11 +581,11 @@ export default function ClientDashboardPage() {
         setSelectedInvoice(null);
         setPaymentMethod(null);
       } else {
-        alert('Gagal mendapatkan url pembayaran online.');
+        alert(t('Gagal mendapatkan url pembayaran online.'));
       }
     } catch (err) {
       console.error(err);
-      alert('Gagal menghubungkan sistem pembayaran online.');
+      alert(t('Gagal menghubungkan sistem pembayaran online.'));
     } finally {
       setCheckoutLoading(false);
     }
@@ -674,7 +671,7 @@ export default function ClientDashboardPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal membuat tiket lapor.');
+        alert(t(data.error || 'Gagal membuat tiket lapor.'));
         setIsSubmittingTicket(false);
         return;
       }
@@ -685,7 +682,7 @@ export default function ClientDashboardPage() {
       fetchDashboardData(token!);
     } catch (err) {
       console.error(err);
-      alert('Terjadi kesalahan koneksi.');
+      alert(t('Terjadi kesalahan koneksi.'));
     } finally {
       setIsSubmittingTicket(false);
     }
@@ -707,7 +704,7 @@ export default function ClientDashboardPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal mengirim balasan.');
+        alert(t(data.error || 'Gagal mengirim balasan.'));
         setIsSendingReply(false);
         return;
       }
@@ -715,7 +712,7 @@ export default function ClientDashboardPage() {
       fetchDashboardData(token!);
     } catch (err) {
       console.error(err);
-      alert('Gagal mengirim balasan tiket.');
+      alert(t('Gagal mengirim balasan tiket.'));
     } finally {
       setIsSendingReply(false);
     }
@@ -737,11 +734,16 @@ export default function ClientDashboardPage() {
     if (activeTab === 'profile' && token) return afterEffect(loadTelegramPairing);
   }, [activeTab, token]);
 
+  // The month that has to be paid before the ones the server marks as locked.
+  const oldestUnpaid = invoices.filter((inv) => inv.status === 'terbit' || inv.status === 'jatuh_tempo').map((inv) => inv.period).sort()[0] ?? '';
+  // Stopped at the customer's request: nothing to pay to come back.
+  const paused = customer?.status === 'isolir' && customer.suspendType === 'sementara';
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-full" style={{ height: '100vh', gap: '16px' }}>
         <div className="spinner spinner-lg" />
-        <p className="text-muted" style={{ fontWeight: 600 }}>Memuat halaman portal...</p>
+        <p className="text-muted" style={{ fontWeight: 600 }}>{t('Memuat halaman portal...')}</p>
       </div>
     );
   }
@@ -751,11 +753,11 @@ export default function ClientDashboardPage() {
       <div className="flex flex-col items-center justify-center min-h-full" style={{ height: '100vh', padding: '24px' }}>
         <div className="alert alert-error" style={{ maxWidth: '400px', width: '100%' }}>
           <ShieldAlert />
-          <div>{errorMsg}</div>
+          <div>{t(errorMsg)}</div>
         </div>
         <div className="flex gap-2 mt-4">
-          <button className="btn btn-primary" onClick={() => { setErrorMsg(''); setLoading(true); if (token) fetchDashboardData(token); }}>Coba Lagi</button>
-          <button className="btn btn-ghost" onClick={handleLogout}>Kembali Login</button>
+          <button className="btn btn-primary" onClick={() => { setErrorMsg(''); setLoading(true); if (token) fetchDashboardData(token); }}>{t('Coba Lagi')}</button>
+          <button className="btn btn-ghost" onClick={handleLogout}>{t('Kembali Login')}</button>
         </div>
       </div>
     );
@@ -764,26 +766,27 @@ export default function ClientDashboardPage() {
   return (
     <div className="flex flex-col min-h-full" style={{ background: 'var(--bg-body)', color: 'var(--text-primary)' }}>
       {/* HEADER SECTION */}
-      <header className="main-header" style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--glass-border)', background: 'var(--glass-bg)', backdropFilter: 'blur(16px)' }}>
+      <header className="main-header portal-header" style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--glass-border)', background: 'var(--glass-bg)', backdropFilter: 'blur(16px)' }}>
         <div className="flex items-center gap-3">
-          <div className="sidebar-brand-icon" style={{ width: '36px', height: '36px', fontSize: '14px', background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
-            LN
+          <div className="sidebar-brand-icon" style={{ width: '36px', height: '36px', flexShrink: 0, fontSize: '14px', background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
+            {t('LN')}
           </div>
           <div style={{ minWidth: 0 }}>
-            <h2 style={{ fontSize: '15px', fontWeight: 900, lineHeight: 1.25, whiteSpace: 'normal' }}>{customer?.tenant?.name || 'ISP Client Portal'}</h2>
+            <h2 style={{ fontSize: '15px', fontWeight: 900, lineHeight: 1.25, whiteSpace: 'normal' }}>{customer?.tenant?.name || t('ISP Client Portal')}</h2>
             {/* On a phone the ISP's name needs both lines of the header. */}
-            <p className="text-xs text-muted max-sm:hidden">Dashboard Pelanggan Mandiri</p>
+            <p className="text-xs text-muted max-sm:hidden">{t('Dashboard Pelanggan Mandiri')}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           <ThemeSwitcher />
           <button className="btn btn-ghost btn-sm" onClick={() => fetchDashboardData(token!)} disabled={refreshing}>
             <RefreshCw className={refreshing ? 'spinner spinner-sm' : ''} />
-            <span className="hidden md:inline">Refresh</span>
+            <span className="hidden md:inline">{t('Refresh')}</span>
           </button>
           <button className="btn btn-danger btn-sm" onClick={handleLogout}>
             <LogOut size={14} />
-            <span className="hidden md:inline">Keluar</span>
+            <span className="hidden md:inline">{t('Keluar')}</span>
           </button>
         </div>
       </header>
@@ -793,31 +796,31 @@ export default function ClientDashboardPage() {
         <div className="card" style={{ background: 'linear-gradient(135deg, var(--bg-card), rgba(99, 132, 255, 0.04))', borderLeft: '4px solid var(--primary)' }}>
           <div className="flex flex-col max-md:flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-              <span className="text-xs text-muted" style={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px' }}>Selamat Datang</span>
+              <span className="text-xs text-muted" style={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px' }}>{t('Selamat Datang')}</span>
               <h2 className="text-2xl font-semibold mb-1" style={{ letterSpacing: '-0.5px' }}>{customer?.name}</h2>
               <div className="flex flex-wrap items-center gap-2 text-xs text-secondary mt-1.5">
-                <span className="flex items-center gap-1"><User size={13} /> ID: <strong>{customer?.id}</strong></span>
+                <span className="flex items-center gap-1"><User size={13} /> {t('ID:')} <strong>{customer?.id}</strong></span>
                 <span className="text-muted">•</span>
-                <span className="flex items-center gap-1"><Wifi size={13} /> PPPoE: <strong>{customer?.pppoeUser}</strong></span>
+                <span className="flex items-center gap-1"><Wifi size={13} /> {t('PPPoE:')} <strong>{customer?.pppoeUser}</strong></span>
                 <span className="text-muted">•</span>
-                <span className="flex items-center gap-1"><Phone size={13} /> WA: <strong>{customer?.phone}</strong></span>
+                <span className="flex items-center gap-1"><Phone size={13} /> {t('WA:')} <strong>{customer?.phone}</strong></span>
               </div>
             </div>
 
             {/* Connection Status Badge */}
             <div className="flex flex-col items-start md:items-end gap-1.5">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted font-bold">STATUS LAYANAN:</span>
-                <span className={`badge ${customer?.status === 'active' ? 'badge-active' : customer?.status === 'isolir' ? 'badge-isolir' : 'badge-nonaktif'}`}>
+                <span className="text-xs text-muted font-bold">{t('STATUS LAYANAN:')}</span>
+                <span className={`badge ${customer?.status === 'active' ? 'badge-active' : customer?.status === 'isolir' && !paused ? 'badge-isolir' : 'badge-nonaktif'}`}>
                   <span className="badge-dot" />
-                  {customer?.status === 'active' ? 'AKTIF / NORMAL' : customer?.status === 'isolir' ? 'TERISOLIR' : 'NONAKTIF'}
+                  {customer?.status === 'active' ? t('AKTIF / NORMAL') : paused ? t('BERHENTI SEMENTARA') : customer?.status === 'isolir' ? t('TERISOLIR') : t('NONAKTIF')}
                 </span>
               </div>
               
-              {customer?.status === 'isolir' && (
+              {customer?.status === 'isolir' && !paused && (
                 <div className="alert alert-warning py-1 px-2 text-xs" style={{ border: 'none', borderRadius: '4px' }}>
                   <AlertTriangle size={13} />
-                  <span>Internet diisolir. Selesaikan tagihan untuk aktif otomatis.</span>
+                  <span>{t('Internet diisolir. Selesaikan tagihan untuk aktif otomatis.')}</span>
                 </div>
               )}
             </div>
@@ -834,10 +837,10 @@ export default function ClientDashboardPage() {
               <Wifi />
             </div>
             <div className="kpi-info">
-              <p className="kpi-label">Paket Layanan Aktif</p>
-              <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.package?.name || 'Belum Langganan'}</h3>
+              <p className="kpi-label">{t('Paket Layanan Aktif')}</p>
+              <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.package?.name || t('Belum Langganan')}</h3>
               <p className="text-xs text-muted mt-1">
-                Kecepatan: <strong>{customer?.package?.speed || '-'}</strong> | {money(customer?.package?.price ?? 0)}/bln
+                {t('Kecepatan:')} <strong>{customer?.package?.speed || '-'}</strong> | {money(customer?.package?.price ?? 0)}{t('/bln')}
               </p>
             </div>
           </div>
@@ -848,19 +851,19 @@ export default function ClientDashboardPage() {
               <Activity size={22} />
             </div>
             <div className="kpi-info" style={{ width: '100%' }}>
-              <p className="kpi-label">Penggunaan Bandwidth Bulan Ini</p>
+              <p className="kpi-label">{t('Penggunaan Bandwidth Bulan Ini')}</p>
               <h3 className="kpi-value" style={{ fontSize: '20px' }}>
-                {usage ? `${usage.totalGiB.toLocaleString('id-ID')} GiB` : '0 GiB'}
+                {number(usage?.totalGiB ?? 0)} GiB
               </h3>
               
               <div className="flex justify-between text-xs text-secondary mt-2" style={{ gap: '12px' }}>
                 <span className="flex items-center gap-1">
                   <span className="badge-dot" style={{ backgroundColor: 'var(--info)' }} />
-                  Dl: <strong>{usage ? usage.downloadGiB.toLocaleString('id-ID') : '0'} GiB</strong>
+                  Dl: <strong>{number(usage?.downloadGiB ?? 0)} GiB</strong>
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="badge-dot" style={{ backgroundColor: 'var(--purple)' }} />
-                  Ul: <strong>{usage ? usage.uploadGiB.toLocaleString('id-ID') : '0'} GiB</strong>
+                  Ul: <strong>{number(usage?.uploadGiB ?? 0)} GiB</strong>
                 </span>
               </div>
               
@@ -878,17 +881,14 @@ export default function ClientDashboardPage() {
                       width: `${Math.min(100, Math.round(((usage?.totalGiB || 0) / customer.package.fupLimit) * 100))}%`,
                       backgroundColor: (usage?.totalGiB || 0) >= customer.package.fupLimit ? 'var(--danger)' : 'var(--purple)',
                       height: '100%'
-                    }} title={`FUP Terpakai: ${Math.round(((usage?.totalGiB || 0) / customer.package.fupLimit) * 100)}%`} />
+                    }} title={`${t('FUP Terpakai')}: ${Math.round(((usage?.totalGiB || 0) / customer.package.fupLimit) * 100)}%`} />
                   </div>
                   <div className="flex justify-between text-xs mt-2" style={{ fontSize: '10px', opacity: 0.8, gap: '4px', flexWrap: 'wrap' }}>
-                    <span>FUP Limit: <strong>{customer.package.fupLimit} GiB</strong></span>
-                    <span>Sisa: <strong>{Math.max(0, customer.package.fupLimit - (usage?.totalGiB || 0)).toFixed(2)} GiB</strong></span>
+                    <span>{t('FUP Limit:')} <strong>{customer.package.fupLimit} GiB</strong></span>
+                    <span>{t('Sisa:')} <strong>{Math.max(0, customer.package.fupLimit - (usage?.totalGiB || 0)).toFixed(2)} GiB</strong></span>
                   </div>
                   <div className="text-xs mt-1" style={{ fontSize: '9px', opacity: 0.6 }}>
-                    Reset Kuota: <strong>{(() => {
-                      const next = addMonths(ispDate(), 1);
-                      return `1 ${indonesianMonths[next.month - 1]} ${next.year}`;
-                    })()}</strong>
+                    {t('Reset Kuota:')} <strong>1 {period(periodOf(addMonths(ispDate(), 1)))}</strong>
                   </div>
                 </>
               ) : (
@@ -922,17 +922,14 @@ export default function ClientDashboardPage() {
                     }} />
                   )}
                   <div className="flex justify-between text-xs mt-2" style={{ fontSize: '10px', opacity: 0.8 }}>
-                    <span>FUP: <strong>Unlimited / Tanpa Batas</strong></span>
+                    <span>{t('FUP:')} <strong>{t('Unlimited / Tanpa Batas')}</strong></span>
                   </div>
                 </>
               )}
               
               <p className="text-xs text-muted mt-2" style={{ fontSize: '10px' }}>
-                Periode: <strong>
-                  {usage 
-                    ? `${indonesianMonths[usage.month - 1]} ${usage.year}`
-                    : `${indonesianMonths[ispDate().month - 1]} ${ispDate().year}`
-                  }
+                {t('Periode:')} <strong>
+                  {period(periodOf(usage ?? ispDate()))}
                 </strong>
               </p>
             </div>
@@ -944,15 +941,15 @@ export default function ClientDashboardPage() {
               <Signal />
             </div>
             <div className="kpi-info">
-              <p className="kpi-label">Redaman & Sinyal FO</p>
+              <p className="kpi-label">{t('Redaman & Sinyal FO')}</p>
               <h3 className="kpi-value" style={{ fontSize: '20px' }}>
                 {customer?.attenuation !== null ? `${customer?.attenuation} dBm` : '-'}
               </h3>
               <p className="text-xs text-muted mt-1">
-                Kondisi: <strong>
-                  {customer?.attenuation === null || customer?.attenuation === undefined ? 'Offline/Tidak Terdeteksi' :
-                   (customer.attenuation ?? -99) >= -23 ? 'Sangat Baik (Lancar)' :
-                   (customer.attenuation ?? -99) >= -27 ? 'Normal (Cukup)' : 'Buruk (Rentan Los)'}
+                {t('Kondisi:')} <strong>
+                  {customer?.attenuation === null || customer?.attenuation === undefined ? t('Offline/Tidak Terdeteksi') :
+                   (customer.attenuation ?? -99) >= -23 ? t('Sangat Baik (Lancar)') :
+                   (customer.attenuation ?? -99) >= -27 ? t('Normal (Cukup)') : t('Buruk (Rentan Los)')}
                 </strong>
               </p>
             </div>
@@ -964,10 +961,10 @@ export default function ClientDashboardPage() {
               <MapPin />
             </div>
             <div className="kpi-info">
-              <p className="kpi-label">Jalur Koneksi Terminal</p>
-              <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.odp?.name || 'Direct / LAN'}</h3>
+              <p className="kpi-label">{t('Jalur Koneksi Terminal')}</p>
+              <h3 className="kpi-value" style={{ fontSize: '20px' }}>{customer?.odp?.name || t('Direct / LAN')}</h3>
               <p className="text-xs text-muted mt-1">
-                Port ODP: <strong>{customer?.odpPort || '-'}</strong> | {customer?.odp?.location || 'N/A'}
+                {t('Port ODP:')} <strong>{customer?.odpPort || '-'}</strong> | {customer?.odp?.location || 'N/A'}
               </p>
             </div>
           </div>
@@ -987,17 +984,17 @@ export default function ClientDashboardPage() {
             onClick={() => setActiveTab('billing')}
             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <CreditCard size={15} /> Riwayat Tagihan & Pembayaran
+            <CreditCard size={15} /> {t('Riwayat Tagihan & Pembayaran')}
           </button>
           <button 
             className={`tab-btn ${activeTab === 'tickets' ? 'active' : ''}`}
             onClick={() => setActiveTab('tickets')}
             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Ticket size={15} /> Tiket Support & Gangguan
-            {tickets.filter(t => ['OPEN', 'IN_PROGRESS', 'PENDING'].includes(t.status?.toUpperCase())).length > 0 && (
+            <Ticket size={15} /> {t('Tiket Support & Gangguan')}
+            {tickets.filter(ticket => ['OPEN', 'IN_PROGRESS', 'PENDING'].includes(ticket.status?.toUpperCase())).length > 0 && (
               <span className="badge-count" style={{ background: 'var(--danger)', color: '#fff', fontSize: '9px', padding: '1px 6px', borderRadius: '10px', marginLeft: '4px' }}>
-                {tickets.filter(t => ['OPEN', 'IN_PROGRESS', 'PENDING'].includes(t.status?.toUpperCase())).length}
+                {tickets.filter(ticket => ['OPEN', 'IN_PROGRESS', 'PENDING'].includes(ticket.status?.toUpperCase())).length}
               </span>
             )}
           </button>
@@ -1006,14 +1003,14 @@ export default function ClientDashboardPage() {
             onClick={() => setActiveTab('profile')}
             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <User size={15} /> Profil Pelanggan & Detail
+            <User size={15} /> {t('Profil Pelanggan & Detail')}
           </button>
           <button 
             className={`tab-btn ${activeTab === 'sessions' ? 'active' : ''}`}
             onClick={() => setActiveTab('sessions')}
             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Activity size={15} /> Riwayat Koneksi
+            <Activity size={15} /> {t('Riwayat Koneksi')}
           </button>
           {customer?.tenant?.referralEnabled && (
             <button 
@@ -1021,7 +1018,7 @@ export default function ClientDashboardPage() {
               onClick={() => setActiveTab('referral')}
               style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
             >
-              <Gift size={15} /> Program Referral
+              <Gift size={15} /> {t('Program Referral')}
             </button>
           )}
         </div>
@@ -1032,8 +1029,8 @@ export default function ClientDashboardPage() {
         {errorMsg && (
           <div className="alert alert-error mb-4" role="alert">
             <ShieldAlert size={16} />
-            <span className="flex-1">{errorMsg}</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => setErrorMsg('')} aria-label="Tutup pesan">✕</button>
+            <span className="flex-1">{t(errorMsg)}</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setErrorMsg('')} aria-label={t('Tutup pesan')}>✕</button>
           </div>
         )}
 
@@ -1042,67 +1039,67 @@ export default function ClientDashboardPage() {
           <div className="space-y-4">
             <div className="card">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>Semua Tagihan Bulanan</h3>
-                <p className="text-xs text-muted">Klik Bayar pada tagihan belum lunas</p>
+                <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>{t('Semua Tagihan Bulanan')}</h3>
+                <p className="text-xs text-muted">{t('Klik Bayar pada tagihan belum lunas')}</p>
               </div>
 
               {invoices.length === 0 ? (
                 <div className="empty-state">
                   <FileText />
-                  <h3>Belum Ada Riwayat Tagihan</h3>
-                  <p>Sistem belum menerbitkan tagihan untuk akun internet Anda.</p>
+                  <h3>{t('Belum Ada Riwayat Tagihan')}</h3>
+                  <p>{t('Sistem belum menerbitkan tagihan untuk akun internet Anda.')}</p>
                 </div>
               ) : (
                 <div className="table-container">
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Periode</th>
-                        <th>Batas Tempo</th>
-                        <th>Jumlah Tagihan</th>
-                        <th>Status</th>
-                        <th>Metode / Tgl Bayar</th>
-                        <th className="text-right">Aksi</th>
+                        <th>{t('Periode')}</th>
+                        <th>{t('Batas Tempo')}</th>
+                        <th>{t('Jumlah Tagihan')}</th>
+                        <th>{t('Status')}</th>
+                        <th>{t('Metode / Tgl Bayar')}</th>
+                        <th className="text-right">{t('Aksi')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {invoices.map((inv) => (
                         <tr key={inv.id}>
-                          <td className="font-bold">{formatPeriodIndonesian(inv.period)}</td>
-                          <td>{new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' }))}</td>
+                          <td className="font-bold">{period(inv.period)}</td>
+                          <td>{date(inv.dueDate)}</td>
                           <td>
                             <div className="font-bold text-primary">{money(inv.totalAmount ?? inv.amount)}</div>
                             {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                               <div className="text-muted" style={{ fontSize: '10px', marginTop: '2px' }}>
-                                (Dasar: {money(inv.amount)}
-                                {inv.prorataFactor && inv.prorataFactor < 1 ? ` • Prorata ${Math.round(inv.prorataFactor * 100)}%` : ''}
-                                {inv.taxAmount ? ` • PPN ${inv.taxRate}%` : ''}
-                                {inv.adminFee ? ' • Admin' : ''}
-                                {inv.discountAmount ? ` • Diskon ${money(inv.discountAmount)}` : ''})
+                                {t('(Dasar:')} {money(inv.amount)}
+                                {inv.prorataFactor && inv.prorataFactor < 1 ? ` • ${t('Prorata')} ${Math.round(inv.prorataFactor * 100)}%` : ''}
+                                {inv.taxAmount ? ` • ${t('PPN')} ${inv.taxRate}%` : ''}
+                                {inv.adminFee ? t(' • Admin') : ''}
+                                {inv.discountAmount ? ` • ${t('Diskon')} ${money(inv.discountAmount)}` : ''})
                               </div>
                             )}
                           </td>
                           <td>
                             {inv.status === 'lunas' ? (
-                              <span className="badge badge-lunas">LUNAS</span>
+                              <span className="badge badge-lunas">{t('LUNAS')}</span>
                             ) : inv.isSkipped ? (
-                              <span className="badge badge-nonaktif" style={{ background: '#4b5563', color: '#f3f4f6' }}>DIBEBASKAN</span>
+                              <span className="badge badge-nonaktif" style={{ background: '#4b5563', color: '#f3f4f6' }}>{t('DIBEBASKAN')}</span>
                             ) : inv.status === 'batal' ? (
-                              <span className="badge badge-nonaktif">DIBATALKAN</span>
+                              <span className="badge badge-nonaktif">{t('DIBATALKAN')}</span>
                             ) : !inv.isPayable ? (
-                              <span className="badge badge-isolir" style={{ background: 'var(--danger)', color: '#fff' }}>DIKUNCI</span>
+                              <span className="badge badge-isolir" style={{ background: 'var(--danger)', color: '#fff' }}>{t('DIKUNCI')}</span>
                             ) : inv.status === 'jatuh_tempo' ? (
-                              <span className="badge badge-isolir">TERTUNGGAK</span>
+                              <span className="badge badge-isolir">{t('TERTUNGGAK')}</span>
                             ) : (
-                              <span className="badge badge-draft">BELUM BAYAR</span>
+                              <span className="badge badge-draft">{t('BELUM BAYAR')}</span>
                             )}
                           </td>
                           <td>
                             {inv.status === 'lunas' ? (
                               <div className="text-xs">
-                                <span className="font-semibold" style={{ textTransform: 'uppercase' }}>{inv.method || 'Transfer'}</span>
+                                <span className="font-semibold" style={{ textTransform: 'uppercase' }}>{t(inv.method || 'Transfer')}</span>
                                 <div className="text-muted" style={{ fontSize: '10px' }}>
-                                  {inv.paidDate ? new Date(inv.paidDate).toLocaleDateString('id-ID', zoned()) : ''}
+                                  {inv.paidDate ? date(inv.paidDate) : ''}
                                 </div>
                               </div>
                             ) : '-'}
@@ -1110,7 +1107,7 @@ export default function ClientDashboardPage() {
                           <td className="text-right">
                             {inv.status !== 'lunas' ? (
                               inv.status === 'batal' ? null : inv.isSkipped ? (
-                                <span className="text-xs text-muted">Bebas Tagihan</span>
+                                <span className="text-xs text-muted">{t('Bebas Tagihan')}</span>
                               ) : (
                                 <div className="flex flex-col items-end gap-1">
                                   <button 
@@ -1124,11 +1121,11 @@ export default function ClientDashboardPage() {
                                       }
                                     }}
                                   >
-                                    Bayar Sekarang
+                                    {t('Bayar Sekarang')}
                                   </button>
                                   {inv.lockedReason && (
                                     <span className="text-xs text-muted" style={{ fontSize: '10px' }}>
-                                      🔒 {inv.lockedReason}
+                                      🔒 {t('Selesaikan tagihan periode {period} terlebih dahulu', { period: period(oldestUnpaid) })}
                                     </span>
                                   )}
                                 </div>
@@ -1140,7 +1137,7 @@ export default function ClientDashboardPage() {
                                 onClick={() => setViewingReceipt(inv)}
                               >
                                 <FileText size={13} />
-                                Receipt
+                                {t('Receipt')}
                               </button>
                             )}
                           </td>
@@ -1160,68 +1157,68 @@ export default function ClientDashboardPage() {
             {/* List Tickets */}
             <div className="card">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>Tiket Laporan Gangguan</h3>
+                <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>{t('Tiket Laporan Gangguan')}</h3>
                 <button className="btn btn-primary btn-sm" onClick={() => setShowNewTicketModal(true)}>
-                  Buat Laporan Baru
+                  {t('Buat Laporan Baru')}
                 </button>
               </div>
 
               {tickets.length === 0 ? (
                 <div className="empty-state">
                   <MessageSquare />
-                  <h3>Koneksi Anda Aman & Bersih</h3>
-                  <p>Belum ada tiket laporan kendala yang dibuat.</p>
+                  <h3>{t('Koneksi Anda Aman & Bersih')}</h3>
+                  <p>{t('Belum ada tiket laporan kendala yang dibuat.')}</p>
                 </div>
               ) : (
                 <div className="table-container">
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Tiket ID</th>
-                        <th>Subjek Gangguan</th>
-                        <th>Prioritas</th>
-                        <th>Tgl Lapor</th>
-                        <th>Status</th>
-                        <th className="text-right">Aksi</th>
+                        <th>{t('Tiket ID')}</th>
+                        <th>{t('Subjek Gangguan')}</th>
+                        <th>{t('Prioritas')}</th>
+                        <th>{t('Tgl Lapor')}</th>
+                        <th>{t('Status')}</th>
+                        <th className="text-right">{t('Aksi')}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {tickets.map((t) => (
-                        <tr key={t.id} className={selectedTicket?.id === t.id ? 'active' : ''} style={selectedTicket?.id === t.id ? { background: 'rgba(59, 130, 246, 0.06)' } : {}}>
-                          <td className="font-bold text-xs">{ticketCode(t.id)}</td>
+                      {tickets.map((ticket) => (
+                        <tr key={ticket.id} className={selectedTicket?.id === ticket.id ? 'active' : ''} style={selectedTicket?.id === ticket.id ? { background: 'rgba(59, 130, 246, 0.06)' } : {}}>
+                          <td className="font-bold text-xs">{ticketCode(ticket.id)}</td>
                           <td>
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold truncate" style={{ maxWidth: '180px' }}>{t.subject}</span>
+                              <span className="font-semibold truncate" style={{ maxWidth: '180px' }}>{ticket.subject}</span>
                               <span className="badge text-xs" style={{ background: 'rgba(99, 132, 255, 0.1)', color: 'var(--primary-clr)', fontSize: '10px', padding: '1px 6px' }}>
-                                {t.category || 'LAINNYA'}
+                                {t(ticket.category || 'LAINNYA')}
                               </span>
                             </div>
                             <span className="text-xs text-muted block mt-1">
-                              Pesan terakhir: {t.messages?.[t.messages.length - 1]?.message.slice(0, 30) || ''}...
+                              {t('Pesan terakhir:')} {ticket.messages?.[ticket.messages.length - 1]?.message.slice(0, 30) || ''}...
                             </span>
                           </td>
                           <td>
-                            <span className={`badge text-xs ${['HIGH', 'URGENT'].includes(t.priority?.toUpperCase()) ? 'badge-danger' : 'badge-info'}`}>
-                              {['HIGH', 'URGENT'].includes(t.priority?.toUpperCase()) ? 'TINGGI' : 'NORMAL'}
+                            <span className={`badge text-xs ${['HIGH', 'URGENT'].includes(ticket.priority?.toUpperCase()) ? 'badge-danger' : 'badge-info'}`}>
+                              {['HIGH', 'URGENT'].includes(ticket.priority?.toUpperCase()) ? t('TINGGI') : t('NORMAL')}
                             </span>
                           </td>
-                          <td className="text-xs">{new Date(t.createdAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short' }))}</td>
+                          <td className="text-xs">{date(ticket.createdAt, { day: 'numeric', month: 'short' })}</td>
                           <td>
                             <span className={`badge ${
-                              t.status?.toUpperCase() === 'OPEN' ? 'badge-isolir' : 
-                              t.status?.toUpperCase() === 'IN_PROGRESS' ? 'badge-active' :
-                              t.status?.toUpperCase() === 'PENDING' ? 'badge-draft' :
-                              t.status?.toUpperCase() === 'RESOLVED' ? 'badge-lunas' : 'badge-nonaktif'
+                              ticket.status?.toUpperCase() === 'OPEN' ? 'badge-isolir' : 
+                              ticket.status?.toUpperCase() === 'IN_PROGRESS' ? 'badge-active' :
+                              ticket.status?.toUpperCase() === 'PENDING' ? 'badge-draft' :
+                              ticket.status?.toUpperCase() === 'RESOLVED' ? 'badge-lunas' : 'badge-nonaktif'
                             }`}>
-                              {t.status?.toUpperCase()}
+                              {ticket.status?.toUpperCase()}
                             </span>
                           </td>
                           <td className="text-right">
                             <button 
                               className="btn btn-ghost btn-sm"
-                              onClick={() => setSelectedTicket(t)}
+                              onClick={() => setSelectedTicket(ticket)}
                             >
-                              Buka Chat
+                              {t('Buka Chat')}
                             </button>
                           </td>
                         </tr>
@@ -1239,7 +1236,7 @@ export default function ClientDashboardPage() {
                   {/* Chat Header */}
                   <div className="card-header" style={{ padding: '12px 16px', background: 'var(--bg-card-hover)' }}>
                     <div>
-                      <span className="text-xs text-muted">TIKET {ticketCode(selectedTicket.id)}</span>
+                      <span className="text-xs text-muted">{t('TIKET')} {ticketCode(selectedTicket.id)}</span>
                       <h4 className="font-bold truncate" style={{ maxWidth: '220px', fontSize: '13px' }}>{selectedTicket.subject}</h4>
                     </div>
                     <span className={`badge btn-sm ml-auto ${
@@ -1274,7 +1271,7 @@ export default function ClientDashboardPage() {
                             <p>{m.message}</p>
                           </div>
                           <span className="text-xs text-muted mt-1" style={{ fontSize: '10px' }}>
-                            {isCustomer ? 'Anda' : (customer?.tenant?.name || 'Admin')} • {clockTime(m.createdAt)}
+                            {isCustomer ? t('Anda') : (customer?.tenant?.name || t('Admin'))} • {date(m.createdAt) === date(new Date()) ? '' : `${date(m.createdAt)} `}{time(m.createdAt)}
                           </span>
                         </div>
                       );
@@ -1287,7 +1284,7 @@ export default function ClientDashboardPage() {
                       <input 
                         type="text" 
                         className="form-input flex-1" 
-                        placeholder="Ketik balasan Anda..."
+                        placeholder={t('Ketik balasan Anda...')}
                         value={replyMessage}
                         onChange={e => setReplyMessage(selectedTicket.id, e.target.value)}
                         required
@@ -1299,15 +1296,15 @@ export default function ClientDashboardPage() {
                     </form>
                   ) : (
                     <div className="p-4 text-center text-xs text-muted" style={{ background: 'var(--bg-card-hover)' }}>
-                      🔒 Tiket ini telah ditutup/diselesaikan. Buat tiket baru jika masalah masih berlanjut.
+                      {t('🔒 Tiket ini telah ditutup/diselesaikan. Buat tiket baru jika masalah masih berlanjut.')}
                     </div>
                   )}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center flex-1 text-center p-6 text-muted">
                   <MessageSquare size={48} className="mb-3" style={{ opacity: 0.3 }} />
-                  <h4 className="font-semibold text-secondary">Pilih Tiket</h4>
-                  <p className="text-xs max-w-xl mx-auto">Klik &quot;Buka Chat&quot; pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.</p>
+                  <h4 className="font-semibold text-secondary">{t('Pilih Tiket')}</h4>
+                  <p className="text-xs max-w-xl mx-auto">{t('Klik "Buka Chat" pada daftar tiket untuk melihat percakapan live dengan tim Customer Service kami.')}</p>
                 </div>
               )}
             </div>
@@ -1317,27 +1314,27 @@ export default function ClientDashboardPage() {
         {/* 3. PROFILE TAB */}
         {activeTab === 'profile' && (
           <div className="card max-w-3xl mx-auto">
-            <h3 className="font-semibold text-lg mb-4" style={{ letterSpacing: '-0.3px' }}>Informasi Lengkap Akun</h3>
+            <h3 className="font-semibold text-lg mb-4" style={{ letterSpacing: '-0.3px' }}>{t('Informasi Lengkap Akun')}</h3>
             <div className="grid grid-cols-1 max-md:grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
                 <div className="data-row">
-                  <span className="data-row-label">Nama Pelanggan</span>
+                  <span className="data-row-label">{t('Nama Pelanggan')}</span>
                   <span className="data-row-value">{customer?.name}</span>
                 </div>
                 <div className="data-row">
-                  <span className="data-row-label">ID Pelanggan</span>
+                  <span className="data-row-label">{t('ID Pelanggan')}</span>
                   <span className="data-row-value font-mono">{customer?.id}</span>
                 </div>
                 <div className="data-row">
-                  <span className="data-row-label">Nomor WhatsApp</span>
+                  <span className="data-row-label">{t('Nomor WhatsApp')}</span>
                   <span className="data-row-value">{customer?.phone}</span>
                 </div>
                 <div className="data-row">
-                  <span className="data-row-label">Alamat Pemasangan</span>
+                  <span className="data-row-label">{t('Alamat Pemasangan')}</span>
                   <span className="data-row-value text-right" style={{ maxWidth: '180px' }}>{customer?.address}</span>
                 </div>
                 <div className="data-row flex flex-col items-start gap-1">
-                  <span className="data-row-label">Alamat Email</span>
+                  <span className="data-row-label">{t('Alamat Email')}</span>
                   {isEditingEmail ? (
                     <form onSubmit={handleSaveEmail} className="flex gap-2 items-center w-full mt-1">
                       <input
@@ -1346,7 +1343,7 @@ export default function ClientDashboardPage() {
                         style={{ height: '32px', padding: '4px 8px' }}
                         value={emailInput}
                         onChange={e => setEmailInput(e.target.value)}
-                        placeholder="Contoh: nama@domain.com"
+                        placeholder={t('Contoh: nama@domain.com')}
                         required
                         disabled={isSavingEmail}
                       />
@@ -1356,7 +1353,7 @@ export default function ClientDashboardPage() {
                         style={{ padding: '4px 12px', height: '32px' }}
                         disabled={isSavingEmail}
                       >
-                        {isSavingEmail ? 'Menyimpan...' : 'Simpan'}
+                        {isSavingEmail ? t('Menyimpan...') : t('Simpan')}
                       </button>
                       <button
                         type="button"
@@ -1368,18 +1365,18 @@ export default function ClientDashboardPage() {
                         }}
                         disabled={isSavingEmail}
                       >
-                        Batal
+                        {t('Batal')}
                       </button>
                     </form>
                   ) : (
                     <div className="flex justify-between items-center w-full">
-                      <span className="data-row-value">{customer?.email || 'Belum Terdaftar'}</span>
+                      <span className="data-row-value">{customer?.email || t('Belum Terdaftar')}</span>
                       <button
                         onClick={() => setIsEditingEmail(true)}
                         className="btn btn-secondary text-xs"
                         style={{ padding: '2px 8px', minHeight: 'unset' }}
                       >
-                        {customer?.email ? 'Ubah' : 'Tambah'}
+                        {customer?.email ? t('Ubah') : t('Tambah')}
                       </button>
                     </div>
                   )}
@@ -1388,19 +1385,19 @@ export default function ClientDashboardPage() {
 
               <div className="space-y-3">
                 <div className="data-row">
-                  <span className="data-row-label">PPPoE Username</span>
+                  <span className="data-row-label">{t('PPPoE Username')}</span>
                   <span className="data-row-value font-mono">{customer?.pppoeUser}</span>
                 </div>
                 <div className="data-row">
-                  <span className="data-row-label">PPPoE Password</span>
+                  <span className="data-row-label">{t('PPPoE Password')}</span>
                   <span className="data-row-value font-mono">{customer?.pppoePass}</span>
                 </div>
                 <div className="data-row">
-                  <span className="data-row-label">IP Address</span>
-                  <span className="data-row-value font-mono">{customer?.ipAddress || 'Dynamic IP'}</span>
+                  <span className="data-row-label">{t('IP Address')}</span>
+                  <span className="data-row-value font-mono">{customer?.ipAddress || t('Dynamic IP')}</span>
                 </div>
                 <div className="data-row">
-                  <span className="data-row-label">MAC Address</span>
+                  <span className="data-row-label">{t('MAC Address')}</span>
                   <span className="data-row-value font-mono">{customer?.macAddress || '-'}</span>
                 </div>
               </div>
@@ -1409,23 +1406,23 @@ export default function ClientDashboardPage() {
             <div className="divider-lg" />
             
             <h3 className="font-semibold text-sm mb-3 flex items-center gap-2" style={{ letterSpacing: '-0.3px', margin: 0 }}>
-              <Send size={14} className="text-primary" /> Integrasi Telegram Bot (Fallback Alert)
+              <Send size={14} className="text-primary" /> {t('Integrasi Telegram Bot (Fallback Alert)')}
             </h3>
             <p className="text-xs text-muted mb-4 leading-relaxed">
-              Tautkan akun Telegram Anda untuk menerima tagihan bulanan dan pemberitahuan sistem instan secara gratis saat WhatsApp Gateway offline.
+              {t('Tautkan akun Telegram Anda untuk menerima tagihan bulanan dan pemberitahuan sistem instan secara gratis saat WhatsApp Gateway offline.')}
             </p>
 
             {loadingTelegramPairing ? (
               <div className="flex items-center gap-2 text-xs text-muted">
-                <RefreshCw size={14} className="animate-spin" /> Memuat status integrasi...
+                <RefreshCw size={14} className="animate-spin" /> {t('Memuat status integrasi...')}
               </div>
             ) : telegramPairing?.linked ? (
               <div className="p-4 rounded-lg flex items-center justify-between" style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.15)' }}>
                 <div className="flex items-center gap-3">
                   <span style={{ fontSize: 24 }}>✅</span>
                   <div>
-                    <div className="font-semibold text-sm" style={{ color: '#10b981' }}>Terhubung dengan Telegram</div>
-                    <div className="text-xs text-muted mt-0.5">Chat ID Anda: <code className="font-mono">{telegramPairing.chatId}</code></div>
+                    <div className="font-semibold text-sm" style={{ color: '#10b981' }}>{t('Terhubung dengan Telegram')}</div>
+                    <div className="text-xs text-muted mt-0.5">{t('Chat ID Anda:')} <code className="font-mono">{telegramPairing.chatId}</code></div>
                   </div>
                 </div>
                 <button
@@ -1433,17 +1430,17 @@ export default function ClientDashboardPage() {
                   className="btn btn-danger text-xs"
                   style={{ padding: '6px 12px' }}
                 >
-                  Putuskan Tautan
+                  {t('Putuskan Tautan')}
                 </button>
               </div>
             ) : telegramPairing?.token ? (
               <div className="p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                 <div className="flex flex-col gap-3">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted">Langkah Penautan:</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted">{t('Langkah Penautan:')}</div>
                   <ol className="list-decimal list-inside text-xs space-y-1.5 text-muted" style={{ paddingLeft: 4 }}>
-                    <li>Buka bot Telegram kami: <a href={`https://t.me/${telegramPairing.botName}?start=${telegramPairing.token}`} target="_blank" rel="noopener noreferrer" className="font-bold text-primary">@{telegramPairing.botName}</a>.</li>
-                    <li>Kirim perintah start yang terisi otomatis atau ketik <code className="font-mono bg-dark p-0.5 rounded">/start {telegramPairing.token}</code> di chat.</li>
-                    <li>Akun Anda akan otomatis terhubung seketika!</li>
+                    <li>{t('Buka bot Telegram kami:')} <a href={`https://t.me/${telegramPairing.botName}?start=${telegramPairing.token}`} target="_blank" rel="noopener noreferrer" className="font-bold text-primary">@{telegramPairing.botName}</a>.</li>
+                    <li>{t('Kirim perintah start yang terisi otomatis atau ketik')} <code className="font-mono bg-dark p-0.5 rounded">{t('/start')} {telegramPairing.token}</code> {t('di chat.')}</li>
+                    <li>{t('Akun Anda akan otomatis terhubung seketika!')}</li>
                   </ol>
                   <div className="flex items-center gap-3 mt-2">
                     <a
@@ -1453,24 +1450,24 @@ export default function ClientDashboardPage() {
                       className="btn btn-primary text-xs flex items-center gap-1.5"
                       style={{ padding: '8px 16px', textDecoration: 'none' }}
                     >
-                      <Send size={14} /> Hubungkan ke @{telegramPairing.botName}
+                      <Send size={14} /> {t('Hubungkan ke @')}{telegramPairing.botName}
                     </a>
                     <span className="text-xs text-muted">
-                      Kode kedaluwarsa dalam 15 menit.
+                      {t('Kode kedaluwarsa dalam 15 menit.')}
                     </span>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="text-xs text-muted">Gagal mendapatkan informasi bot Telegram. Pastikan admin telah mengonfigurasi Telegram Bot di pengaturan.</div>
+              <div className="text-xs text-muted">{t('Gagal mendapatkan informasi bot Telegram. Pastikan admin telah mengonfigurasi Telegram Bot di pengaturan.')}</div>
             )}
 
             <div className="divider-lg" />
             <div className="info-panel flex gap-3 items-start" style={{ background: 'rgba(99, 132, 255, 0.03)' }}>
               <Signal size={20} className="text-primary" style={{ marginTop: '2px' }} />
               <div>
-                <h5 className="font-semibold text-secondary" style={{ fontSize: '13px' }}>Butuh Bantuan Administrasi / Perubahan Layanan?</h5>
-                <p className="text-xs text-muted mt-1">Apabila Anda ingin mengganti paket bandwidth internet, memindahkan posisi terminal ODP fiber, atau melakukan perbaikan biodata terdaftar, silakan ajukan melalui tab <strong>Tiket Support</strong> atau hubungi WhatsApp Admin di <strong>{customer?.tenant?.phone || 'ISP Anda'}</strong>.</p>
+                <h5 className="font-semibold text-secondary" style={{ fontSize: '13px' }}>{t('Butuh Bantuan Administrasi / Perubahan Layanan?')}</h5>
+                <p className="text-xs text-muted mt-1">{t('Apabila Anda ingin mengganti paket bandwidth internet, memindahkan posisi terminal ODP fiber, atau melakukan perbaikan biodata terdaftar, silakan ajukan melalui tab')} <strong>{t('Tiket Support')}</strong> {t('atau hubungi WhatsApp Admin di')} <strong>{customer?.tenant?.phone || t('ISP Anda')}</strong>.</p>
               </div>
             </div>
           </div>
@@ -1480,27 +1477,27 @@ export default function ClientDashboardPage() {
         {activeTab === 'sessions' && (
           <div className="card max-w-4xl mx-auto">
             <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
-              <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>Riwayat Koneksi Sesi PPPoE (10 Terakhir)</h3>
-              <span className="text-xs text-muted font-semibold">Total Sesi: {sessions.length}</span>
+              <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>{t('Riwayat Koneksi Sesi PPPoE (10 Terakhir)')}</h3>
+              <span className="text-xs text-muted font-semibold">{t('Total Sesi:')} {sessions.length}</span>
             </div>
 
             {sessions.length === 0 ? (
               <div className="empty-state">
                 <Activity size={48} className="mb-3 text-muted" style={{ opacity: 0.3 }} />
-                <h3>Belum Ada Riwayat Koneksi</h3>
-                <p>Belum ada data sesi PPPoE yang tercatat untuk akun Anda.</p>
+                <h3>{t('Belum Ada Riwayat Koneksi')}</h3>
+                <p>{t('Belum ada data sesi PPPoE yang tercatat untuk akun Anda.')}</p>
               </div>
             ) : (
               <div className="table-container">
                 <table className="data-table" style={{ fontSize: '13px' }}>
                   <thead>
                     <tr>
-                      <th>Status</th>
-                      <th>Waktu Mulai</th>
-                      <th>Durasi</th>
-                      <th>IP & MAC Address</th>
-                      <th className="text-right">Volume Data (Upload / Download)</th>
-                      <th className="text-right">Sebab Berhenti</th>
+                      <th>{t('Status')}</th>
+                      <th>{t('Waktu Mulai')}</th>
+                      <th>{t('Durasi')}</th>
+                      <th>{t('IP & MAC Address')}</th>
+                      <th className="text-right">{t('Volume Data (Upload / Download)')}</th>
+                      <th className="text-right">{t('Sebab Berhenti')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1521,16 +1518,16 @@ export default function ClientDashboardPage() {
                         const start = new Date(startStr);
                         const end = endStr ? new Date(endStr) : new Date();
                         const diffMs = end.getTime() - start.getTime();
-                        if (diffMs < 0) return '0s';
+                        if (diffMs < 0) return t('{s}d', { s: 0 });
                         const diffSecs = Math.floor(diffMs / 1000);
                         const diffMins = Math.floor(diffSecs / 60);
                         const diffHours = Math.floor(diffMins / 60);
                         const diffDays = Math.floor(diffHours / 24);
 
-                        if (diffDays > 0) return `${diffDays}h ${diffHours % 24}j`;
-                        if (diffHours > 0) return `${diffHours}j ${diffMins % 60}m`;
-                        if (diffMins > 0) return `${diffMins}m ${diffSecs % 60}d`;
-                        return `${diffSecs}d`;
+                        if (diffDays > 0) return t('{d}h {h}j', { d: diffDays, h: diffHours % 24 });
+                        if (diffHours > 0) return t('{h}j {m}m', { h: diffHours, m: diffMins % 60 });
+                        if (diffMins > 0) return t('{m}m {s}d', { m: diffMins, s: diffSecs % 60 });
+                        return t('{s}d', { s: diffSecs });
                       };
 
                       return (
@@ -1549,12 +1546,12 @@ export default function ClientDashboardPage() {
                               }}
                             >
                               <span className="badge-dot" style={{ backgroundColor: isOnline ? '#10b981' : 'var(--text-muted)' }} />
-                              {isOnline ? 'ONLINE' : 'OFFLINE'}
+                              {isOnline ? t('ONLINE') : t('OFFLINE')}
                             </span>
                           </td>
                           <td>
-                            <div className="font-bold">{new Date(s.connectedAt).toLocaleDateString('id-ID', zoned())}</div>
-                            <div className="text-xs text-muted">{new Date(s.connectedAt).toLocaleTimeString('id-ID', zoned())}</div>
+                            <div className="font-bold">{date(s.connectedAt)}</div>
+                            <div className="text-xs text-muted">{time(s.connectedAt)}</div>
                           </td>
                           <td className="font-bold">
                             {getFormattedDuration(s.connectedAt, s.disconnectedAt)}
@@ -1599,30 +1596,30 @@ export default function ClientDashboardPage() {
             }}>
               <div style={{ position: 'relative', zIndex: 1 }}>
                 <h3 className="text-xl font-bold flex items-center gap-2 mb-2" style={{ color: 'var(--primary-clr)', margin: 0 }}>
-                  <Gift style={{ color: '#f59e0b' }} /> Bagikan Internet, Dapatkan Diskon Tagihan!
+                  <Gift style={{ color: '#f59e0b' }} /> {t('Bagikan Internet, Dapatkan Diskon Tagihan!')}
                 </h3>
                 <p className="text-sm text-muted leading-relaxed" style={{ maxWidth: '600px', margin: '8px 0 0 0' }}>
-                  Undang teman, keluarga, atau tetangga Anda untuk berlangganan internet.
+                  {t('Undang teman, keluarga, atau tetangga Anda untuk berlangganan internet.')}
                   {referralSettings?.referralEnabled && (
                     <>
-                      {' '}Anda akan mendapatkan potongan tagihan sebesar{' '}
+                      {' '}{t('Anda akan mendapatkan potongan tagihan sebesar')}{' '}
                       <strong>
                         {referralSettings.referralRewardType === 'flat'
                           ? `${money(referralSettings.referralRewardValue)}`
                           : `${referralSettings.referralRewardValue}%`
                         }
                       </strong>
-                      {' '}untuk setiap teman yang mendaftar dan melunasi tagihan pertama mereka.
+                      {' '}{t('untuk setiap teman yang mendaftar dan melunasi tagihan pertama mereka.')}
                       {referralSettings.referralRefereeRewardEnabled && (
                         <>
-                          {' '}Selain itu, teman yang Anda undang juga akan mendapatkan diskon langsung sebesar{' '}
+                          {' '}{t('Selain itu, teman yang Anda undang juga akan mendapatkan diskon langsung sebesar')}{' '}
                           <strong>
                             {referralSettings.referralRefereeRewardType === 'flat'
                               ? `${money(referralSettings.referralRefereeRewardValue)}`
                               : `${referralSettings.referralRefereeRewardValue}%`
                             }
                           </strong>
-                          {' '}pada tagihan pertama mereka!
+                          {' '}{t('pada tagihan pertama mereka!')}
                         </>
                       )}
                     </>
@@ -1636,12 +1633,12 @@ export default function ClientDashboardPage() {
               {/* Code Card */}
               <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
                 <h4 className="text-sm font-semibold text-secondary mb-3 flex items-center gap-1.5" style={{ margin: '0 0 12px 0' }}>
-                  <span>Kode Referral Anda</span>
+                  <span>{t('Kode Referral Anda')}</span>
                 </h4>
-                <p className="text-xs text-muted mb-4" style={{ margin: '0 0 16px 0' }}>Teman Anda dapat memasukkan kode ini secara manual saat mendaftar di form pendaftaran.</p>
+                <p className="text-xs text-muted mb-4" style={{ margin: '0 0 16px 0' }}>{t('Teman Anda dapat memasukkan kode ini secara manual saat mendaftar di form pendaftaran.')}</p>
                 <div className="flex items-center gap-2">
                   <div className="font-mono text-lg font-bold px-4 py-2 rounded bg-input border flex-1 text-center" style={{ letterSpacing: '2px', background: 'var(--bg-input)', borderColor: 'var(--border-color)', padding: '8px 16px' }}>
-                    {referralCode || 'Membuat kode...'}
+                    {referralCode || t('Membuat kode...')}
                   </div>
                   <button 
                     className="btn btn-secondary flex items-center gap-1.5"
@@ -1652,12 +1649,12 @@ export default function ClientDashboardPage() {
                     {copiedReferralCode ? (
                       <>
                         <CheckCircle size={14} style={{ color: '#10b981' }} />
-                        <span>Disalin</span>
+                        <span>{t('Disalin')}</span>
                       </>
                     ) : (
                       <>
                         <Copy size={14} />
-                        <span>Salin</span>
+                        <span>{t('Salin')}</span>
                       </>
                     )}
                   </button>
@@ -1667,14 +1664,14 @@ export default function ClientDashboardPage() {
               {/* Link Card */}
               <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
                 <h4 className="text-sm font-semibold text-secondary mb-3 flex items-center gap-1.5" style={{ margin: '0 0 12px 0' }}>
-                  <span>Link Pendaftaran Langsung</span>
+                  <span>{t('Link Pendaftaran Langsung')}</span>
                 </h4>
-                <p className="text-xs text-muted mb-4" style={{ margin: '0 0 16px 0' }}>Bagikan link ini. Kode referral akan terisi secara otomatis saat mereka membuka halaman pendaftaran.</p>
+                <p className="text-xs text-muted mb-4" style={{ margin: '0 0 16px 0' }}>{t('Bagikan link ini. Kode referral akan terisi secara otomatis saat mereka membuka halaman pendaftaran.')}</p>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     readOnly
-                    value={referralCode && tenantSlug ? `${window.location.origin}/daftar/${tenantSlug}?ref=${referralCode}` : 'Memuat link...'}
+                    value={referralCode && tenantSlug ? `${window.location.origin}/daftar/${tenantSlug}?ref=${referralCode}` : t('Memuat link...')}
                     className="form-input font-mono text-xs flex-1"
                     style={{ height: '42px', background: 'var(--bg-input)', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '0 12px' }}
                   />
@@ -1687,12 +1684,12 @@ export default function ClientDashboardPage() {
                     {copiedReferralLink ? (
                       <>
                         <CheckCircle size={14} />
-                        <span>Disalin</span>
+                        <span>{t('Disalin')}</span>
                       </>
                     ) : (
                       <>
                         <Copy size={14} />
-                        <span>Salin Link</span>
+                        <span>{t('Salin Link')}</span>
                       </>
                     )}
                   </button>
@@ -1703,19 +1700,19 @@ export default function ClientDashboardPage() {
             {/* KPI Stats */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Total Teman Diundang</span>
-                <h3 className="text-xl font-bold" style={{ margin: 0, fontSize: '20px' }}>{referralStats?.totalReferralsCount || 0} orang</h3>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>{t('Total Teman Diundang')}</span>
+                <h3 className="text-xl font-bold" style={{ margin: 0, fontSize: '20px' }}>{referralStats?.totalReferralsCount || 0} {t('orang')}</h3>
               </div>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Menunggu (Pending)</span>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>{t('Menunggu (Pending)')}</span>
                 <h3 className="text-xl font-bold text-warning" style={{ margin: 0, fontSize: '20px', color: '#f59e0b' }}>{money(referralStats?.pendingAmount || 0)}</h3>
               </div>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Siap Digunakan (Rewarded)</span>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>{t('Siap Digunakan (Rewarded)')}</span>
                 <h3 className="text-xl font-bold text-success" style={{ margin: 0, fontSize: '20px', color: '#10b981' }}>{money(referralStats?.activeAmount || 0)}</h3>
               </div>
               <div className="card text-center p-4" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', padding: '16px', textAlign: 'center' }}>
-                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>Sudah Diklaim (Redeemed)</span>
+                <span className="text-xxs uppercase tracking-wider text-muted block mb-1" style={{ fontSize: '10px', display: 'block', marginBottom: '4px' }}>{t('Sudah Diklaim (Redeemed)')}</span>
                 <h3 className="text-xl font-bold text-info" style={{ margin: 0, fontSize: '20px', color: '#3b82f6' }}>{money(referralStats?.redeemedAmount || 0)}</h3>
               </div>
             </div>
@@ -1723,24 +1720,24 @@ export default function ClientDashboardPage() {
             {/* Referral History */}
             <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-center mb-4 pb-3" style={{ borderBottom: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px' }}>
-                <h3 className="font-semibold text-base" style={{ margin: 0 }}>Riwayat Referral & Reward Anda</h3>
-                <span className="text-xs text-muted">Diskon otomatis terpotong saat tagihan baru terbit</span>
+                <h3 className="font-semibold text-base" style={{ margin: 0 }}>{t('Riwayat Referral & Reward Anda')}</h3>
+                <span className="text-xs text-muted">{t('Diskon otomatis terpotong saat tagihan baru terbit')}</span>
               </div>
 
               {referralRewards.length === 0 ? (
                 <div className="text-center py-8 text-muted" style={{ textAlign: 'center', padding: '32px 0' }}>
-                  <p className="mb-0 text-sm" style={{ margin: 0 }}>Belum ada riwayat referral.</p>
+                  <p className="mb-0 text-sm" style={{ margin: 0 }}>{t('Belum ada riwayat referral.')}</p>
                 </div>
               ) : (
                 <div className="table-container">
                   <table className="data-table" style={{ fontSize: '13px', width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr>
-                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Tanggal</th>
-                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Tipe / Deskripsi</th>
-                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Hubungan</th>
-                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Nilai Diskon</th>
-                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>Status Reward</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>{t('Tanggal')}</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>{t('Tipe / Deskripsi')}</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>{t('Hubungan')}</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>{t('Nilai Diskon')}</th>
+                        <th style={{ textAlign: 'left', padding: '8px 12px' }}>{t('Status Reward')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1751,21 +1748,21 @@ export default function ClientDashboardPage() {
 
                         if (isUserBeneficiary) {
                           if (reward.referrerId === customer?.id) {
-                            desc = `Bonus mengajak: ${reward.referee?.name || 'Pelanggan Baru'}`;
-                            relationText = 'Pengundang (Anda)';
+                            desc = t('Bonus mengajak: {name}', { name: reward.referee?.name || t('Pelanggan Baru') });
+                            relationText = t('Pengundang (Anda)');
                           } else {
-                            desc = 'Bonus pendaftaran baru';
-                            relationText = 'Diundang (Teman)';
+                            desc = t('Bonus pendaftaran baru');
+                            relationText = t('Diundang (Teman)');
                           }
                         } else {
-                          desc = `Bonus untuk teman: ${reward.referee?.name || 'Pelanggan Baru'}`;
-                          relationText = 'Pengundang (Anda)';
+                          desc = t('Bonus untuk teman: {name}', { name: reward.referee?.name || t('Pelanggan Baru') });
+                          relationText = t('Pengundang (Anda)');
                         }
 
                         return (
                           <tr key={reward.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                             <td style={{ padding: '8px 12px' }}>
-                              <div className="font-semibold">{new Date(reward.createdAt).toLocaleDateString('id-ID', zoned())}</div>
+                              <div className="font-semibold">{date(reward.createdAt)}</div>
                             </td>
                             <td style={{ padding: '8px 12px' }}>
                               <div className="font-semibold">{desc}</div>
@@ -1779,17 +1776,17 @@ export default function ClientDashboardPage() {
                             <td style={{ padding: '8px 12px' }}>
                               {reward.status === 'PENDING' && (
                                 <span className="badge badge-isolir" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
-                                  ⌛ MENUNGGU BAYAR
+                                  {t('⌛ MENUNGGU BAYAR')}
                                 </span>
                               )}
                               {reward.status === 'REWARDED' && (
                                 <span className="badge badge-lunas" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
-                                  ✨ SIAP DIGUNAKAN
+                                  {t('✨ SIAP DIGUNAKAN')}
                                 </span>
                               )}
                               {reward.status === 'REDEEMED' && (
                                 <span className="badge badge-draft" style={{ background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
-                                  ✅ SUDAH TERPOTONG
+                                  {t('✅ SUDAH TERPOTONG')}
                                 </span>
                               )}
                             </td>
@@ -1811,7 +1808,7 @@ export default function ClientDashboardPage() {
         <div className="modal-overlay">
           <div className="modal">
             <div className="modal-header">
-              <h3>Metode Pembayaran Tagihan</h3>
+              <h3>{t('Metode Pembayaran Tagihan')}</h3>
               <button className="modal-close" onClick={() => {
                 setSelectedInvoice(null);
                 setPaymentMethod(null);
@@ -1823,15 +1820,15 @@ export default function ClientDashboardPage() {
                <div className="bg-input p-3 rounded space-y-1.5" style={{ background: 'var(--bg-input)' }}>
                  <div className="flex justify-between items-center">
                    <div>
-                     <span className="text-xs text-muted">Tagihan Periode {formatPeriodIndonesian(selectedInvoice.period)}</span>
+                     <span className="text-xs text-muted">{t('Tagihan Periode')} {period(selectedInvoice.period)}</span>
                      <div className="font-bold text-primary text-lg">{money(selectedInvoice.totalAmount ?? selectedInvoice.amount)}</div>
                    </div>
-                   <span className="badge badge-isolir">Belum Bayar</span>
+                   <span className="badge badge-isolir">{t('Belum Bayar')}</span>
                  </div>
                  
                  {((selectedInvoice.totalAmount && selectedInvoice.totalAmount !== selectedInvoice.amount) || (selectedInvoice.prorataFactor && selectedInvoice.prorataFactor < 1)) && (
                    <div className="border-t border-dashed border-gray-700 pt-1.5 mt-1.5 space-y-1 text-xs text-muted" style={{ borderColor: 'var(--glass-border)' }}>
-                     {billLines(selectedInvoice, ispCurrency()).map((line) => (
+                     {billLines(selectedInvoice, ispCurrency(), lang).map((line) => (
                        <div key={line.label} className="flex justify-between">
                          <span>{line.label}:</span>
                          <span>{line.text}</span>
@@ -1843,33 +1840,33 @@ export default function ClientDashboardPage() {
 
               {paymentMethod === null ? (
                 <div className="space-y-3">
-                  <p className="text-xs text-muted">Silakan pilih metode penyelesaian tagihan internet Anda:</p>
+                  <p className="text-xs text-muted">{t('Silakan pilih metode penyelesaian tagihan internet Anda:')}</p>
                   
                   <div className="bg-dark p-3 rounded" style={{ marginBottom: '16px', background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
-                    <label className="text-xs text-muted mb-1 block" style={{ fontWeight: 600 }}>Pembayaran Di Muka (Advance Payment)</label>
+                    <label className="text-xs text-muted mb-1 block" style={{ fontWeight: 600 }}>{t('Pembayaran Di Muka (Advance Payment)')}</label>
                     <div className="flex gap-2">
                       <select 
                         className="form-input flex-1" 
                         value={advanceMonths} 
-                        aria-label="Pembayaran di muka"
+                        aria-label={t('Pembayaran di muka')}
                         onChange={(e) => chooseAdvance(selectedInvoice.id, Number(e.target.value))}
                         disabled={checkoutLoading}
                       >
-                        <option value={0}>Hanya Tagihan Ini (Normal)</option>
-                        <option value={1}>Bayar 1 Bulan Tambahan</option>
-                        <option value={2}>Bayar 2 Bulan Tambahan</option>
-                        <option value={3}>Bayar 3 Bulan Tambahan</option>
-                        <option value={6}>Bayar 6 Bulan Tambahan</option>
-                        <option value={12}>Bayar 1 Tahun Penuh</option>
+                        <option value={0}>{t('Hanya Tagihan Ini (Normal)')}</option>
+                        <option value={1}>{t('Bayar 1 Bulan Tambahan')}</option>
+                        <option value={2}>{t('Bayar 2 Bulan Tambahan')}</option>
+                        <option value={3}>{t('Bayar 3 Bulan Tambahan')}</option>
+                        <option value={6}>{t('Bayar 6 Bulan Tambahan')}</option>
+                        <option value={12}>{t('Bayar 12 Bulan Tambahan')}</option>
                       </select>
                     </div>
                     {advanceMonths > 0 && (
                       <div className="mt-2 text-xs font-bold flex justify-between items-center p-2 rounded" style={{ background: 'rgba(59, 130, 246, 0.1)', color: 'var(--info)' }}>
-                        <span>Total Tagihan Baru:</span>
+                        <span>{t('Total Tagihan Baru:')}</span>
                         <span className="text-sm">
                           {advanceQuote?.invoiceId === selectedInvoice.id && advanceQuote.months === advanceMonths
-                            ? advanceQuote.total !== null ? `${money(advanceQuote.total)}` : 'Gagal menghitung, coba pilih lagi'
-                            : 'Menghitung…'}
+                            ? advanceQuote.total !== null ? `${money(advanceQuote.total)}` : t('Gagal menghitung, coba pilih lagi')
+                            : t('Menghitung…')}
                         </span>
                       </div>
                     )}
@@ -1882,8 +1879,8 @@ export default function ClientDashboardPage() {
                       onClick={() => handleOnlineCheckout(selectedInvoice)}
                       disabled={checkoutLoading}
                     >
-                      <span className="flex items-center gap-2"><CreditCard size={18} /> <strong>Bayar Instan QRIS / VA</strong></span>
-                      <span className="text-xs bg-white text-black px-2 py-0.5 rounded-full font-bold">OTOMATIS</span>
+                      <span className="flex items-center gap-2"><CreditCard size={18} /> <strong>{t('Bayar Instan QRIS / VA')}</strong></span>
+                      <span className="text-xs bg-white text-black px-2 py-0.5 rounded-full font-bold">{t('OTOMATIS')}</span>
                     </button>
                   )}
 
@@ -1892,33 +1889,33 @@ export default function ClientDashboardPage() {
                     className="btn btn-ghost w-full py-4 flex justify-between items-center px-5"
                     onClick={() => setPaymentMethod('manual')}
                   >
-                    <span className="flex items-center gap-2"><Upload size={18} /> <strong>Konfirmasi Transfer Manual</strong></span>
-                    <span className="text-xs bg-purple-bg text-purple px-2 py-0.5 rounded-full font-bold">UPLOAD BUKTI</span>
+                    <span className="flex items-center gap-2"><Upload size={18} /> <strong>{t('Konfirmasi Transfer Manual')}</strong></span>
+                    <span className="text-xs bg-purple-bg text-purple px-2 py-0.5 rounded-full font-bold">{t('UPLOAD BUKTI')}</span>
                   </button>
                 </div>
               ) : (
                 // Manual Upload View
                 <form onSubmit={handleManualPaymentSubmit} className="space-y-4">
-                  {uploadError && <div className="login-error">{uploadError}</div>}
-                  {uploadSuccess && <div className="alert alert-success">{uploadSuccess}</div>}
+                  {uploadError && <div className="login-error">{t(uploadError)}</div>}
+                  {uploadSuccess && <div className="alert alert-success">{t(uploadSuccess)}</div>}
 
                   <div className="note-panel text-xs text-muted space-y-1">
                     {customer?.tenant?.manualTransferInfo ? (
                       <>
-                        <p className="font-bold text-secondary">🏠 Transfer ke rekening:</p>
+                        <p className="font-bold text-secondary">{t('🏠 Transfer ke rekening:')}</p>
                         <p style={{ whiteSpace: 'pre-line' }}><strong>{customer.tenant.manualTransferInfo}</strong></p>
                       </>
                     ) : (
                       <p>
-                        Tanyakan nomor rekening tujuan ke <strong>{customer?.tenant?.name || 'admin ISP Anda'}</strong>
-                        {customer?.tenant?.phone ? <> (WhatsApp {customer.tenant.phone})</> : null}. Jangan transfer ke rekening yang tidak dikonfirmasi admin.
+                        {t('Tanyakan nomor rekening tujuan ke')} <strong>{customer?.tenant?.name || t('admin ISP Anda')}</strong>
+                        {customer?.tenant?.phone ? <> {t('(WhatsApp')} {customer.tenant.phone})</> : null}{t('. Jangan transfer ke rekening yang tidak dikonfirmasi admin.')}
                       </p>
                     )}
-                    <p className="mt-2 text-primary">Setelah transfer, unggah foto/screenshot bukti transaksi di bawah ini. Sistem OCR kami akan membaca nominal transfer Anda untuk mempercepat peninjauan manual.</p>
+                    <p className="mt-2 text-primary">{t('Setelah transfer, unggah foto/screenshot bukti transaksi di bawah ini. Sistem OCR kami akan membaca nominal transfer Anda untuk mempercepat peninjauan manual.')}</p>
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Upload Gambar Bukti (JPEG / PNG / WebP)</label>
+                    <label className="form-label">{t('Upload Gambar Bukti (JPEG / PNG / WebP)')}</label>
                     <input 
                       type="file" 
                       accept="image/*"
@@ -1936,7 +1933,7 @@ export default function ClientDashboardPage() {
                       {/* eslint-disable-next-line @next/next/no-img-element -- blob: preview of a local file */}
                       <img 
                         src={receiptPreview} 
-                        alt="Receipt Preview" 
+                        alt={t('Receipt Preview')} 
                         style={{ width: '100%', height: '200px', objectFit: 'contain' }}
                       />
                     </div>
@@ -1953,14 +1950,14 @@ export default function ClientDashboardPage() {
                       }}
                       disabled={uploading}
                     >
-                      Batal
+                      {t('Batal')}
                     </button>
                     <button 
                       className="btn btn-primary flex-1" 
                       type="submit"
                       disabled={uploading || !receiptFile}
                     >
-                      {uploading ? 'Mengunggah & OCR...' : 'Kirim Konfirmasi'}
+                      {uploading ? t('Mengunggah & OCR...') : t('Kirim Konfirmasi')}
                     </button>
                   </div>
                 </form>
@@ -1975,17 +1972,17 @@ export default function ClientDashboardPage() {
         <div className="modal-overlay">
           <div className="modal">
             <div className="modal-header">
-              <h3>Buat Tiket Laporan Gangguan</h3>
+              <h3>{t('Buat Tiket Laporan Gangguan')}</h3>
               <button className="modal-close" onClick={() => setShowNewTicketModal(false)}>✕</button>
             </div>
             <form onSubmit={handleCreateTicket}>
               <div className="modal-body space-y-4">
                 <div className="form-group">
-                  <label className="form-label">Subjek Masalah</label>
+                  <label className="form-label">{t('Subjek Masalah')}</label>
                   <input 
                     type="text" 
                     className="form-input" 
-                    placeholder="Contoh: Lampu Router Merah LOS / Internet Lambat" 
+                    placeholder={t('Contoh: Lampu Router Merah LOS / Internet Lambat')} 
                     value={newTicketSubject}
                     onChange={e => setNewTicketSubject(e.target.value)}
                     required
@@ -1993,7 +1990,7 @@ export default function ClientDashboardPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Kategori Laporan</label>
+                  <label className="form-label">{t('Kategori Laporan')}</label>
                   <select
                     className="form-input"
                     value={newTicketCategory}
@@ -2001,19 +1998,19 @@ export default function ClientDashboardPage() {
                     required
                     disabled={isSubmittingTicket}
                   >
-                    <option value="GANGGUAN">🛠️ GANGGUAN (Internet Mati / Lambat / Redaman Tinggi)</option>
-                    <option value="TAGIHAN">💳 TAGIHAN (Konfirmasi Bayar / Koreksi Tagihan)</option>
-                    <option value="MUTASI">🔄 MUTASI (Pindah Alamat / Upgrade / Ganti Paket)</option>
-                    <option value="GANTI_PASSWORD">🔑 GANTI PASSWORD (Ubah Nama Wifi / Sandi Router)</option>
-                    <option value="LAINNYA">📝 LAINNYA (Pertanyaan Umum / Info Promo)</option>
+                    <option value="GANGGUAN">{t('🛠️ GANGGUAN (Internet Mati / Lambat / Redaman Tinggi)')}</option>
+                    <option value="TAGIHAN">{t('💳 TAGIHAN (Konfirmasi Bayar / Koreksi Tagihan)')}</option>
+                    <option value="MUTASI">{t('🔄 MUTASI (Pindah Alamat / Upgrade / Ganti Paket)')}</option>
+                    <option value="GANTI_PASSWORD">{t('🔑 GANTI PASSWORD (Ubah Nama Wifi / Sandi Router)')}</option>
+                    <option value="LAINNYA">{t('📝 LAINNYA (Pertanyaan Umum / Info Promo)')}</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Deskripsi Kendala Secara Detail</label>
+                  <label className="form-label">{t('Deskripsi Kendala Secara Detail')}</label>
                   <textarea 
                     className="form-input" 
                     rows={4} 
-                    placeholder="Tuliskan kronologi gangguan, kondisi lampu indikator modem, dan kapan gangguan mulai terjadi..." 
+                    placeholder={t('Tuliskan kronologi gangguan, kondisi lampu indikator modem, dan kapan gangguan mulai terjadi...')} 
                     value={newTicketMessage}
                     onChange={e => setNewTicketMessage(e.target.value)}
                     required
@@ -2024,10 +2021,10 @@ export default function ClientDashboardPage() {
               </div>
               <div className="modal-footer">
                 <button className="btn btn-ghost" type="button" onClick={() => setShowNewTicketModal(false)} disabled={isSubmittingTicket}>
-                  Batal
+                  {t('Batal')}
                 </button>
                 <button className="btn btn-primary" type="submit" disabled={isSubmittingTicket || !newTicketSubject.trim() || !newTicketMessage.trim()}>
-                  {isSubmittingTicket ? 'Mengirim...' : 'Kirim Laporan'}
+                  {isSubmittingTicket ? t('Mengirim...') : t('Kirim Laporan')}
                 </button>
               </div>
             </form>
@@ -2040,38 +2037,38 @@ export default function ClientDashboardPage() {
         <div className="modal-overlay">
           <div className="modal" style={{ maxWidth: '400px' }}>
             <div className="modal-header">
-              <h3>E-Receipt Pembayaran</h3>
+              <h3>{t('E-Receipt Pembayaran')}</h3>
               <button className="modal-close" onClick={() => setViewingReceipt(null)}>✕</button>
             </div>
             <div className="modal-body print-area p-6 space-y-4" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
               <div className="text-center space-y-1">
-                <h4 className="font-bold text-lg" style={{ fontFamily: 'inherit' }}>{customer?.tenant?.name || 'LIGHT.BILL ISP'}</h4>
-                <p className="text-muted">{customer?.tenant?.address || 'Koneksi Internet Fiber'}</p>
-                {customer?.tenant?.phone && <p>Telp: {customer.tenant.phone}</p>}
+                <h4 className="font-bold text-lg" style={{ fontFamily: 'inherit' }}>{customer?.tenant?.name || t('LIGHT.BILL ISP')}</h4>
+                <p className="text-muted">{customer?.tenant?.address || t('Koneksi Internet Fiber')}</p>
+                {customer?.tenant?.phone && <p>{t('Telp:')} {customer.tenant.phone}</p>}
               </div>
               
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
               <div className="space-y-1">
-                <div className="flex justify-between"><span>No. Invoice:</span><span>{invoiceCode(viewingReceipt.id)}</span></div>
-                <div className="flex justify-between"><span>Tanggal Bayar:</span><span>{viewingReceipt.paidDate ? new Date(viewingReceipt.paidDate).toLocaleString('id-ID', zoned()) : '-'}</span></div>
-                <div className="flex justify-between"><span>Metode Bayar:</span><span style={{ textTransform: 'uppercase' }}>{viewingReceipt.method || 'TRANSFER'}</span></div>
+                <div className="flex justify-between"><span>{t('No. Invoice:')}</span><span>{invoiceCode(viewingReceipt.id)}</span></div>
+                <div className="flex justify-between"><span>{t('Tanggal Bayar:')}</span><span>{viewingReceipt.paidDate ? `${date(viewingReceipt.paidDate)} ${time(viewingReceipt.paidDate)}` : '-'}</span></div>
+                <div className="flex justify-between"><span>{t('Metode Bayar:')}</span><span style={{ textTransform: 'uppercase' }}>{t(viewingReceipt.method || 'Transfer')}</span></div>
               </div>
               
               <div className="divider" style={{ borderStyle: 'dashed' }} />
 
               <div className="space-y-1">
-                <div className="flex justify-between"><span>Pelanggan:</span><span>{customer?.name}</span></div>
-                <div className="flex justify-between"><span>ID Pelanggan:</span><span>{customer?.id}</span></div>
-                <div className="flex justify-between"><span>PPPoE User:</span><span>{customer?.pppoeUser}</span></div>
-                <div className="flex justify-between"><span>Paket Layanan:</span><span>{customer?.package?.name}</span></div>
-                <div className="flex justify-between"><span>Tagihan Periode:</span><span>{formatPeriodIndonesian(viewingReceipt.period)}</span></div>
+                <div className="flex justify-between"><span>{t('Pelanggan:')}</span><span>{customer?.name}</span></div>
+                <div className="flex justify-between"><span>{t('ID Pelanggan:')}</span><span>{customer?.id}</span></div>
+                <div className="flex justify-between"><span>{t('PPPoE User:')}</span><span>{customer?.pppoeUser}</span></div>
+                <div className="flex justify-between"><span>{t('Paket Layanan:')}</span><span>{customer?.package?.name}</span></div>
+                <div className="flex justify-between"><span>{t('Tagihan Periode:')}</span><span>{period(viewingReceipt.period)}</span></div>
               </div>
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
               
               <div className="space-y-1">
-                {billLines(viewingReceipt, ispCurrency()).map((line) => (
+                {billLines(viewingReceipt, ispCurrency(), lang).map((line) => (
                   <div key={line.label} className="flex justify-between"><span>{line.label}:</span><span>{line.text}</span></div>
                 ))}
               </div>
@@ -2079,19 +2076,19 @@ export default function ClientDashboardPage() {
               <div className="divider" style={{ borderStyle: 'dashed' }} />
 
               <div className="flex justify-between font-bold text-lg" style={{ fontFamily: 'inherit' }}>
-                <span>TOTAL LUNAS:</span>
+                <span>{t('TOTAL LUNAS:')}</span>
                 <span className="text-primary">{money(viewingReceipt.totalAmount ?? viewingReceipt.paidAmount ?? viewingReceipt.amount)}</span>
               </div>
 
               <div className="divider" style={{ borderStyle: 'dashed' }} />
 
               <div className="text-center space-y-1 text-muted" style={{ fontSize: '10px' }}>
-                <p>✅ TRANSAKSI SAH & BERHASIL DIVERIFIKASI</p>
-                <p>Terima kasih telah berlangganan{customer?.tenant?.name ? ` ${customer.tenant.name}` : ''}!</p>
+                <p>{t('✅ TRANSAKSI SAH & BERHASIL DIVERIFIKASI')}</p>
+                <p>{t('Terima kasih telah berlangganan')}{customer?.tenant?.name ? ` ${customer.tenant.name}` : ''}!</p>
               </div>
             </div>
             <div className="modal-footer">
-              <button className="btn btn-primary w-full" onClick={() => window.print()}>Cetak E-Receipt</button>
+              <button className="btn btn-primary w-full" onClick={() => window.print()}>{t('Cetak E-Receipt')}</button>
             </div>
           </div>
         </div>
@@ -2117,7 +2114,7 @@ export default function ClientDashboardPage() {
             transform: isChatOpen ? 'rotate(180deg)' : 'none',
             position: 'relative',
           }}
-          title="Bantuan Live Chat & Bot"
+          title={t('Bantuan Live Chat & Bot')}
           className="chat-fab"
         >
           {isChatOpen ? (
@@ -2186,10 +2183,10 @@ export default function ClientDashboardPage() {
                 }} />
                 <div>
                   <div style={{ fontWeight: 'bold', fontSize: '14px', color: 'var(--foreground)' }}>
-                    {customer?.tenant?.name || 'Customer Service'}
+                    {customer?.tenant?.name || t('Customer Service')}
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                    WhatsApp Bot & Live Chat
+                    {t('WhatsApp Bot & Live Chat')}
                   </div>
                 </div>
               </div>
@@ -2229,10 +2226,10 @@ export default function ClientDashboardPage() {
                 }}>
                   <span style={{ fontSize: '40px', marginBottom: '8px' }}>🤖</span>
                   <div style={{ fontWeight: 'bold', fontSize: '14px', color: 'var(--foreground)' }}>
-                    Halo {customer?.name}!
+                    {t('Halo')} {customer?.name}!
                   </div>
                   <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 0 0', lineHeight: '1.4' }}>
-                    Ketik apa saja atau gunakan tombol menu cepat di bawah untuk berinteraksi dengan WhatsApp Bot atau CS kami.
+                    {t('Ketik apa saja atau gunakan tombol menu cepat di bawah untuk berinteraksi dengan WhatsApp Bot atau CS kami.')}
                   </p>
                 </div>
               ) : (
@@ -2275,7 +2272,7 @@ export default function ClientDashboardPage() {
                       {/* Name Label for Staff/Bot */}
                       {!isSelf && (
                         <span style={{ fontSize: '9px', color: 'var(--muted)', marginBottom: '2px', marginLeft: '4px' }}>
-                          {isBot ? '🤖 Bot' : '📞 Customer Service'}
+                          {isBot ? t('🤖 Bot') : t('📞 Customer Service')}
                         </span>
                       )}
 
@@ -2336,13 +2333,13 @@ export default function ClientDashboardPage() {
                   }}
                   className="quick-action-pill"
                 >
-                  {act.label}
+                  {t(act.label)}
                 </button>
               ))}
             </div>
 
             {/* Input Bar */}
-            {chatError && <div className="text-xs text-danger px-3 py-1" role="alert">{chatError}</div>}
+            {chatError && <div className="text-xs text-danger px-3 py-1" role="alert">{t(chatError)}</div>}
             <form
               onSubmit={handleSendChatMessage}
               style={{
@@ -2355,7 +2352,7 @@ export default function ClientDashboardPage() {
             >
               <input
                 type="text"
-                placeholder="Ketik pesan..."
+                placeholder={t('Ketik pesan...')}
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 style={{
@@ -2383,7 +2380,7 @@ export default function ClientDashboardPage() {
                 }}
                 disabled={chatSending || !chatText.trim()}
               >
-                Kirim
+                {t('Kirim')}
               </button>
             </form>
           </div>

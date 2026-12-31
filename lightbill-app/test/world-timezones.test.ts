@@ -142,5 +142,5 @@ it('no calculation falls back to the zone of the server', () => {
   };
   walk('src');
   // The engine starts with it until the ISP's settings are loaded.
-  expect(found.sort()).toEqual(['app/layout.tsx', 'lib/isp-zone.ts', 'lib/tenant-zone.ts', 'lib/time.ts', 'lib/whatsapp-engine.ts']);
+  expect(found.sort()).toEqual(['lib/isp-zone.ts', 'lib/tenant-zone.ts', 'lib/time.ts', 'lib/whatsapp-engine.ts']);
 });

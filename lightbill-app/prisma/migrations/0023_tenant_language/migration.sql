@@ -1,0 +1,1 @@
+ALTER TABLE "Tenant" ADD COLUMN "language" TEXT NOT NULL DEFAULT 'id';

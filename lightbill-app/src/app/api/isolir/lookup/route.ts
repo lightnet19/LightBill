@@ -1,11 +1,19 @@
 import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import type { Tenant } from '@prisma/client';
 import { limitByIp, isRateLimited, recordFailure } from '@/lib/rate-limit';
 import { phoneNumbers, waNumber } from '@/lib/phone-format';
 import { maskName } from '@/lib/mask';
 import { getClientIp } from '@/lib/client-ip';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
+
+const contact = (t: Tenant) => ({
+  name: t.name,
+  ...localeOf(t),
+  // For the wa.me link, which needs the international form.
+  phone: t.phone && waNumber(t.phone, t.country),
+});
 
 export async function GET(req: NextRequest) {
   try {
@@ -63,8 +71,11 @@ export async function GET(req: NextRequest) {
     }
 
     if (!customer) {
+      // With one ISP on this server the visitor can still be told whom to contact.
+      const tenants = await prisma.tenant.findMany({ take: 2 });
       return Response.json({
         found: false,
+        tenant: tenants.length === 1 ? contact(tenants[0]) : null,
         ip: clientIp,
         message: 'Pelanggan terisolir tidak ditemukan dengan IP atau kata kunci pencarian tersebut.',
       });
@@ -89,15 +100,12 @@ export async function GET(req: NextRequest) {
       customer: {
         id: customer.id,
         name: maskName(customer.name),
+        // Stopped at their own request, not for unpaid bills.
+        paused: customer.suspendType === 'sementara',
         packageName: customer.package.name,
         packageSpeed: customer.package.speed,
       },
-      tenant: {
-        name: customer.tenant.name,
-        ...localeOf(customer.tenant),
-        // For the wa.me link, which needs the international form.
-        phone: customer.tenant.phone && waNumber(customer.tenant.phone, customer.tenant.country),
-      },
+      tenant: contact(customer.tenant),
       invoices: invoices.map((inv) => ({
         id: inv.id,
         period: inv.period,

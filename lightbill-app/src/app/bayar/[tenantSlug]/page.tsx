@@ -1,11 +1,12 @@
 'use client';
 
-import { money, setIspLocale } from '@/lib/isp-money';
 import { useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User } from 'lucide-react';
+import { Search, CreditCard, AlertCircle, CheckCircle } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { zoned } from '@/lib/isp-zone';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import ManualTransfer from '@/components/ManualTransfer';
+import { useLanguage } from '@/components/LanguageProvider';
 
 interface CustomerInfo {
   id: string;
@@ -36,6 +37,7 @@ interface TenantInfo {
   phone: string | null;
   address: string | null;
   paymentGateway: string;
+  manualTransferInfo: string | null;
   midtransClientKey: string | null;
   midtransIsProduction: boolean;
   enablePPN: boolean;
@@ -57,6 +59,7 @@ interface MidtransSnap {
 type MidtransWindow = Window & { snap?: MidtransSnap };
 
 export default function PublicBillingPortal() {
+  const { t, money, period, date, setIsp } = useLanguage();
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -106,7 +109,7 @@ export default function PublicBillingPortal() {
         return;
       }
 
-      setIspLocale(data.tenant);
+      setIsp(data.tenant);
       setCustomer(data.customer);
       setInvoices(data.invoices);
       setTenant(data.tenant);
@@ -138,19 +141,6 @@ export default function PublicBillingPortal() {
       return;
     }
     fetchBillingData(customerId, phone4);
-  };
-
-  const formatPeriodIndonesian = (period: string): string => {
-    const parts = period.split('-');
-    if (parts.length !== 2) return period;
-    const [year, month] = parts;
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-    const monthIdx = parseInt(month, 10) - 1;
-    const monthName = months[monthIdx] || month;
-    return `${monthName} ${year}`;
   };
 
   const handleToggleInvoice = (invId: string) => {
@@ -266,6 +256,7 @@ export default function PublicBillingPortal() {
   return (
     <div className="login-page" style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', minHeight: '100vh', overflowY: 'auto' }}>
       <div className="login-theme-wrapper" style={{ alignSelf: 'flex-end', marginBottom: '24px' }}>
+        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
 
@@ -283,18 +274,18 @@ export default function PublicBillingPortal() {
               ⚡
             </div>
             <div>
-              <h1 className="text-lg font-bold mb-0">{tenant?.name || 'Portal Pembayaran'}</h1>
-              <p className="text-xs text-muted">Aplikasi Pembayaran Tagihan Internet Mandiri</p>
+              <h1 className="text-lg font-bold mb-0">{tenant?.name || t('Portal Pembayaran')}</h1>
+              <p className="text-xs text-muted">{t('Aplikasi Pembayaran Tagihan Internet Mandiri')}</p>
             </div>
           </div>
 
-          <form onSubmit={handleSearch} className="flex gap-2">
-            <div style={{ flex: 1, position: 'relative' }}>
+          <form onSubmit={handleSearch} className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 240px', position: 'relative' }}>
               <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '16px', height: '16px', color: 'var(--text-muted)' }} />
               <input
                 className="form-input"
                 style={{ paddingLeft: '38px', height: '42px' }}
-                placeholder="Masukkan ID Pelanggan atau PPPoE Username"
+                placeholder={t('Masukkan ID Pelanggan atau PPPoE Username')}
                 value={customerId}
                 onChange={e => setCustomerId(e.target.value)}
                 required
@@ -303,9 +294,9 @@ export default function PublicBillingPortal() {
             </div>
             <input
               className="form-input"
-              style={{ width: '120px', height: '42px', textAlign: 'center', letterSpacing: '2px' }}
-              placeholder="4 digit HP"
-              aria-label="4 digit terakhir nomor HP terdaftar"
+              style={{ flex: '1 0 120px', width: '120px', height: '42px', textAlign: 'center', letterSpacing: '2px' }}
+              placeholder={t('4 digit HP')}
+              aria-label={t('4 digit terakhir nomor HP terdaftar')}
               inputMode="numeric"
               maxLength={4}
               value={phone4}
@@ -314,24 +305,24 @@ export default function PublicBillingPortal() {
               disabled={loading}
             />
             <button className="btn btn-primary" type="submit" disabled={loading} style={{ height: '42px', padding: '0 20px' }}>
-              {loading ? 'Mencari...' : 'Cari'}
+              {loading ? t('Mencari...') : t('Cari')}
             </button>
           </form>
 
           <div className="mt-4 text-center" style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '12px' }}>
-            <span className="text-xs text-muted">Pelanggan Baru? </span>
+            <span className="text-xs text-muted">{t('Pelanggan Baru?')} </span>
             <a 
               href={`/daftar/${tenantSlug}`} 
               className="text-xs font-semibold text-primary hover:underline"
             >
-              Daftar Pasang Baru Internet Disini &rarr;
+              {t('Daftar Pasang Baru Internet Disini →')}
             </a>
           </div>
 
           {error && (
             <div className="login-error mt-3 mb-0 flex items-start gap-2" style={{ margin: '12px 0 0 0' }}>
               <AlertCircle className="shrink-0" style={{ width: '16px', height: '16px', marginTop: '2px' }} />
-              <span>{error}</span>
+              <span>{t(error)}</span>
             </div>
           )}
         </div>
@@ -345,26 +336,15 @@ export default function PublicBillingPortal() {
                 <div>
                   <span className={`badge ${getStatusBadgeClass(customer.status, customer.suspendType)} mb-1.5`}>
                     <span className="badge-dot" />
-                    {getStatusLabel(customer.status, customer.suspendType)}
+                    {t(getStatusLabel(customer.status, customer.suspendType))}
                   </span>
                   <h2 className="text-xl font-bold">{customer.name}</h2>
                   <p className="text-xs text-muted font-mono">{customer.id}</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs text-muted block">Paket Layanan</span>
+                  <span className="text-xs text-muted block">{t('Paket Layanan')}</span>
                   <span className="font-bold text-primary">{customer.packageName}</span>
                   <span className="text-xs text-muted block">{customer.packageSpeed}</span>
-                </div>
-              </div>
-
-              <div className="grid-2 mt-3 pt-3" style={{ borderTop: '1px solid var(--glass-border)' }}>
-                <div className="flex items-center gap-2 text-xs text-muted">
-                  <Wifi style={{ width: '14px', height: '14px' }} />
-                  <span>Koneksi PPPoE Aktif</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-muted justify-end">
-                  <User style={{ width: '14px', height: '14px' }} />
-                  <span>ISP Partner Terverifikasi</span>
                 </div>
               </div>
             </div>
@@ -373,14 +353,14 @@ export default function PublicBillingPortal() {
             <div className="card" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)', padding: '16px' }}>
               <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5">
                 <CreditCard style={{ width: '16px', height: '16px', color: 'var(--primary)' }} />
-                <span>Rincian Tagihan Belum Terbayar</span>
+                <span>{t('Rincian Tagihan Belum Terbayar')}</span>
               </h3>
 
               {invoices.filter(inv => inv.status !== 'lunas').length === 0 ? (
                 <div className="text-center py-6 text-muted">
                   <CheckCircle style={{ width: '48px', height: '48px', color: 'var(--success)', margin: '0 auto 12px', opacity: 0.8 }} />
-                  <p className="font-semibold text-success">Layanan Bersih dari Tunggakan</p>
-                  <p className="text-xs">Semua tagihan Anda telah terbayar lunas. Terima kasih!</p>
+                  <p className="font-semibold text-success">{t('Layanan Bersih dari Tunggakan')}</p>
+                  <p className="text-xs">{t('Semua tagihan Anda telah terbayar lunas. Terima kasih!')}</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2.5">
@@ -443,10 +423,10 @@ export default function PublicBillingPortal() {
                           <div className="flex justify-between items-start">
                             <div>
                               <p className="font-semibold text-xs leading-none mb-1">
-                                Periode {formatPeriodIndonesian(inv.period)}
+                                {t('Periode')} {period(inv.period)}
                               </p>
                               <span className="text-xxs text-muted block">
-                                Jatuh Tempo: {new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' }))}
+                                {t('Jatuh Tempo:')} {date(inv.dueDate)}
                               </span>
                             </div>
                             <div className="text-right">
@@ -460,14 +440,14 @@ export default function PublicBillingPortal() {
                           {inv.isSkipped && (
                             <div className="mt-1.5 text-xxs text-warning flex items-center gap-1">
                               <AlertCircle style={{ width: '10px', height: '10px' }} />
-                              <span>Ditangguhkan (Berhenti Sementara) — Tidak ditagihkan</span>
+                              <span>{t('Ditangguhkan (Berhenti Sementara) — Tidak ditagihkan')}</span>
                             </div>
                           )}
 
                           {!inv.isPayable && canSelect && !isSelected && (
                             <div className="mt-1.5 text-xxs text-muted flex items-center gap-1">
                               <AlertCircle style={{ width: '10px', height: '10px' }} />
-                              <span>Bulan sebelumnya ikut dibayar bila bulan ini dipilih</span>
+                              <span>{t('Bulan sebelumnya ikut dibayar bila bulan ini dipilih')}</span>
                             </div>
                           )}
                         </div>
@@ -477,12 +457,14 @@ export default function PublicBillingPortal() {
                 </div>
               )}
             </div>
+
+            {tenant?.paymentGateway === 'none' && invoices.some((inv) => inv.status !== 'lunas' && !inv.isSkipped) && <ManualTransfer isp={tenant} />}
           </div>
         )}
       </div>
 
       {/* Sticky Bottom Bar */}
-      {selectedInvoiceIds.length > 0 && customer && (
+      {selectedInvoiceIds.length > 0 && customer && tenant && tenant.paymentGateway !== 'none' && (
         <div
           style={{
             position: 'fixed',
@@ -502,7 +484,7 @@ export default function PublicBillingPortal() {
           <div className="flex justify-between items-center w-full" style={{ width: '100%', maxWidth: '640px' }}>
             <div>
               <p className="text-xxs text-muted leading-none mb-1">
-                Total ({selectedInvoiceIds.length} Tagihan) Terpilih
+                {t('Total (')}{selectedInvoiceIds.length} {t('Tagihan) Terpilih')}
               </p>
               <p className="text-lg font-bold text-primary leading-none">
                 {money(calculateTotal())}
@@ -515,11 +497,11 @@ export default function PublicBillingPortal() {
               style={{ padding: '10px 24px' }}
             >
               {checkoutLoading ? (
-                'Memproses...'
+                t('Memproses...')
               ) : (
                 <>
                   <CreditCard style={{ width: '16px', height: '16px' }} />
-                  <span>Bayar Sekarang</span>
+                  <span>{t('Bayar Sekarang')}</span>
                 </>
               )}
             </button>

@@ -1,5 +1,6 @@
 import { isCountry } from '@/lib/countries';
 import { isCurrency } from '@/lib/money';
+import { isLanguage } from '@/lib/i18n';
 import { gatewayAccepts, hasAmounts } from '@/lib/tenant-currency';
 import { moveTimezone } from '@/lib/move-timezone';
 import { loadWhatsAppSettings } from '@/lib/whatsapp-engine';
@@ -125,6 +126,7 @@ export async function PUT(req: NextRequest) {
       timezone,
       country,
       currency,
+      language,
       paymentGateway,
       midtransClientKey,
       midtransServerKey,
@@ -207,6 +209,9 @@ export async function PUT(req: NextRequest) {
       return Response.json({ error: 'Zona waktu tidak dikenal.' }, { status: 400 });
     }
 
+    if (language !== undefined && !isLanguage(language)) {
+      return Response.json({ error: 'Bahasa tidak dikenal.' }, { status: 400 });
+    }
     if (country !== undefined && !isCountry(country)) {
       return Response.json({ error: 'Negara tidak dikenal.' }, { status: 400 });
     }
@@ -228,6 +233,7 @@ export async function PUT(req: NextRequest) {
     if (address !== undefined) updateData.address = address;
     if (phone !== undefined) updateData.phone = phone;
     if (country !== undefined) updateData.country = country;
+    if (language !== undefined) updateData.language = language;
     if (newCurrency) updateData.currency = currency;
     // Saving the form as it is leaves an ISP on the server's default.
     const newZone = timezone !== undefined && timezone !== user.timezone;

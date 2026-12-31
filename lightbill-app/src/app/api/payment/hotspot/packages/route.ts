@@ -16,8 +16,8 @@ export async function GET(req: NextRequest) {
 
   const slug = req.nextUrl.searchParams.get('tenant');
   const tenant = slug
-    ? await prisma.tenant.findUnique({ where: { slug }, select: { id: true, name: true, paymentGateway: true, timezone: true, country: true, currency: true } })
-    : await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, paymentGateway: true, timezone: true, country: true, currency: true } });
+    ? await prisma.tenant.findUnique({ where: { slug }, select: { id: true, name: true, paymentGateway: true, timezone: true, country: true, currency: true, language: true } })
+    : await prisma.tenant.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, paymentGateway: true, timezone: true, country: true, currency: true, language: true } });
   if (!tenant) return Response.json({ error: 'ISP tidak ditemukan.' }, { status: 404 });
 
   const packages = await prisma.package.findMany({

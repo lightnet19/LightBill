@@ -1,6 +1,7 @@
 'use client';
 
 import MoneyInput from '@/components/MoneyInput';
+import type { Language } from '@/lib/i18n';
 import { ispCurrency, moneySymbol, phoneExample, setIspLocale } from '@/lib/isp-money';
 import LocaleFields from './LocaleFields';
 import { useEffect, useState } from 'react';
@@ -55,6 +56,7 @@ interface TenantSettings {
   timezone: string;
   country: string;
   currency: string;
+  language: Language;
   /** Read only: amounts exist in the current currency. */
   currencyLocked: boolean;
   billUsageOnStop: boolean;
@@ -120,6 +122,7 @@ export default function SettingsPage() {
     timezone: '',
     country: 'ID',
     currency: 'IDR',
+    language: 'id',
     currencyLocked: true,
     billUsageOnStop: true,
     graceReconnects: true,
@@ -197,6 +200,7 @@ export default function SettingsPage() {
             timezone: data.timezone,
             country: data.country,
             currency: data.currency,
+            language: data.language,
             currencyLocked: data.currencyLocked,
             billUsageOnStop: data.billUsageOnStop !== false,
             graceReconnects: data.graceReconnects !== false,

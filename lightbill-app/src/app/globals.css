@@ -726,6 +726,17 @@ input, select, textarea { font-family: inherit; }
 }
 
 /* --- Theme Switcher Dropdown --- */
+.login-theme-wrapper {
+  display: flex;
+  gap: 8px;
+}
+
+/* The ISP's name needs the room on a phone. */
+@media (max-width: 640px) {
+  .portal-header .theme-label-active,
+  .portal-header .theme-chevron { display: none; }
+}
+
 .theme-switcher-container {
   position: relative;
   display: inline-block;

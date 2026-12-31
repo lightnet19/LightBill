@@ -1,12 +1,13 @@
 'use client';
 import { useMemo } from 'react';
-import { Coins, Globe } from 'lucide-react';
+import { Coins, Globe, Languages } from 'lucide-react';
 import TimezoneField from './TimezoneField';
 import { COUNTRIES } from '@/lib/countries';
 import { currencySymbol, formatMoney, fromUnits } from '@/lib/money';
 import { callingCode } from '@/lib/phone-format';
+import { LANGUAGES, type Language } from '@/lib/i18n';
 
-export interface LocaleSettings { country: string; currency: string; timezone: string }
+export interface LocaleSettings { country: string; currency: string; timezone: string; language: Language }
 
 /** [code, name] sorted by name, in Indonesian. */
 function named(type: 'region' | 'currency', codes: Iterable<string>): [string, string][] {
@@ -14,7 +15,7 @@ function named(type: 'region' | 'currency', codes: Iterable<string>): [string, s
   return [...codes].map((c): [string, string] => [c, names.of(c) ?? c]).sort((a, b) => a[1].localeCompare(b[1], 'id'));
 }
 
-/** Where the ISP is. Picking a country fills in its currency and timezone. */
+/** Where the ISP is. Picking a country fills in its currency, timezone and language. */
 export default function LocaleFields({ value, currencyLocked, onChange }: {
   value: LocaleSettings;
   /** Amounts exist in the current currency. */
@@ -25,7 +26,7 @@ export default function LocaleFields({ value, currencyLocked, onChange }: {
   const currencies = useMemo(() => named('currency', Intl.supportedValuesOf('currency')), []);
   const pick = (country: string) => {
     const suggested = COUNTRIES.get(country)!;
-    onChange({ country, timezone: suggested.timezone, ...(currencyLocked ? {} : { currency: suggested.currency }) });
+    onChange({ country, timezone: suggested.timezone, language: country === 'ID' ? 'id' : 'en', ...(currencyLocked ? {} : { currency: suggested.currency }) });
   };
   return (
     <>
@@ -61,6 +62,17 @@ export default function LocaleFields({ value, currencyLocked, onChange }: {
         </div>
       </div>
       <TimezoneField value={value.timezone} onChange={(timezone) => onChange({ timezone })} />
+      <div className="form-group mb-0">
+        <label className="form-label flex items-center gap-1" htmlFor="language">
+          <Languages size={12} style={{ color: 'var(--primary)' }} /> Bahasa Halaman Pelanggan
+        </label>
+        <select id="language" className="form-control" value={value.language} onChange={(e) => onChange({ language: e.target.value as Language })}>
+          {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+        <span className="text-xs text-muted" style={{ display: 'block', marginTop: 4 }}>
+          Untuk portal, tagihan, pendaftaran, dan voucher. Pelanggan bisa menggantinya sendiri. Pesan WhatsApp dan dashboard masih berbahasa Indonesia.
+        </span>
+      </div>
     </>
   );
 }

@@ -21,6 +21,8 @@ model Tenant {
   country   String  @default("ID")
   /// Amounts are whole numbers in its smallest unit (lib/money.ts).
   currency  String  @default("IDR")
+  /// Language of the pages for customers: id or en (lib/i18n.ts).
+  language  String  @default("id")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

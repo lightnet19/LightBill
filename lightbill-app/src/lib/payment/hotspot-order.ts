@@ -22,6 +22,10 @@ export type HotspotOrder =
 
 const fail = (status: number, error: string): HotspotOrder => ({ ok: false, status, error });
 
+/** The voucher page of an ISP; with an order id it waits for and shows that voucher. */
+export const voucherPage = (origin: string, slug: string, orderId?: string): string =>
+  `${origin}/hotspot/buy?tenant=${encodeURIComponent(slug)}${orderId ? `&token=${orderId}` : ''}`;
+
 async function gatewayPost(url: string, key: string, body: unknown): Promise<Record<string, string> | null> {
   try {
     const res = await fetch(url, {
@@ -109,7 +113,7 @@ export async function createHotspotOrder(input: {
       amount: invoice.amount,
       description: name,
       customer: { given_names: customer.name, mobile_number: phone },
-      ...(origin ? { success_redirect_url: `${origin}/hotspot/buy?token=${orderId}`, failure_redirect_url: `${origin}/hotspot/buy` } : {}),
+      ...(origin ? { success_redirect_url: voucherPage(origin, tenant.slug, orderId), failure_redirect_url: voucherPage(origin, tenant.slug) } : {}),
     });
     paymentUrl = data?.invoice_url;
     paymentToken = data?.id;
