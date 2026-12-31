@@ -20,6 +20,13 @@ export async function GET(req: NextRequest) {
   if (!guard.ok) return guard.response;
   const user = guard.user;
 
+  // For the cards above the list, which a search or filter must not change.
+  if (req.nextUrl.searchParams.get('counts')) {
+    const rows = await prisma.customer.groupBy({ by: ['status'], where: { tenantId: user.tenantId }, _count: true });
+    const of = (status: string) => rows.find((r) => r.status === status)?._count ?? 0;
+    return Response.json({ all: rows.reduce((sum, r) => sum + r._count, 0), active: of('active'), isolir: of('isolir'), nonaktif: of('nonaktif') });
+  }
+
   const search = req.nextUrl.searchParams.get('search') || '';
   const status = req.nextUrl.searchParams.get('status') || '';
   const routerId = req.nextUrl.searchParams.get('routerId') || '';

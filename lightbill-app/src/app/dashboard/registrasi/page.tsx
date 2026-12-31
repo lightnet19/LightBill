@@ -1,5 +1,6 @@
 'use client';
-import { ispCountry, money, phoneExample } from '@/lib/isp-money';
+import { useLanguage } from '@/components/LanguageProvider';
+import { ispCountry, phoneExample } from '@/lib/isp-money';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { extractNikDigits, normalizeNickname, pppoeUsername } from '@/lib/pppoe-username';
@@ -7,7 +8,6 @@ import { apiFetch, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
 import { copyText } from '@/lib/clipboard';
-import { zoned } from '@/lib/isp-zone';
 
 interface Registration {
   id: string;
@@ -52,6 +52,7 @@ interface OdpOption {
 const minIdLength = () => (ispCountry() === 'ID' ? 12 : 3);
 
 export default function RegistrasiPage() {
+  const { lang, t, money, date } = useLanguage();
   const [user, setUser] = useState<{ id: string; name: string; role: string; tenantId: string } | null>(null);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [routers, setRouters] = useState<RouterOption[]>([]);
@@ -133,11 +134,11 @@ export default function RegistrasiPage() {
           }));
         },
         (error) => {
-          alert(`Gagal mengambil lokasi GPS: ${error.message}`);
+          alert(t('Gagal mengambil lokasi GPS: {message}', { message: error.message }));
         }
       );
     } else {
-      alert('Browser tidak mendukung pendeteksi lokasi GPS.');
+      alert(t('Browser tidak mendukung pendeteksi lokasi GPS.'));
     }
   };
 
@@ -159,7 +160,7 @@ export default function RegistrasiPage() {
       const data = await res.json();
 
       if (res.ok) {
-        alert(data.message || 'Registrasi berhasil dikirim!');
+        alert(data.message || t('Registrasi berhasil dikirim!'));
         
         // Reset form
         setForm(prev => ({
@@ -185,10 +186,10 @@ export default function RegistrasiPage() {
         }
         loadRegistrations();
       } else {
-        alert(`Gagal: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(false);
     }
@@ -196,7 +197,7 @@ export default function RegistrasiPage() {
 
   // Process manual approval
   const handleApprove = async (reg: Registration) => {
-    if (!confirm(`Setujui pendaftaran pelanggan "${reg.nameKtp}" dan buat akun PPPoE "${reg.pppoeUser}"?`)) return;
+    if (!confirm(t('Setujui pendaftaran pelanggan "{nameKtp}" dan buat akun PPPoE "{pppoeUser}"?', { nameKtp: reg.nameKtp, pppoeUser: reg.pppoeUser }))) return;
     setActionLoading(true);
     try {
       const res = await apiFetch(`/api/field-registration/${reg.id}/approve`, {
@@ -215,10 +216,10 @@ export default function RegistrasiPage() {
         if (data.routerProvisioned === false) alert(data.message);
         loadRegistrations();
       } else {
-        alert(`Gagal menyetujui: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyetujui: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(false);
     }
@@ -228,7 +229,7 @@ export default function RegistrasiPage() {
   const handleRejectSubmit = async () => {
     if (!rejectingReg) return;
     if (!rejectionReason.trim()) {
-      alert('Alasan penolakan harus diisi.');
+      alert(t('Alasan penolakan harus diisi.'));
       return;
     }
     setActionLoading(true);
@@ -239,15 +240,15 @@ export default function RegistrasiPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message || 'Pendaftaran ditolak.');
+        alert(data.message || t('Pendaftaran ditolak.'));
         setRejectingReg(null);
         setRejectionReason('');
         loadRegistrations();
       } else {
-        alert(`Gagal menolak: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menolak: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setActionLoading(false);
     }
@@ -263,12 +264,12 @@ export default function RegistrasiPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert('Pengaturan persetujuan registrasi berhasil disimpan.');
+        alert(t('Pengaturan persetujuan registrasi berhasil disimpan.'));
       } else {
-        alert(`Gagal menyimpan: ${data.error || 'Terjadi kesalahan'}`);
+        alert(t('Gagal menyimpan: {kesalahan}', { kesalahan: t(data.error || 'Terjadi kesalahan') }));
       }
     } catch (err) {
-      alert(`Error: ${errorMessage(err)}`);
+      alert(t('Error: {err}', { err: errorMessage(err) }));
     } finally {
       setConfigSaving(false);
     }
@@ -277,7 +278,7 @@ export default function RegistrasiPage() {
   // Copy receipt text to clipboard
   const handleCopyReceipt = async () => {
     if (!approvedResult) return;
-    if (await copyText(approvedResult.activationText)) alert('Kopi teks aktivasi berhasil disalin ke clipboard!');
+    if (await copyText(approvedResult.activationText)) alert(t('Kopi teks aktivasi berhasil disalin ke clipboard!'));
   };
 
   const loadOnMount = useEffectEvent(() => {
@@ -335,9 +336,9 @@ export default function RegistrasiPage() {
   if (!user) return null;
 
   const statusBadges: Record<string, React.ReactNode> = {
-    pending: <span className="badge badge-warning">⏳ Pending</span>,
-    approved: <span className="badge badge-success">🟢 Disetujui</span>,
-    rejected: <span className="badge badge-danger">🔴 Ditolak</span>,
+    pending: <span className="badge badge-warning">{t('⏳ Pending')}</span>,
+    approved: <span className="badge badge-success">{t('🟢 Disetujui')}</span>,
+    rejected: <span className="badge badge-danger">{t('🔴 Ditolak')}</span>,
   };
 
   return (
@@ -360,7 +361,7 @@ export default function RegistrasiPage() {
               cursor: 'pointer',
             }}
           >
-            ⏳ Menunggu Persetujuan
+            {t('⏳ Menunggu Persetujuan')}
           </button>
         )}
         <button
@@ -377,7 +378,7 @@ export default function RegistrasiPage() {
             cursor: 'pointer',
           }}
         >
-          📋 {user.role === 'teknisi' ? 'Riwayat Saya' : 'Semua Registrasi'}
+          📋 {user.role === 'teknisi' ? t('Riwayat Saya') : t('Semua Registrasi')}
         </button>
         <button
           className={`tab-btn ${activeTab === 'form' ? 'active' : ''}`}
@@ -393,7 +394,7 @@ export default function RegistrasiPage() {
             cursor: 'pointer',
           }}
         >
-          ✍️ Form Registrasi
+          {t('✍️ Form Registrasi')}
         </button>
         {can(user, Action.APPROVE_REGISTRATION) && (
           <button
@@ -410,7 +411,7 @@ export default function RegistrasiPage() {
               cursor: 'pointer',
             }}
           >
-            ⚙️ Alur Persetujuan
+            {t('⚙️ Alur Persetujuan')}
           </button>
         )}
       </div>
@@ -422,7 +423,7 @@ export default function RegistrasiPage() {
             <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }}>🔍</span>
             <input
               className="form-input"
-              placeholder="Cari nama pelanggan, NIK KTP, username PPPoE..."
+              placeholder={t('Cari nama pelanggan, NIK KTP, username PPPoE...')}
               value={search}
               onChange={e => setSearch(e.target.value)}
               style={{ paddingLeft: '36px', width: '100%' }}
@@ -435,13 +436,13 @@ export default function RegistrasiPage() {
               value={filterStatus}
               onChange={e => setFilterStatus(e.target.value)}
             >
-              <option value="">Semua Status</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Disetujui</option>
-              <option value="rejected">Ditolak</option>
+              <option value="">{t('Semua Status')}</option>
+              <option value="pending">{t('Pending')}</option>
+              <option value="approved">{t('Disetujui')}</option>
+              <option value="rejected">{t('Ditolak')}</option>
             </select>
           )}
-          <button className="btn btn-primary" onClick={() => loadRegistrations()}>🔄 Refresh</button>
+          <button className="btn btn-primary" onClick={() => loadRegistrations()}>{t('🔄 Refresh')}</button>
         </div>
       )}
 
@@ -451,26 +452,26 @@ export default function RegistrasiPage() {
       {activeTab === 'pending' && user.role !== 'teknisi' && (
         <div className="card">
           {loading ? (
-            <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat data registrasi pending...</div>
+            <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Memuat data registrasi pending...')}</div>
           ) : (
             <div className="table-container">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Pelanggan (KTP)</th>
-                    <th>WhatsApp / Alamat</th>
-                    <th>Kredensial PPPoE</th>
-                    <th>Paket / Router</th>
-                    <th>Staf Pengaju</th>
-                    <th>Tanggal Input</th>
-                    {can(user, Action.APPROVE_REGISTRATION) && <th style={{ width: '180px' }}>Aksi</th>}
+                    <th>{t('Pelanggan (KTP)')}</th>
+                    <th>{t('WhatsApp / Alamat')}</th>
+                    <th>{t('Kredensial PPPoE')}</th>
+                    <th>{t('Paket / Router')}</th>
+                    <th>{t('Staf Pengaju')}</th>
+                    <th>{t('Tanggal Input')}</th>
+                    {can(user, Action.APPROVE_REGISTRATION) && <th style={{ width: '180px' }}>{t('Aksi')}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {registrations.filter(r => r.status === 'pending').length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center text-muted" style={{ padding: '40px' }}>
-                        Tidak ada pengajuan registrasi yang sedang menunggu persetujuan.
+                        {t('Tidak ada pengajuan registrasi yang sedang menunggu persetujuan.')}
                       </td>
                     </tr>
                   ) : (
@@ -478,7 +479,7 @@ export default function RegistrasiPage() {
                       <tr key={reg.id}>
                         <td>
                           <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{reg.nameKtp}</div>
-                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>NIK: {reg.idNumber} ({reg.nickname})</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{t('NIK: {idNumber} ({nickname})', { idNumber: reg.idNumber, nickname: reg.nickname })}</div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{reg.phone}</div>
@@ -497,7 +498,7 @@ export default function RegistrasiPage() {
                           <div className="text-sm">{reg.submitter.name}</div>
                         </td>
                         <td className="text-xs text-muted">
-                          {formatDateTime(reg.createdAt)}
+                          {formatDateTime(reg.createdAt, lang)}
                         </td>
                         {can(user, Action.APPROVE_REGISTRATION) && (
                           <td>
@@ -507,14 +508,14 @@ export default function RegistrasiPage() {
                                 onClick={() => handleApprove(reg)}
                                 disabled={actionLoading}
                               >
-                                ✓ Setujui
+                                {t('✓ Setujui')}
                               </button>
                               <button
                                 className="btn btn-danger btn-xs"
                                 onClick={() => setRejectingReg(reg)}
                                 disabled={actionLoading}
                               >
-                                ✗ Tolak
+                                {t('✗ Tolak')}
                               </button>
                             </div>
                           </td>
@@ -533,26 +534,26 @@ export default function RegistrasiPage() {
       {activeTab === 'all' && (
         <div className="card">
           {loading ? (
-            <div className="text-center text-muted" style={{ padding: '40px' }}>Memuat data riwayat registrasi...</div>
+            <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Memuat data riwayat registrasi...')}</div>
           ) : (
             <div className="table-container">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Pelanggan (KTP)</th>
-                    <th>WhatsApp / Alamat</th>
-                    <th>PPPoE User</th>
-                    <th>Paket / Router</th>
-                    <th>Status</th>
-                    <th>Keterangan / Reviewer</th>
-                    <th>Tanggal Input</th>
+                    <th>{t('Pelanggan (KTP)')}</th>
+                    <th>{t('WhatsApp / Alamat')}</th>
+                    <th>{t('PPPoE User')}</th>
+                    <th>{t('Paket / Router')}</th>
+                    <th>{t('Status')}</th>
+                    <th>{t('Keterangan / Reviewer')}</th>
+                    <th>{t('Tanggal Input')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {registrations.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center text-muted" style={{ padding: '40px' }}>
-                        Tidak ada riwayat registrasi yang ditemukan.
+                        {t('Tidak ada riwayat registrasi yang ditemukan.')}
                       </td>
                     </tr>
                   ) : (
@@ -560,7 +561,7 @@ export default function RegistrasiPage() {
                       <tr key={reg.id}>
                         <td>
                           <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>{reg.nameKtp}</div>
-                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>NIK: {reg.idNumber} ({reg.nickname})</div>
+                          <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{t('NIK: {idNumber} ({nickname})', { idNumber: reg.idNumber, nickname: reg.nickname })}</div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{reg.phone}</div>
@@ -576,32 +577,28 @@ export default function RegistrasiPage() {
                           <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{reg.router.name}</div>
                         </td>
                         <td>
-                          {statusBadges[reg.status] || reg.status}
+                          {statusBadges[reg.status] || t(reg.status)}
                         </td>
                         <td>
                           {reg.status === 'rejected' && (
-                            <div className="text-xs text-danger" style={{ fontWeight: 600 }}>
-                              Alasan: {reg.rejectionReason}
+                            <div className="text-xs text-danger" style={{ fontWeight: 600 }}>{t('Alasan: {rejectionReason}', { rejectionReason: reg.rejectionReason ?? '' })}
                             </div>
                           )}
                           {reg.status === 'approved' && reg.customer && (
-                            <div className="text-xs text-success" style={{ fontWeight: 600 }}>
-                              Pelanggan Aktif: {reg.customer.name}
+                            <div className="text-xs text-success" style={{ fontWeight: 600 }}>{t('Pelanggan Aktif: {name}', { name: reg.customer.name })}
                             </div>
                           )}
                           {reg.reviewer && (
-                            <div className="text-xs text-muted" style={{ marginTop: '2px' }}>
-                              Reviewer: {reg.reviewer.name}
+                            <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{t('Reviewer: {name}', { name: reg.reviewer.name })}
                             </div>
                           )}
                           {reg.notes && (
-                            <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '2px' }}>
-                              Catatan: {reg.notes}
+                            <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '2px' }}>{t('Catatan: {notes}', { notes: reg.notes })}
                             </div>
                           )}
                         </td>
                         <td className="text-xs text-muted">
-                          {formatDateTime(reg.createdAt)}
+                          {formatDateTime(reg.createdAt, lang)}
                         </td>
                       </tr>
                     ))
@@ -618,29 +615,29 @@ export default function RegistrasiPage() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '20px', maxWidth: '800px', margin: '0 auto', width: '100%' }}>
           
           <form onSubmit={handleRegisterSubmit} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '24px' }}>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Pendaftaran Pelanggan Baru</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>{t('Pendaftaran Pelanggan Baru')}</h3>
             <p className="text-xs text-muted" style={{ marginTop: '-8px' }}>
-              Masukkan data calon pelanggan dengan lengkap. NIK dan nama panggilan akan otomatis digabungkan menjadi akun PPPoE modem.
+              {t('Masukkan data calon pelanggan dengan lengkap. NIK dan nama panggilan akan otomatis digabungkan menjadi akun PPPoE modem.')}
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Nama Sesuai KTP / KK *</label>
+                <label className="form-label">{t('Nama Sesuai KTP / KK *')}</label>
                 <input
                   className="form-input"
                   required
-                  placeholder="Contoh: Budi Santoso"
+                  placeholder={t('Contoh: Budi Santoso')}
                   value={form.nameKtp}
                   onChange={e => setForm(prev => ({ ...prev, nameKtp: e.target.value }))}
                 />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Nama Panggilan (Satu Kata, Tanpa Spasi) *</label>
+                <label className="form-label">{t('Nama Panggilan (Satu Kata, Tanpa Spasi) *')}</label>
                 <input
                   className="form-input"
                   required
-                  placeholder="Contoh: budi"
+                  placeholder={t('Contoh: budi')}
                   value={form.nickname}
                   onChange={e => setForm(prev => ({ ...prev, nickname: e.target.value.replace(/\s+/g, '') }))}
                 />
@@ -649,32 +646,32 @@ export default function RegistrasiPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Jenis Identitas *</label>
+                <label className="form-label">{t('Jenis Identitas *')}</label>
                 <select
                   className="form-select"
                   value={form.idType}
                   onChange={e => setForm(prev => ({ ...prev, idType: e.target.value }))}
                 >
-                  <option value="KTP">KTP (NIK)</option>
-                  <option value="KK">Kartu Keluarga (KK)</option>
-                  <option value="SIM">SIM</option>
-                  <option value="Paspor">Paspor</option>
-                  <option value="Lainnya">Identitas lain</option>
+                  <option value="KTP">{t('KTP (NIK)')}</option>
+                  <option value="KK">{t('Kartu Keluarga (KK)')}</option>
+                  <option value="SIM">{t('SIM')}</option>
+                  <option value="Paspor">{t('Paspor')}</option>
+                  <option value="Lainnya">{t('Identitas lain')}</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Nomor Identitas {ispCountry() === 'ID' && '(Minimal 12 Karakter) '}*</label>
+                <label className="form-label">{t('Nomor Identitas')} {ispCountry() === 'ID' && t('(Minimal 12 Karakter) ')}*</label>
                 <input
                   className="form-input"
                   required
-                  placeholder={ispCountry() === 'ID' ? 'Contoh: 3273010203040005' : 'Nomor identitas resmi'}
+                  placeholder={ispCountry() === 'ID' ? t('Contoh: 3273010203040005') : t('Nomor identitas resmi')}
                   value={form.idNumber}
                   onChange={e => setForm(prev => ({ ...prev, idNumber: ispCountry() === 'ID' ? e.target.value.replace(/[^0-9]/g, '') : e.target.value }))}
                 />
                 <span className="text-xs text-muted" style={{ display: 'block', marginTop: '4px' }}>
-                  {ispCountry() === 'ID' ? 'Digit ke 5 s/d 12' : 'Angkanya'} akan diambil untuk PPPoE user: <strong style={{ color: 'var(--primary)' }}>
-                    {form.idNumber.length >= minIdLength() ? extractNikDigits(form.idNumber) : 'Menunggu input...'}
+                  {ispCountry() === 'ID' ? t('Digit ke 5 s/d 12') : t('Angkanya')}{' '}{t('akan diambil untuk PPPoE user:')}{' '}<strong style={{ color: 'var(--primary)' }}>
+                    {form.idNumber.length >= minIdLength() ? extractNikDigits(form.idNumber) : t('Menunggu input...')}
                   </strong>
                 </span>
               </div>
@@ -682,23 +679,23 @@ export default function RegistrasiPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Nomor WhatsApp Pelanggan *</label>
+                <label className="form-label">{t('Nomor WhatsApp Pelanggan *')}</label>
                 <input
                   className="form-input"
                   required
-                  placeholder={`Contoh: ${phoneExample()}`}
+                  placeholder={t('Contoh: {phoneExample}', { phoneExample: phoneExample() })}
                   value={form.phone}
                   onChange={e => setForm(prev => ({ ...prev, phone: e.target.value.replace(/[^0-9+]/g, '') }))}
                 />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Alamat Lengkap Pemasangan *</label>
+                <label className="form-label">{t('Alamat Lengkap Pemasangan *')}</label>
                 <textarea
                   className="form-input"
                   required
                   rows={2}
-                  placeholder="Nama jalan, RT/RW, nomor rumah, kelurahan..."
+                  placeholder={t('Nama jalan, RT/RW, nomor rumah, kelurahan...')}
                   value={form.address}
                   onChange={e => setForm(prev => ({ ...prev, address: e.target.value }))}
                 />
@@ -708,18 +705,18 @@ export default function RegistrasiPage() {
             {/* GPS coordinates & ODP metadata */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Koordinat Lokasi GPS (Garis Lintang & Garis Bujur)</label>
+                <label className="form-label">{t('Koordinat Lokasi GPS (Garis Lintang & Garis Bujur)')}</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     className="form-input"
-                    placeholder="Latitude (Contoh: -6.2088)"
+                    placeholder={t('Latitude (Contoh: -6.2088)')}
                     value={form.lat}
                     onChange={e => setForm(prev => ({ ...prev, lat: e.target.value }))}
                     style={{ flex: 1 }}
                   />
                   <input
                     className="form-input"
-                    placeholder="Longitude (Contoh: 106.8456)"
+                    placeholder={t('Longitude (Contoh: 106.8456)')}
                     value={form.lng}
                     onChange={e => setForm(prev => ({ ...prev, lng: e.target.value }))}
                     style={{ flex: 1 }}
@@ -728,9 +725,9 @@ export default function RegistrasiPage() {
                     type="button"
                     className="btn btn-ghost"
                     onClick={handleGetLocation}
-                    title="Ambil lokasi saat ini"
+                    title={t('Ambil lokasi saat ini')}
                   >
-                    📍 Get
+                    {t('📍 Get')}
                   </button>
                 </div>
               </div>
@@ -738,35 +735,35 @@ export default function RegistrasiPage() {
               {/* Not every network has ODPs (e.g. media converters straight to the homes). */}
               {odps.length > 0 && (
                 <div className="form-group">
-                  <label className="form-label">ODP & Port (Opsional)</label>
+                  <label className="form-label">{t('ODP & Port (Opsional)')}</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <select
                       className="form-select"
-                      aria-label="ODP"
+                      aria-label={t('ODP')}
                       value={form.odpId}
                       onChange={e => setForm(prev => ({ ...prev, odpId: e.target.value, odpPort: '' }))}
                       style={{ flex: 2 }}
                     >
-                      <option value="">Tanpa ODP (mis. converter LAN to fiber)</option>
+                      <option value="">{t('Tanpa ODP (mis. converter LAN to fiber)')}</option>
                       {odps.map(o => (
-                        <option key={o.id} value={o.id}>{o.name} ({o.customers.filter(c => c.odpPort).length}/{o.capacity} terpakai)</option>
+                        <option key={o.id} value={o.id}>{t('{name} ({n}/{capacity} terpakai)', { name: o.name, n: o.customers.filter(c => c.odpPort).length, capacity: o.capacity })}</option>
                       ))}
                     </select>
                     <select
                       className="form-select"
-                      aria-label="Port ODP"
+                      aria-label={t('Port ODP')}
                       value={form.odpPort}
                       onChange={e => setForm(prev => ({ ...prev, odpPort: e.target.value }))}
                       disabled={!form.odpId}
                       style={{ flex: 1 }}
                     >
-                      <option value="">Port…</option>
+                      <option value="">{t('Port…')}</option>
                       {(() => {
                         const odp = odps.find(o => o.id === form.odpId);
                         const used = new Set(odp?.customers.map(c => c.odpPort));
                         return Array.from({ length: odp?.capacity ?? 0 }, (_, k) => k + 1)
                           .filter(n => !used.has(n))
-                          .map(n => <option key={n} value={n}>Port {n}</option>);
+                          .map(n => <option key={n} value={n}>{t('Port {n}', { n })}</option>);
                       })()}
                     </select>
                   </div>
@@ -777,14 +774,14 @@ export default function RegistrasiPage() {
             {/* Router & Package Selection */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Pilih Paket Layanan *</label>
+                <label className="form-label">{t('Pilih Paket Layanan *')}</label>
                 <select
                   className="form-select"
                   value={form.packageId}
                   onChange={e => setForm(prev => ({ ...prev, packageId: e.target.value }))}
                   required
                 >
-                  <option value="" disabled>Pilih paket...</option>
+                  <option value="" disabled>{t('Pilih paket...')}</option>
                   {packages.map(p => (
                     <option key={p.id} value={p.id}>{p.name} - {p.speed} ({money(p.price)})</option>
                   ))}
@@ -792,14 +789,14 @@ export default function RegistrasiPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Pilih Router / NAS MikroTik *</label>
+                <label className="form-label">{t('Pilih Router / NAS MikroTik *')}</label>
                 <select
                   className="form-select"
                   value={form.routerId}
                   onChange={e => setForm(prev => ({ ...prev, routerId: e.target.value }))}
                   required
                 >
-                  <option value="" disabled>Pilih router...</option>
+                  <option value="" disabled>{t('Pilih router...')}</option>
                   {routers.map(r => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}
@@ -810,62 +807,62 @@ export default function RegistrasiPage() {
             {/* Advanced Settings: Billing Config */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Metode Tagihan</label>
+                <label className="form-label">{t('Metode Tagihan')}</label>
                 <select
                   className="form-select"
                   value={form.billingMode}
                   onChange={e => setForm(prev => ({ ...prev, billingMode: e.target.value }))}
                 >
-                  <option value="FIXED_DATE">Tanggal Tetap Bulanan</option>
-                  <option value="MONTHLY">Berdasarkan Tanggal Aktivasi</option>
+                  <option value="FIXED_DATE">{t('Tanggal Tetap Bulanan')}</option>
+                  <option value="MONTHLY">{t('Berdasarkan Tanggal Aktivasi')}</option>
                 </select>
               </div>
 
               {form.billingMode === 'FIXED_DATE' && (
                 <div className="form-group">
-                  <label className="form-label">Tanggal Tagihan Tetap</label>
+                  <label className="form-label">{t('Tanggal Tagihan Tetap')}</label>
                   <select
                     className="form-select"
                     value={form.billingDayFixed}
                     onChange={e => setForm(prev => ({ ...prev, billingDayFixed: e.target.value }))}
                   >
                     {Array.from({ length: 28 }, (_, i) => i + 1).map(day => (
-                      <option key={day} value={day}>Tanggal {day}</option>
+                      <option key={day} value={day}>{t('Tanggal {day}', { day })}</option>
                     ))}
                   </select>
                 </div>
               )}
 
               <div className="form-group">
-                <label className="form-label">Sistem Pembayaran</label>
+                <label className="form-label">{t('Sistem Pembayaran')}</label>
                 <select
                   className="form-select"
                   value={form.paymentType}
                   onChange={e => setForm(prev => ({ ...prev, paymentType: e.target.value }))}
                 >
-                  <option value="pascabayar">Pascabayar (Bayar di Akhir Bulan)</option>
-                  <option value="prabayar">Prabayar (Bayar di Awal Bulan)</option>
+                  <option value="pascabayar">{t('Pascabayar (Bayar di Akhir Bulan)')}</option>
+                  <option value="prabayar">{t('Prabayar (Bayar di Awal Bulan)')}</option>
                 </select>
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Kode Referral (Opsional)</label>
+                <label className="form-label">{t('Kode Referral (Opsional)')}</label>
                 <input
                   className="form-input"
-                  placeholder="Contoh: REF-XXXX-YYYY"
+                  placeholder={t('Contoh: REF-XXXX-YYYY')}
                   value={form.referralCode}
                   onChange={e => setForm(prev => ({ ...prev, referralCode: e.target.value.trim().toUpperCase() }))}
                 />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Catatan Tambahan (Opsional)</label>
+                <label className="form-label">{t('Catatan Tambahan (Opsional)')}</label>
                 <textarea
                   className="form-input"
                   rows={2}
-                  placeholder="Catatan pengerjaan, sisa kabel, kendala lapangan..."
+                  placeholder={t('Catatan pengerjaan, sisa kabel, kendala lapangan...')}
                   value={form.notes}
                   onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
                 />
@@ -881,11 +878,11 @@ export default function RegistrasiPage() {
               marginTop: '8px'
             }}>
               <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
-                🔑 Pratinjau Otomatis Akun PPPoE & Router
+                {t('🔑 Pratinjau Otomatis Akun PPPoE & Router')}
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
-                <div>Username PPPoE: <code style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{pppoePreviewUser}</code></div>
-                <div>Password PPPoE: dibuat acak oleh sistem, dan dikirim ke WhatsApp pelanggan setelah pendaftaran disetujui.</div>
+                <div>{t('Username PPPoE:')}{' '}<code style={{ color: 'var(--foreground)', fontWeight: 'bold' }}>{pppoePreviewUser}</code></div>
+                <div>{t('Password PPPoE: dibuat acak oleh sistem, dan dikirim ke WhatsApp pelanggan setelah pendaftaran disetujui.')}</div>
               </div>
             </div>
 
@@ -895,7 +892,7 @@ export default function RegistrasiPage() {
               style={{ padding: '12px 20px', width: '100%', marginTop: '8px' }}
               disabled={actionLoading}
             >
-              {actionLoading ? 'Memproses Registrasi...' : 'Kirim Pendaftaran Pelanggan'}
+              {actionLoading ? t('Memproses Registrasi...') : t('Kirim Pendaftaran Pelanggan')}
             </button>
           </form>
         </div>
@@ -905,9 +902,9 @@ export default function RegistrasiPage() {
       {activeTab === 'config' && can(user, Action.MANAGE_SETTINGS) && (
         <div style={{ maxWidth: '600px', margin: '0 auto', width: '100%' }}>
           <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Konfigurasi Alur Registrasi</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>{t('Konfigurasi Alur Registrasi')}</h3>
             <p className="text-xs text-muted" style={{ marginTop: '-12px' }}>
-              Atur bagaimana pendaftaran pelanggan baru yang diinput oleh teknisi lapangan diproses oleh sistem.
+              {t('Atur bagaimana pendaftaran pelanggan baru yang diinput oleh teknisi lapangan diproses oleh sistem.')}
             </p>
 
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
@@ -920,10 +917,10 @@ export default function RegistrasiPage() {
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label htmlFor="requireApproval" style={{ fontWeight: 700, cursor: 'pointer' }}>
-                  Wajibkan Persetujuan Admin (Manual Approval)
+                  {t('Wajibkan Persetujuan Admin (Manual Approval)')}
                 </label>
                 <span className="text-xs text-muted">
-                  Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab &quot;Menunggu Persetujuan&quot;. Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.
+                  {t('Jika dicentang, setiap pendaftaran dari teknisi lapangan akan masuk ke tab "Menunggu Persetujuan". Jika dinonaktifkan (Auto-Approve), pelanggan akan langsung diaktifkan di MikroTik dan terbit invoice otomatis.')}
                 </span>
               </div>
             </div>
@@ -934,7 +931,7 @@ export default function RegistrasiPage() {
               disabled={configSaving}
               style={{ marginTop: '8px' }}
             >
-              {configSaving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+              {configSaving ? t('Menyimpan...') : t('Simpan Pengaturan')}
             </button>
           </div>
         </div>
@@ -955,27 +952,27 @@ export default function RegistrasiPage() {
           zIndex: 1000
         }}>
           <div className="modal card" style={{ width: '100%', maxWidth: '480px', padding: '24px' }}>
-            <h3 style={{ margin: 0, marginBottom: '12px', fontSize: '18px' }}>Tolak Pendaftaran Pelanggan</h3>
+            <h3 style={{ margin: 0, marginBottom: '12px', fontSize: '18px' }}>{t('Tolak Pendaftaran Pelanggan')}</h3>
             <p className="text-sm text-muted" style={{ marginBottom: '16px' }}>
-              Berikan alasan penolakan pendaftaran pelanggan <strong>{rejectingReg.nameKtp}</strong>. Alasan ini akan tercatat di riwayat.
+              {t('Berikan alasan penolakan pendaftaran pelanggan')}{' '}<strong>{rejectingReg.nameKtp}</strong>{t('. Alasan ini akan tercatat di riwayat.')}
             </p>
 
             <div className="form-group" style={{ marginBottom: '20px' }}>
-              <label className="form-label">Alasan Penolakan *</label>
+              <label className="form-label">{t('Alasan Penolakan *')}</label>
               <textarea
                 className="form-input"
                 required
                 rows={3}
-                placeholder="Contoh: Port ODP penuh / Lokasi di luar jangkauan kabel"
+                placeholder={t('Contoh: Port ODP penuh / Lokasi di luar jangkauan kabel')}
                 value={rejectionReason}
                 onChange={e => setRejectionReason(e.target.value)}
               />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-              <button className="btn btn-ghost" onClick={() => { setRejectingReg(null); setRejectionReason(''); }}>Batal</button>
+              <button className="btn btn-ghost" onClick={() => { setRejectingReg(null); setRejectionReason(''); }}>{t('Batal')}</button>
               <button className="btn btn-danger" onClick={handleRejectSubmit} disabled={actionLoading}>
-                {actionLoading ? 'Memproses...' : 'Tolak Registrasi'}
+                {actionLoading ? t('Memproses...') : t('Tolak Registrasi')}
               </button>
             </div>
           </div>
@@ -999,24 +996,24 @@ export default function RegistrasiPage() {
           <div className="modal card animate-in" style={{ width: '100%', maxWidth: '560px', padding: '24px', position: 'relative' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '20px' }}>
               <div style={{ fontSize: '48px', color: 'var(--success)' }}>{approvedResult.routerProvisioned ? '🎉' : '⚠️'}</div>
-              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{approvedResult.routerProvisioned ? 'Pendaftaran Pelanggan Aktif!' : 'Pendaftaran Disetujui'}</h3>
+              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{approvedResult.routerProvisioned ? t('Pendaftaran Pelanggan Aktif!') : t('Pendaftaran Disetujui')}</h3>
               <p className="text-sm text-muted text-center">
                 {approvedResult.routerProvisioned
-                  ? 'Data telah disinkronkan ke router MikroTik dan tagihan invoice perdana berhasil diterbitkan.'
-                  : 'Tagihan perdana sudah terbit, tetapi router belum menerima akun PPPoE-nya, jadi pelanggan belum bisa tersambung. Pengirimannya diulang otomatis.'}
+                  ? t('Data telah disinkronkan ke router MikroTik dan tagihan invoice perdana berhasil diterbitkan.')
+                  : t('Tagihan perdana sudah terbit, tetapi router belum menerima akun PPPoE-nya, jadi pelanggan belum bisa tersambung. Pengirimannya diulang otomatis.')}
               </p>
             </div>
 
             {/* PPPoE Credentials Details */}
             <div style={{ background: 'var(--bg-card-hover)', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
-              <h4 style={{ margin: 0, fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>🔐 Kredensial PPPoE Modem</h4>
+              <h4 style={{ margin: 0, fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>{t('🔐 Kredensial PPPoE Modem')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <span className="text-xs text-muted">Username PPPoE</span>
+                  <span className="text-xs text-muted">{t('Username PPPoE')}</span>
                   <div style={{ fontWeight: 700, fontSize: '14px' }}>`{approvedResult.registration.pppoeUser}`</div>
                 </div>
                 <div>
-                  <span className="text-xs text-muted">Password PPPoE</span>
+                  <span className="text-xs text-muted">{t('Password PPPoE')}</span>
                   <div style={{ fontWeight: 700, fontSize: '14px' }}>`{approvedResult.registration.pppoePass}`</div>
                 </div>
               </div>
@@ -1024,44 +1021,43 @@ export default function RegistrasiPage() {
 
             {/* First Bill Info */}
             <div style={{ background: 'var(--bg-card-hover)', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', marginBottom: '20px' }}>
-              <h4 style={{ margin: 0, fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>💵 Invoice Pertama Pelanggan</h4>
+              <h4 style={{ margin: 0, fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>{t('💵 Invoice Pertama Pelanggan')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <span className="text-xs text-muted">Total Tagihan (Prorata)</span>
+                  <span className="text-xs text-muted">{t('Total Tagihan (Prorata)')}</span>
                   <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--success)' }}>
                     {money(approvedResult.invoice.totalAmount)}
                   </div>
                 </div>
                 <div>
-                  <span className="text-xs text-muted">Batas Tanggal Jatuh Tempo</span>
+                  <span className="text-xs text-muted">{t('Batas Tanggal Jatuh Tempo')}</span>
                   <div style={{ fontWeight: 700, fontSize: '14px' }}>
-                    {new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID', zoned())}
+                    {date(approvedResult.invoice.dueDate, {})}
                   </div>
                 </div>
               </div>
               {approvedResult.invoice.prorataNote && (
-                <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '8px', borderTop: '1px solid var(--border)', paddingTop: '6px' }}>
-                  Catatan: {approvedResult.invoice.prorataNote}
+                <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '8px', borderTop: '1px solid var(--border)', paddingTop: '6px' }}>{t('Catatan: {prorataNote}', { prorataNote: t(approvedResult.invoice.prorataNote) })}
                 </div>
               )}
             </div>
 
             {/* WA Message Copy Preview */}
             <div className="form-group" style={{ marginBottom: '24px' }}>
-              <label className="form-label">Teks Aktivasi WhatsApp{approvedResult.routerProvisioned ? ' (Dikirim ke Pelanggan)' : ''}</label>
+              <label className="form-label">{t('Teks Aktivasi WhatsApp{Pelanggan}', { Pelanggan: approvedResult.routerProvisioned ? t(' (Dikirim ke Pelanggan)') : '' })}</label>
               <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginBottom: '8px' }}>
                 {approvedResult.routerProvisioned
-                  ? 'Sistem telah otomatis menjadwalkan notifikasi ini ke nomor WhatsApp pelanggan.'
-                  : 'Belum dikirim ke pelanggan. Kirim teks ini setelah akunnya masuk ke router.'}
+                  ? t('Sistem telah otomatis menjadwalkan notifikasi ini ke nomor WhatsApp pelanggan.')
+                  : t('Belum dikirim ke pelanggan. Kirim teks ini setelah akunnya masuk ke router.')}
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
               <button className="btn btn-ghost" onClick={() => handleCopyReceipt()}>
-                📋 Salin Teks
+                {t('📋 Salin Teks')}
               </button>
               <button className="btn btn-primary" onClick={() => setApprovedResult(null)}>
-                Selesai
+                {t('Selesai')}
               </button>
             </div>
           </div>

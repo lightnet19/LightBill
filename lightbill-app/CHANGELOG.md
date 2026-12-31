@@ -8,9 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Halaman Pelanggan, Tagihan, Verifikasi Bukti Bayar, dan Registrasi Lapangan dalam bahasa Inggris.** Tautan bayar yang dikirim dari halaman Tagihan memakai bahasa ISP.
 - **Login, menu, dan beranda dashboard dalam bahasa Inggris**, mengikuti bahasa ISP; tiap staf bisa menggantinya dengan tombol ID/EN. Halaman dashboard lainnya masih berbahasa Indonesia.
 
 ### Fixed
+- Grafik pemakaian pelanggan melabeli kedua batang "Upload", termasuk batang Download.
+- Kartu jumlah di halaman Pelanggan ikut berubah saat daftar dicari atau difilter, misalnya "Pelanggan Aktif 0" saat memfilter yang terisolir.
+- Status tagihan bisa tampil sebagai kode sistem "JATUH_TEMPO".
+- Teks dengan tanda bintang (**Sistem Pintar**, *Teknisi*) tampil apa adanya di layar.
+- Pesan tautan bayar menjanjikan Virtual Account, ShopeePay, OVO, dan DANA, padahal tidak semua gateway menyediakannya (SumoPod hanya QRIS).
 - Teknisi dan kasir bisa membaca log aktivitas, termasuk nominal uang, lewat "Aktivitas Terbaru" di beranda, padahal halaman Log ditolak untuk mereka.
 - Dua menu tersorot sekaligus di halaman Verifikasi Bukti Bayar, Changelog, dan Setup Guide.
 - Tombol "Tinjau Tiket Gangguan" di beranda tidak rata kanan.

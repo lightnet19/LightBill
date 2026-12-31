@@ -138,16 +138,16 @@ export function manualDueDate(now: Date = new Date()): string {
   return isoDay(today.day < 20 ? { ...today, day: 20 } : addDays(today, 7));
 }
 
-export function formatDateTime(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })).format(new Date(date));
+export function formatDateTime(date: string | Date, lang: Language = 'id'): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), zoned({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })).format(new Date(date));
 }
 
 /** Time of a message or reading; with its date unless it is from today. */
-export function clockTime(date: string | Date): string {
+export function clockTime(date: string | Date, lang: Language = 'id'): string {
   const d = new Date(date);
   return dateInputValue(d) === dateInputValue()
-    ? d.toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))
-    : formatDateTime(d);
+    ? d.toLocaleTimeString(intlLocale(lang), zoned({ hour: '2-digit', minute: '2-digit' }))
+    : formatDateTime(d, lang);
 }
 
 export function timeAgo(date: string | Date, lang: Language = 'id'): string {

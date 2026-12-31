@@ -41,6 +41,8 @@ export function useLanguage() {
     const locale = intlLocale(lang);
     return {
       lang,
+      /** For what is sent to a customer rather than read by whoever is looking. */
+      ispLanguage: isp,
       choose,
       t: (text: string, vars?: Vars) => translate(text, lang, vars),
       money: (amount: number) => formatMoney(amount, ispCurrency(), lang),
@@ -55,5 +57,5 @@ export function useLanguage() {
         if (isLanguage(tenant?.language)) learn(tenant.language);
       },
     };
-  }, [lang, choose, learn]);
+  }, [lang, isp, choose, learn]);
 }
