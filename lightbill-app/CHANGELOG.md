@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.23.0] - 2026-12-31
+
 ### Added
 - **Halaman pelanggan dalam bahasa Inggris**: portal, tagihan, halaman bayar, kuitansi, isolir, pendaftaran, voucher, dan undangan mitra. ISP memilih bahasanya di Pengaturan, bagian Profil Identitas ISP; bawaannya tetap bahasa Indonesia. Pelanggan bisa menggantinya sendiri dengan tombol ID/EN. Pesan WhatsApp, balasan bot, portal mitra, dan dashboard staf masih berbahasa Indonesia. Perlu migrasi database `0023`.
 
