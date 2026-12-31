@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.21.0] - 2026-12-31
+
 ### Added
-- **Zona waktu untuk seluruh dunia.** Setiap ISP memilih zonanya di Pengaturan, bagian Profil Identitas ISP; bawaannya tetap WIB. Tanggal tagih, jatuh tempo, isolir, laporan, absensi, pemakaian bulanan, batas kirim WhatsApp, dan semua tanggal di layar mengikuti pilihan itu, termasuk di negara dengan jam musim panas. Beberapa ISP dalam satu server boleh memakai zona berbeda. Saat zona diganti, tanggal jatuh tempo dan tanggal tagih yang sudah ada tetap sama. Perlu migrasi database `0021`.
+- **Zona waktu untuk seluruh dunia.** Setiap ISP memilih zonanya di Pengaturan, bagian Profil Identitas ISP; bawaannya tetap WIB. Tanggal tagih, jatuh tempo, isolir, laporan, absensi, pemakaian bulanan, batas kirim WhatsApp, dan tanggal di layar mengikuti pilihan itu (kecuali halaman Gangguan, yang memakai jam perangkat), termasuk di negara dengan jam musim panas. Beberapa ISP dalam satu server boleh memakai zona berbeda. Saat zona diganti, tanggal jatuh tempo dan tanggal tagih yang sudah ada tetap sama. Perlu migrasi database `0021`.
 - `scripts/create-tenant.ts` menerima `--timezone`.
 
 ### Fixed
