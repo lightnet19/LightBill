@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.26.0] - 2027-01-01
+
 ### Added
 - **Seluruh dashboard kini berbahasa Inggris:** Keuangan & laporan, Penggajian, Inventaris, Karyawan, Log, Keamanan Akun, Analitik, Pengaturan (termasuk backup, panduan MikroTik, dan catatan versi).
 - **Halaman jaringan dalam bahasa Inggris:** Monitor Koneksi, Router, OLT, Paket, Hotspot & Voucher, Network & ODP, dan Gangguan Jaringan. Keterangan deposit mitra mengikuti bahasa ISP.
 - **Halaman Tiket, Live Chat, WhatsApp, dan Template Pesan dalam bahasa Inggris.** Yang dikirim ke pelanggan (balasan cepat, catatan riwayat tiket, template baru) mengikuti bahasa ISP, bukan bahasa staf.
 - **Halaman Pelanggan, Tagihan, Verifikasi Bukti Bayar, dan Registrasi Lapangan dalam bahasa Inggris.** Tautan bayar yang dikirim dari halaman Tagihan memakai bahasa ISP.
-- **Login, menu, dan beranda dashboard dalam bahasa Inggris**, mengikuti bahasa ISP; tiap staf bisa menggantinya dengan tombol ID/EN. Halaman dashboard lainnya masih berbahasa Indonesia.
+- **Login, menu, dan beranda dashboard dalam bahasa Inggris**, mengikuti bahasa ISP; tiap staf bisa menggantinya dengan tombol ID/EN.
 
 ### Fixed
 - Nama negara dan mata uang di Pengaturan selalu berbahasa Indonesia, dan narasi proyeksi di Analitik tidak mengikuti bahasa ISP.
