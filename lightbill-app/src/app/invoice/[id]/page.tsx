@@ -1,6 +1,7 @@
 'use client';
 
-import { ispCurrency, money, setIspLocale } from '@/lib/isp-money';
+import { ispCurrency } from '@/lib/isp-money';
+import { formatMoney } from '@/lib/money';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -11,11 +12,12 @@ import {
   Check, 
 } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import ManualTransfer from '@/components/ManualTransfer';
+import { useLanguage } from '@/components/LanguageProvider';
 import { billLines } from '@/lib/bill-lines';
 import { invoiceCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
-import { zoned } from '@/lib/isp-zone';
 
 interface InvoiceDetails {
   id: string;
@@ -30,6 +32,8 @@ interface InvoiceDetails {
   prorataNote: string | null;
   totalAmount: number;
   status: string;
+  /** False for drafts and cancelled bills, and once paid. */
+  isPayable: boolean;
   dueDate: string;
   paidDate: string | null;
 }
@@ -41,12 +45,15 @@ interface CustomerDetails {
   address: string | null;
   email: string | null;
   status: string;
+  suspendType: string | null;
 }
 
 interface TenantDetails {
   id: string;
   name: string;
   slug: string;
+  phone: string | null;
+  manualTransferInfo: string | null;
   paymentGateway: string;
   chargeFeeToCustomer: boolean;
   midtransClientKey: string | null;
@@ -68,7 +75,11 @@ interface TransactionDetails {
   expiredAt: string | null;
 }
 
+/** Gateways with a payment page of their own, where the payer picks the method. */
+const HOSTED_GATEWAYS = ['midtrans', 'xendit'];
+
 export default function InvoicePaymentPage() {
+  const { t, lang, money, period, date, setIsp } = useLanguage();
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -135,10 +146,11 @@ export default function InvoicePaymentPage() {
         return;
       }
 
-      setIspLocale(data.tenant);
+      setIsp(data.tenant);
       setInvoice(data.invoice);
       setCustomer(data.customer);
       setTenant(data.tenant);
+      if (HOSTED_GATEWAYS.includes(data.tenant.paymentGateway)) setSelectedChannel('online');
       setCombined(data.combined);
       // An older code for this bill alone must not stand in for the months just chosen.
       setTransaction(selection && !refVal ? null : data.transaction);
@@ -238,7 +250,7 @@ export default function InvoicePaymentPage() {
       if (data.paymentUrl) {
         // If it's a redirect-based gateway (like midtrans/xendit), redirect.
         // Else it will reload this page with the new ref.
-        if (['midtrans', 'xendit', 'sumopod'].includes(tenant?.paymentGateway ?? '')) {
+        if ([...HOSTED_GATEWAYS, 'sumopod'].includes(tenant?.paymentGateway ?? '')) {
           window.location.href = data.paymentUrl;
         } else {
           router.replace(`/invoice/${invoiceId}?ref=${data.token}${selection ? `&${selection}` : ''}`);
@@ -265,6 +277,9 @@ export default function InvoicePaymentPage() {
           { id: 'simulator_va', name: 'Simulator BNI Virtual Account', desc: 'Mock Virtual Account Bank BNI' },
           { id: 'simulator_qris', name: 'Simulator QRIS Instan', desc: 'Mock Pembayaran QRIS / E-Wallet' }
         ];
+      case 'midtrans':
+      case 'xendit':
+        return [{ id: 'online', name: 'Pembayaran Online', desc: 'Virtual Account, QRIS, e-wallet, atau gerai; dipilih di halaman berikutnya' }];
       case 'sumopod':
         return [{ id: 'QRIS', name: 'QRIS', desc: 'Scan dengan m-banking atau e-wallet apa pun' }];
       case 'tripay':
@@ -313,7 +328,7 @@ export default function InvoicePaymentPage() {
       const diff = expiry - now;
 
       if (diff <= 0) {
-        setTimeLeft('Expired');
+        setTimeLeft('00:00:00');
         clearInterval(timer);
         loadData(); // reload status
       } else {
@@ -338,7 +353,18 @@ export default function InvoicePaymentPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen" style={{ background: 'var(--bg-body)', gap: '16px' }}>
         <div className="spinner spinner-lg" />
-        <p className="text-muted" style={{ fontWeight: 600 }}>Memuat Detail Tagihan...</p>
+        <p className="text-muted" style={{ fontWeight: 600 }}>{t('Memuat Detail Tagihan...')}</p>
+      </div>
+    );
+  }
+
+  if (!invoice || !tenant) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-4" style={{ background: 'var(--bg-body)', gap: '16px' }}>
+        <LanguageSwitcher />
+        <h1 className="text-xl font-bold">{t('Tagihan tidak dapat ditampilkan')}</h1>
+        <p className="text-sm text-muted text-center">{t(error)}</p>
+        <button className="btn btn-primary" onClick={() => window.location.reload()}>{t('Coba Lagi')}</button>
       </div>
     );
   }
@@ -348,6 +374,7 @@ export default function InvoicePaymentPage() {
   return (
     <div className="login-page" style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', minHeight: '100vh', overflowY: 'auto' }}>
       <div className="login-theme-wrapper" style={{ alignSelf: 'flex-end', marginBottom: '24px', display: 'flex', gap: '12px' }}>
+        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
 
@@ -366,35 +393,34 @@ export default function InvoicePaymentPage() {
             </div>
             
             <div>
-              <h1 className="text-2xl font-bold text-success mb-1.5">Pembayaran Berhasil!</h1>
-              <p className="text-sm text-muted">Terima kasih, pembayaran Anda sudah kami terima.</p>
+              <h1 className="text-2xl font-bold text-success mb-1.5">{t('Pembayaran Berhasil!')}</h1>
+              <p className="text-sm text-muted">{t('Terima kasih, pembayaran Anda sudah kami terima.')}</p>
             </div>
 
             <div className="divider" style={{ borderStyle: 'dashed' }} />
 
             <div className="space-y-2 text-left text-xs bg-dark p-4 rounded-lg font-mono">
               <div className="flex justify-between">
-                <span className="text-muted">No. Invoice:</span>
+                <span className="text-muted">{t('No. Invoice:')}</span>
                 <span className="font-bold">{invoice ? invoiceCode(invoice.id) : '-'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Pelanggan:</span>
+                <span className="text-muted">{t('Pelanggan:')}</span>
                 <span className="font-bold">{customer?.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Periode:</span>
-                <span className="font-bold">{invoice ? formatPeriodIndonesian(invoice.period) : '-'}</span>
+                <span className="text-muted">{t('Periode:')}</span>
+                <span className="font-bold">{invoice ? period(invoice.period) : '-'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Total Bayar:</span>
+                <span className="text-muted">{t('Total Bayar:')}</span>
                 <span className="font-bold text-success">{money(transaction?.status === 'paid' ? transaction.netAmount : invoice?.totalAmount ?? invoice?.amount ?? 0)}</span>
               </div>
             </div>
 
-            {customer?.status === 'isolir' && (
+            {customer?.status === 'isolir' && customer.suspendType !== 'sementara' && (
               <div className="alert alert-warning text-xs text-left">
-                Layanan Anda masih terisolir, karena masih ada tagihan lain yang menunggak atau router belum selesai diperbarui.
-                Bila semua tagihan sudah lunas dan internet belum menyala dalam beberapa menit, hubungi {tenant?.name || 'admin ISP Anda'}.
+                {t('Layanan Anda masih terisolir, karena masih ada tagihan lain yang menunggak atau router belum selesai diperbarui. Bila semua tagihan sudah lunas dan internet belum menyala dalam beberapa menit, hubungi {isp}.', { isp: tenant?.name || t('admin ISP Anda') })}
               </div>
             )}
 
@@ -402,24 +428,24 @@ export default function InvoicePaymentPage() {
               className="btn btn-primary w-full py-3"
               onClick={() => router.replace('/client/dashboard')}
             >
-              Kembali Ke Dashboard
+              {t('Kembali Ke Dashboard')}
             </button>
           </div>
-        ) : transaction && transaction.status === 'pending' ? (
+        ) : transaction?.status === 'pending' && invoice.isPayable ? (
           /* PENDING / WAITING FOR PAYMENT STATE */
           <div className="space-y-4 animate-in">
             {/* Header / Countdown */}
             <div className="card" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-center">
                 <div>
-                  <span className="text-xs text-muted block">Total Pembayaran</span>
+                  <span className="text-xs text-muted block">{t('Total Pembayaran')}</span>
                   <h2 className="text-2xl font-black text-primary">
                     {money(transaction.netAmount)}
                   </h2>
                 </div>
                 <div className="text-right">
                   <span className="text-xs text-danger block font-bold flex items-center gap-1 justify-end">
-                    <Clock size={12} /> Sisa Waktu
+                    <Clock size={12} /> {t('Sisa Waktu')}
                   </span>
                   <span className="font-mono text-lg font-black text-danger">{timeLeft || '--:--:--'}</span>
                 </div>
@@ -430,12 +456,12 @@ export default function InvoicePaymentPage() {
             <div className="card space-y-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-start">
                 <div>
-                  <h3 className="font-bold text-lg">{transaction.paymentName}</h3>
-                  <p className="text-xs text-muted">Silakan selesaikan pembayaran sesuai instruksi di bawah ini.</p>
+                  <h3 className="font-bold text-lg">{t(transaction.paymentName)}</h3>
+                  <p className="text-xs text-muted">{t('Silakan selesaikan pembayaran sesuai instruksi di bawah ini.')}</p>
                 </div>
                 <span className="badge badge-warning flex items-center gap-1">
                   <span className="badge-dot" style={{ backgroundColor: 'var(--warning)' }} />
-                  Pending
+                  {t('Pending')}
                 </span>
               </div>
 
@@ -446,17 +472,17 @@ export default function InvoicePaymentPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element -- data: URL QR generated by the server */}
                     <img 
                       src={transaction.qrUrl}
-                      alt="QR Code Pembayaran" 
+                      alt={t('QR Code Pembayaran')} 
                       style={{ width: '220px', height: '220px' }}
                     />
                   </div>
-                  <p className="text-xs text-muted">Scan QR Code di atas menggunakan aplikasi E-Wallet (GoPay, OVO, Dana, LinkAja) atau Mobile Banking Anda.</p>
+                  <p className="text-xs text-muted">{t('Scan QR Code di atas menggunakan aplikasi E-Wallet (GoPay, OVO, Dana, LinkAja) atau Mobile Banking Anda.')}</p>
                 </div>
               ) : (
                 /* Render VA (Virtual Account) */
                 <div className="space-y-3 bg-dark p-4 rounded-lg">
                   <div>
-                    <span className="text-xxs text-muted block uppercase tracking-wider">Nomor Virtual Account</span>
+                    <span className="text-xxs text-muted block uppercase tracking-wider">{t('Nomor Virtual Account')}</span>
                     <div className="flex items-center justify-between gap-3 mt-1">
                       <span className="font-mono text-lg font-black text-secondary letter-spacing-1">
                         {transaction.paymentCode || transaction.externalRef}
@@ -476,13 +502,16 @@ export default function InvoicePaymentPage() {
               {/* Instructions list */}
               {transaction.instructions && (
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold text-secondary uppercase tracking-wider">Petunjuk Pembayaran</h4>
+                  <h4 className="text-xs font-bold text-secondary uppercase tracking-wider">{t('Petunjuk Pembayaran')}</h4>
                   <div className="text-xs text-muted space-y-1.5 list-styled">
-                    {transaction.instructions.intro && <p>{transaction.instructions.intro}</p>}
+                    {transaction.instructions.intro && <p>{t(transaction.instructions.intro)}</p>}
                     <ol>
                       {transaction.instructions.steps.map((step, i) => (
                         <li key={i}>
-                          {step.map((seg, j) => (seg.strong ? <strong key={j}>{seg.text}</strong> : <span key={j}>{seg.text}</span>))}
+                          {/* Bold: names in the banking app, codes and the amount. */}
+                          {step.map((seg, j) => (seg.strong
+                            ? <strong key={j}>{seg.text === formatMoney(transaction.netAmount, 'IDR') ? money(transaction.netAmount) : seg.text}</strong>
+                            : <span key={j}>{t(seg.text)}</span>))}
                         </li>
                       ))}
                     </ol>
@@ -497,11 +526,11 @@ export default function InvoicePaymentPage() {
                   className="btn btn-ghost flex-1 py-3"
                   onClick={handleCancelPayment}
                 >
-                  Ganti Metode
+                  {t('Ganti Metode')}
                 </button>
                 <div className="flex-1 flex items-center justify-center gap-1.5 text-xs text-muted">
                   <div className="spinner spinner-xs" />
-                  <span>Mengecek status pembayaran...</span>
+                  <span>{t('Mengecek status pembayaran...')}</span>
                 </div>
               </div>
             </div>
@@ -513,25 +542,25 @@ export default function InvoicePaymentPage() {
             <div className="card space-y-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="text-xs text-muted">Detail Tagihan</span>
+                  <span className="text-xs text-muted">{t('Detail Tagihan')}</span>
                   <h2 className="text-lg font-bold">{tenant?.name}</h2>
                 </div>
-                <span className="badge badge-isolir">Belum Bayar</span>
+                <span className={`badge ${invoice.isPayable ? 'badge-isolir' : 'badge-nonaktif'}`}>{invoice.isPayable ? t('Belum Bayar') : t('Tidak Berlaku')}</span>
               </div>
 
               <div className="bg-dark p-3 rounded-lg space-y-2 font-mono text-xs">
                 <div className="flex justify-between">
-                  <span className="text-muted">Pelanggan:</span>
+                  <span className="text-muted">{t('Pelanggan:')}</span>
                   <span className="font-bold">{customer?.name} ({customer?.id})</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted">Periode:</span>
-                  <span className="font-bold">{invoice ? formatPeriodIndonesian(invoice.period) : '-'}</span>
+                  <span className="text-muted">{t('Periode:')}</span>
+                  <span className="font-bold">{invoice ? period(invoice.period) : '-'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted">Jatuh Tempo:</span>
+                  <span className="text-muted">{t('Jatuh Tempo:')}</span>
                   <span className="font-bold">
-                    {invoice?.dueDate ? new Date(invoice.dueDate).toLocaleDateString('id-ID', zoned()) : '-'}
+                    {invoice?.dueDate ? date(invoice.dueDate) : '-'}
                   </span>
                 </div>
               </div>
@@ -539,7 +568,7 @@ export default function InvoicePaymentPage() {
               <div className="divider" />
 
               <div className="space-y-1.5 text-xs">
-                {(invoice ? billLines(invoice, ispCurrency()) : []).map((line) => (
+                {(invoice ? billLines(invoice, ispCurrency(), lang) : []).map((line) => (
                   <div key={line.label} className="flex justify-between">
                     <span className="text-muted">{line.label}:</span>
                     <span className="font-semibold">{line.text}</span>
@@ -547,31 +576,38 @@ export default function InvoicePaymentPage() {
                 ))}
                 {combined && combined.count > 1 ? (
                   <div className="flex justify-between">
-                    <span className="text-muted">Bulan lain ({combined.count - 1} bulan):</span>
+                    <span className="text-muted">{t('Bulan lain ({n} bulan):', { n: combined.count - 1 })}</span>
                     <span className="font-semibold">+{money(combined.total - (invoice?.totalAmount ?? 0))}</span>
                   </div>
                 ) : null}
                 <div className="flex justify-between border-t pt-2 font-bold text-sm text-secondary">
-                  <span>Total Tagihan:</span>
+                  <span>{t('Total Tagihan:')}</span>
                   <span className="text-primary">{money(combined?.total ?? invoice?.totalAmount ?? invoice?.amount ?? 0)}</span>
                 </div>
               </div>
             </div>
 
-            {/* Payment Channel Options Widget */}
+            {!invoice.isPayable ? (
+              <div className="alert alert-warning text-sm" role="status">
+                {t('Tagihan ini dibatalkan atau belum diterbitkan, jadi tidak perlu dibayar. Hubungi {isp} bila ada pertanyaan.', { isp: tenant.name })}
+              </div>
+            ) : tenant.paymentGateway === 'none' ? (
+              <ManualTransfer isp={tenant} />
+            ) : (
+            /* Payment Channel Options Widget */
             <div className="card space-y-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
               <div>
-                <h3 className="font-bold text-sm text-secondary uppercase tracking-wider">Pilih Metode Pembayaran</h3>
-                <p className="text-xs text-muted">Pilih Virtual Account Bank atau QRIS untuk verifikasi pembayaran otomatis.</p>
+                <h3 className="font-bold text-sm text-secondary uppercase tracking-wider">{t('Pilih Metode Pembayaran')}</h3>
+                <p className="text-xs text-muted">{t('Pembayaran diverifikasi otomatis.')}</p>
               </div>
 
               {returned && (
                 <p className="text-xs text-muted" role="status">
-                  Jika Anda sudah membayar, tunggu sebentar: halaman ini berubah menjadi lunas setelah pembayaran terkonfirmasi. Jangan membayar dua kali.
+                  {t('Jika Anda sudah membayar, tunggu sebentar: halaman ini berubah menjadi lunas setelah pembayaran terkonfirmasi. Jangan membayar dua kali.')}
                 </p>
               )}
 
-              {error && <div className="login-error text-xs">{error}</div>}
+              {error && <div className="login-error text-xs">{t(error)}</div>}
 
               <div className="flex flex-col gap-2.5">
                 {tenant && getChannelsForGateway(tenant.paymentGateway).map((ch) => (
@@ -596,8 +632,8 @@ export default function InvoicePaymentPage() {
                       style={{ marginTop: '3px' }}
                     />
                     <div>
-                      <span className="font-bold text-xs block text-secondary">{ch.name}</span>
-                      <span className="text-xxs text-muted block mt-0.5">{ch.desc}</span>
+                      <span className="font-bold text-xs block text-secondary">{t(ch.name)}</span>
+                      <span className="text-xxs text-muted block mt-0.5">{t(ch.desc)}</span>
                     </div>
                   </label>
                 ))}
@@ -611,16 +647,17 @@ export default function InvoicePaymentPage() {
                 {checkoutLoading ? (
                   <>
                     <div className="spinner spinner-xs" />
-                    <span>Memproses checkout...</span>
+                    <span>{t('Memproses checkout...')}</span>
                   </>
                 ) : (
                   <>
                     <CreditCard size={15} />
-                    <span>Lanjutkan Pembayaran</span>
+                    <span>{t('Lanjutkan Pembayaran')}</span>
                   </>
                 )}
               </button>
             </div>
+            )}
           </div>
         )}
       </div>

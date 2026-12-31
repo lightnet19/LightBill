@@ -1,15 +1,17 @@
 'use client';
-import { money, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { zoned } from '@/lib/isp-zone';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useLanguage } from '@/components/LanguageProvider';
 
 interface CustomerData {
   id: string;
   name: string;
   packageName: string;
   packageSpeed: string;
+  /** Stopped at their own request, not for unpaid bills. */
+  paused: boolean;
 }
 
 interface TenantData {
@@ -27,6 +29,7 @@ interface InvoiceData {
 }
 
 export default function IsolirPage() {
+  const { t, money, period, date, setIsp } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [clientIp, setClientIp] = useState('');
   const [customer, setCustomer] = useState<CustomerData | null>(null);
@@ -55,13 +58,19 @@ export default function IsolirPage() {
       const data = await res.json();
 
       if (res.ok && data.found) {
-        setIspLocale(data.tenant);
+        setIsp(data.tenant);
         setCustomer(data.customer);
         setTenant(data.tenant);
         setInvoices(data.invoices);
         setTotalUnpaid(data.totalUnpaid);
         setClientIp(data.ip || '');
-      } else if (query) {
+        return;
+      }
+      if (data.tenant) {
+        setIsp(data.tenant);
+        setTenant(data.tenant);
+      }
+      if (query) {
         setSearchError(data.error || data.message || 'Pelanggan tidak ditemukan.');
       } else {
         setClientIp(data.ip || '');
@@ -87,23 +96,18 @@ export default function IsolirPage() {
     fetchIsolirData(searchQuery.trim());
   };
 
-  const formatPeriod = (period: string) => {
-    const [year, month] = period.split('-');
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-    return `${months[parseInt(month) - 1]} ${year}`;
+  const getWaLink = () => {
+    if (!tenant?.phone) return null;
+    const message = customer
+      ? t(customer.paused
+        ? 'Halo Admin {isp}, saya ingin mengaktifkan kembali internet untuk pelanggan atas nama {name} (ID: {id}).'
+        : 'Halo Admin {isp}, saya ingin konfirmasi pembayaran internet untuk pelanggan atas nama {name} (ID: {id}).', { isp: tenant.name, name: customer.name, id: customer.id })
+      : t('Halo Admin {isp}, saya ingin bertanya tentang status isolir internet saya.', { isp: tenant.name });
+
+    return `https://wa.me/${tenant.phone}?text=${encodeURIComponent(message)}`;
   };
 
-  const getWaLink = () => {
-    if (!tenant) return '#';
-    const message = customer 
-      ? `Halo Admin ${tenant.name || ''}, saya ingin konfirmasi pembayaran internet untuk pelanggan atas nama ${customer.name} (ID: ${customer.id}).`
-      : `Halo Admin ${tenant.name || ''}, saya ingin bertanya tentang status isolir internet saya.`;
-    
-    return `https://wa.me/${tenant.phone ?? ''}?text=${encodeURIComponent(message)}`;
-  };
+  const waLink = getWaLink();
 
   const loadOnMount = useEffectEvent(() => {
     fetchIsolirData();
@@ -111,8 +115,9 @@ export default function IsolirPage() {
   useEffect(() => afterEffect(loadOnMount), []);
 
   return (
-    <div className="login-page">
+    <div className="login-page" style={{ paddingTop: '72px' }}>
       <div className="login-theme-wrapper" style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 50 }}>
+        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
 
@@ -129,17 +134,19 @@ export default function IsolirPage() {
             ⛔
           </div>
           <h1 style={{ color: 'var(--danger)', fontWeight: '700', letterSpacing: '-0.5px', marginTop: '16px' }}>
-            Akses Internet Terisolir
+            {customer?.paused ? t('Layanan Berhenti Sementara') : t('Akses Internet Terisolir')}
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-            Layanan internet Anda dinonaktifkan sementara karena ada tagihan yang belum terselesaikan.
+            {customer?.paused
+              ? t('Layanan internet Anda sedang dihentikan sementara atas permintaan. Hubungi admin untuk mengaktifkannya kembali.')
+              : t('Layanan internet Anda dinonaktifkan sementara karena ada tagihan yang belum terselesaikan.')}
           </p>
         </div>
 
         {loading ? (
           <div style={{ textAlign: 'center', padding: '40px 0' }}>
             <div className="spinner" style={{ borderTopColor: 'var(--danger)' }} />
-            <p style={{ marginTop: '16px', color: 'var(--text-muted)' }}>Mendeteksi koneksi Anda...</p>
+            <p style={{ marginTop: '16px', color: 'var(--text-muted)' }}>{t('Mendeteksi koneksi Anda...')}</p>
           </div>
         ) : customer ? (
           /* Tampilan Rincian Tagihan Pelanggan */
@@ -152,19 +159,19 @@ export default function IsolirPage() {
               marginBottom: '20px'
             }}>
               <h3 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
-                Informasi Pelanggan
+                {t('Informasi Pelanggan')}
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px', fontSize: '14px' }}>
                 <div>
-                  <span style={{ color: 'var(--text-muted)' }}>Nama:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('Nama:')}</span>
                   <p style={{ fontWeight: '600', margin: 0 }}>{customer.name}</p>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-muted)' }}>Paket:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('Paket:')}</span>
                   <p style={{ fontWeight: '600', margin: 0 }}>{customer.packageName} ({customer.packageSpeed})</p>
                 </div>
                 <div style={{ gridColumn: 'span 2', marginTop: '4px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>IP Address:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('IP Address:')}</span>
                   <p style={{ fontFamily: 'monospace', margin: 0 }}>{clientIp || '-'}</p>
                 </div>
               </div>
@@ -173,12 +180,12 @@ export default function IsolirPage() {
             {/* List Invoice */}
             <div style={{ marginBottom: '24px' }}>
               <h3 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
-                Rincian Tunggakan ({invoices.length})
+                {t('Rincian Tunggakan (')}{invoices.length})
               </h3>
               
               {invoices.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)', border: '1px dashed var(--border-color)', borderRadius: '8px' }}>
-                  Tidak ada tagihan tertunggak terdeteksi. Silakan konfirmasi ke admin.
+                  {t('Tidak ada tagihan tertunggak terdeteksi. Silakan konfirmasi ke admin.')}
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -194,10 +201,10 @@ export default function IsolirPage() {
                     }}>
                       <div>
                         <p style={{ fontWeight: '600', fontSize: '14px', margin: 0 }}>
-                          Tagihan Bulan {formatPeriod(inv.period)}
+                          {t('Tagihan Bulan')} {period(inv.period)}
                         </p>
                         <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>
-                          Jatuh Tempo: {new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' }))}
+                          {t('Jatuh Tempo:')} {date(inv.dueDate, { day: 'numeric', month: 'long', year: 'numeric' })}
                         </p>
                       </div>
                       <div style={{ textAlign: 'right' }}>
@@ -222,7 +229,7 @@ export default function IsolirPage() {
                                 fontWeight: '600'
                               }}
                             >
-                              Bayar Instan 💳
+                              {t('Bayar Instan 💳')}
                             </a>
                           </div>
                         )}
@@ -238,7 +245,7 @@ export default function IsolirPage() {
                     borderTop: '2px solid var(--border-color)',
                     marginTop: '8px'
                   }}>
-                    <span style={{ fontWeight: '600' }}>Total Tagihan:</span>
+                    <span style={{ fontWeight: '600' }}>{t('Total Tagihan:')}</span>
                     <span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--danger)' }}>
                       {money(totalUnpaid)}
                     </span>
@@ -249,8 +256,8 @@ export default function IsolirPage() {
 
             {/* Aksi & Tombol Kontak */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <a 
-                href={getWaLink()} 
+              {waLink && <a 
+                href={waLink} 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="login-btn"
@@ -267,8 +274,8 @@ export default function IsolirPage() {
                   margin: 0
                 }}
               >
-                💬 Hubungi CS WhatsApp
-              </a>
+                {t('💬 Hubungi CS WhatsApp')}
+              </a>}
 
               <a 
                 href="/client/login"
@@ -285,7 +292,7 @@ export default function IsolirPage() {
                   margin: 0
                 }}
               >
-                🔑 Portal Pelanggan
+                {t('🔑 Portal Pelanggan')}
               </a>
             </div>
 
@@ -305,7 +312,7 @@ export default function IsolirPage() {
                   cursor: 'pointer'
                 }}
               >
-                Cari pelanggan lain
+                {t('Cari pelanggan lain')}
               </button>
             </div>
           </div>
@@ -313,32 +320,32 @@ export default function IsolirPage() {
           /* Form Pencarian Manual jika IP tidak terdeteksi otomatis */
           <div>
             <div className="login-error" style={{ background: 'rgba(255, 165, 0, 0.08)', border: '1px solid rgba(255, 165, 0, 0.2)', color: 'var(--warning)', marginBottom: '20px' }}>
-              IP Anda ({clientIp || '127.0.0.1'}) tidak dikenali sebagai pelanggan yang terisolir. 
-              Silakan masukkan data pelanggan Anda di bawah untuk mengecek tagihan.
+              {clientIp && <>{t('IP Anda ({ip}) tidak dikenali sebagai pelanggan yang terisolir.', { ip: clientIp })} </>}
+              {t('Silakan masukkan data pelanggan Anda di bawah untuk mengecek tagihan.')}
             </div>
 
-            {searchError && <div className="login-error" style={{ marginBottom: '16px' }}>{searchError}</div>}
+            {searchError && <div className="login-error" style={{ marginBottom: '16px' }}>{t(searchError)}</div>}
 
             <form onSubmit={handleSearch} className="login-form">
               <div className="form-group">
-                <label className="form-label">ID Pelanggan / PPPoE Username</label>
+                <label className="form-label">{t('ID Pelanggan / PPPoE Username')}</label>
                 <input 
                   className="form-input" 
                   type="text" 
-                  placeholder="Contoh: cust-008 atau pppoe-username"
+                  placeholder={t('Contoh: cust-008 atau pppoe-username')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   required
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">4 Digit Terakhir No. HP Terdaftar</label>
+                <label className="form-label">{t('4 Digit Terakhir No. HP Terdaftar')}</label>
                 <input
                   className="form-input"
                   type="text"
                   inputMode="numeric"
                   maxLength={4}
-                  placeholder="Contoh: 7001"
+                  placeholder={t('Contoh: 7001')}
                   value={phone4}
                   onChange={(e) => setPhone4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   required
@@ -350,16 +357,16 @@ export default function IsolirPage() {
                 disabled={searching}
                 style={{ background: 'linear-gradient(135deg, var(--danger), var(--warning))' }}
               >
-                {searching ? 'Mencari...' : 'Cari Data Tagihan'}
+                {searching ? t('Mencari...') : t('Cari Data Tagihan')}
               </button>
             </form>
 
-            <div style={{ textAlign: 'center', marginTop: '24px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
+            {waLink && <div style={{ textAlign: 'center', marginTop: '24px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                Butuh bantuan reaktivasi?
+                {t('Butuh bantuan reaktivasi?')}
               </p>
               <a 
-                href={getWaLink()} 
+                href={waLink} 
                 target="_blank" 
                 rel="noopener noreferrer"
                 style={{
@@ -376,9 +383,9 @@ export default function IsolirPage() {
                   gap: '6px'
                 }}
               >
-                💬 WhatsApp Customer Service
+                {t('💬 WhatsApp Customer Service')}
               </a>
-            </div>
+            </div>}
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { formatMoney } from '@/lib/money';
 import { isExtraBill } from '@/lib/billing';
+import { translate, type Language } from '@/lib/i18n';
 
 export interface BillFigures {
   amount: number;
@@ -28,8 +29,8 @@ export const isProrated = (inv: BillFigures) => !!inv.prorataFactor && inv.prora
  * the price is what remains after tax, fee and discount, so a month billed for
  * some days shows the price of those days, not of the whole month.
  */
-export function billLines(inv: BillFigures, currency: string): BillLine[] {
-  const shown = (n: number) => formatMoney(n, currency);
+export function billLines(inv: BillFigures, currency: string, lang: Language = 'id'): BillLine[] {
+  const shown = (n: number) => formatMoney(n, currency, lang);
   const total = inv.totalAmount ?? inv.amount;
   const itemized = inv.totalAmount != null;
   const tax = itemized ? inv.taxAmount ?? 0 : 0;
@@ -51,5 +52,5 @@ export function billLines(inv: BillFigures, currency: string): BillLine[] {
   }
   if (fee) lines.push({ label: 'Biaya Admin', value: fee, text: `+${shown(fee)}` });
   if (discount) lines.push({ label: 'Diskon', value: -discount, text: `-${shown(discount)}` });
-  return lines;
+  return lines.map((line) => ({ ...line, label: translate(line.label, lang) }));
 }

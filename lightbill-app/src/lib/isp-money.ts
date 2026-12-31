@@ -12,7 +12,7 @@ export const ispCountry = (): string => read('country') || DEFAULT_COUNTRY;
 export const money = (amount: number): string => formatMoney(amount, ispCurrency());
 export const moneySymbol = (): string => currencySymbol(ispCurrency());
 
-export interface IspLocale { timezone?: string; country?: string; currency?: string }
+export interface IspLocale { timezone?: string; country?: string; currency?: string; language?: string }
 
 /** Call before showing anything of an ISP. */
 export function setIspLocale(isp: IspLocale | null | undefined): void {

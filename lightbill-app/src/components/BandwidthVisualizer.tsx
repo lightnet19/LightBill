@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { Play, Pause, RefreshCw, Activity, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { errorMessage } from '@/lib/errors';
 
 interface BandwidthVisualizerProps {
@@ -19,6 +20,7 @@ interface DataPoint {
 const MAX_POINTS = 30;
 
 export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traffic' }: BandwidthVisualizerProps) {
+  const { t } = useLanguage();
   const [history, setHistory] = useState<DataPoint[]>([]);
   const [isLive, setIsLive] = useState(true);
   const [intervalMs, setIntervalMs] = useState(3000);
@@ -99,7 +101,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
       ctx.font = '12px var(--font-main)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Menghubungkan ke layanan router...', width / 2, height / 2);
+      ctx.fillText(t('Menghubungkan ke layanan router...'), width / 2, height / 2);
       return;
     }
 
@@ -108,7 +110,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
       ctx.font = '12px var(--font-main)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(error, width / 2, height / 2);
+      ctx.fillText(t(error), width / 2, height / 2);
       return;
     }
 
@@ -117,7 +119,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
       ctx.font = '12px var(--font-main)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Menunggu data masuk...', width / 2, height / 2);
+      ctx.fillText(t('Menunggu data masuk...'), width / 2, height / 2);
       return;
     }
 
@@ -218,7 +220,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
     // Draw TX (Upload: Purple)
     drawSeries('tx', '#a855f7', 'rgba(168, 85, 247, 0.12)', 'rgba(168, 85, 247, 0.00)');
 
-  }, [history, loading, error]);
+  }, [history, loading, error, t]);
 
   // Format speed helper
   const formatSpeed = (bps: number) => {
@@ -263,11 +265,11 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
             <Activity size={18} className={isLive ? 'animate-pulse' : ''} />
           </div>
           <div>
-            <h4 className="font-semibold" style={{ fontSize: '15px', letterSpacing: '-0.2px' }}>Pemantauan Bandwidth Real-Time</h4>
+            <h4 className="font-semibold" style={{ fontSize: '15px', letterSpacing: '-0.2px' }}>{t('Pemantauan Bandwidth Real-Time')}</h4>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={`badge-dot ${isLive ? 'bg-success' : 'bg-muted'}`} style={{ width: '6px', height: '6px', backgroundColor: isLive ? 'var(--success)' : 'var(--text-muted)' }} />
               <span className="text-xs text-muted">
-                {isLive ? 'Koneksi Live Monitor Aktif' : 'Monitoring Ditangguhkan'}
+                {isLive ? t('Koneksi Live Monitor Aktif') : t('Monitoring Ditangguhkan')}
               </span>
             </div>
           </div>
@@ -279,7 +281,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
             <button 
               className={`btn btn-sm btn-icon ${isLive ? 'btn-ghost text-primary' : 'btn-primary'}`} 
               onClick={() => setIsLive(!isLive)}
-              title={isLive ? 'Pause Live Feed' : 'Start Live Feed'}
+              title={isLive ? t('Pause Live Feed') : t('Start Live Feed')}
               style={{ padding: '4px 8px', borderRadius: '4px' }}
             >
               {isLive ? <Pause size={14} /> : <Play size={14} />}
@@ -292,17 +294,17 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
             onChange={(e) => setIntervalMs(Number(e.target.value))}
             style={{ padding: '6px 10px', height: 'auto', minWidth: '110px' }}
           >
-            <option value={2000}>Cepat (2s)</option>
-            <option value={3000}>Normal (3s)</option>
-            <option value={5000}>Santai (5s)</option>
-            <option value={10000}>Lambat (10s)</option>
+            <option value={2000}>{t('Cepat (2s)')}</option>
+            <option value={3000}>{t('Normal (3s)')}</option>
+            <option value={5000}>{t('Santai (5s)')}</option>
+            <option value={10000}>{t('Lambat (10s)')}</option>
           </select>
 
           <button 
             className="btn btn-ghost btn-sm" 
             onClick={fetchTrafficData}
             style={{ padding: '6px 10px' }}
-            title="Refresh Manual"
+            title={t('Refresh Manual')}
           >
             <RefreshCw size={13} />
           </button>
@@ -318,7 +320,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
             <ArrowDownCircle size={32} />
           </div>
           <div>
-            <p className="text-xs text-muted" style={{ fontWeight: 600 }}>DOWNLOAD (RX)</p>
+            <p className="text-xs text-muted" style={{ fontWeight: 600 }}>{t('DOWNLOAD (RX)')}</p>
             <h3 className="text-xl font-bold" style={{ color: '#06b6d4', letterSpacing: '-0.5px', marginTop: '2px' }}>
               {formatSpeed(currentRx)}
             </h3>
@@ -331,7 +333,7 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
             <ArrowUpCircle size={32} />
           </div>
           <div>
-            <p className="text-xs text-muted" style={{ fontWeight: 600 }}>UPLOAD (TX)</p>
+            <p className="text-xs text-muted" style={{ fontWeight: 600 }}>{t('UPLOAD (TX)')}</p>
             <h3 className="text-xl font-bold" style={{ color: '#a855f7', letterSpacing: '-0.5px', marginTop: '2px' }}>
               {formatSpeed(currentTx)}
             </h3>
@@ -353,8 +355,8 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-black/85">
-            <span className="text-danger font-bold text-xs" style={{ color: 'var(--danger)' }}>KONEKSI ROUTER TERGANGGU</span>
-            <p className="text-xs text-muted mt-1 max-w-sm">{error}</p>
+            <span className="text-danger font-bold text-xs" style={{ color: 'var(--danger)' }}>{t('KONEKSI ROUTER TERGANGGU')}</span>
+            <p className="text-xs text-muted mt-1 max-w-sm">{t(error)}</p>
           </div>
         )}
       </div>
@@ -364,14 +366,14 @@ export default function BandwidthVisualizer({ token, apiUrl = '/api/client/traff
         <div className="flex gap-4">
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#06b6d4' }} />
-            Download
+            {t('Download')}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#a855f7' }} />
-            Upload
+            {t('Upload')}
           </span>
         </div>
-        <span>Data diupdate setiap {intervalMs / 1000} detik</span>
+        <span>{t('Data diupdate setiap')} {intervalMs / 1000} {t('detik')}</span>
       </div>
 
     </div>

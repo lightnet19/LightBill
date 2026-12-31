@@ -8,7 +8,7 @@ type LoginStaff = Parameters<typeof issueStaffToken>[0] & {
   name: string;
   avatar: string | null;
   totpEnabledAt: Date | null;
-  tenant: { slug: string; name: string; requireAdminTotp: boolean; timezone: string | null; country: string; currency: string };
+  tenant: { slug: string; name: string; requireAdminTotp: boolean; timezone: string | null; country: string; currency: string; language: string };
 };
 
 /** Issue the session after all factors passed (password, and TOTP when enabled). */

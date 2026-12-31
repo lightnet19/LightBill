@@ -158,7 +158,7 @@ export async function POST(
         address,
         lat: lat ? parseFloat(lat) : null,
         lng: lng ? parseFloat(lng) : null,
-        idType: idType || 'KTP',
+        idType: idType || (tenant.country === 'ID' ? 'KTP' : 'Lainnya'),
         idNumber,
         notes: notes || 'Pendaftaran mandiri (publik)',
         packageId,

@@ -4,6 +4,7 @@
  * only what people read or type is converted, here.
  */
 import { DEFAULT_CURRENCY } from '@/lib/countries';
+import type { Language } from '@/lib/i18n';
 
 const formatters = new Map<string, Intl.NumberFormat>();
 function formatter(currency: string): Intl.NumberFormat {
@@ -28,10 +29,13 @@ export const toUnits = (amount: number, currency: string): number => amount / 10
 /** What was typed, in whole units, as an amount: 29.99 -> 2999. */
 export const fromUnits = (units: number, currency: string): number => Math.round(units * 10 ** currencyDigits(currency));
 
-/** "Rp 150.000", "US$29,99", "-Rp 5.000". */
-export function formatMoney(amount: number, currency: string): string {
-  if (currency === DEFAULT_CURRENCY) return `${amount < 0 ? '-' : ''}Rp ${Math.abs(amount).toLocaleString('id-ID')}`;
-  return formatter(currency).format(toUnits(amount, currency)).replace(/\u00a0/g, ' ');
+/** "Rp 150.000", "US$29,99", "-Rp 5.000"; in English "Rp 150,000", "US$29.99". */
+export function formatMoney(amount: number, currency: string, lang: Language = 'id'): string {
+  const text = currency === DEFAULT_CURRENCY
+    ? `${amount < 0 ? '-' : ''}Rp ${Math.abs(amount).toLocaleString('id-ID')}`
+    : formatter(currency).format(toUnits(amount, currency)).replace(/\u00a0/g, ' ');
+  // Same symbols in both languages; only the separators trade places.
+  return lang === 'en' ? text.replace(/(?<=\d)[.,](?=\d)/g, (c) => (c === '.' ? ',' : '.')) : text;
 }
 
 /** "Rp", "US$", "RM". */

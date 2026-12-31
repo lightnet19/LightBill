@@ -1,11 +1,11 @@
 'use client';
 
-import { money, setIspLocale } from '@/lib/isp-money';
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle, Clock, AlertTriangle, Printer, ArrowLeft, Phone, MapPin, ExternalLink } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
-import { zoned } from '@/lib/isp-zone';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useLanguage } from '@/components/LanguageProvider';
 
 interface CustomerInfo {
   id: string;
@@ -24,6 +24,7 @@ interface InvoiceInfo {
   totalAmount: number;
   status: string;
   dueDate: string;
+  paidDate: string | null;
   isPayable: boolean;
   isSkipped: boolean;
   lockedReason: string | null;
@@ -38,6 +39,7 @@ interface TenantInfo {
 }
 
 export default function PaymentSuccessPortal() {
+  const { t, money, period, date, setIsp } = useLanguage();
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -66,7 +68,7 @@ export default function PaymentSuccessPortal() {
           setError(data.error || 'Gagal mengambil data tagihan.');
           return;
         }
-        setIspLocale(data.tenant);
+        setIsp(data.tenant);
         setCustomer(data.customer);
         setInvoices(data.invoices);
         setTenant(data.tenant);
@@ -79,20 +81,8 @@ export default function PaymentSuccessPortal() {
         if (!stale) setLoading(false);
       });
     return () => { stale = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- changing the language must not reload the bill
   }, [tenantSlug, customerId, invoiceIdsString, refresh]);
-
-  const formatPeriodIndonesian = (period: string): string => {
-    const parts = period.split('-');
-    if (parts.length !== 2) return period;
-    const [year, month] = parts;
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-    const monthIdx = parseInt(month, 10) - 1;
-    const monthName = months[monthIdx] || month;
-    return `${monthName} ${year}`;
-  };
 
   // Find paid invoices from the list based on query param
   const paidInvoices = invoices.filter(inv => paidInvoiceIds.includes(inv.id));
@@ -105,6 +95,9 @@ export default function PaymentSuccessPortal() {
     const timer = setTimeout(() => setRefresh(n => n + 1), 5000);
     return () => clearTimeout(timer);
   }, [loading, error, isPaid, refresh]);
+
+  // The day the money arrived, also when the receipt is opened again later.
+  const paidOn = paidInvoices.map((inv) => inv.paidDate).filter((d) => d !== null).sort().at(-1) ?? new Date();
 
   // Calculate total paid
   const totalPaid = paidInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
@@ -135,7 +128,7 @@ export default function PaymentSuccessPortal() {
           <div className="sidebar-brand-icon" style={{ width: '64px', height: '64px', fontSize: '24px', margin: '0 auto 16px', animation: 'spin 2s linear infinite' }}>
             ⚡
           </div>
-          <p className="text-sm font-semibold">Memuat rincian kuitansi...</p>
+          <p className="text-sm font-semibold">{t('Memuat rincian kuitansi...')}</p>
         </div>
       </div>
     );
@@ -149,10 +142,10 @@ export default function PaymentSuccessPortal() {
         </div>
         <div className="card text-center" style={{ width: '100%', maxWidth: '400px', zIndex: 1, background: 'var(--glass-bg)', backdropFilter: 'blur(20px)', border: '1px solid var(--glass-border)' }}>
           <AlertTriangle style={{ width: '48px', height: '48px', color: 'var(--danger)', margin: '0 auto 16px' }} />
-          <h2 className="text-lg font-bold mb-2">Pencarian Gagal</h2>
-          <p className="text-xs text-muted mb-5">{error || 'Data kuitansi pembayaran tidak dapat ditemukan.'}</p>
+          <h2 className="text-lg font-bold mb-2">{t('Pencarian Gagal')}</h2>
+          <p className="text-xs text-muted mb-5">{t(error) || t('Data kuitansi pembayaran tidak dapat ditemukan.')}</p>
           <button className="btn btn-primary w-full" onClick={() => router.push(`/bayar/${tenantSlug}`)}>
-            Kembali ke Pencarian
+            {t('Kembali ke Pencarian')}
           </button>
         </div>
       </div>
@@ -162,6 +155,7 @@ export default function PaymentSuccessPortal() {
   return (
     <div className="login-page" style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', justifyItems: 'center', minHeight: '100vh', overflowY: 'auto' }}>
       <div className="login-theme-wrapper no-print" style={{ alignSelf: 'flex-end', marginBottom: '24px' }}>
+        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
 
@@ -191,11 +185,11 @@ export default function PaymentSuccessPortal() {
               ? <CheckCircle style={{ width: '48px', height: '48px', color: 'var(--success)' }} />
               : <Clock style={{ width: '48px', height: '48px', color: 'var(--warning)' }} />}
           </div>
-          <h1 className="text-2xl font-bold">{isPaid ? 'Pembayaran Diterima' : 'Menunggu Pembayaran'}</h1>
+          <h1 className="text-2xl font-bold">{isPaid ? t('Pembayaran Diterima') : t('Menunggu Pembayaran')}</h1>
           <p className="text-xs text-muted mt-1">
             {isPaid
-              ? 'Terima kasih! Pembayaran Anda telah diproses oleh sistem.'
-              : 'Pembayaran belum kami terima. Selesaikan pembayaran sesuai instruksi; halaman ini diperbarui otomatis.'}
+              ? t('Terima kasih! Pembayaran Anda telah diproses oleh sistem.')
+              : t('Pembayaran belum kami terima. Selesaikan pembayaran sesuai instruksi; halaman ini diperbarui otomatis.')}
           </p>
         </div>
 
@@ -229,13 +223,13 @@ export default function PaymentSuccessPortal() {
             <div className="text-right">
               {isPaid ? (
                 <span className="badge badge-active mb-1.5" style={{ backgroundColor: 'rgba(var(--clr-success), 0.1)', color: 'var(--success)' }}>
-                  KUITANSI LUNAS
+                  {t('KUITANSI LUNAS')}
                 </span>
               ) : (
-                <span className="badge badge-warning mb-1.5">BELUM LUNAS</span>
+                <span className="badge badge-warning mb-1.5">{t('BELUM LUNAS')}</span>
               )}
               <p className="text-xxs text-muted font-mono leading-none">
-                TGL: {new Date().toLocaleDateString('id-ID', zoned({ day: '2-digit', month: '2-digit', year: 'numeric' }))}
+                {t('TGL:')} {date(paidOn)}
               </p>
             </div>
           </div>
@@ -243,12 +237,12 @@ export default function PaymentSuccessPortal() {
           {/* Customer Metadata */}
           <div className="grid-2 mb-5 p-3 rounded-md" style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)' }}>
             <div>
-              <span className="text-xxs text-muted block">{isPaid ? 'DIBAYAR OLEH' : 'PELANGGAN'}</span>
+              <span className="text-xxs text-muted block">{isPaid ? t('DIBAYAR OLEH') : t('PELANGGAN')}</span>
               <span className="font-bold text-xs block">{customer.name}</span>
               <span className="text-xxs text-muted font-mono">{customer.id}</span>
             </div>
             <div className="text-right">
-              <span className="text-xxs text-muted block">PROFIL LAYANAN</span>
+              <span className="text-xxs text-muted block">{t('PROFIL LAYANAN')}</span>
               <span className="font-bold text-xs block">{customer.packageName}</span>
               <span className="text-xxs text-muted font-semibold">{customer.packageSpeed}</span>
             </div>
@@ -256,14 +250,14 @@ export default function PaymentSuccessPortal() {
 
           {/* Paid Invoice List Table */}
           <div className="mb-5">
-            <h3 className="text-xxs text-muted font-bold mb-2 uppercase tracking-wider">Item Pembayaran</h3>
+            <h3 className="text-xxs text-muted font-bold mb-2 uppercase tracking-wider">{t('Item Pembayaran')}</h3>
             <div className="flex flex-col gap-1.5">
               {paidInvoices.length > 0 ? (
                 paidInvoices.map(inv => (
                   <div key={inv.id} className="flex justify-between items-center py-1.5" style={{ borderBottom: '1px dashed var(--glass-border)' }}>
                     <div>
-                      <span className="text-xs font-semibold">Tagihan Internet</span>
-                      <span className="text-xxs text-muted block">Periode {formatPeriodIndonesian(inv.period)}</span>
+                      <span className="text-xs font-semibold">{t('Tagihan Internet')}</span>
+                      <span className="text-xxs text-muted block">{t('Periode')} {period(inv.period)}</span>
                     </div>
                     <span className="font-semibold text-xs">{money(inv.totalAmount)}</span>
                   </div>
@@ -272,10 +266,10 @@ export default function PaymentSuccessPortal() {
                 paidInvoiceIds.map((id, index) => (
                   <div key={id} className="flex justify-between items-center py-1.5" style={{ borderBottom: '1px dashed var(--glass-border)' }}>
                     <div>
-                      <span className="text-xs font-semibold">Tagihan Internet</span>
-                      <span className="text-xxs text-muted block">Invoice #{index + 1} ({id})</span>
+                      <span className="text-xs font-semibold">{t('Tagihan Internet')}</span>
+                      <span className="text-xxs text-muted block">{t('Invoice #')}{index + 1} ({id})</span>
                     </div>
-                    <span className="font-semibold text-xs">Sedang Diperbarui...</span>
+                    <span className="font-semibold text-xs">{t('Sedang Diperbarui...')}</span>
                   </div>
                 ))
               )}
@@ -285,9 +279,9 @@ export default function PaymentSuccessPortal() {
           {/* Financial Summary */}
           <div className="pt-3" style={{ borderTop: '1px solid var(--glass-border)' }}>
             <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">{isPaid ? 'TOTAL BAYAR' : 'TOTAL TAGIHAN'}</span>
+              <span className="text-xs font-bold">{isPaid ? t('TOTAL BAYAR') : t('TOTAL TAGIHAN')}</span>
               <span className="text-base font-bold text-primary">
-                {totalPaid > 0 ? money(totalPaid) : 'Memproses...'}
+                {totalPaid > 0 ? money(totalPaid) : t('Memproses...')}
               </span>
             </div>
           </div>
@@ -299,15 +293,15 @@ export default function PaymentSuccessPortal() {
             <div className="flex items-start gap-3">
               <AlertTriangle className="text-warning shrink-0" style={{ width: '20px', height: '20px', marginTop: '2px' }} />
               <div>
-                <h4 className="text-xs font-bold text-warning mb-1">Tagihan Lain Menunggu Pembayaran</h4>
+                <h4 className="text-xs font-bold text-warning mb-1">{t('Tagihan Lain Menunggu Pembayaran')}</h4>
                 <p className="text-xxs text-muted mb-3">
-                  Anda masih memiliki tunggakan/tagihan pada bulan selanjutnya yang harus diselesaikan untuk menjaga status layanan tetap aktif.
+                  {t('Anda masih memiliki tunggakan/tagihan pada bulan selanjutnya yang harus diselesaikan untuk menjaga status layanan tetap aktif.')}
                 </p>
                 <button 
                   className="btn btn-primary btn-sm flex items-center gap-1.5"
                   onClick={handleBack}
                 >
-                  <span>Bayar Tagihan Selanjutnya</span>
+                  <span>{t('Bayar Tagihan Selanjutnya')}</span>
                   <ExternalLink style={{ width: '12px', height: '12px' }} />
                 </button>
               </div>
@@ -319,11 +313,11 @@ export default function PaymentSuccessPortal() {
         <div className="flex gap-2.5 no-print">
           <button className="btn btn-ghost flex-1" onClick={handleBack}>
             <ArrowLeft style={{ width: '16px', height: '16px' }} />
-            <span>Pencarian Tagihan</span>
+            <span>{t('Pencarian Tagihan')}</span>
           </button>
           <button className="btn btn-primary flex-1 gap-2" onClick={handlePrint} disabled={!isPaid}>
             <Printer style={{ width: '16px', height: '16px' }} />
-            <span>Cetak Kuitansi</span>
+            <span>{t('Cetak Kuitansi')}</span>
           </button>
         </div>
       </div>

@@ -13,7 +13,7 @@ test('a bill keeps its due date on a phone set to WITA', async ({ browser }) => 
     await route.fulfill({ response: res, json: data });
   });
   await page.goto(`/invoice/${IDS.unpaidInvoiceId}`);
-  await expect(page.getByText('20/5/2031')).toBeVisible();
+  await expect(page.getByText('20 Mei 2031')).toBeVisible();
 });
 
 test('a partner whose session has ended is sent to the login page', async ({ browser }, info) => {

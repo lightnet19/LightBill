@@ -1,3 +1,4 @@
+import type { Language } from '@/lib/i18n';
 import { localeOf } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { signToken, verifyToken } from '@/lib/jwt';
@@ -12,6 +13,7 @@ export interface AuthClient {
   timezone: string;
   country: string;
   currency: string;
+  language: Language;
 }
 
 const CLIENT_TOKEN_TYPE = 'client';
@@ -36,7 +38,7 @@ export async function getAuthClient(request: Request): Promise<AuthClient | null
 
     const customer = await prisma.customer.findFirst({
       where: { id: payload.cid, tenantId: payload.tid },
-      include: { tenant: { select: { timezone: true, country: true, currency: true } } },
+      include: { tenant: { select: { timezone: true, country: true, currency: true, language: true } } },
     });
     if (!customer) return null;
     // Revoked by bumping Customer.clientTokenVersion (e.g. phone number changed).

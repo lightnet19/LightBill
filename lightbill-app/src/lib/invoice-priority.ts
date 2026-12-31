@@ -1,3 +1,5 @@
+import { formatPeriod } from '@/lib/i18n';
+
 export interface InvoicePayability {
   id: string;
   period: string;
@@ -12,16 +14,7 @@ export interface InvoicePayability {
 }
 
 export function formatPeriodIndonesian(period: string): string {
-  const parts = period.split('-');
-  if (parts.length !== 2) return period;
-  const [year, month] = parts;
-  const months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
-  const monthIdx = parseInt(month, 10) - 1;
-  const monthName = months[monthIdx] || month;
-  return `${monthName} ${year}`;
+  return formatPeriod(period);
 }
 
 export function computeInvoicePriority(

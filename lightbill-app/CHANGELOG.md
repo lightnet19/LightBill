@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Halaman pelanggan dalam bahasa Inggris**: portal, tagihan, halaman bayar, kuitansi, isolir, pendaftaran, voucher, dan undangan mitra. ISP memilih bahasanya di Pengaturan, bagian Profil Identitas ISP; bawaannya tetap bahasa Indonesia. Pelanggan bisa menggantinya sendiri dengan tombol ID/EN. Pesan WhatsApp, balasan bot, portal mitra, dan dashboard staf masih berbahasa Indonesia. Perlu migrasi database `0023`.
+
+### Fixed
+- **Halaman tagihan tidak bisa dipakai membayar lewat Midtrans dan Xendit**: pilihan metodenya kosong dan tombol bayarnya mati. Tautan ini dikirim oleh bot, blast, halaman isolir, dan Billing.
+- ISP tanpa pembayaran online: halaman tagihan dan halaman bayar kini menampilkan rekening transfer atau nomor WhatsApp ISP, bukan tombol yang pasti gagal. Halaman voucher menjelaskan bahwa voucher belum bisa dibeli online.
+- Tagihan yang dibatalkan, belum terbit, atau tidak ditemukan tidak lagi tampil sebagai "Belum Bayar".
+- Pelanggan yang berhenti sementara tidak lagi diminta melunasi tagihan di portal dan halaman isolir.
+- Pembeli voucher lewat Xendit atau SumoPod kembali ke halaman voucher ISP yang benar di server dengan banyak ISP, dan "Beli voucher lain" tidak lagi menampilkan voucher lama.
+- Kuitansi mencetak tanggal bayar, bukan tanggal kuitansi dibuka.
+- Halaman bayar tidak lagi menyatakan "Koneksi PPPoE Aktif" tanpa memeriksanya.
+- Kode referral dari satu ISP tidak lagi terisi di formulir pendaftaran ISP lain.
+- "Bayar 1 Tahun Penuh" di portal sebenarnya menambah 12 bulan di luar tagihan ini; labelnya kini "Bayar 12 Bulan Tambahan".
+- Tombol WhatsApp di halaman isolir tidak lagi tampil bila nomor ISP tidak diketahui.
+
 ## [5.22.0] - 2026-12-31
 
 ### Added

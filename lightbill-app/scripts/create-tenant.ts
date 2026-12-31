@@ -4,11 +4,12 @@
  *
  *   npx tsx scripts/create-tenant.ts --name "Nama ISP" --slug nama-isp \
  *     --owner-username owner --owner-name "Nama Pemilik" [--phone 0812...] [--address "..."] \
- *     [--country US] [--currency USD] [--timezone America/New_York]
+ *     [--country US] [--currency USD] [--timezone America/New_York] [--language en]
  *
  * --country takes a two-letter code (default ID, Indonesia) and decides how
  * phone numbers are read; its currency and main timezone are used unless given.
  * The currency cannot be changed once there are packages or transactions.
+ * --language is that of the customer pages: id or en (default id for Indonesia, else en).
  * --timezone takes any IANA name; without a country or timezone the ISP is in APP_TIMEZONE
  * (default Asia/Jakarta, WIB). It can be changed later in the settings.
  *
@@ -20,6 +21,7 @@ import { randomBytes } from 'crypto';
 import { hashSync } from 'bcryptjs';
 import prisma from '../src/lib/prisma';
 import { COUNTRIES, DEFAULT_COUNTRY, isCountry } from '../src/lib/countries';
+import { isLanguage } from '../src/lib/i18n';
 import { isCurrency } from '../src/lib/money';
 import { isTimezone } from '../src/lib/time';
 
@@ -56,6 +58,11 @@ async function main() {
     console.error('Mata uang tidak dikenal. Contoh: IDR, MYR, SGD, SAR, USD.');
     process.exit(1);
   }
+  const language = arg('language') ?? (country === DEFAULT_COUNTRY ? 'id' : 'en');
+  if (!isLanguage(language)) {
+    console.error('--language harus id atau en');
+    process.exit(1);
+  }
   const timezone = arg('timezone') ?? (arg('country') ? COUNTRIES.get(country)!.timezone : undefined);
   if (timezone !== undefined && !isTimezone(timezone)) {
     console.error('Zona waktu tidak dikenal. Contoh: Asia/Makassar, Asia/Riyadh, America/New_York.');
@@ -80,7 +87,7 @@ async function main() {
   }
 
   const tenant = await prisma.tenant.create({
-    data: { name, slug, phone: arg('phone') || null, address: arg('address') || null, timezone: timezone ?? null, country, currency },
+    data: { name, slug, phone: arg('phone') || null, address: arg('address') || null, timezone: timezone ?? null, country, currency, language },
   });
   await prisma.staff.create({
     data: { tenantId: tenant.id, name: ownerName, username: ownerUsername, role: 'owner', passwordHash: hashSync(password, 10) },

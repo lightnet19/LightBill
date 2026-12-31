@@ -3,9 +3,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useLanguage } from '@/components/LanguageProvider';
 
 export default function ClientLoginPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [identifier, setIdentifier] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
@@ -43,9 +46,12 @@ export default function ClientLoginPage() {
       if (data.otpRequired && res.ok) {
         setOtpStep(true);
         setOtp('');
-        const via = data.channel ? ` lewat ${CHANNEL_LABEL[data.channel] || data.channel}` : '';
-        const to = data.destination && data.channel === 'whatsapp' ? ` ke ${data.destination}` : '';
-        setOtpInfo(data.channel ? `Kode 6 digit telah dikirim${via}${to}.` : (data.message || ''));
+        const via = CHANNEL_LABEL[data.channel] || data.channel;
+        setOtpInfo(!data.channel
+          ? t(data.message || '')
+          : data.destination && data.channel === 'whatsapp'
+            ? t('Kode 6 digit telah dikirim lewat {via} ke {to}.', { via, to: data.destination })
+            : t('Kode 6 digit telah dikirim lewat {via}.', { via }));
         setResendIn(data.retryAfterSec || 60);
         setLoading(false);
         return;
@@ -78,6 +84,7 @@ export default function ClientLoginPage() {
   return (
     <div className="login-page">
       <div className="login-theme-wrapper" style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 50 }}>
+        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
       <div className="login-bg-effect">
@@ -91,18 +98,18 @@ export default function ClientLoginPage() {
           <div className="login-logo-icon" style={{ background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
             🔑
           </div>
-          <h1 style={{ letterSpacing: '-0.5px' }}>Portal Pelanggan</h1>
-          <p>Cek tagihan, bayar, dan lapor gangguan</p>
+          <h1 style={{ letterSpacing: '-0.5px' }}>{t('Portal Pelanggan')}</h1>
+          <p>{t('Cek tagihan, bayar, dan lapor gangguan')}</p>
         </div>
 
-        {error && <div className="login-error">{error}</div>}
+        {error && <div className="login-error">{t(error)}</div>}
 
         <form className="login-form" onSubmit={handleLogin}>
           {otpStep ? (
             <>
               {otpInfo && <div className="text-sm text-muted" style={{ textAlign: 'center', marginBottom: 8 }}>{otpInfo}</div>}
               <div className="form-group">
-                <label className="form-label" htmlFor="otp">Kode Verifikasi</label>
+                <label className="form-label" htmlFor="otp">{t('Kode Verifikasi')}</label>
                 <input
                   id="otp"
                   className="form-input"
@@ -110,7 +117,7 @@ export default function ClientLoginPage() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="[0-9]*"
-                  placeholder="6 digit"
+                  placeholder={t('6 digit')}
                   value={otp}
                   onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
@@ -119,25 +126,25 @@ export default function ClientLoginPage() {
                 />
               </div>
               <button className="login-btn" type="submit" disabled={loading || otp.length !== 6} style={{ background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
-                {loading ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
+                {loading ? t('Memverifikasi...') : t('Verifikasi & Masuk')}
               </button>
               <div className="flex justify-between" style={{ marginTop: 12, fontSize: 13 }}>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOtpStep(false); setOtp(''); setError(''); }}>
-                  ← Ubah data
+                  {t('← Ubah data')}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" disabled={resendIn > 0 || loading} onClick={() => submit()}>
-                  {resendIn > 0 ? `Kirim ulang (${resendIn})` : 'Kirim ulang kode'}
+                  {resendIn > 0 ? t('Kirim ulang ({n})', { n: resendIn }) : t('Kirim ulang kode')}
                 </button>
               </div>
             </>
           ) : (
           <>
           <div className="form-group">
-            <label className="form-label">ID Pelanggan / PPPoE Username</label>
+            <label className="form-label">{t('ID Pelanggan / PPPoE Username')}</label>
             <input 
               className="form-input" 
               type="text" 
-              placeholder="Contoh: cust-001 atau pppoe-ahmadfauzi"
+              placeholder={t('Contoh: cust-001 atau pppoe-ahmadfauzi')}
               value={identifier} 
               onChange={e => setIdentifier(e.target.value)} 
               required 
@@ -145,18 +152,18 @@ export default function ClientLoginPage() {
             />
           </div>
           <div className="form-group">
-            <label className="form-label">Nomor WhatsApp Terdaftar</label>
+            <label className="form-label">{t('Nomor WhatsApp Terdaftar')}</label>
             <input 
               className="form-input" 
               type="text" 
-              placeholder="Contoh: 081234567001"
+              placeholder={t('Contoh: 081234567001')}
               value={phone} 
               onChange={e => setPhone(e.target.value)} 
               required 
             />
           </div>
           <button className="login-btn" type="submit" disabled={loading} style={{ background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}>
-            {loading ? 'Memvalidasi...' : 'Masuk ke Portal'}
+            {loading ? t('Memvalidasi...') : t('Masuk ke Portal')}
           </button>
           </>
           )}
@@ -165,7 +172,7 @@ export default function ClientLoginPage() {
         {process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && (
           <div className="login-demo" style={{ marginTop: '20px', paddingTop: '16px' }}>
             <p style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)' }}>
-              Gunakan Akun Demo Pelanggan
+              {t('Gunakan Akun Demo Pelanggan')}
             </p>
             <div className="login-demo-grid" style={{ gridTemplateColumns: '1fr', gap: '6px', marginTop: '10px' }}>
               <button 
@@ -174,8 +181,8 @@ export default function ClientLoginPage() {
                 onClick={() => fillDemo('cust-001', '081234567001')}
                 style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
               >
-                <span>👤 Ahmad Fauzi (Active)</span>
-                <span className="badge badge-active" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
+                <span>{t('👤 Ahmad Fauzi (Active)')}</span>
+                <span className="badge badge-active" style={{ fontSize: '9px', padding: '1px 6px' }}>{t('PPPoE')}</span>
               </button>
               <button 
                 className="login-demo-btn" 
@@ -183,8 +190,8 @@ export default function ClientLoginPage() {
                 onClick={() => fillDemo('cust-008', '081234567008')}
                 style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
               >
-                <span>👤 Joko Widodo (Isolir)</span>
-                <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
+                <span>{t('👤 Joko Widodo (Isolir)')}</span>
+                <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>{t('PPPoE')}</span>
               </button>
               <button 
                 className="login-demo-btn" 
@@ -192,8 +199,8 @@ export default function ClientLoginPage() {
                 onClick={() => fillDemo('cust-009', '081234567009')}
                 style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px' }}
               >
-                <span>👤 Kartika Sari (Isolir)</span>
-                <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>PPPoE</span>
+                <span>{t('👤 Kartika Sari (Isolir)')}</span>
+                <span className="badge badge-isolir" style={{ fontSize: '9px', padding: '1px 6px' }}>{t('PPPoE')}</span>
               </button>
             </div>
           </div>
@@ -201,7 +208,7 @@ export default function ClientLoginPage() {
 
         <div style={{ textAlign: 'center', marginTop: '24px' }}>
           <Link href="/" style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'underline' }}>
-            Masuk sebagai Staff / Administrator
+            {t('Masuk sebagai Staff / Administrator')}
           </Link>
         </div>
       </div>

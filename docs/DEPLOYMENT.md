@@ -165,7 +165,7 @@ npx prisma migrate deploy
 npx tsx --env-file=.env scripts/create-tenant.ts --name "Nama ISP Anda" --slug nama-isp --owner-username owner --owner-name "Nama Pemilik" --phone 081234567890
 ```
 
-Untuk ISP di luar Indonesia tambahkan `--country`, misalnya `--country MY`. Mata uang dan zona waktunya terisi otomatis, dan bisa ditentukan sendiri dengan `--currency` dan `--timezone`. Mata uang tidak bisa diganti lagi setelah ISP punya paket atau transaksi. Payment gateway online hanya menerima Rupiah.
+Untuk ISP di luar Indonesia tambahkan `--country`, misalnya `--country MY`. Mata uang dan zona waktunya terisi otomatis, dan bisa ditentukan sendiri dengan `--currency` dan `--timezone`. Halaman pelanggannya berbahasa Inggris, kecuali diberi `--language id`. Mata uang tidak bisa diganti lagi setelah ISP punya paket atau transaksi. Payment gateway online hanya menerima Rupiah.
 
 Skrip mencetak password awal owner satu kali. Catat, lalu ganti setelah login pertama. Slug dipakai di URL publik, mis. `https://billing.isp-anda.id/bayar/nama-isp`.
 

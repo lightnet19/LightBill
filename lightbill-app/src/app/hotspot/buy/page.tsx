@@ -1,5 +1,6 @@
 'use client';
-import { money, setIspLocale } from '@/lib/isp-money';
+import { useLanguage } from '@/components/LanguageProvider';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import s from './hotspot.module.css';
@@ -16,6 +17,7 @@ interface HotspotPackage {
 }
 
 function HotspotBuyContent() {
+  const { t, money, setIsp } = useLanguage();
   const searchParams = useSearchParams();
   const tokenFromUrl = searchParams.get('token');
   const linkLogin = hotspotLoginUrl(searchParams.get('link-login') || searchParams.get('link_login'));
@@ -37,6 +39,7 @@ function HotspotBuyContent() {
   const [voucherPrice, setVoucherPrice] = useState<number>(0);
   const [tenantId, setTenantId] = useState<string>('');
   const [callingCode, setCallingCode] = useState('62');
+  const [canBuy, setCanBuy] = useState(true);
   const [ispName, setIspName] = useState<string>('');
 
   // Fetch Hotspot packages from public endpoint
@@ -47,10 +50,11 @@ function HotspotBuyContent() {
         const res = await fetch(`/api/payment/hotspot/packages${tenantSlug ? `?tenant=${encodeURIComponent(tenantSlug)}` : ''}`);
         if (res.ok) {
           const json = await res.json();
-          setIspLocale(json.tenant);
+          setIsp(json.tenant);
           setCallingCode(json.tenant?.callingCode || '62');
           setTenantId(json.tenant?.id || '');
           setIspName(json.tenant?.name || '');
+          setCanBuy(json.tenant?.paymentsEnabled !== false);
           const hotspotPkgs = json.packages || [];
           setPackages(hotspotPkgs);
           if (hotspotPkgs.length > 0) {
@@ -64,6 +68,7 @@ function HotspotBuyContent() {
       }
     }
     loadPublicPackages();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- changing the language must not reload the packages
   }, [tenantSlug]);
 
   // Poll status when invoiceToken is set
@@ -137,7 +142,7 @@ function HotspotBuyContent() {
   };
 
   const handleCopyCode = async () => {
-    if (await copyText(voucherCode)) alert('Kode voucher berhasil disalin!');
+    if (await copyText(voucherCode)) alert(t('Kode voucher berhasil disalin!'));
   };
 
   const handleAutoLogin = () => {
@@ -148,26 +153,34 @@ function HotspotBuyContent() {
       target.searchParams.set('password', voucherPass || voucherCode);
       window.location.assign(target);
     } else {
-      alert('Informasi router login tidak terdeteksi. Silakan salin kode dan masukkan manual pada portal hotspot Anda.');
+      alert(t('Informasi router login tidak terdeteksi. Silakan salin kode dan masukkan manual pada portal hotspot Anda.'));
     }
   };
 
+  const buyAnother = () => {
+    // Without the order, or the page would show the same voucher again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete('token');
+    window.location.assign(url);
+  };
+
   const pkgMeta = (pkg: HotspotPackage) =>
-    [pkg.speed && `Kecepatan ${pkg.speed}`, pkg.validDays > 0 && `Aktif ${pkg.validDays} hari`, pkg.description].filter(Boolean).join(' · ');
+    [pkg.speed && t('Kecepatan {speed}', { speed: pkg.speed }), pkg.validDays > 0 && t('Aktif {n} hari', { n: pkg.validDays }), pkg.description].filter(Boolean).join(' · ');
 
   return (
     <div className={s.page}>
       <div className={s.card}>
+        <div style={{ position: 'absolute', top: 16, right: 16 }}><LanguageSwitcher /></div>
         <div className={s.header}>
           <div className={s.logo}><Bolt /></div>
-          <h1 className={s.title}>Beli Voucher Hotspot</h1>
-          <p className={s.subtitle}>{ispName ? `${ispName} · ` : ''}bayar online, voucher langsung terbit</p>
+          <h1 className={s.title}>{t('Beli Voucher Hotspot')}</h1>
+          <p className={s.subtitle}>{ispName ? `${ispName} · ` : ''}{t('bayar online, voucher langsung terbit')}</p>
         </div>
 
         {initLoading ? (
           <div className={s.center}>
             <div className={s.spinner} />
-            <p className={s.muted}>Memuat paket internet…</p>
+            <p className={s.muted}>{t('Memuat paket internet…')}</p>
           </div>
         ) : pollStatus === 'PAID' ? (
           <div className={s.center}>
@@ -175,57 +188,59 @@ function HotspotBuyContent() {
               <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
             </div>
             <div>
-              <h2 className={s.h2}>Pembayaran berhasil</h2>
-              <p className={s.muted}>Voucher Anda sudah aktif.</p>
+              <h2 className={s.h2}>{t('Pembayaran berhasil')}</h2>
+              <p className={s.muted}>{t('Voucher Anda sudah aktif.')}</p>
             </div>
             <div className={s.voucher}>
-              <div className={s.voucherLabel}>Kode akses internet</div>
+              <div className={s.voucherLabel}>{t('Kode akses internet')}</div>
               <div className={s.code}>{voucherCode}</div>
               {voucherPass && voucherPass !== voucherCode && (
                 <>
-                  <div className={s.voucherLabel} style={{ marginTop: 12 }}>Password</div>
+                  <div className={s.voucherLabel} style={{ marginTop: 12 }}>{t('Password')}</div>
                   <div className={s.code}>{voucherPass}</div>
                 </>
               )}
               <div className={s.voucherFoot}>
-                <span>Harga: <b>{money(voucherPrice)}</b></span>
-                <span>Status: <span className={s.ok}>Aktif</span></span>
+                <span>{t('Harga:')} <b>{money(voucherPrice)}</b></span>
+                <span>{t('Status:')} <span className={s.ok}>{t('Aktif')}</span></span>
               </div>
             </div>
             <div className={s.stack} style={{ width: '100%' }}>
               {linkLogin && (
-                <button type="button" onClick={handleAutoLogin} className={`${s.btn} ${s.btnSuccess}`}><Bolt /> Mulai internet</button>
+                <button type="button" onClick={handleAutoLogin} className={`${s.btn} ${s.btnSuccess}`}><Bolt /> {t('Mulai internet')}</button>
               )}
-              <button type="button" onClick={handleCopyCode} className={`${s.btn} ${s.btnPrimary}`}>Salin kode voucher</button>
-              <button type="button" onClick={() => window.location.reload()} className={`${s.btn} ${s.btnGhost}`}>Beli voucher lain</button>
+              <button type="button" onClick={handleCopyCode} className={`${s.btn} ${s.btnPrimary}`}>{t('Salin kode voucher')}</button>
+              <button type="button" onClick={buyAnother} className={`${s.btn} ${s.btnGhost}`}>{t('Beli voucher lain')}</button>
             </div>
-            <p className={s.hint}>Kode juga dikirim ke WhatsApp Anda sebagai cadangan.</p>
+            <p className={s.hint}>{t('Kode juga dikirim ke WhatsApp Anda sebagai cadangan.')}</p>
           </div>
         ) : pollStatus === 'PENDING' ? (
           <div className={s.center}>
             <div className={s.spinner} />
             <div>
-              <h2 className={s.h2}>Menunggu pembayaran…</h2>
-              <p className={s.muted}>Selesaikan pembayaran di tab yang terbuka. Halaman ini diperbarui otomatis.</p>
+              <h2 className={s.h2}>{t('Menunggu pembayaran…')}</h2>
+              <p className={s.muted}>{t('Selesaikan pembayaran di tab yang terbuka. Halaman ini diperbarui otomatis.')}</p>
             </div>
             {payUrl && (
               <div className={s.linkBox}>
-                <span>Tab pembayaran tertutup?</span>
-                <a href={payUrl} target="_blank" rel="noreferrer" className={s.link}>Buka halaman pembayaran</a>
+                <span>{t('Tab pembayaran tertutup?')}</span>
+                <a href={payUrl} target="_blank" rel="noreferrer" className={s.link}>{t('Buka halaman pembayaran')}</a>
               </div>
             )}
             <button type="button" className={s.textBtn} onClick={() => { setInvoiceToken(''); setPollStatus('IDLE'); }}>
-              Batalkan dan kembali
+              {t('Batalkan dan kembali')}
             </button>
           </div>
+        ) : !canBuy ? (
+          <div className={s.empty}>{t('Voucher belum bisa dibeli online di sini. Silakan hubungi penyedia internet Anda.')}</div>
         ) : packages.length === 0 ? (
-          <div className={s.empty}>Belum ada paket voucher yang dijual. Silakan hubungi penyedia internet Anda.</div>
+          <div className={s.empty}>{t('Belum ada paket voucher yang dijual. Silakan hubungi penyedia internet Anda.')}</div>
         ) : (
           <form onSubmit={handleBuy} className={s.form}>
-            {error && <div className={s.alert} role="alert">{error}</div>}
+            {error && <div className={s.alert} role="alert">{t(error)}</div>}
 
             <div className={s.field}>
-              <label htmlFor="phone" className={s.label}>Nomor WhatsApp</label>
+              <label htmlFor="phone" className={s.label}>{t('Nomor WhatsApp')}</label>
               <div className={s.phoneWrap}>
                 <span className={s.prefix}>+{callingCode}</span>
                 <input
@@ -240,11 +255,11 @@ function HotspotBuyContent() {
                   className={s.phoneInput}
                 />
               </div>
-              <p className={s.hint}>Kode voucher juga dikirim ke nomor ini.</p>
+              <p className={s.hint}>{t('Kode voucher juga dikirim ke nomor ini.')}</p>
             </div>
 
             <fieldset className={s.field} style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className={s.label} style={{ marginBottom: 8 }}>Pilih paket</legend>
+              <legend className={s.label} style={{ marginBottom: 8 }}>{t('Pilih paket')}</legend>
               <div className={s.packages}>
                 {packages.map((pkg) => (
                   <label key={pkg.id} className={`${s.pkg} ${selectedPkg === pkg.id ? s.pkgActive : ''}`}>
@@ -267,7 +282,7 @@ function HotspotBuyContent() {
             </fieldset>
 
             <button type="submit" disabled={loading || !selectedPkg} className={`${s.btn} ${s.btnPrimary}`}>
-              {loading ? 'Memproses…' : 'Bayar online (QRIS / VA)'}
+              {loading ? t('Memproses…') : t('Bayar online (QRIS / VA)')}
             </button>
           </form>
         )}

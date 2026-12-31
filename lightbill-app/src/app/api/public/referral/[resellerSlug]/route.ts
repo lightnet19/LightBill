@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { localeOf } from '@/lib/tenant-zone';
 import { serverError } from '@/lib/http';
 
 export async function GET(
@@ -23,7 +24,8 @@ export async function GET(
           select: {
             name: true,
             slug: true,
-            logo: true
+            logo: true,
+            timezone: true, country: true, currency: true, language: true
           }
         }
       }
@@ -39,6 +41,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
+      ...localeOf(mitra.tenant),
       resellerName: mitra.name,
       tenantName: mitra.tenant.name,
       tenantSlug: mitra.tenant.slug,

@@ -2,10 +2,12 @@
 
 import { useTheme } from 'next-themes';
 import { useState } from 'react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useIsClient } from '@/lib/use-is-client';
 
 export default function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   // Avoid hydration mismatch: the theme is only known in the browser
   const mounted = useIsClient();
@@ -29,8 +31,8 @@ export default function ThemeSwitcher() {
     }
   };
 
-  const getThemeLabel = (t: string) => {
-    switch (t) {
+  const getThemeLabel = (name: string) => {
+    switch (name) {
       case 'light':
         return 'Terang';
       case 'dark':
@@ -45,11 +47,11 @@ export default function ThemeSwitcher() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="theme-switcher-toggle"
-        title="Ubah Tema"
+        title={t('Ubah Tema')}
         aria-expanded={isOpen}
       >
         <span className="theme-icon">{currentThemeIcon()}</span>
-        <span className="theme-label-active">{getThemeLabel(theme || 'system')}</span>
+        <span className="theme-label-active">{t(getThemeLabel(theme || 'system'))}</span>
         <span className="theme-chevron">{isOpen ? '▲' : '▼'}</span>
       </button>
 
@@ -65,7 +67,7 @@ export default function ThemeSwitcher() {
               className={`theme-dropdown-item ${theme === 'light' ? 'active' : ''}`}
             >
               <span className="theme-icon">☀️</span>
-              <span className="theme-label">Terang</span>
+              <span className="theme-label">{t('Terang')}</span>
             </button>
             <button
               onClick={() => {
@@ -75,7 +77,7 @@ export default function ThemeSwitcher() {
               className={`theme-dropdown-item ${theme === 'dark' ? 'active' : ''}`}
             >
               <span className="theme-icon">🌙</span>
-              <span className="theme-label">Gelap</span>
+              <span className="theme-label">{t('Gelap')}</span>
             </button>
             <button
               onClick={() => {
@@ -85,7 +87,7 @@ export default function ThemeSwitcher() {
               className={`theme-dropdown-item ${theme === 'system' ? 'active' : ''}`}
             >
               <span className="theme-icon">💻</span>
-              <span className="theme-label">Otomatis</span>
+              <span className="theme-label">{t('Otomatis')}</span>
             </button>
           </div>
         </>
