@@ -21,6 +21,7 @@ const FILES = [
   'app/bayar/[tenantSlug]/page.tsx', 'app/bayar/[tenantSlug]/sukses/page.tsx', 'app/hotspot/buy/page.tsx',
   'app/daftar/[tenantSlug]/page.tsx', 'app/ref/[resellerSlug]/page.tsx',
   'app/reseller/layout.tsx', 'app/reseller/page.tsx', 'app/reseller/vouchers/page.tsx', 'app/reseller/deposit/page.tsx', 'app/reseller/referral/page.tsx',
+  'app/login/page.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/page.tsx',
   'components/BandwidthVisualizer.tsx', 'components/ThemeSwitcher.tsx', 'components/ManualTransfer.tsx',
 ];
 /** The same in both languages. */
@@ -29,7 +30,7 @@ const SAME = new Set(['Light.Bill Logo', '🟢 Reseller', 'PPPoE', 'LN', 'Refres
   'Normal (3s)', 'DOWNLOAD (RX)', 'UPLOAD (TX)', 'Download', 'Upload', 'Dashboard', '👤 Ahmad Fauzi (Active)', '🎟️ Voucher', '🔄 Restart PPPoE', 'QRIS', '']);
 const missing = (text: string) => !SAME.has(text) && !(text in EN) && translate(text, 'en') === text && !/Virtual Account/.test(text);
 
-describe('every text of a customer or partner page', () => {
+describe('every text of a translated page', () => {
   it.each(FILES)('%s is translated', (file) => {
     const sf = ts.createSourceFile(file, readFileSync(`src/${file}`, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const problems: string[] = [];
@@ -74,10 +75,10 @@ describe('the wording', () => {
     expect(billLines(bill as never, 'IDR', 'en').map((l) => l.label)).toEqual(['Plan price (prorated 50%)', 'VAT (11%)']);
   });
 
-  it('is for customers and partners, not yet for staff', () => {
+  it('knows where texts follow the reader', () => {
     expect(['/invoice/x', '/client/login', '/isolir', '/ref/a'].every(isCustomerPage)).toBe(true);
-    expect(['/invoice/x', '/reseller', '/reseller/deposit'].every(isTranslatedPage)).toBe(true);
-    expect(['/dashboard/billing', '/login', '/referral', '/resellers'].some(isTranslatedPage)).toBe(false);
+    expect(['/invoice/x', '/reseller', '/reseller/deposit', '/login', '/dashboard'].every(isTranslatedPage)).toBe(true);
+    expect(['/referral', '/resellers', '/dashboards'].some(isTranslatedPage)).toBe(false);
   });
 
   it('reads what the server stored about a partner\'s money', () => {

@@ -12,6 +12,8 @@ export async function GET(req: NextRequest) {
   const user = guard.user;
   // Money only for those who may open the finance reports.
   const showMoney = can(user, Action.VIEW_FINANCIALS);
+  // The activity feed is the log, amounts and all: only for who may read the log.
+  const showLog = can(user, Action.VIEW_LOGS);
   const now = zonedParts(new Date(), user.timezone);
   const thisMonth = { gte: startOfZonedDay({ ...now, day: 1 }, user.timezone), lt: startOfZonedDay({ ...addMonths(now, 1), day: 1 }, user.timezone) };
 
@@ -106,7 +108,7 @@ export async function GET(req: NextRequest) {
       packageName: packageMap[c.packageId] || c.packageId,
       count: c._count,
     })),
-    recentLogs: recentLogs.map((l) => ({
+    recentLogs: !showLog ? null : recentLogs.map((l) => ({
       id: l.id,
       action: l.action,
       detail: l.detail,
