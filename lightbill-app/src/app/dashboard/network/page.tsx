@@ -42,6 +42,7 @@ import type { LatLngTuple, Map as LeafletMap } from 'leaflet';
 import type { IpPool, LayoutLine, LayoutNode, NocRouter, NocStats, Odc, Odp, OdpCustomer, TopologyNode } from './types';
 import FormError from '@/components/FormError';
 import { escapeHtml } from '@/lib/html';
+import { zoned } from '@/lib/isp-zone';
 
 
 
@@ -1873,7 +1874,7 @@ export default function NetworkDashboard() {
                             <ResponsiveContainer width="100%" height="100%">
                               <AreaChart
                                 data={nocStats.logs.map((l) => ({
-                                  time: new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                                  time: new Date(l.createdAt).toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' })),
                                   latency: l.status === 'offline' ? 0 : l.latency,
                                   packetLoss: l.packetLoss
                                 }))}
@@ -1950,13 +1951,13 @@ export default function NetworkDashboard() {
                                   return (
                                     <tr key={log.id} className="border-b hover:bg-dark/20">
                                       <td className="py-2 text-muted">
-                                        {new Date(log.createdAt).toLocaleString('id-ID', {
+                                        {new Date(log.createdAt).toLocaleString('id-ID', zoned({
                                           day: '2-digit',
                                           month: '2-digit',
                                           hour: '2-digit',
                                           minute: '2-digit',
                                           second: '2-digit'
-                                        })}
+                                        }))}
                                       </td>
                                       <td className="py-2">
                                         <span className={`px-2 py-0.5 rounded font-bold uppercase text-[9px] ${logStatusColor}`}>

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle, Clock, AlertTriangle, Printer, ArrowLeft, Phone, MapPin, ExternalLink } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { zoned } from '@/lib/isp-zone';
 
 interface CustomerInfo {
   id: string;
@@ -232,7 +233,7 @@ export default function PaymentSuccessPortal() {
                 <span className="badge badge-warning mb-1.5">BELUM LUNAS</span>
               )}
               <p className="text-xxs text-muted font-mono leading-none">
-                TGL: {new Date().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                TGL: {new Date().toLocaleDateString('id-ID', zoned({ day: '2-digit', month: '2-digit', year: 'numeric' }))}
               </p>
             </div>
           </div>

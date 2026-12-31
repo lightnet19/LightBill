@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { Search, CreditCard, AlertCircle, CheckCircle, Wifi, User } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { zoned } from '@/lib/isp-zone';
 
 interface CustomerInfo {
   id: string;
@@ -443,7 +444,7 @@ export default function PublicBillingPortal() {
                                 Periode {formatPeriodIndonesian(inv.period)}
                               </p>
                               <span className="text-xxs text-muted block">
-                                Jatuh Tempo: {new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                Jatuh Tempo: {new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' }))}
                               </span>
                             </div>
                             <div className="text-right">

@@ -13,9 +13,10 @@ import {
   Edit3,
   AlertCircle
 } from 'lucide-react';
-import { hasSession } from '@/lib/api';
+import { apiFetch, hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
 import { copyText } from '@/lib/clipboard';
+import { zoned } from '@/lib/isp-zone';
 
 interface ReferredCustomer {
   id: string;
@@ -69,7 +70,7 @@ export default function ResellerReferralPage() {
       }
 
       // Fetch dashboard api which already has referred customers and transaction logs
-      const res = await fetch(`/api/reseller/dashboard`, {
+      const res = await apiFetch(`/api/reseller/dashboard`, {
         credentials: 'same-origin'
       });
       const data = await res.json();
@@ -114,7 +115,7 @@ export default function ResellerReferralPage() {
     setSavingSlug(true);
 
     try {
-      const res = await fetch(`/api/reseller/referral-link`, {
+      const res = await apiFetch(`/api/reseller/referral-link`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -302,7 +303,7 @@ export default function ResellerReferralPage() {
                         <div className="text-xxs text-muted">Rp {cust.package.price.toLocaleString('id-ID')}</div>
                       </td>
                       <td className="text-xs text-muted">
-                        {cust.reviewedAt ? new Date(cust.reviewedAt).toLocaleDateString('id-ID') : '-'}
+                        {cust.reviewedAt ? new Date(cust.reviewedAt).toLocaleDateString('id-ID', zoned()) : '-'}
                       </td>
                     </tr>
                   ))}
@@ -334,7 +335,7 @@ export default function ResellerReferralPage() {
                     <span className="font-mono text-sm font-bold text-success">+Rp {tx.amount.toLocaleString('id-ID')}</span>
                   </div>
                   <div className="text-xxs text-muted text-right mt-1">
-                    {new Date(tx.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(tx.createdAt).toLocaleDateString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))}
                   </div>
                 </div>
               ))}

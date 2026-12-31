@@ -13,9 +13,10 @@ import {
   FileText,
   UserCheck
 } from 'lucide-react';
-import { hasSession } from '@/lib/api';
+import { apiFetch, hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
 import { copyText } from '@/lib/clipboard';
+import { zoned } from '@/lib/isp-zone';
 
 interface Transaction {
   id: string;
@@ -75,7 +76,7 @@ export default function ResellerDashboard() {
           return;
         }
 
-        const res = await fetch(`/api/reseller/dashboard`, {
+        const res = await apiFetch(`/api/reseller/dashboard`, {
           credentials: 'same-origin'
         });
 
@@ -259,7 +260,7 @@ export default function ResellerDashboard() {
                     const isCredit = tx.amount > 0;
                     return (
                       <tr key={tx.id}>
-                        <td className="text-xs text-muted">{new Date(tx.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td className="text-xs text-muted">{new Date(tx.createdAt).toLocaleDateString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))}</td>
                         <td>
                           <span className={`badge ${tx.type === 'deposit' ? 'badge-success' : tx.type === 'commission' ? 'badge-warning' : 'badge-error'}`} style={{ textTransform: 'capitalize' }}>
                             {tx.type}
@@ -306,7 +307,7 @@ export default function ResellerDashboard() {
                     <span className="font-mono text-primary">Rp {customer.package.price.toLocaleString('id-ID')}</span>
                   </div>
                   <div className="text-xxs text-muted text-right">
-                    Aktif: {new Date(customer.reviewedAt).toLocaleDateString('id-ID')}
+                    Aktif: {new Date(customer.reviewedAt).toLocaleDateString('id-ID', zoned())}
                   </div>
                 </div>
               ))}

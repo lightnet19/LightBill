@@ -6,6 +6,7 @@ import { apiFetch, formatRupiah, formatDateTime, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
 import { copyText } from '@/lib/clipboard';
+import { zoned } from '@/lib/isp-zone';
 
 interface Registration {
   id: string;
@@ -1028,7 +1029,7 @@ export default function RegistrasiPage() {
                 <div>
                   <span className="text-xs text-muted">Batas Tanggal Jatuh Tempo</span>
                   <div style={{ fontWeight: 700, fontSize: '14px' }}>
-                    {new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID')}
+                    {new Date(approvedResult.invoice.dueDate).toLocaleDateString('id-ID', zoned())}
                   </div>
                 </div>
               </div>

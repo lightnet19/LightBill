@@ -14,6 +14,7 @@ import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { billLines } from '@/lib/bill-lines';
 import { invoiceCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
+import { zoned } from '@/lib/isp-zone';
 
 interface InvoiceDetails {
   id: string;
@@ -528,7 +529,7 @@ export default function InvoicePaymentPage() {
                 <div className="flex justify-between">
                   <span className="text-muted">Jatuh Tempo:</span>
                   <span className="font-bold">
-                    {invoice?.dueDate ? new Date(invoice.dueDate).toLocaleDateString('id-ID') : '-'}
+                    {invoice?.dueDate ? new Date(invoice.dueDate).toLocaleDateString('id-ID', zoned()) : '-'}
                   </span>
                 </div>
               </div>

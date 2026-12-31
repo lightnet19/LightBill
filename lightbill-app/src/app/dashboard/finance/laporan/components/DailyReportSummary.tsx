@@ -2,6 +2,7 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
+import { zoned } from '@/lib/isp-zone';
 
 interface DailySummaryProps {
   selectedDate: string;
@@ -78,7 +79,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
 
   const formatDateIndo = (dateStr: string) => {
     try {
-      return new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      return new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     } catch {
       return dateStr;
     }
@@ -187,7 +188,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
                     </tr>
                   ) : (
                     transactions.map((tx, idx) => {
-                      const timeStr = new Date(tx.date).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+                      const timeStr = new Date(tx.date).toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }));
                       return (
                         <tr key={tx.id || idx}>
                           <td><code style={{ fontSize: '11px' }}>{timeStr}</code></td>

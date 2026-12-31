@@ -5,6 +5,7 @@ import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { BandwidthChart, BandwidthDataPoint, formatBps } from '@/components/BandwidthChart';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface RouterNode {
   id: string;
@@ -89,7 +90,7 @@ export default function ConnectionMonitorPage() {
 
           setTrafficData(prev => {
             const next = [...prev];
-            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const timeStr = new Date().toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit' }));
             next.push({ time: timeStr, rx, tx });
             if (next.length > 60) next.shift(); // Keep last 10 minutes (60 points * 10s)
             return next;

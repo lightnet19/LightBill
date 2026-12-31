@@ -4,6 +4,7 @@ import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDate, getUser } from '@/lib/api';
 import { Action, can } from '@/lib/permissions';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface Staff {
   id: string;
@@ -599,7 +600,7 @@ export default function StaffPage() {
                       </div>
                     )}
                     <div className="text-xs text-muted" style={{ marginTop: '2px', textAlign: 'right' }}>
-                      🕒 {new Date(att.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      🕒 {new Date(att.createdAt).toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit' }))}
                     </div>
                   </div>
                 ))}
@@ -679,7 +680,7 @@ export default function StaffPage() {
                         </h4>
                         <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
                           <span className="text-xs text-muted">Teknisi: <strong>🔧 {job.staff.name}</strong></span>
-                          <span className="text-xs text-muted">Tanggal: {new Date(job.createdAt).toLocaleDateString('id-ID')}</span>
+                          <span className="text-xs text-muted">Tanggal: {new Date(job.createdAt).toLocaleDateString('id-ID', zoned())}</span>
                         </div>
                       </div>
                       <div>

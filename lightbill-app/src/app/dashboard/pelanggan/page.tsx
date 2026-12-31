@@ -5,6 +5,7 @@ import { apiFetch, clockTime, dateInputValue, formatDate, formatRupiah, getUser 
 import { Action, can } from '@/lib/permissions';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface Customer {
   id: string;
@@ -846,7 +847,7 @@ export default function PelangganPage() {
                               }}
                               title={`Alasan: ${c.gracePeriodReason || '-'}`}
                             >
-                              ⏱️ Tangguhan s/d {new Date(c.gracePeriodUntil).toLocaleDateString('id-ID')}
+                              ⏱️ Tangguhan s/d {new Date(c.gracePeriodUntil).toLocaleDateString('id-ID', zoned())}
                             </span>
                           )}
                         </div>
@@ -1166,7 +1167,7 @@ export default function PelangganPage() {
                   <span className={`badge badge-${detailCustomer.status}`} style={{ fontSize: '12px', padding: '6px 12px' }}>
                     <span className="badge-dot" />{detailCustomer.status.toUpperCase()}
                   </span>
-                  <span className="text-xs text-muted">Terdaftar: {new Date(detailCustomer.installDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                  <span className="text-xs text-muted">Terdaftar: {new Date(detailCustomer.installDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' }))}</span>
                 </div>
               </div>
 
@@ -1255,7 +1256,7 @@ export default function PelangganPage() {
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <span className="text-muted">Tgl Aktivasi:</span>
                             <strong style={{ color: 'var(--foreground)' }}>
-                              {detailCustomer.activatedAt ? new Date(detailCustomer.activatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-'}
+                              {detailCustomer.activatedAt ? new Date(detailCustomer.activatedAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' })) : '-'}
                             </strong>
                           </div>
                         ) : (
@@ -1355,7 +1356,7 @@ export default function PelangganPage() {
                           <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '6px', padding: '10px 12px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                               <span style={{ color: '#f59e0b', fontWeight: 600 }}>Tangguhan Selesai</span>
-                              <span className="text-muted">Batas Akhir: <strong>{new Date(detailCustomer.gracePeriodUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</strong></span>
+                              <span className="text-muted">Batas Akhir: <strong>{new Date(detailCustomer.gracePeriodUntil).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' }))}</strong></span>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
                               <span className="text-muted" style={{ minWidth: '80px' }}>Alasan:</span>
@@ -1364,7 +1365,7 @@ export default function PelangganPage() {
                             {detailCustomer.gracePeriodCreatedAt && (
                               <div style={{ display: 'flex', gap: '8px', fontSize: '11px' }} className="text-muted">
                                 <span style={{ minWidth: '80px' }}>Diberikan:</span>
-                                <span>{new Date(detailCustomer.gracePeriodCreatedAt).toLocaleString('id-ID')}</span>
+                                <span>{new Date(detailCustomer.gracePeriodCreatedAt).toLocaleString('id-ID', zoned())}</span>
                               </div>
                             )}
                           </div>
@@ -1640,8 +1641,8 @@ export default function PelangganPage() {
                                     </span>
                                   </td>
                                   <td style={{ padding: '8px 4px', color: 'var(--foreground)' }}>
-                                    <div>{new Date(s.connectedAt).toLocaleDateString('id-ID')}</div>
-                                    <div className="text-xs text-muted">{new Date(s.connectedAt).toLocaleTimeString('id-ID')}</div>
+                                    <div>{new Date(s.connectedAt).toLocaleDateString('id-ID', zoned())}</div>
+                                    <div className="text-xs text-muted">{new Date(s.connectedAt).toLocaleTimeString('id-ID', zoned())}</div>
                                   </td>
                                   <td style={{ padding: '8px 4px', fontWeight: 600 }}>
                                     {formatDuration(s.connectedAt, s.disconnectedAt)}

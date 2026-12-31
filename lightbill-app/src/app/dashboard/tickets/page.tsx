@@ -15,6 +15,7 @@ import {
   Inbox, 
   MessageSquare, 
 } from 'lucide-react';
+import { zoned } from '@/lib/isp-zone';
 
 interface TicketMessage {
   id: string;
@@ -324,7 +325,7 @@ export default function TicketsDashboardPage() {
                     <div style={{ display: 'flex', justifyContent: 'between', alignItems: 'center', marginBottom: '6px' }}>
                       <span className="font-mono text-xs text-muted" style={{ fontSize: '10px' }}>{ticketCode(t.id)}</span>
                       <span className="text-xs text-muted">
-                        {new Date(t.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                        {new Date(t.createdAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short' }))}
                       </span>
                     </div>
 

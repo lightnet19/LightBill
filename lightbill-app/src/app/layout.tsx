@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import "./tw.css";
 import { ThemeProvider } from "./theme-provider";
+import { appTimezone } from '@/lib/time';
 
 export const metadata: Metadata = {
   title: "Light.Bill — ISP Billing Management System",
@@ -19,7 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // nonce (set in src/proxy.ts) requires. The theme script needs it too.
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="id" data-tz={appTimezone()} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem nonce={nonce}>
           {children}

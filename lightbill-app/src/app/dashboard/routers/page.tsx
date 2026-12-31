@@ -3,6 +3,7 @@ import type { SystemResource } from '@/lib/mikrotik';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface RouterNode {
   id: string;
@@ -423,7 +424,7 @@ export default function RoutersPage() {
                 )}
                 {r.lastCheck && (
                   <div className="text-xs text-muted" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    🕒 <span>Cek terakhir: {new Date(r.lastCheck).toLocaleString('id-ID')}</span>
+                    🕒 <span>Cek terakhir: {new Date(r.lastCheck).toLocaleString('id-ID', zoned())}</span>
                   </div>
                 )}
               </div>

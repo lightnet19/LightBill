@@ -4,6 +4,8 @@
  * profile (`lnb_user`) is kept in localStorage for rendering the UI.
  */
 import { noteLoad } from '@/lib/load-failures';
+import { addDays, type DateParts } from '@/lib/time';
+import { ispDate, zoned } from '@/lib/isp-zone';
 
 const USER_KEY = 'lnb_user';
 const LAST_REFRESH_KEY = 'lnb_last_refresh';
@@ -121,30 +123,31 @@ export function formatRupiah(amount: number): string {
 }
 
 export function formatDate(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date));
+  return new Intl.DateTimeFormat('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' })).format(new Date(date));
 }
 
-/** Value for <input type="date"> on the user's own calendar (toISOString gives the UTC day). */
+const isoDay = (p: DateParts) => `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+
+/** Value for <input type="date"> on the ISP's calendar (toISOString gives the UTC day). */
 export function dateInputValue(date: string | Date = new Date()): string {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return isoDay(ispDate(new Date(date)));
 }
 
 /** Due date suggested for a manual bill: the 20th, or a week ahead once that has come. */
 export function manualDueDate(now: Date = new Date()): string {
-  if (now.getDate() < 20) return dateInputValue(new Date(now.getFullYear(), now.getMonth(), 20));
-  return dateInputValue(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+  const today = ispDate(now);
+  return isoDay(today.day < 20 ? { ...today, day: 20 } : addDays(today, 7));
 }
 
 export function formatDateTime(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(date));
+  return new Intl.DateTimeFormat('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })).format(new Date(date));
 }
 
 /** Time of a message or reading; with its date unless it is from today. */
 export function clockTime(date: string | Date): string {
   const d = new Date(date);
-  return d.toDateString() === new Date().toDateString()
-    ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+  return dateInputValue(d) === dateInputValue()
+    ? d.toLocaleTimeString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))
     : formatDateTime(d);
 }
 

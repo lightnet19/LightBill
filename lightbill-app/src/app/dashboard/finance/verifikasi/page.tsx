@@ -8,6 +8,7 @@ import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { waNumber } from '@/lib/phone';
 import AuthImage, { useAuthorizedImage } from '@/components/AuthImage';
 import { errorMessage } from '@/lib/errors';
+import { phoneIncludes } from '@/lib/phone-search';
 
 interface Customer {
   id: string;
@@ -123,7 +124,7 @@ export default function VerificationPage() {
       const query = searchTerm.toLowerCase();
       const nameMatch = v.customer?.name?.toLowerCase().includes(query);
       const invoiceMatch = v.invoice && invoiceCode(v.invoice.id).toLowerCase().includes(query);
-      const phoneMatch = v.senderPhone?.includes(query);
+      const phoneMatch = phoneIncludes(v.senderPhone, query);
       const amountMatch = v.amount?.toString().includes(query) || v.billTotal?.toString().includes(query);
       return nameMatch || invoiceMatch || phoneMatch || amountMatch;
     }

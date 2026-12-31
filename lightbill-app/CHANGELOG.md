@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Jatuh tempo tampil sehari lebih lambat di HP atau komputer berzona WITA/WIT**, misalnya 21 Mei padahal 20 Mei, sehingga pelanggan mengira masih punya waktu. Kini semua tanggal mengikuti zona waktu ISP (`APP_TIMEZONE`).
+- Menyimpan ulang penangguhan pembayaran dari perangkat WITA/WIT memperpanjangnya sehari. Kini tanggalnya tetap.
+- Laporan harian memberi label "WIB" pada jam perangkat. Kini jam dan labelnya sesuai zona waktu ISP.
+- Portal mitra: sesi yang habis hanya menampilkan "Unauthorized", dan mitra selalu dikeluarkan setelah 12 jam walau sedang bekerja. Kini diarahkan ke halaman login, dan sesi diperpanjang selama portal dipakai.
+- Mencari pelanggan dengan nomor yang disalin dari WhatsApp ("+62 812-…") tidak menemukan apa pun. Kini semua bentuk penulisan dikenali di Pelanggan, Billing, Registrasi, Live Chat, dan Verifikasi.
+
 ## [5.20.13] - 2026-12-31
 
 ### Fixed

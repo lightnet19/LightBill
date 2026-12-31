@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { contains } from '@/lib/text-search';
+import { contains, phoneContains } from '@/lib/text-search';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { requireAnyStaff, requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     where.OR = [
       { nameKtp: contains(search) },
       { nickname: contains(search) },
-      { phone: contains(search) },
+      ...phoneContains(search),
       { pppoeUser: contains(search) },
     ];
   }

@@ -11,7 +11,8 @@ import {
   Info,
   Clock
 } from 'lucide-react';
-import { hasSession } from '@/lib/api';
+import { apiFetch, hasSession } from '@/lib/api';
+import { zoned } from '@/lib/isp-zone';
 
 interface DepositTransaction {
   id: string;
@@ -45,7 +46,7 @@ export default function ResellerDepositPage() {
         return;
       }
 
-      const res = await fetch(`/api/reseller/deposit`, {
+      const res = await apiFetch(`/api/reseller/deposit`, {
         credentials: 'same-origin'
       });
       const data = await res.json();
@@ -71,7 +72,7 @@ export default function ResellerDepositPage() {
     setConfirmLoading(true);
 
     try {
-      const res = await fetch(`/api/reseller/deposit`, {
+      const res = await apiFetch(`/api/reseller/deposit`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -180,7 +181,7 @@ export default function ResellerDepositPage() {
                       const isRejected = dep.description?.startsWith('[DITOLAK]');
                       return (
                         <tr key={dep.id}>
-                          <td className="text-xs text-muted">{new Date(dep.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
+                          <td className="text-xs text-muted">{new Date(dep.createdAt).toLocaleDateString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))}</td>
                           <td>
                             <span className="text-sm font-medium block">{dep.description}</span>
                           </td>
