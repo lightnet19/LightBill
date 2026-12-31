@@ -1,4 +1,5 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { say, intlLocale } from '@/lib/i18n';
+import { zoneOf, localeOf } from '@/lib/tenant-zone';
 import prisma from './prisma';
 import { ticketCode } from './codes';
 import { sendDirectNotification } from './notification-service';
@@ -64,7 +65,8 @@ async function notifySlaBreaches() {
       if (adminPhone) {
         console.log(`[SLA Monitor] Mengirim notifikasi SLA Breached tiket #${ticket.id} ke ${adminPhone}`);
         
-        const dateString = new Date(ticket.createdAt).toLocaleDateString('id-ID', {
+        const lang = localeOf(ticket.tenant).language;
+        const dateString = new Date(ticket.createdAt).toLocaleDateString(intlLocale(lang), {
           day: 'numeric',
           month: 'long',
           year: 'numeric',
@@ -73,13 +75,15 @@ async function notifySlaBreaches() {
           timeZone: zoneOf(ticket.tenant)
         });
 
-        const alertText = `🚨 *PERINGATAN SLA HELPDEK GANGGUAN*\n\nTiket Gangguan *${ticketCode(ticket.id)}* belum diselesaikan dalam 24 jam!\n\n• *Pelanggan:* ${ticket.customer.name}\n• *PPPoE:* ${ticket.customer.pppoeUser || '-'}\n• *Subjek:* ${ticket.subject}\n• *Tgl Lapor:* ${dateString}\n• *Status:* 🔴 ${ticket.status}\n\nMohon segera assign teknisi atau tindak lanjuti kendala pelanggan.`;
+        const alertText = say(lang,
+          `🚨 *PERINGATAN SLA HELPDEK GANGGUAN*\n\nTiket Gangguan *${ticketCode(ticket.id)}* belum diselesaikan dalam 24 jam!\n\n• *Pelanggan:* ${ticket.customer.name}\n• *PPPoE:* ${ticket.customer.pppoeUser || '-'}\n• *Subjek:* ${ticket.subject}\n• *Tgl Lapor:* ${dateString}\n• *Status:* 🔴 ${ticket.status}\n\nMohon segera assign teknisi atau tindak lanjuti kendala pelanggan.`,
+          `🚨 *HELPDESK SLA WARNING*\n\nOutage ticket *${ticketCode(ticket.id)}* has not been resolved within 24 hours!\n\n• *Customer:* ${ticket.customer.name}\n• *PPPoE:* ${ticket.customer.pppoeUser || '-'}\n• *Subject:* ${ticket.subject}\n• *Reported:* ${dateString}\n• *Status:* 🔴 ${ticket.status}\n\nPlease assign a technician or follow up with the customer.`);
 
         const sent = await sendDirectNotification(
           ticket.tenantId,
           { phone: adminPhone },
           {
-            subject: `Peringatan SLA Tiket ${ticketCode(ticket.id)}`,
+            subject: say(lang, `Peringatan SLA Tiket ${ticketCode(ticket.id)}`, `SLA warning: ticket ${ticketCode(ticket.id)}`),
             text: alertText
           }
         );

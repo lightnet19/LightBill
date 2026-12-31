@@ -1,14 +1,16 @@
-import { formatMoney } from '@/lib/money';
 import { NextRequest } from 'next/server';
 import { ispName } from '@/lib/isp-name';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
-import { formatDateIndonesian, parseDay, parseDeadline } from '@/lib/time';
+import { formatLongDate, parseDay, parseDeadline } from '@/lib/time';
 import prisma from '@/lib/prisma';
 import { contains, phoneContains } from '@/lib/text-search';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
 import { sendNotification } from '@/lib/notification-service';
+import { accountDetailsMessage } from '@/lib/account-message';
+import { say } from '@/lib/i18n';
+import { tenantLocale } from '@/lib/tenant-zone';
 import { pushAccount, removeAccount } from '@/lib/router-account';
 import { billFinalUsage, holdOpenBills, billingDay, billSkippedMonths, endInactive, startInactive, endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
@@ -174,7 +176,7 @@ export async function POST(req: NextRequest) {
         staffId: user.id,
         action: 'customer_grace_period',
         detail: graceUntil
-          ? `Memberikan penangguhan pembayaran s/d ${formatDateIndonesian(graceUntil, user.timezone)} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
+          ? `Memberikan penangguhan pembayaran s/d ${formatLongDate(graceUntil, user.timezone)} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
           : `Menghapus penangguhan pembayaran untuk ${customer.name}`
       }
     });
@@ -312,13 +314,13 @@ export async function POST(req: NextRequest) {
   if (!push.ok) console.warn(`[Customer Create] Akun PPPoE ${customer.name} belum dibuat di router: ${push.error}`);
 
   // Send the credentials only once the account works on the router.
-  if (customer.phone && push.ok) {
+  if (push.ok) {
     const isp = await ispName(user.tenantId);
-    const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nSelamat datang di ${isp}! Akun internet Anda telah terdaftar.\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* ${formatMoney(customer.package?.price || 0, user.currency)}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih atas kepercayaannya,\n*${isp}*`;
+    const msg = accountDetailsMessage(customer, isp, await tenantLocale(user.tenantId));
     
     // Asynchronous fire-and-forget notification trigger (multi-channel routing / fallback)
     sendNotification(customer.id, {
-      subject: `Detail koneksi ${isp}`,
+      subject: say((await tenantLocale(user.tenantId)).language, `Detail koneksi ${isp}`, `${isp} connection details`),
       text: msg
     }).catch(err => {
       console.error('[Auto Notification PPPoE Creds]', err);

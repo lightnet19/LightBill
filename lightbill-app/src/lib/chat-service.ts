@@ -1,12 +1,7 @@
 import type { Prisma } from '@prisma/client';
-import { restartSession } from '@/lib/router-account';
-import { outageReply, reportOutage, statusNote } from '@/lib/outage-ticket';
-import { ispName } from '@/lib/isp-name';
-import { speedLabel } from '@/lib/rate-limit-format';
-import { billReply, payReply } from '@/lib/bot-billing';
 import prisma from '@/lib/prisma';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
-import { errorMessage } from '@/lib/errors';
+import { menuReply } from '@/lib/bot-menu';
 import { findOrOpenConversation, heldByStaff, resolvedConversation } from '@/lib/chat-conversation';
 
 /** contentType of a remark that only staff may see. */
@@ -155,71 +150,21 @@ export async function handleWebBotReply(
   conversationId: string,
   incomingText: string
 ) {
-  const msgText = incomingText.trim().toLowerCase();
-  
   const matchedCust = await prisma.customer.findUnique({
     where: { id: customerId },
     include: { package: true }
   });
 
-  if (!matchedCust) return;
+  if (!matchedCust || matchedCust.tenantId !== tenantId) return;
 
-  const isp = (await ispName(matchedCust.tenantId)).toUpperCase();
-  const custName = matchedCust.name;
-  const pppoeUser = matchedCust.pppoeUser ?? '-';
-  let reply = '';
-
-  if (msgText === '1' || msgText.includes('!status') || msgText.includes('status') || msgText.includes('koneksi')) {
-    const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
-    reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${statusNote(matchedCust.status)}`;
-
-  } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
-    reply = await billReply(matchedCust);
-
-  } else if (msgText === '3' || msgText.includes('!bayar') || msgText.includes('bayar') || msgText.includes('pembayaran')) {
-    reply = await payReply(matchedCust, 'Catatan: Anda juga dapat melakukan transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke WhatsApp admin agar diverifikasi.');
-
-  } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
-    reply = outageReply(custName, await reportOutage(matchedCust, incomingText, 'Web Chat'));
-
-  } else if (msgText === '5' || msgText.includes('!chat') || msgText === 'chat') {
-    await prisma.chatConversation.update({
-      where: { id: conversationId },
-      data: heldByStaff()
-    });
-    reply = `💬 *ESKALASI KE LIVE CHAT CS/TEKNISI*\n\nHalo Kak *${custName}*,\n\nAnda telah terhubung ke *Live Chat Portal Pelanggan*.\n\nSilakan ketik pesan Anda langsung di bawah. Tim customer service atau teknisi kami akan segera membaca dan membalas di sini.\n\n_Ketik *!menu* kapan saja untuk mengakhiri live chat dan kembali ke menu bot otomatis._`;
-
-  } else if (msgText === '6' || msgText.includes('!restart') || msgText === 'restart') {
-    reply = `🔄 *RESTART KONEKSI PPPOE*\n\nHalo Kak *${custName}*,\n\nSedang memproses restart koneksi PPPoE Anda...`;
-    await sendMessage(conversationId, 'bot', null, reply);
-    
-    const restartSuccess = await restartSession(matchedCust.id);
-
-    if (restartSuccess) {
-      reply = `✅ *RESTART KONEKSI SUKSES*\n\nHalo Kak *${custName}*,\n\nSesi koneksi PPPoE *${pppoeUser}* berhasil di-restart di router MikroTik.\n\nONU/Modem Anda akan otomatis dial-in ulang dalam 10-30 detik. Silakan coba berselancar kembali.`;
-    } else {
-      reply = `❌ *RESTART KONEKSI GAGAL*\n\nHalo Kak *${custName}*,\n\nMohon maaf, kami gagal melakukan restart otomatis koneksi PPPoE Anda dari sistem.\n\nSilakan cabut adaptor modem/ONU selama 10 detik lalu pasang kembali untuk restart manual, atau ketik *5* untuk chat dengan CS/Teknisi kami.`;
-    }
-
-  } else if (msgText === '7' || msgText.includes('!voucher') || msgText === 'voucher') {
-    try {
-      const pkgs = await prisma.package.findMany({
-        where: { tenantId: matchedCust.tenantId, type: 'hotspot', isActive: true },
-        orderBy: { price: 'asc' }
-      });
-      
-      if (pkgs.length === 0) {
-        reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
-      } else {
-        reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan hubungi WhatsApp Admin / gunakan menu pembelian hotspot di halaman login untuk membeli voucher hotspot otomatis secara instan.`;
-      }
-    } catch (err) {
-      reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
-    }
-
-  } else {
-    reply = `🤖 *ASISTEN OTOMATIS ${isp}*\n\nHalo Kak *${custName}*,\n\nAda yang bisa kami bantu? Silakan balas dengan memilih nomor menu di bawah ini:\n\n*1.* Cek Status Koneksi Internet\n*2.* Info Tagihan Terakhir\n*3.* Panduan Cara Pembayaran\n*4.* Lapor Gangguan Internet\n*5.* Hubungi CS / Live Chat Staf\n*6.* Restart Koneksi PPPoE (Modem/ONU)\n*7.* Info Pembelian Voucher Hotspot\n\nKetik nomor menu pilihan Anda (contoh: *1* atau *5*). Terima kasih!`;
-  }
+  const reply = await menuReply({
+    customer: matchedCust,
+    text: incomingText,
+    channel: 'web',
+    toStaff: () => prisma.chatConversation.update({ where: { id: conversationId }, data: heldByStaff() }),
+    progress: (line) => sendMessage(conversationId, 'bot', null, line),
+    log: (line) => console.error(line),
+  });
 
   await sendMessage(conversationId, 'bot', null, reply);
 }

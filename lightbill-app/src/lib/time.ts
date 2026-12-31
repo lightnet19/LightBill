@@ -9,6 +9,7 @@
  * getUTCDate() gives wrong results on servers running in UTC (e.g. an
  * activation at 00:30 WIB counted as the previous day).
  */
+import { intlLocale, type Language } from '@/lib/i18n';
 
 export interface DateParts {
   year: number;
@@ -55,9 +56,9 @@ export function zonedParts(date: Date, tz: string): DateParts {
   return { year: w.year, month: w.month, day: w.day };
 }
 
-/** "10 Mei 2031", the calendar date in the ISP's timezone. */
-export function formatDateIndonesian(date: Date, tz: string): string {
-  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
+/** "10 Mei 2031" or "10 May 2031", the calendar date in the ISP's timezone. */
+export function formatLongDate(date: Date, tz: string, lang: Language = 'id'): string {
+  return date.toLocaleDateString(intlLocale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
 }
 
 /** Offset (ms) of the timezone from UTC at the given instant. */

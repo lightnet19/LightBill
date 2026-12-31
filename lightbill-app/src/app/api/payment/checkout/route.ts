@@ -1,3 +1,4 @@
+import { gatewayItemName } from '@/lib/gateway-item';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -6,7 +7,6 @@ import { Action } from '@/lib/permissions';
 import { limitByIp } from '@/lib/rate-limit';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { recordGatewayOrder } from '@/lib/payment/orders';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(req: NextRequest) {
   const limited = await limitByIp(req, 'checkout', 10, 60000);
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
               id: invoice.id,
               price: invoiceTotal(invoice),
               quantity: 1,
-              name: `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`
+              name: gatewayItemName(tenant, invoice.period)
             }
           ]
         })
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           external_id: uniqueOrderId,
           amount: invoiceTotal(invoice),
-          description: `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`,
+          description: gatewayItemName(tenant, invoice.period),
           customer: {
             given_names: invoice.customer.name,
             mobile_number: invoice.customer.phone || undefined

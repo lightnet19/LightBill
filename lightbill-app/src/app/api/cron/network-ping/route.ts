@@ -1,4 +1,5 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { say, intlLocale } from '@/lib/i18n';
+import { zoneOf, localeOf } from '@/lib/tenant-zone';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
@@ -92,7 +93,8 @@ async function runJob(req: NextRequest) {
       const isRecovery = (status === 'online' || status === 'degraded') &&
         recentLogs.length >= 4 && recentLogs.slice(1, 4).every((l) => l.status === 'offline');
 
-      const timestampStr = new Date().toLocaleString('id-ID', {
+      const lang = localeOf(router.tenant).language;
+      const timestampStr = new Date().toLocaleString(intlLocale(lang), {
         timeZone: zoneOf(router.tenant),
         dateStyle: 'medium',
         timeStyle: 'medium',
@@ -106,7 +108,9 @@ async function runJob(req: NextRequest) {
 
       if (isTransitionToOffline) {
         // Send Offline Alert
-        const alertText = `🚨 *PEMANTAUAN NOC: KONEKSI PUTUS* 🚨\n\nRouter *${router.name}* terdeteksi OFFLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🔴 DOWN (3x pemeriksaan gagal)\n• *Waktu:* ${timestampStr}\n• *Rata-rata Latensi:* -\n• *Packet Loss:* 100%\n\nMohon segera memeriksa pasokan listrik atau koneksi internet pada router tersebut.`;
+        const alertText = say(lang,
+          `🚨 *PEMANTAUAN NOC: KONEKSI PUTUS* 🚨\n\nRouter *${router.name}* terdeteksi OFFLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🔴 DOWN (3x pemeriksaan gagal)\n• *Waktu:* ${timestampStr}\n• *Rata-rata Latensi:* -\n• *Packet Loss:* 100%\n\nMohon segera memeriksa pasokan listrik atau koneksi internet pada router tersebut.`,
+          `🚨 *NOC MONITOR: CONNECTION LOST* 🚨\n\nRouter *${router.name}* is OFFLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🔴 DOWN (3 checks failed)\n• *Time:* ${timestampStr}\n• *Average latency:* -\n• *Packet loss:* 100%\n\nPlease check the router's power and internet connection.`);
         
         // WhatsApp alert
         for (const phone of phones) {
@@ -136,7 +140,9 @@ async function runJob(req: NextRequest) {
         });
       } else if (isRecovery) {
         // Send Recovery Alert
-        const recoveryText = `🟢 *PEMANTAUAN NOC: RECOVERY* 🟢\n\nRouter *${router.name}* telah kembali ONLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🟢 UP (Normal)\n• *Waktu:* ${timestampStr}\n• *Rata-rata Latensi:* ${latency}ms\n• *Packet Loss:* 0%\n\nLayanan router telah pulih dan berjalan kembali.`;
+        const recoveryText = say(lang,
+          `🟢 *PEMANTAUAN NOC: RECOVERY* 🟢\n\nRouter *${router.name}* telah kembali ONLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🟢 UP (Normal)\n• *Waktu:* ${timestampStr}\n• *Rata-rata Latensi:* ${latency}ms\n• *Packet Loss:* 0%\n\nLayanan router telah pulih dan berjalan kembali.`,
+          `🟢 *NOC MONITOR: RECOVERY* 🟢\n\nRouter *${router.name}* is back ONLINE!\n\n• *Host:* \`${router.host}\`\n• *Status:* 🟢 UP (normal)\n• *Time:* ${timestampStr}\n• *Average latency:* ${latency}ms\n• *Packet loss:* 0%\n\nThe router is working again.`);
 
         // WhatsApp recovery
         for (const phone of phones) {

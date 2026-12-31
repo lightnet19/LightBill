@@ -1,4 +1,5 @@
-import { zoneOf } from '@/lib/tenant-zone';
+import { say, intlLocale } from '@/lib/i18n';
+import { zoneOf, localeOf } from '@/lib/tenant-zone';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
@@ -205,13 +206,16 @@ async function runJob(req: NextRequest) {
             });
 
             // Step E: Send Notifications to Admins
-            const timestampStr = new Date().toLocaleString('id-ID', {
+            const lang = localeOf(olt.tenant).language;
+            const timestampStr = new Date().toLocaleString(intlLocale(lang), {
               timeZone: zoneOf(olt.tenant),
               dateStyle: 'medium',
               timeStyle: 'medium',
             });
 
-            const alertText = `🌐 *ZTP ENGINE: REGISTERED ONT* 🌐\n\nONT baru telah berhasil didaftarkan secara otomatis!\n\n• *Serial Number:* \`${ont.sn}\`\n• *OLT:* *${olt.name}*\n• *Port PON:* \`${ont.ponPort}\`\n• *ONU ID:* \`${nextOnuId}\`\n• *PPPoE User:* \`${pppoeUser}\`\n• *VLAN:* \`${profile.vlanId}\`\n• *Hotspot:* ${profile.enableHotspot ? `🟢 Aktif (${profile.hotspotSsid}, VLAN ${profile.hotspotVlanId})` : '🔴 Nonaktif'}\n• *Waktu:* ${timestampStr}\n\nPendaftaran di MikroTik router *${profile.router.name}* sukses. Silakan lakukan aktivasi pelanggan melalui dashboard.`;
+            const alertText = say(lang,
+              `🌐 *ZTP ENGINE: REGISTERED ONT* 🌐\n\nONT baru telah berhasil didaftarkan secara otomatis!\n\n• *Serial Number:* \`${ont.sn}\`\n• *OLT:* *${olt.name}*\n• *Port PON:* \`${ont.ponPort}\`\n• *ONU ID:* \`${nextOnuId}\`\n• *PPPoE User:* \`${pppoeUser}\`\n• *VLAN:* \`${profile.vlanId}\`\n• *Hotspot:* ${profile.enableHotspot ? `🟢 Aktif (${profile.hotspotSsid}, VLAN ${profile.hotspotVlanId})` : '🔴 Nonaktif'}\n• *Waktu:* ${timestampStr}\n\nPendaftaran di MikroTik router *${profile.router.name}* sukses. Silakan lakukan aktivasi pelanggan melalui dashboard.`,
+              `🌐 *ZTP ENGINE: ONT REGISTERED* 🌐\n\nA new ONT was registered automatically!\n\n• *Serial number:* \`${ont.sn}\`\n• *OLT:* *${olt.name}*\n• *PON port:* \`${ont.ponPort}\`\n• *ONU ID:* \`${nextOnuId}\`\n• *PPPoE user:* \`${pppoeUser}\`\n• *VLAN:* \`${profile.vlanId}\`\n• *Hotspot:* ${profile.enableHotspot ? `🟢 On (${profile.hotspotSsid}, VLAN ${profile.hotspotVlanId})` : '🔴 Off'}\n• *Time:* ${timestampStr}\n\nRegistration on MikroTik router *${profile.router.name}* succeeded. Please activate the customer in the dashboard.`);
 
             // WhatsApp notifications
             const phones = alertPhones(olt.tenant);

@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { say } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -42,6 +44,7 @@ export async function POST(
     let logDetail = '';
     let incentiveNote = '';
     let notificationText = '';
+    const { language: lang } = await tenantLocale(user.tenantId);
     let notificationSubject = '';
 
     // Action Workflow Logic
@@ -61,8 +64,10 @@ export async function POST(
       updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = user.id;
       logDetail = `Teknisi ${user.name} mengklaim tiket ini secara mandiri.`;
-      notificationSubject = 'Laporan Anda Sedang Diproses';
-      notificationText = `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${user.name}).\n\nTerima kasih atas kesabaran Anda.`;
+      notificationSubject = say(lang, 'Laporan Anda Sedang Diproses', 'Your report is being handled');
+      notificationText = say(lang,
+        `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${user.name}).\n\nTerima kasih atas kesabaran Anda.`,
+        `🛠️ *UPDATE ON YOUR REPORT*\n\nHello *${ticket.customer.name}*,\n\nOur team (${user.name}) is now working on your report: *"${ticket.subject}"*.\n\nThank you for your patience.`);
     } 
     else if (action === 'ASSIGN') {
       if (!staffId) {
@@ -84,8 +89,10 @@ export async function POST(
       updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = staffId;
       logDetail = `Admin ${user.name} menugaskan tiket ini kepada teknisi ${targetStaff.name}.`;
-      notificationSubject = 'Laporan Anda Sedang Diproses';
-      notificationText = `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${targetStaff.name}).\n\nTerima kasih atas kesabaran Anda.`;
+      notificationSubject = say(lang, 'Laporan Anda Sedang Diproses', 'Your report is being handled');
+      notificationText = say(lang,
+        `🛠️ *UPDATE LAPORAN GANGGUAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* sedang ditangani/diproses oleh tim kami (${targetStaff.name}).\n\nTerima kasih atas kesabaran Anda.`,
+        `🛠️ *UPDATE ON YOUR REPORT*\n\nHello *${ticket.customer.name}*,\n\nOur team (${targetStaff.name}) is now working on your report: *"${ticket.subject}"*.\n\nThank you for your patience.`);
     } 
     else if (action === 'RESOLVE') {
       updatedStatus = 'RESOLVED';
@@ -100,8 +107,10 @@ export async function POST(
         return NextResponse.json({ error: 'Tiket sudah diselesaikan atau ditutup.' }, { status: 409 });
       }
       logDetail = `Tiket ditandai selesai (RESOLVED) oleh ${user.name}.`;
-      notificationSubject = 'Laporan Anda Telah Selesai';
-      notificationText = `✅ *LAPORAN SELESAI DITANGANI*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* telah dinyatakan SELESAI/RESOLVED oleh tim teknisi kami.\n\nSilakan cek kembali koneksi internet Anda. Terima kasih.`;
+      notificationSubject = say(lang, 'Laporan Anda Telah Selesai', 'Your report is resolved');
+      notificationText = say(lang,
+        `✅ *LAPORAN SELESAI DITANGANI*\n\nHalo Kak *${ticket.customer.name}*,\n\nLaporan Anda: *"${ticket.subject}"* telah dinyatakan SELESAI/RESOLVED oleh tim teknisi kami.\n\nSilakan cek kembali koneksi internet Anda. Terima kasih.`,
+        `✅ *YOUR REPORT IS RESOLVED*\n\nHello *${ticket.customer.name}*,\n\nOur technicians have marked your report *"${ticket.subject}"* as resolved.\n\nPlease check your connection. Thank you.`);
 
       // Calculate SLA Incentive
       const finalStaffId = ticket.staffId || user.id;

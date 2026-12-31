@@ -1,5 +1,6 @@
 import prisma from './prisma';
 import { ticketCode } from './codes';
+import { say, type Language } from './i18n';
 
 /**
  * A customer's outage report from a chat bot. While an earlier report is still
@@ -30,12 +31,16 @@ export async function reportOutage(customer: { id: string; tenantId: string }, t
 }
 
 /** The bot's answer to such a report. */
-export const outageReply = (name: string, t: { id: string; isNew: boolean }) => t.isNew
-  ? `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${name}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* ${ticketCode(t.id)}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`
-  : `🛠️ *LAPORAN SEDANG DITANGANI*\n\nHalo Kak *${name}*,\n\nLaporan gangguan Anda sebelumnya masih kami tangani, dan pesan ini sudah ditambahkan ke tiket itu:\n• *Nomor Tiket:* ${ticketCode(t.id)}\n\nKetik *5* bila ingin berbicara dengan CS/Teknisi.`;
+export const outageReply = (name: string, t: { id: string; isNew: boolean }, lang: Language) => t.isNew
+  ? say(lang,
+    `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${name}*,\n\nLaporan Anda telah berhasil kami daftarkan:\n• *Nomor Tiket:* ${ticketCode(t.id)}\n• *Status:* 🟡 OPEN (Menunggu Antrean)\n\nTeknisi kami akan segera memeriksa jaringan di area Anda dan menghubungi Anda kembali.`,
+    `🛠️ *OUTAGE REPORT RECEIVED*\n\nHello *${name}*,\n\nYour report has been registered:\n• *Ticket number:* ${ticketCode(t.id)}\n• *Status:* 🟡 OPEN (waiting in line)\n\nOur technicians will check the network in your area and get back to you.`)
+  : say(lang,
+    `🛠️ *LAPORAN SEDANG DITANGANI*\n\nHalo Kak *${name}*,\n\nLaporan gangguan Anda sebelumnya masih kami tangani, dan pesan ini sudah ditambahkan ke tiket itu:\n• *Nomor Tiket:* ${ticketCode(t.id)}\n\nKetik *5* bila ingin berbicara dengan CS/Teknisi.`,
+    `🛠️ *ALREADY BEING HANDLED*\n\nHello *${name}*,\n\nWe are still working on your earlier report, and this message has been added to that ticket:\n• *Ticket number:* ${ticketCode(t.id)}\n\nType *5* to talk to our staff or a technician.`);
 
 /** What the status answer may promise: the database knows the service, not the connection. */
-export const statusNote = (status: string) =>
-  status === 'isolir' ? '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* untuk info pembayaran.'
-  : status === 'active' ? 'Layanan Anda aktif. Bila internet tetap bermasalah, ketik *4* untuk lapor gangguan.'
-  : 'Layanan Anda sedang tidak aktif. Ketik *5* untuk menghubungi CS.';
+export const statusNote = (status: string, lang: Language) =>
+  status === 'isolir' ? say(lang, '⚠️ Layanan terisolir karena keterlambatan pembayaran. Silakan ketik *3* untuk info pembayaran.', '⚠️ Your service is suspended because a payment is late. Type *3* for payment details.')
+  : status === 'active' ? say(lang, 'Layanan Anda aktif. Bila internet tetap bermasalah, ketik *4* untuk lapor gangguan.', 'Your service is active. If the internet still has problems, type *4* to report it.')
+  : say(lang, 'Layanan Anda sedang tidak aktif. Ketik *5* untuk menghubungi CS.', 'Your service is not active. Type *5* to contact our staff.');

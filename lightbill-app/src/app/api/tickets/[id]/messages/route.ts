@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { say } from '@/lib/i18n';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -49,9 +51,13 @@ export async function POST(
     });
 
     // Otherwise the customer only finds the answer by opening the portal.
+    const { language: lang } = await tenantLocale(user.tenantId);
+    const officer = user.name || say(lang, 'Staf', 'Staff');
     const { success: notified } = await sendNotification(ticket.customerId, {
-      subject: 'Balasan untuk Laporan Anda',
-      text: `💬 *BALASAN LAPORAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nPetugas kami (${user.name || 'Staf'}) membalas laporan Anda *"${ticket.subject}"*:\n\n${msg.message}\n\n_Untuk membalas, buka laporan ini di Portal Pelanggan._`,
+      subject: say(lang, 'Balasan untuk Laporan Anda', 'A reply to your report'),
+      text: say(lang,
+        `💬 *BALASAN LAPORAN*\n\nHalo Kak *${ticket.customer.name}*,\n\nPetugas kami (${officer}) membalas laporan Anda *"${ticket.subject}"*:\n\n${msg.message}\n\n_Untuk membalas, buka laporan ini di Portal Pelanggan._`,
+        `💬 *REPLY TO YOUR REPORT*\n\nHello *${ticket.customer.name}*,\n\n${officer} replied to your report *"${ticket.subject}"*:\n\n${msg.message}\n\n_To answer, open this report in the customer portal._`),
     });
 
     return NextResponse.json({

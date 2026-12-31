@@ -1,3 +1,4 @@
+import { say, intlLocale } from '@/lib/i18n';
 import { tenantLocale } from '@/lib/tenant-zone';
 import { sendDirectNotification } from '../notification-service';
 import { uniquePhones } from '../phone';
@@ -19,11 +20,12 @@ export async function sendOltAlert(
 ) {
   if (previousLevel === currentLevel) return; // No change
 
+  const { timezone, country, language: lang } = await tenantLocale(tenantId);
   let emoji = 'ℹ️';
   let levelText = currentLevel.toUpperCase();
   if (currentLevel === 'normal') {
     emoji = '✅';
-    levelText = 'NORMAL (PULIH)';
+    levelText = say(lang, 'NORMAL (PULIH)', 'NORMAL (RECOVERED)');
   } else if (currentLevel === 'warning') {
     emoji = '⚠️';
   } else if (currentLevel === 'critical') {
@@ -33,8 +35,8 @@ export async function sendOltAlert(
     levelText = 'OFFLINE/LOS';
   }
 
-  const { timezone, country } = await tenantLocale(tenantId);
-  const text = `${emoji} *OLT ONT ALERT* ${emoji}
+  const text = say(lang,
+`${emoji} *OLT ONT ALERT* ${emoji}
 
 *OLT*: ${oltName}
 *ONT Port*: ${ontPort}
@@ -45,8 +47,21 @@ export async function sendOltAlert(
 *Status Lama*: ${previousLevel.toUpperCase()}
 *RX Power*: ${rxPower !== null ? rxPower + ' dBm' : '-'}
 *TX Power*: ${txPower !== null ? txPower + ' dBm' : '-'}
-*Waktu*: ${new Date().toLocaleString('id-ID', { timeZone: timezone })}
-`;
+*Waktu*: ${new Date().toLocaleString(intlLocale(lang), { timeZone: timezone })}
+`,
+`${emoji} *OLT ONT ALERT* ${emoji}
+
+*OLT*: ${oltName}
+*ONT port*: ${ontPort}
+*SN*: ${ontSn || '-'}
+*Customer*: ${customerName || '-'}
+
+*New status*: ${levelText}
+*Previous status*: ${previousLevel.toUpperCase()}
+*RX Power*: ${rxPower !== null ? rxPower + ' dBm' : '-'}
+*TX Power*: ${txPower !== null ? txPower + ' dBm' : '-'}
+*Time*: ${new Date().toLocaleString(intlLocale(lang), { timeZone: timezone })}
+`);
 
   // Admins get all alerts, technicians only critical/offline.
   const recipients = uniquePhones([

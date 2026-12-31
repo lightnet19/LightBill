@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { say } from '@/lib/i18n';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -253,11 +255,14 @@ export async function POST(req: NextRequest) {
     if (uniqueNotify.length > 0) {
       // Configured address only: a Host header must not decide where an admin is sent.
       const detailLink = `${getServerBaseUrl(null, tenant)}/dashboard/registrasi`;
-      const adminMessage = `🔔 *PENDAFTARAN BARU (LAPANGAN)*\n\nHalo Admin, ada pendaftaran pelanggan baru oleh teknisi lapangan:\n\n• *Teknisi:* ${user.name}\n• *Pelanggan:* ${nameKtp}\n• *No. HP:* ${phone}\n• *Alamat:* ${address}\n• *Paket:* ${registration.package.name}\n• *PPPoE User:* \`${pppoeUser}\`\n\nSilakan tinjau dan setujui pendaftaran ini di dashboard:\n🔗 ${detailLink}`;
+      const { language: lang } = await tenantLocale(user.tenantId);
+      const adminMessage = say(lang,
+        `🔔 *PENDAFTARAN BARU (LAPANGAN)*\n\nHalo Admin, ada pendaftaran pelanggan baru oleh teknisi lapangan:\n\n• *Teknisi:* ${user.name}\n• *Pelanggan:* ${nameKtp}\n• *No. HP:* ${phone}\n• *Alamat:* ${address}\n• *Paket:* ${registration.package.name}\n• *PPPoE User:* \`${pppoeUser}\`\n\nSilakan tinjau dan setujui pendaftaran ini di dashboard:\n🔗 ${detailLink}`,
+        `🔔 *NEW FIELD REGISTRATION*\n\nHello Admin, a field technician registered a new customer:\n\n• *Technician:* ${user.name}\n• *Customer:* ${nameKtp}\n• *Phone:* ${phone}\n• *Address:* ${address}\n• *Package:* ${registration.package.name}\n• *PPPoE user:* \`${pppoeUser}\`\n\nPlease review and approve it in the dashboard:\n🔗 ${detailLink}`);
 
       for (const phoneNum of uniqueNotify) {
         sendDirectNotification(user.tenantId, { phone: phoneNum }, {
-          subject: 'PENDAFTARAN BARU (LAPANGAN)',
+          subject: say(lang, 'PENDAFTARAN BARU (LAPANGAN)', 'New field registration'),
           text: adminMessage
         }).catch((err) => {
           console.error(`[Notify Admin Reg] Gagal kirim notifikasi ke ${phoneNum}:`, err);

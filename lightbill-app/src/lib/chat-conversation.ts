@@ -8,6 +8,7 @@
  * No WhatsApp or chat-service imports here, so both can use it.
  */
 import prisma from '@/lib/prisma';
+import { say, type Language } from '@/lib/i18n';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 
 export const openConversationKey = (tenantId: string, customerId: string) => `${tenantId}:${customerId}`;
@@ -19,7 +20,9 @@ export const resolvedConversation = { status: 'resolved', openKey: null } as con
 export const heldByStaff = () => ({ subject: 'livechat', staffActiveAt: new Date() });
 
 /** What the customer reads when the bot takes a conversation back. */
-export const BOT_RESUMED = 'Percakapan ini dilanjutkan oleh asisten otomatis kami. Ketik *chat* kapan saja bila ingin dibalas staf.';
+export const botResumed = (lang: Language) => say(lang,
+  'Percakapan ini dilanjutkan oleh asisten otomatis kami. Ketik *chat* kapan saja bila ingin dibalas staf.',
+  'Our automatic assistant is taking over this conversation. Type *chat* at any time if you want a reply from our staff.');
 
 /**
  * Who answers a new customer message. Staff keep a conversation until they

@@ -1,9 +1,10 @@
+import { tenantLocale } from '@/lib/tenant-zone';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply, STAFF_NOTE } from '@/lib/chat-service';
 import prisma from '@/lib/prisma';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
-import { BOT_RESUMED, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
+import { botResumed, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
       await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
     } else {
       const answers = await whoAnswers(conversation);
-      if (answers === 'resumed') await sendMessage(conversation.id, 'bot', null, BOT_RESUMED);
+      if (answers === 'resumed') await sendMessage(conversation.id, 'bot', null, botResumed((await tenantLocale(client.tenantId)).language));
       if (answers !== 'staff') await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
     }
 

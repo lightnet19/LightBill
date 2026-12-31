@@ -1,7 +1,7 @@
 import { formatMoney } from '@/lib/money';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
+import { formatPeriod, say, type Language } from '@/lib/i18n';
 import { renderTemplate, TEMPLATE_VARIABLES } from '@/lib/template-variables';
-import { formatDateIndonesian } from '@/lib/time';
+import { formatLongDate } from '@/lib/time';
 
 export interface TemplateInvoice {
   id: string;
@@ -20,6 +20,7 @@ export interface TemplateContext {
   ispName: string;
   timezone: string;
   currency: string;
+  language?: Language;
   ispPhone?: string | null;
   baseUrl: string;
 }
@@ -28,12 +29,13 @@ export interface TemplateContext {
 export function templateValues(ctx: TemplateContext): Record<string, string> {
   const inv = ctx.invoice;
   const phone = ctx.ispPhone?.trim() || '-';
+  const lang = ctx.language ?? 'id';
   return {
-    nama: ctx.customerName?.trim() || 'Pelanggan',
+    nama: ctx.customerName?.trim() || say(lang, 'Pelanggan', 'Customer'),
     id: ctx.customerId,
-    tagihan: inv ? formatMoney(inv.totalAmount ?? inv.amount, ctx.currency) : '-',
-    jatuh_tempo: inv ? formatDateIndonesian(new Date(inv.dueDate), ctx.timezone) : '-',
-    periode: inv ? formatPeriodIndonesian(inv.period) : '-',
+    tagihan: inv ? formatMoney(inv.totalAmount ?? inv.amount, ctx.currency, lang) : '-',
+    jatuh_tempo: inv ? formatLongDate(new Date(inv.dueDate), ctx.timezone, lang) : '-',
+    periode: inv ? formatPeriod(inv.period, lang) : '-',
     paket: ctx.packageName?.trim() || '-',
     speed: ctx.packageSpeed?.trim() || '-',
     link_bayar: inv ? `${ctx.baseUrl}/invoice/${inv.id}` : '-',

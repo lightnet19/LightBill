@@ -1,6 +1,7 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { say, formatPeriod } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { NextRequest, NextResponse } from 'next/server';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { performOcr } from '@/lib/ocr';
@@ -132,11 +133,16 @@ export async function POST(req: NextRequest) {
     } catch { /* ignore */ }
 
     // Send WhatsApp notification to customer if possible
-    if (client.phone) {
-      const waMessage = `📑 *BUKTI PEMBAYARAN DITERIMA VIA PORTAL*\n\nHalo Kak *${client.name}*,\n\nTerima kasih! Bukti transfer manual Anda untuk tagihan periode *${formatPeriodIndonesian(invoice.period)}* telah kami terima via portal mandiri.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* ${formatMoney(ocrAmount || totalGrossAmount, client.currency)}\n\n_Bukti Anda telah masuk antrean peninjauan oleh Admin dan Kasir. Layanan akan aktif kembali setelah verifikasi selesai._`;
+    {
+      const { language: lang } = await tenantLocale(client.tenantId);
+      const period = formatPeriod(invoice.period, lang);
+      const estimate = formatMoney(ocrAmount || totalGrossAmount, client.currency, lang);
+      const waMessage = say(lang,
+        `📑 *BUKTI PEMBAYARAN DITERIMA VIA PORTAL*\n\nHalo Kak *${client.name}*,\n\nTerima kasih! Bukti transfer manual Anda untuk tagihan periode *${period}* telah kami terima via portal mandiri.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* ${estimate}\n\n_Bukti Anda telah masuk antrean peninjauan oleh Admin dan Kasir. Layanan akan aktif kembali setelah verifikasi selesai._`,
+        `📑 *RECEIPT RECEIVED*\n\nHello *${client.name}*,\n\nThank you! We received your transfer receipt for the *${period}* bill through the customer portal.\n\n• *Status:* 🟡 PENDING\n• *Estimated amount:* ${estimate}\n\n_Our staff will check it. Your service is restored once it is approved._`);
       
       sendNotification(client.id, {
-        subject: 'BUKTI PEMBAYARAN DITERIMA VIA PORTAL',
+        subject: say(lang, 'BUKTI PEMBAYARAN DITERIMA VIA PORTAL', 'RECEIPT RECEIVED'),
         text: waMessage
       }).catch(err => {
         console.error('[Client Verify Notification Error]', err);

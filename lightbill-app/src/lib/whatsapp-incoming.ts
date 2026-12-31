@@ -11,7 +11,7 @@ export interface Incoming {
   /** A photo, also one sent "as document". */
   image: IncomingImage | null;
   /** Something the app cannot open: a line for the inbox and the bot's answer. */
-  other: { note: string; answer: string } | null;
+  other: { note: string; answer: { id: string; en: string } } | null;
 }
 
 const NOTHING: Incoming = { text: '', image: null, other: null };
@@ -35,19 +35,22 @@ export function readIncoming(raw: proto.IMessage | null | undefined): Incoming {
       text, image: null,
       other: {
         note: `📎 [Dokumen: ${doc.fileName || 'tanpa nama'}] ${ON_PHONE}`,
-        answer: 'Dokumen Kakak sudah kami terima, tetapi belum bisa dibaca otomatis. Jika ini bukti transfer, kirimkan sebagai *foto atau tangkapan layar* agar masuk antrean verifikasi.',
+        answer: {
+          id: 'Dokumen Kakak sudah kami terima, tetapi belum bisa dibaca otomatis. Jika ini bukti transfer, kirimkan sebagai *foto atau tangkapan layar* agar masuk antrean verifikasi.',
+          en: 'We received your document, but it cannot be read automatically yet. If it is a transfer receipt, send it as a *photo or screenshot* so it can be checked.',
+        },
       },
     };
   }
   if (m.audioMessage) {
-    return { ...NOTHING, other: { note: `🎤 [Pesan suara] ${ON_PHONE}`, answer: 'Maaf Kak, pesan suara belum bisa kami proses otomatis. Mohon *ketik* keperluan Kakak, atau balas *menu*.' } };
+    return { ...NOTHING, other: { note: `🎤 [Pesan suara] ${ON_PHONE}`, answer: { id: 'Maaf Kak, pesan suara belum bisa kami proses otomatis. Mohon *ketik* keperluan Kakak, atau balas *menu*.', en: 'Sorry, voice messages cannot be handled automatically yet. Please *type* what you need, or reply *menu*.' } } };
   }
   if (m.videoMessage) {
-    return { text: m.videoMessage.caption ?? '', image: null, other: { note: `🎬 [Video] ${ON_PHONE}`, answer: 'Video Kakak sudah kami terima, tetapi belum bisa diproses otomatis. Mohon *ketik* keperluan Kakak, atau balas *menu*.' } };
+    return { text: m.videoMessage.caption ?? '', image: null, other: { note: `🎬 [Video] ${ON_PHONE}`, answer: { id: 'Video Kakak sudah kami terima, tetapi belum bisa diproses otomatis. Mohon *ketik* keperluan Kakak, atau balas *menu*.', en: 'We received your video, but it cannot be handled automatically yet. Please *type* what you need, or reply *menu*.' } } };
   }
   const place = m.locationMessage ?? m.liveLocationMessage;
   if (place) {
-    return { ...NOTHING, other: { note: `📍 [Lokasi] https://www.google.com/maps?q=${place.degreesLatitude},${place.degreesLongitude}`, answer: 'Lokasi Kakak sudah kami terima. Mohon *ketik* keperluan Kakak, atau balas *menu*.' } };
+    return { ...NOTHING, other: { note: `📍 [Lokasi] https://www.google.com/maps?q=${place.degreesLatitude},${place.degreesLongitude}`, answer: { id: 'Lokasi Kakak sudah kami terima. Mohon *ketik* keperluan Kakak, atau balas *menu*.', en: 'We received your location. Please *type* what you need, or reply *menu*.' } } };
   }
   return { ...NOTHING, text: m.conversation || m.extendedTextMessage?.text || '' };
 }
