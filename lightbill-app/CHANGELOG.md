@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Pesan dalam bahasa Inggris**: untuk ISP yang memilih English, pesan WhatsApp, email, Telegram, bot menu, live chat, agen AI, kabar gangguan, peringatan admin, variabel blast, dan nama tagihan di halaman gateway kini berbahasa Inggris. Perintah bot juga bisa diketik dalam bahasa Inggris (misalnya `bill`, `pay`, `!buy 2`). Pilihan di Pengaturan kini bernama "Bahasa untuk Pelanggan". Template blast yang Anda tulis sendiri tidak diterjemahkan, dan dashboard staf masih berbahasa Indonesia.
+
+### Fixed
+- **Pelanggan tanpa nomor WhatsApp tidak menerima notifikasi apa pun**, walau Telegram atau emailnya terisi: kuitansi, hasil verifikasi pembayaran, bonus referral, dan detail akun. Kini dikirim lewat saluran yang tersedia.
+- **Simulator bot di dashboard berbeda dari bot asli**, dan nomor yang tidak dikenal dijawab dengan data pelanggan lain, termasuk membuat tiket atas namanya. Simulator kini memakai menu yang sama dengan bot, dan nomor contoh karangan diganti isian nomor.
+- Pesan kesalahan sistem tidak lagi dikirim ke pelanggan lewat bot.
+- "Cek status tagihan" dijawab dengan tagihan, bukan status koneksi; "beli voucher" menampilkan daftar paket.
+- Pesan voucher hotspot tidak lagi menyebut kecepatan "Up to 10 Mbps" bila paket tidak mengisinya.
+
 ## [5.23.0] - 2026-12-31
 
 ### Added

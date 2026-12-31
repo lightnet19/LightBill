@@ -6,6 +6,7 @@
  * (invoiceTotal, PAYABLE_STATUSES); the model only passes the result on.
  */
 import { formatMoney } from '@/lib/money';
+import { intlLocale, type Language } from '@/lib/i18n';
 import prisma from '@/lib/prisma';
 import { invoiceTotal, PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { notVoucherOrderWhere } from '@/lib/hotspot-customer';
@@ -22,6 +23,8 @@ export interface ToolContext {
   /** The ISP's timezone. */
   timezone: string;
   currency: string;
+  /** Language of the ISP's messages: amounts and dates are written for it. */
+  language?: Language;
   /** Public base URL of this ISP's Light.Bill (portal and invoice pages). */
   baseUrl: string;
   paymentGateway: string;
@@ -34,7 +37,7 @@ export interface ToolOutcome {
   handoff?: { summary: string };
 }
 
-const day = (d: Date, tz: string) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
+const day = (d: Date, tz: string, lang: Language = 'id') => d.toLocaleDateString(intlLocale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
 const json = (v: unknown) => JSON.stringify(v);
 
 export const TOOL_SPECS: AiToolSpec[] = [
@@ -115,8 +118,8 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       });
       return {
         result: json({
-          belum_dibayar: unpaid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency), jatuh_tempo: day(i.dueDate, ctx.timezone), status: i.status === 'jatuh_tempo' ? 'lewat jatuh tempo' : 'belum jatuh tempo' })),
-          pembayaran_terakhir: paid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency), dibayar: i.paidDate ? day(i.paidDate, ctx.timezone) : null })),
+          belum_dibayar: unpaid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency, ctx.language), jatuh_tempo: day(i.dueDate, ctx.timezone, ctx.language), status: i.status === 'jatuh_tempo' ? 'lewat jatuh tempo' : 'belum jatuh tempo' })),
+          pembayaran_terakhir: paid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency, ctx.language), dibayar: i.paidDate ? day(i.paidDate, ctx.timezone, ctx.language) : null })),
         }),
       };
     }
@@ -136,11 +139,11 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         return {
           result: json({
             error: wanted ? `Tidak ada tagihan belum dibayar untuk periode ${wanted}.` : 'Ada lebih dari satu tagihan; tanyakan periode mana yang mau dibayar.',
-            pilihan: unpaid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency) })),
+            pilihan: unpaid.map((i) => ({ periode: i.period, total: formatMoney(invoiceTotal(i), ctx.currency, ctx.language) })),
           }),
         };
       }
-      return { result: json({ periode: invoice.period, total: formatMoney(invoiceTotal(invoice), ctx.currency), link_bayar: `${ctx.baseUrl}/invoice/${invoice.id}`, catatan: 'Di halaman ini pelanggan memilih metode bayar (VA, QRIS, dll). Setelah bayar, tagihan lunas otomatis.' }) };
+      return { result: json({ periode: invoice.period, total: formatMoney(invoiceTotal(invoice), ctx.currency, ctx.language), link_bayar: `${ctx.baseUrl}/invoice/${invoice.id}`, catatan: 'Di halaman ini pelanggan memilih metode bayar (VA, QRIS, dll). Setelah bayar, tagihan lunas otomatis.' }) };
     }
 
     case 'cek_gangguan_area': return cekGangguanArea(ctx);
@@ -186,7 +189,7 @@ async function cekModem(ctx: ToolContext): Promise<ToolOutcome> {
   if (ont) {
     const tenant = await prisma.tenant.findUnique({ where: { id: ctx.tenantId }, select: { oltAlertThresholdWarn: true, oltAlertThresholdCrit: true } });
     const level = classifyOnt(ont.status, ont.rxPower, tenant?.oltAlertThresholdWarn ?? -26, tenant?.oltAlertThresholdCrit ?? -28);
-    out.modem = { kondisi: LEVEL_TEXT[level], diperiksa: ont.lastPolled ? ont.lastPolled.toLocaleString('id-ID', { timeZone: ctx.timezone }) : 'belum pernah' };
+    out.modem = { kondisi: LEVEL_TEXT[level], diperiksa: ont.lastPolled ? ont.lastPolled.toLocaleString(intlLocale(ctx.language ?? 'id'), { timeZone: ctx.timezone }) : 'belum pernah' };
     notes.push(`ONT ${LEVEL_TEXT[level]}${ont.rxPower !== null ? ` (rx ${ont.rxPower} dBm)` : ''}`);
   } else {
     out.modem = { kondisi: 'tidak terpantau', catatan: 'Modem pelanggan ini tidak terhubung ke pemantauan OLT, jadi kondisinya tidak bisa dilihat dari sini.' };
@@ -248,10 +251,10 @@ async function statusTiket(ctx: ToolContext): Promise<ToolOutcome> {
     include: { staff: { select: { name: true } } },
   });
   if (!t) return { result: json({ error: 'Pelanggan belum pernah membuat tiket.' }) };
-  return { result: json({ tiket: ticketCode(t.id), judul: t.subject, status: TICKET_STATUS[t.status] ?? t.status, ditangani_oleh: t.staff?.name ?? 'belum ada', diperbarui: day(t.updatedAt, ctx.timezone) }) };
+  return { result: json({ tiket: ticketCode(t.id), judul: t.subject, status: TICKET_STATUS[t.status] ?? t.status, ditangani_oleh: t.staff?.name ?? 'belum ada', diperbarui: day(t.updatedAt, ctx.timezone, ctx.language) }) };
 }
 
-const clock = (d: Date, tz: string) => d.toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
+const clock = (d: Date, tz: string, lang: Language = 'id') => d.toLocaleString(intlLocale(lang), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
 
 async function cekGangguanArea(ctx: ToolContext): Promise<ToolOutcome> {
   const incidents = await activeIncidentsForCustomer(ctx.tenantId, ctx.customerId);
@@ -267,9 +270,9 @@ async function cekGangguanArea(ctx: ToolContext): Promise<ToolOutcome> {
   const list = incidents.map((i) => ({
     judul: i.title,
     cakupan: i.scope === 'router' ? `jaringan ${i.router?.name ?? ''}`.trim() : i.scope === 'odc' ? `area ODC ${i.odc?.name ?? ''}`.trim() : `area ODP ${i.odp?.name ?? ''}`.trim(),
-    sejak: clock(i.startedAt, ctx.timezone),
+    sejak: clock(i.startedAt, ctx.timezone, ctx.language),
     keterangan: i.description,
-    perkiraan_selesai: !i.estimatedEnd ? 'belum ada perkiraan' : i.estimatedEnd.getTime() < now ? `sudah lewat dari perkiraan (${clock(i.estimatedEnd, ctx.timezone)}); sedang ditangani` : clock(i.estimatedEnd, ctx.timezone),
+    perkiraan_selesai: !i.estimatedEnd ? 'belum ada perkiraan' : i.estimatedEnd.getTime() < now ? `sudah lewat dari perkiraan (${clock(i.estimatedEnd, ctx.timezone, ctx.language)}); sedang ditangani` : clock(i.estimatedEnd, ctx.timezone, ctx.language),
   }));
   ctx.diagnosis = [ctx.diagnosis, `gangguan area tercatat: ${incidents.map((i) => i.title).join('; ')}`].filter(Boolean).join('; ');
   return { result: json({ gangguan_tercatat: true, gangguan: list, catatan: 'Pelanggan berada di area terdampak. Sampaikan perkiraan selesai apa adanya; tidak perlu membuat tiket baru kecuali pelanggan memintanya.' }) };

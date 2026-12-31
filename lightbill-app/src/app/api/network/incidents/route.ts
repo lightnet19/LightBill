@@ -1,3 +1,4 @@
+import { isLanguage } from '@/lib/i18n';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
@@ -131,9 +132,9 @@ export async function POST(request: Request) {
       const { recipients, skippedNoPhone, skippedInactive } = await noticeRecipients(user.tenantId, incident);
       // What is left of today's limit: a notice must not stop half way.
       const cap = Math.min(MAX_NOTICE_RECIPIENTS, remainingDailyQuota(user.tenantId));
-      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
+      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true, language: true } });
       const make = (customerName: string, about: { title: string; estimatedEnd: Date | null } = incident) =>
-        noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', timezone: user.timezone, customerName, title: about.title, estimatedEnd: about.estimatedEnd });
+        noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', timezone: user.timezone, language: isLanguage(tenant?.language) ? tenant.language : 'id', customerName, title: about.title, estimatedEnd: about.estimatedEnd });
 
       if (action === 'notice_preview') {
         return NextResponse.json({

@@ -1,5 +1,6 @@
+import { say } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
-import { zoneOf } from '@/lib/tenant-zone';
+import { zoneOf, localeOf } from '@/lib/tenant-zone';
 import type { Customer, CustomerRegistration, Invoice } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { pushAccount } from '@/lib/router-account';
@@ -9,7 +10,7 @@ import { sendNotification } from '@/lib/notification-service';
 import { discountedInvoiceData, processReferral, redeemReferralRewards } from '@/lib/referral-service';
 import { addDays, endOfZonedDay, periodOf, zonedParts } from '@/lib/time';
 import { isUniqueViolation } from '@/lib/prisma-errors';
-import { formatDateIndonesian } from '@/lib/time';
+import { formatLongDate } from '@/lib/time';
 
 export interface ApproveResult {
   customer: Customer;
@@ -245,13 +246,18 @@ export async function approveRegistration(
 
   // Also handed to staff, who may send it themselves.
   const loginLink = `${getServerBaseUrl(null, reg.tenant)}/client/login`;
-  const activationText = `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* ${formatMoney(result.invoice.totalAmount ?? 0, reg.tenant.currency)} (Jatuh tempo: ${formatDateIndonesian(result.invoice.dueDate, zoneOf(reg.tenant))})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`;
+  const lang = localeOf(reg.tenant).language;
+  const firstBill = formatMoney(result.invoice.totalAmount ?? 0, reg.tenant.currency, lang);
+  const firstDue = formatLongDate(result.invoice.dueDate, zoneOf(reg.tenant), lang);
+  const activationText = say(lang,
+    `🎉 *AKUN INTERNET AKTIF* 🚀\n\nHalo Kak *${result.customer.name}*,\n\nPendaftaran Anda telah disetujui dan layanan internet telah diaktifkan! Berikut detail akun Anda:\n\n• *Username PPPoE:* \`${reg.pppoeUser}\`\n• *Password PPPoE:* \`${reg.pppoePass}\`\n• *Paket:* ${reg.package.name} (${reg.package.speed})\n• *Tagihan Pertama:* ${firstBill} (Jatuh tempo: ${firstDue})\n\nSilakan login ke portal pelanggan untuk memantau penggunaan & tagihan Anda:\n🔗 ${loginLink}\n\nTerima kasih,\n*${reg.tenant.name}*`,
+    `🎉 *YOUR INTERNET ACCOUNT IS ACTIVE* 🚀\n\nHello *${result.customer.name}*,\n\nYour registration is approved and your internet service is switched on. Your account:\n\n• *PPPoE username:* \`${reg.pppoeUser}\`\n• *PPPoE password:* \`${reg.pppoePass}\`\n• *Package:* ${reg.package.name} (${reg.package.speed})\n• *First bill:* ${firstBill} (due ${firstDue})\n\nSign in to the customer portal to see your usage and bills:\n🔗 ${loginLink}\n\nThank you,\n*${reg.tenant.name}*`);
 
   // 5. Tell the customer, but only once the account exists on the router:
   // credentials that do not work yet would only generate complaints.
-  if (routerProvisioned && result.customer.phone) {
+  if (routerProvisioned) {
     sendNotification(result.customer.id, {
-      subject: 'AKUN INTERNET AKTIF',
+      subject: say(lang, 'AKUN INTERNET AKTIF', 'Your internet account is active'),
       text: activationText
     }).catch((err) => {
       console.error('[Approve Reg] Gagal mengirim notifikasi ke customer:', err);

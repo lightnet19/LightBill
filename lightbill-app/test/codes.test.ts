@@ -63,5 +63,5 @@ it('a customer who writes again while the ticket is on hold stays in that ticket
   await prisma.ticket.update({ where: { id: first.id }, data: { status: 'PENDING' } });
   const again = await reportOutage(customer, 'saya sudah di rumah', 'WA Bot');
   expect(again).toEqual({ id: first.id, isNew: false });
-  for (const t of [first, again]) expect(outageReply('Budi', t)).toContain(`*Nomor Tiket:* ${ticketCode(first.id)}\n`);
+  for (const t of [first, again]) expect(outageReply('Budi', t, 'id')).toContain(`*Nomor Tiket:* ${ticketCode(first.id)}\n`);
 });

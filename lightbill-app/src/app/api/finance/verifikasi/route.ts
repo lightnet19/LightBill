@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { say } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { NextResponse } from 'next/server';
 import { ispName } from '@/lib/isp-name';
@@ -157,14 +159,19 @@ export async function POST(request: Request) {
       }
 
       // 4. Send approval WhatsApp notification to customer
-      if (customer.phone) {
+      {
         const paid = await prisma.invoice.aggregate({ where: { id: { in: settled }, tenantId: user.tenantId }, _sum: { paidAmount: true } });
-        const statusNotes = reactivationNote(mikrotikReactivationStatus);
+        const { language: lang } = await tenantLocale(user.tenantId);
+        const statusNotes = reactivationNote(mikrotikReactivationStatus, lang);
 
-        const waMessage = `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* ${formatMoney(paid._sum.paidAmount ?? 0, user.currency)}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*${await ispName(user.tenantId)}*`;
+        const amount = formatMoney(paid._sum.paidAmount ?? 0, user.currency, lang);
+        const isp = await ispName(user.tenantId);
+        const waMessage = say(lang,
+          `✅ *PEMBAYARAN VERIFIKASI SUKSES*\n\nHalo Kak *${customer.name}*,\n\nKabar baik! Bukti transfer manual Anda telah selesai ditinjau oleh staf kami dan dinyatakan *SAH & LUNAS*.\n\n• *Status:* ✅ LUNAS (Disetujui)\n• *Tagihan Dilunasi:* ${amount}\n• *Pemeriksa:* ${user.name}\n\n${statusNotes}\n\nTerima kasih atas kerja sama Anda!\n*${isp}*`,
+          `✅ *PAYMENT APPROVED*\n\nHello *${customer.name}*,\n\nGood news! Our staff have checked your transfer receipt and *approved* it.\n\n• *Status:* ✅ PAID\n• *Amount settled:* ${amount}\n• *Checked by:* ${user.name}\n\n${statusNotes}\n\nThank you!\n*${isp}*`);
 
         sendNotification(customer.id, {
-          subject: 'PEMBAYARAN VERIFIKASI SUKSES',
+          subject: say(lang, 'PEMBAYARAN VERIFIKASI SUKSES', 'PAYMENT APPROVED'),
           text: waMessage
         }).catch(err => {
           console.error('[Verification Notification Receipt Error]', err);
@@ -207,12 +214,17 @@ export async function POST(request: Request) {
 
       const customer = verification.customer;
 
-      // 2. Send rejection WhatsApp notification to customer
-      if (customer.phone) {
-        const waMessage = `❌ *VERIFIKASI PEMBAYARAN DITOLAK*\n\nHalo Kak *${customer.name}*,\n\nMohon maaf, setelah melakukan pemeriksaan terhadap bukti transfer manual yang Anda kirimkan, kami tidak dapat menyetujui transaksi tersebut.\n\n• *Status:* ❌ DITOLAK\n• *Alasan:* _${rejectReason}_\n\nJika ini adalah kekeliruan, silakan kirim ulang bukti bayar yang valid atau hubungi Layanan Pelanggan kami untuk bantuan.\n\nTerima kasih,\n*${await ispName(user.tenantId)}*`;
+      // 2. Tell the customer, on whichever channel reaches them
+      {
+        const { language: lang } = await tenantLocale(user.tenantId);
+        const reason = notes || say(lang, rejectReason, 'The receipt does not match the payment or cannot be read.');
+        const isp = await ispName(user.tenantId);
+        const waMessage = say(lang,
+          `❌ *VERIFIKASI PEMBAYARAN DITOLAK*\n\nHalo Kak *${customer.name}*,\n\nMohon maaf, setelah melakukan pemeriksaan terhadap bukti transfer manual yang Anda kirimkan, kami tidak dapat menyetujui transaksi tersebut.\n\n• *Status:* ❌ DITOLAK\n• *Alasan:* _${reason}_\n\nJika ini adalah kekeliruan, silakan kirim ulang bukti bayar yang valid atau hubungi Layanan Pelanggan kami untuk bantuan.\n\nTerima kasih,\n*${isp}*`,
+          `❌ *PAYMENT RECEIPT REJECTED*\n\nHello *${customer.name}*,\n\nSorry, we checked the transfer receipt you sent and could not approve it.\n\n• *Status:* ❌ REJECTED\n• *Reason:* _${reason}_\n\nIf this is a mistake, please send a valid receipt again or contact us.\n\nThank you,\n*${isp}*`);
 
         sendNotification(customer.id, {
-          subject: 'VERIFIKASI PEMBAYARAN DITOLAK',
+          subject: say(lang, 'VERIFIKASI PEMBAYARAN DITOLAK', 'PAYMENT RECEIPT REJECTED'),
           text: waMessage
         }).catch(err => {
           console.error('[Verification Rejection Notification Error]', err);

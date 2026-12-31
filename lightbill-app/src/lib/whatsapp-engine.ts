@@ -1,10 +1,7 @@
 import { formatMoney } from '@/lib/money';
 import { localeOf } from '@/lib/tenant-zone';
 import type { Customer, Package } from '@prisma/client';
-import { restartSession } from '@/lib/router-account';
-import { outageReply, reportOutage, statusNote } from '@/lib/outage-ticket';
 import { ispName } from '@/lib/isp-name';
-import { speedLabel } from '@/lib/rate-limit-format';
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
@@ -20,15 +17,16 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from './prisma';
 import { performOcr } from './ocr';
-import { getServerBaseUrl } from '@/lib/server-url';
-import { createHotspotOrder } from '@/lib/payment/hotspot-order';
 import { saveReceiptImage, ReceiptError, MAX_RECEIPT_BYTES } from './receipt-storage';
 import { errorMessage } from '@/lib/errors';
 import { appTimezone, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
-import { billReply, oldestUnpaidInvoice, payReply } from '@/lib/bot-billing';
-import { BOT_RESUMED, findOrOpenConversation, heldByStaff, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
-import { buyerPhone, waNumber } from '@/lib/phone-format';
+import { menuReply, notRegisteredReply } from '@/lib/bot-menu';
+import { say } from '@/lib/i18n';
+import { tenantLocale } from '@/lib/tenant-zone';
+import { oldestUnpaidInvoice } from '@/lib/bot-billing';
+import { botResumed, findOrOpenConversation, heldByStaff, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
+import { waNumber } from '@/lib/phone-format';
 import { DEFAULT_COUNTRY, DEFAULT_CURRENCY } from '@/lib/countries';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
 import { readIncoming, type IncomingImage } from '@/lib/whatsapp-incoming';
@@ -535,7 +533,7 @@ export async function startWhatsAppEngine(tenantId: string) {
           const wantsMenu = conversation.subject === 'livechat' && text.trim().toLowerCase() === '!menu';
           const answers = !waEngine.botEnabled ? 'staff' : wantsMenu ? 'bot' : await whoAnswers(conversation);
           if (answers === 'resumed') {
-            await sendBotMessageWithPresence(sock, jid, BOT_RESUMED, conversation.id);
+            await sendBotMessageWithPresence(sock, jid, botResumed((await tenantLocale(tenantId)).language), conversation.id);
             addEngineLog(tenantId, `[BOT] Staf tidak membalas +${senderNum}; percakapan kembali ke bot.`);
           }
 
@@ -551,7 +549,7 @@ export async function startWhatsAppEngine(tenantId: string) {
           }
 
           if (other && !text.trim()) {
-            if (answers !== 'staff') await sendBotMessageWithPresence(sock, jid, other.answer, conversation.id);
+            if (answers !== 'staff') await sendBotMessageWithPresence(sock, jid, other.answer[(await tenantLocale(tenantId)).language], conversation.id);
             continue;
           }
 
@@ -960,135 +958,36 @@ async function handleBotReply(
   preMatchedCust?: (Customer & { package: Package | null }) | null,
   conversationId?: string
 ) {
-  const msgText = incomingText.trim().toLowerCase();
-
   try {
-    const isp = (await ispName(tenantId)).toUpperCase();
-    let matchedCust = preMatchedCust;
-    if (!matchedCust) {
-      matchedCust = await findCustomerByPhone(senderNum, tenantId);
-    }
+    const matchedCust = preMatchedCust ?? await findCustomerByPhone(senderNum, tenantId);
 
     if (!matchedCust) {
-      const reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem kami.\n\nSilakan hubungi Admin untuk melakukan registrasi layanan internet. Terima kasih!`;
-      await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
+      const { language } = await tenantLocale(tenantId);
+      await sendBotMessageWithPresence(sock, senderJid, notRegisteredReply((await ispName(tenantId)).toUpperCase(), senderNum, language), conversationId);
       return;
     }
 
-    const custName = matchedCust.name;
-    const pppoeUser = matchedCust.pppoeUser ?? '-';
-    let reply = '';
+    await prisma.activityLog.create({
+      data: { tenantId: matchedCust.tenantId, action: 'whatsapp_bot_received', detail: `+${senderNum}: "${incomingText}"` }
+    }).catch(() => {});
 
-    try {
-      await prisma.activityLog.create({
-        data: { tenantId: matchedCust.tenantId, action: 'whatsapp_bot_received', detail: `+${senderNum}: "${incomingText}"` }
-      });
-    } catch { /* ignore */ }
+    const reply = await menuReply({
+      customer: matchedCust,
+      text: incomingText,
+      channel: 'whatsapp',
+      senderNumber: senderNum,
+      toStaff: async () => {
+        if (conversationId) await prisma.chatConversation.update({ where: { id: conversationId }, data: heldByStaff() });
+      },
+      progress: (line) => sendBotMessageWithPresence(sock, senderJid, line, conversationId),
+      log: (line) => addEngineLog(tenantId, line),
+    });
 
-    if (msgText === '1' || msgText.includes('!status') || msgText.includes('status') || msgText.includes('koneksi')) {
-      const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
-      reply = `📡 *STATUS LAYANAN ${isp}*\n\nHalo Kak *${custName}*,\n\n• PPPoE Username: *${pppoeUser}*\n• Paket Layanan: *${matchedCust.package?.name ?? '-'}*\n• Kecepatan Paket: *${speedLabel(matchedCust.package?.speed)}*\n• Status Internet: *${st}*\n• Redaman ONU: *${matchedCust.attenuation ?? '-'} dBm*\n\n${statusNote(matchedCust.status)}`;
-
-    } else if (msgText === '2' || msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
-      reply = await billReply(matchedCust);
-
-    } else if (msgText === '3' || msgText.includes('!bayar') || msgText.includes('bayar') || msgText.includes('pembayaran')) {
-      reply = await payReply(matchedCust, 'Catatan: Jika membayar via transfer manual bank non-VA, silakan kirim foto/screenshot bukti transfer ke nomor WhatsApp ini agar diverifikasi.');
-
-    } else if (msgText === '4' || msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
-      reply = outageReply(custName, await reportOutage(matchedCust, incomingText, 'WA Bot'));
-
-    } else if (msgText === '5' || msgText.includes('!chat') || msgText === 'chat') {
-      if (conversationId) {
-        await prisma.chatConversation.update({
-          where: { id: conversationId },
-          data: heldByStaff()
-        });
-      }
-      reply = `💬 *ESKALASI KE LIVE CHAT CS/TEKNISI*\n\nHalo Kak *${custName}*,\n\nAnda telah terhubung ke *Live Chat Portal Pelanggan*.\n\nSilakan ketik pesan Anda langsung di bawah. Tim customer service, kasir, atau teknisi kami akan segera membaca dan membalas di sini.\n\n_Ketik *!menu* kapan saja untuk mengakhiri live chat dan kembali ke menu bot otomatis._`;
-
-    } else if (msgText === '6' || msgText.includes('!restart') || msgText === 'restart') {
-      reply = `🔄 *RESTART KONEKSI PPPOE*\n\nHalo Kak *${custName}*,\n\nSedang memproses restart koneksi PPPoE Anda...`;
-      await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
-      
-      const restartSuccess = await restartSession(matchedCust.id);
-
-      if (restartSuccess) {
-        reply = `✅ *RESTART KONEKSI SUKSES*\n\nHalo Kak *${custName}*,\n\nSesi koneksi PPPoE *${pppoeUser}* berhasil di-restart di router MikroTik.\n\nONU/Modem Anda akan otomatis dial-in ulang dalam 10-30 detik. Silakan coba berselancar kembali.`;
-      } else {
-        reply = `❌ *RESTART KONEKSI GAGAL*\n\nHalo Kak *${custName}*,\n\nMohon maaf, kami gagal melakukan restart otomatis koneksi PPPoE Anda dari sistem.\n\nSilakan cabut kabel adaptor modem/ONU Anda selama 10 detik lalu pasang kembali untuk restart manual, atau ketik *5* untuk chat dengan CS/Teknisi kami.`;
-      }
-
-    } else if (msgText === '7' || msgText.includes('!voucher') || msgText === 'voucher') {
-      try {
-        const pkgs = await prisma.package.findMany({
-          where: { tenantId: matchedCust.tenantId, type: 'hotspot', isActive: true },
-          orderBy: { price: 'asc' }
-        });
-        
-        if (pkgs.length === 0) {
-          reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
-        } else {
-          let listStr = '';
-          pkgs.forEach((p, idx: number) => {
-            listStr += `*[${idx + 1}]* ${p.name} — *${formatMoney(p.price, getWaEngine(tenantId).currency)}* (${p.validDays} Hari)\n`;
-          });
-          
-          reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
-        }
-      } catch (err) {
-        reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
-      }
-
-    } else if (msgText.startsWith('!beli ') || msgText.startsWith('beli ')) {
-      const parts = msgText.split(' ');
-      const idx = parseInt(parts[1]) - 1;
-      
-      try {
-        const pkgs = await prisma.package.findMany({
-          where: { tenantId: matchedCust.tenantId, type: 'hotspot', isActive: true },
-          orderBy: { price: 'asc' }
-        });
-        
-        if (isNaN(idx) || idx < 0 || idx >= pkgs.length) {
-          reply = `❌ Nomor paket tidak valid. Ketik *!voucher* untuk melihat daftar paket hotspot yang tersedia.`;
-        } else {
-          const chosenPkg = pkgs[idx];
-          const tenant = await prisma.tenant.findUnique({ where: { id: matchedCust.tenantId } });
-          const router = await prisma.router.findFirst({ where: { tenantId: matchedCust.tenantId }, orderBy: { createdAt: 'asc' } });
-          
-          if (!tenant || !router) {
-            reply = `❌ Konfigurasi ISP belum lengkap. Hubungi admin.`;
-          } else {
-            const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: buyerPhone(senderNum.replace(/\D/g, ''), tenant.country) });
-
-            if (order.ok) {
-              const payUrl = order.paymentUrl.startsWith('/') ? `${getServerBaseUrl(null, tenant)}${order.paymentUrl}` : order.paymentUrl;
-              reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* ${formatMoney(chosenPkg.price, getWaEngine(tenantId).currency)}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
-            } else {
-              reply = '❌ Mohon maaf, pembelian voucher online sedang tidak tersedia. Ketik *5* untuk menghubungi admin.';
-              addEngineLog(tenantId, `[BOT] Pembelian voucher gagal: ${order.error}`);
-            }
-          }
-        }
-      } catch (err) {
-        reply = `❌ Terjadi kesalahan: ${errorMessage(err)}`;
-      }
-
-    } else {
-      reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak *${custName}*,\n\nSilakan pilih menu dengan mengetik angka atau perintah di bawah:\n\n*[1]* Cek Status Koneksi Internet & PPPoE\n*[2]* Cek Info Tagihan Terakhir\n*[3]* Pembayaran Instan (QRIS/VA) & Panduan Bayar\n*[4]* Lapor Gangguan Layanan (Buka Tiket)\n*[5]* Mulai Live Chat dengan CS/Teknisi\n*[6]* Restart Koneksi PPPoE Saya (*!restart*)\n*[7]* Beli Voucher Hotspot (*!voucher*)\n\nKetik angka *[1-7]* atau perintah langsung (misal: *!restart*, *!bayar*, *!chat*).\n\n_Bot aktif 24 jam._`;
-    }
-
-    if (reply) {
-      await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
-      addEngineLog(tenantId, `[BOT] Balasan terkirim ke +${senderNum}`);
-
-      try {
-        await prisma.activityLog.create({
-          data: { tenantId: matchedCust.tenantId, action: 'whatsapp_bot_replied', detail: `Bot → +${senderNum}: "${reply.slice(0, 50)}"` }
-        });
-      } catch { /* ignore */ }
-    }
+    await sendBotMessageWithPresence(sock, senderJid, reply, conversationId);
+    addEngineLog(tenantId, `[BOT] Balasan terkirim ke +${senderNum}`);
+    await prisma.activityLog.create({
+      data: { tenantId: matchedCust.tenantId, action: 'whatsapp_bot_replied', detail: `Bot → +${senderNum}: "${reply.slice(0, 50)}"` }
+    }).catch(() => {});
 
   } catch (err) {
     addEngineLog(tenantId, `[BOT ERROR] Gagal membalas +${senderNum}: ${errorMessage(err)}`);
@@ -1123,6 +1022,7 @@ async function handleImageMessage(
   bypassOcrAndVerification = false,
   staffAnswers = false // a receipt still joins the queue; about any other photo the bot stays quiet
 ) {
+  const { language: lang } = await tenantLocale(tenantId);
   try {
     // 1. Download media content
     const stream = await downloadContentFromMessage(image.media, image.kind);
@@ -1144,7 +1044,7 @@ async function handleImageMessage(
       buffer = saved.jpeg;
     } catch (err) {
       addEngineLog(tenantId, `[BOT] Gambar bukti bayar ditolak: ${errorMessage(err) || err}`);
-      await sendBotMessageWithPresence(sock, senderJid, '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.', conversationId);
+      await sendBotMessageWithPresence(sock, senderJid, say(lang, '⚠️ Gambar tidak dapat diproses. Kirim foto bukti transfer berformat JPG/PNG di bawah 5 MB.', '⚠️ The picture could not be processed. Send a photo of the transfer receipt as JPG or PNG under 5 MB.'), conversationId);
       return;
     }
     addEngineLog(tenantId, `[BOT] Gambar bukti bayar disimpan: ${relativeUrl}`);
@@ -1172,7 +1072,10 @@ async function handleImageMessage(
 
     if (!matchedCust) {
       addEngineLog(tenantId, `[BOT WARNING] Pengirim +${senderNum} mengirim gambar tetapi tidak terdaftar.`);
-      const reply = `🤖 *ASISTEN ${(await ispName(tenantId)).toUpperCase()}*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem kami.\n\nSilakan hubungi Admin untuk mendaftarkan nomor WhatsApp Anda agar bukti transfer dapat diverifikasi secara otomatis. Terima kasih!`;
+      const isp = (await ispName(tenantId)).toUpperCase();
+      const reply = say(lang,
+        `🤖 *ASISTEN ${isp}*\n\nHalo Kak, nomor WhatsApp Anda (+${senderNum}) belum terdaftar di sistem kami.\n\nSilakan hubungi Admin untuk mendaftarkan nomor WhatsApp Anda agar bukti transfer dapat diverifikasi secara otomatis. Terima kasih!`,
+        `🤖 *${isp} ASSISTANT*\n\nHello, your WhatsApp number (+${senderNum}) is not registered with us.\n\nPlease ask our staff to register it so that your transfer receipt can be checked. Thank you!`);
       
       await sock.sendPresenceUpdate('composing', senderJid);
       await delay(1500);
@@ -1196,7 +1099,7 @@ async function handleImageMessage(
     // Nothing to pay and no amount on it: a photo of the modem, not a receipt.
     if (!unpaidInvoice && !ocrAmount) {
       if (caption.trim() && conversationId) await answerWithBot(sock, senderJid, senderNum, caption, matchedCust, conversationId);
-      else await sendBotMessageWithPresence(sock, senderJid, `Foto Kakak sudah kami terima. Saat ini tidak ada tagihan yang belum lunas, jadi foto ini tidak masuk antrean verifikasi pembayaran.\n\nJika ada gangguan, mohon *ketik* keluhannya, atau balas *menu*.`, conversationId);
+      else await sendBotMessageWithPresence(sock, senderJid, say(lang, 'Foto Kakak sudah kami terima. Saat ini tidak ada tagihan yang belum lunas, jadi foto ini tidak masuk antrean verifikasi pembayaran.\n\nJika ada gangguan, mohon *ketik* keluhannya, atau balas *menu*.', 'We received your photo. No bill is unpaid right now, so it was not queued for payment checking.\n\nIf something is wrong with your connection, please *type* what happens, or reply *menu*.'), conversationId);
       return;
     }
 
@@ -1227,7 +1130,10 @@ async function handleImageMessage(
     } catch { /* ignore */ }
 
     // 7. Send WhatsApp reply
-    const reply = `📑 *BUKTI PEMBAYARAN DITERIMA*\n\nHalo Kak *${matchedCust.name}*,\n\nTerima kasih! Bukti transfer Anda telah kami terima dan masuk ke dalam *antrean verifikasi manual*.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* ${ocrAmount ? formatMoney(ocrAmount, matchedCust.tenant.currency) : '-'}\n\n_Pemberitahuan peninjauan telah diteruskan ke Admin dan Kasir. Setelah diverifikasi sah, status tagihan Anda akan terupdate otomatis dan layanan diaktifkan. Mohon ditunggu._`;
+    const estimate = ocrAmount ? formatMoney(ocrAmount, matchedCust.tenant.currency, lang) : '-';
+    const reply = say(lang,
+      `📑 *BUKTI PEMBAYARAN DITERIMA*\n\nHalo Kak *${matchedCust.name}*,\n\nTerima kasih! Bukti transfer Anda telah kami terima dan masuk ke dalam *antrean verifikasi manual*.\n\n• *Status:* 🟡 PENDING (Sedang Ditinjau)\n• *Est. Nominal:* ${estimate}\n\n_Pemberitahuan peninjauan telah diteruskan ke Admin dan Kasir. Setelah diverifikasi sah, status tagihan Anda akan terupdate otomatis dan layanan diaktifkan. Mohon ditunggu._`,
+      `📑 *PAYMENT RECEIPT RECEIVED*\n\nHello *${matchedCust.name}*,\n\nThank you! Your transfer receipt is now *waiting to be checked* by our staff.\n\n• *Status:* 🟡 PENDING\n• *Estimated amount:* ${estimate}\n\n_Once it is approved, your bill is updated and your service restored._`);
 
     await sock.sendPresenceUpdate('composing', senderJid);
     await delay(2000);

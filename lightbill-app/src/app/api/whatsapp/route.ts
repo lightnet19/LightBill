@@ -1,10 +1,7 @@
-import { buyerPhone } from '@/lib/phone-format';
-import { formatMoney } from '@/lib/money';
+import { isLanguage } from '@/lib/i18n';
 import type { Prisma } from '@prisma/client';
 import { ispName } from '@/lib/isp-name';
-import { ticketCode } from '@/lib/codes';
 import { NextResponse } from 'next/server';
-import { createHotspotOrder } from '@/lib/payment/hotspot-order';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
@@ -28,14 +25,16 @@ import {
   BlastQueueItem,
 } from '@/lib/whatsapp-engine';
 import { serverError } from '@/lib/http';
-import { errorMessage } from '@/lib/errors';
 import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { notVoucherOrderWhere, subscriberWhere } from '@/lib/hotspot-customer';
-import { billReply, unpaidInvoicesArgs } from '@/lib/bot-billing';
+import { unpaidInvoicesArgs } from '@/lib/bot-billing';
 import { renderTemplate, templateValues } from '@/lib/message-template';
+import { tenantLocale } from '@/lib/tenant-zone';
+import { menuReply, notRegisteredReply } from '@/lib/bot-menu';
+import { accountDetailsMessage } from '@/lib/account-message';
 
 /** "2031-05-10" from a date input; anything else is read as an instant. */
 function dateParts(value: string, tz: string) {
@@ -371,7 +370,7 @@ export async function POST(request: Request) {
       // The ISP's configured URL; the Host header is only the last resort.
       const tenant = await prisma.tenant.findUnique({
         where: { id: user.tenantId },
-        select: { name: true, phone: true, waPhoneNumber: true, lnbServerUrl: true },
+        select: { name: true, phone: true, waPhoneNumber: true, lnbServerUrl: true, language: true },
       });
       const baseUrl = getServerBaseUrl(request, tenant);
       const usesLink = /\{\s*link_(bayar|portal)\s*\}/i.test(String(customText));
@@ -389,6 +388,7 @@ export async function POST(request: Request) {
         ispName: tenant?.name ?? 'ISP Anda',
         timezone: user.timezone,
         currency: user.currency,
+        language: isLanguage(tenant?.language) ? tenant.language : 'id',
         ispPhone: tenant?.phone || tenant?.waPhoneNumber,
         baseUrl,
       }));
@@ -473,7 +473,7 @@ export async function POST(request: Request) {
       }
 
       const isp = await ispName(user.tenantId);
-      const msg = `📢 *DETAIL KONEKSI ${isp.toUpperCase()}*\n\nHalo Kak *${customer.name}*,\n\nBerikut rincian akun internet PPPoE Anda:\n\n• *Username:* \`${customer.pppoeUser || '-'}\`\n• *Password:* \`${customer.pppoePass || '-'}\`\n• *Paket:* ${customer.package?.name ?? '-'}\n• *Harga:* ${formatMoney(customer.package?.price || 0, user.currency)}/bln\n• *Router:* ${customer.router?.name ?? '-'}\n\n_Harap simpan detail akun ini dengan baik untuk konfigurasi router/ONT Anda._\n\nTerima kasih,\n*${isp}*`;
+      const msg = accountDetailsMessage(customer, isp, await tenantLocale(user.tenantId));
 
       const sent = await sendWhatsAppMessage(user.tenantId, customer.phone, msg);
       if (sent) {
@@ -521,109 +521,17 @@ export async function POST(request: Request) {
       }
 
       const senderNum = incomingSender ?? '08123456789';
-      const msgText = (incomingMessage as string).trim().toLowerCase();
-
-      let matchedCust = await findCustomerByPhone(senderNum, user.tenantId) as Prisma.CustomerGetPayload<{ include: { package: true } }> | null;
-      if (!matchedCust) {
-        matchedCust = await prisma.customer.findFirst({ where: { tenantId: user.tenantId }, include: { package: true } });
-      }
-
-      const isp = (await ispName(user.tenantId)).toUpperCase();
-      const custName = matchedCust?.name ?? 'Pelanggan';
-      const pppoeUser = matchedCust?.pppoeUser ?? '-';
-      let reply = '';
+      const matchedCust = await findCustomerByPhone(senderNum, user.tenantId) as Prisma.CustomerGetPayload<{ include: { package: true } }> | null;
+      const custName = matchedCust?.name ?? senderNum;
 
       await prisma.activityLog.create({
         data: { tenantId: user.tenantId, action: 'whatsapp_bot_received', detail: `Sim: "${incomingMessage}" dari ${custName}` }
       }).catch(() => {});
 
-      if (msgText.includes('!tagihan') || msgText.includes('tagihan') || msgText.includes('invoice')) {
-        if (matchedCust) {
-          reply = await billReply(matchedCust);
-        } else {
-          reply = `Nomor Anda belum terdaftar di sistem.`;
-        }
-      } else if (msgText.includes('!status') || msgText.includes('status')) {
-        if (matchedCust) {
-          const st = matchedCust.status === 'active' ? '🟢 AKTIF' : matchedCust.status === 'isolir' ? '🔴 ISOLIR' : '⚪ NONAKTIF';
-          reply = `📡 *STATUS LAYANAN*\n\nHalo Kak *${custName}*,\n\n• PPPoE: ${pppoeUser}\n• Paket: ${matchedCust.package?.name ?? '-'}\n• Status: ${st}\n• Redaman: ${matchedCust.attenuation ?? '-'} dBm\n\n${matchedCust.status === 'isolir' ? 'Segera bayar tagihan untuk reaktivasi.' : 'Koneksi Anda normal!'}`;
-        } else {
-          reply = `Nomor Anda belum terdaftar.`;
-        }
-      } else if (msgText.includes('!gangguan') || msgText.includes('gangguan') || msgText.includes('lapor')) {
-        if (matchedCust) {
-          const ticket = await prisma.ticket.create({
-            data: {
-              tenantId: matchedCust.tenantId,
-              customerId: matchedCust.id,
-              subject: `Gangguan WA Bot: "${(incomingMessage as string).slice(0, 50)}"`,
-              category: 'GANGGUAN',
-              status: 'OPEN',
-              priority: 'NORMAL',
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            }
-          });
-          reply = `🛠️ *LAPORAN GANGGUAN DITERIMA*\n\nHalo Kak *${custName}*,\n\nTiket ${ticketCode(ticket.id)} dibuat!\n• Status: 🟡 OPEN\n\nTeknisi kami segera menghubungi Anda.`;
-        } else {
-          reply = `Nomor tidak terdaftar. Tiket tidak bisa dibuat.`;
-        }
-      } else if (msgText.includes('!voucher') || msgText === 'beli voucher' || msgText === 'voucher') {
-        try {
-          const pkgs = await prisma.package.findMany({
-            where: { tenantId: user.tenantId, type: 'hotspot', isActive: true },
-            orderBy: { price: 'asc' }
-          });
-          
-          if (pkgs.length === 0) {
-            reply = `🎟️ *VOUCHER HOTSPOT*\n\nMohon maaf, saat ini belum ada paket voucher hotspot aktif yang terdaftar di sistem.`;
-          } else {
-            let listStr = '';
-            pkgs.forEach((p, idx: number) => {
-              listStr += `*[${idx + 1}]* ${p.name} — *${formatMoney(p.price, user.currency)}* (${p.validDays} Hari)\n`;
-            });
-            
-            reply = `🎟️ *BELI VOUCHER HOTSPOT ${isp}*\n\nSilakan pilih paket voucher hotspot di bawah ini:\n\n${listStr}\nKetik *!beli [nomor]* untuk membeli voucher via QRIS/VA otomatis secara instan.\n\n*Contoh:* \`!beli 2\``;
-          }
-        } catch (err) {
-          reply = `Gagal memuat paket hotspot: ${errorMessage(err)}`;
-        }
-      } else if (msgText.startsWith('!beli ') || msgText.startsWith('beli ')) {
-        const parts = msgText.split(' ');
-        const idx = parseInt(parts[1]) - 1;
-        
-        try {
-          const pkgs = await prisma.package.findMany({
-            where: { tenantId: user.tenantId, type: 'hotspot', isActive: true },
-            orderBy: { price: 'asc' }
-          });
-          
-          if (isNaN(idx) || idx < 0 || idx >= pkgs.length) {
-            reply = `❌ Nomor paket tidak valid. Ketik *!voucher* untuk melihat daftar paket hotspot yang tersedia.`;
-          } else {
-            const chosenPkg = pkgs[idx];
-            const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
-            const router = await prisma.router.findFirst({ where: { tenantId: user.tenantId }, orderBy: { createdAt: 'asc' } });
-            
-            if (!tenant || !router) {
-              reply = `❌ Konfigurasi ISP belum lengkap. Hubungi admin.`;
-            } else {
-              const order = await createHotspotOrder({ tenant, pkg: chosenPkg, routerId: router.id, phone: buyerPhone(senderNum.replace(/\D/g, ''), tenant.country) });
-
-              if (order.ok) {
-                const payUrl = order.paymentUrl.startsWith('/') ? `${getServerBaseUrl(null, tenant)}${order.paymentUrl}` : order.paymentUrl;
-                reply = `🛒 *PEMBELIAN VOUCHER HOTSPOT*\n\n• *Paket:* ${chosenPkg.name}\n• *Harga:* ${formatMoney(chosenPkg.price, user.currency)}\n• *Durasi:* ${chosenPkg.validDays} Hari\n\nSilakan klik link pembayaran aman di bawah ini untuk membayar via QRIS/VA:\n\n🔗 *Link Bayar:* ${payUrl}\n\n_Setelah pembayaran Anda diverifikasi sukses oleh sistem, kode voucher hotspot Anda akan langsung dikirim otomatis ke nomor WhatsApp ini!_`;
-              } else {
-                reply = `❌ Gagal menghubungi gerbang pembayaran online. Pastikan konfigurasi gerbang pembayaran tenant aktif dan valid.`;
-              }
-            }
-          }
-        } catch (err) {
-          reply = `❌ Terjadi kesalahan: ${errorMessage(err)}`;
-        }
-      } else {
-        reply = `🤖 *ASISTEN ${isp}*\n\nHalo Kak *${custName}*,\n\nKetik perintah berikut:\n• *!tagihan* — Info tagihan\n• *!status* — Status koneksi\n• *!gangguan* — Laporan gangguan\n• *!voucher* — Beli voucher hotspot otomatis via QRIS/VA\n\n_Bot aktif 24 jam._`;
-      }
+      // The same answers the real bot gives; an unknown number gets no one else's account.
+      const reply = matchedCust
+        ? await menuReply({ customer: matchedCust, text: String(incomingMessage), channel: 'simulator', senderNumber: senderNum, log: (line) => console.error(line) })
+        : notRegisteredReply((await ispName(user.tenantId)).toUpperCase(), senderNum.replace(/\D/g, ''), (await tenantLocale(user.tenantId)).language);
 
       await prisma.activityLog.create({
         data: { tenantId: user.tenantId, action: 'whatsapp_bot_replied', detail: `Bot → ${custName}: "${reply.slice(0, 50)}"` }

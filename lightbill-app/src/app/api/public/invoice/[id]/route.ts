@@ -1,3 +1,4 @@
+import { gatewayItemName } from '@/lib/gateway-item';
 import { localeOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -11,7 +12,6 @@ import { getServerBaseUrl } from '@/lib/server-url';
 import { buildPaymentInstructions } from '@/lib/payment/instructions';
 import QRCode from 'qrcode';
 import { PAYABLE_STATUSES, invoiceTotal } from '@/lib/payment/settle-invoice';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { recordGatewayOrder, setOrderInvoices } from '@/lib/payment/orders';
 import { parseAdvanceMonths, quoteAdvance } from '@/lib/payment/advance';
 
@@ -348,7 +348,7 @@ export async function POST(
               id: invoice.id,
               price: invoice.totalAmount ?? invoice.amount,
               quantity: 1,
-              name: `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`
+              name: gatewayItemName(tenant, invoice.period)
             }
           ]
         })

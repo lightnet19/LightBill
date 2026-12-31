@@ -3,6 +3,7 @@
  * answers in plain text. Nothing here touches the database except through
  * those tools.
  */
+import { say, type Language } from '@/lib/i18n';
 import { AiProviderError, type AiItem, type AiProvider } from './provider';
 import { TOOL_SPECS, runTool, type ToolContext } from './tools';
 
@@ -13,7 +14,7 @@ export interface AgentInput {
   provider: AiProvider;
   tools: ToolContext;
   /** ISP name, persona name and general info the agent may answer from. */
-  isp: { name: string; personaName: string | null; info: string | null };
+  isp: { name: string; personaName: string | null; info: string | null; language?: Language };
   customerName: string;
   /** Conversation so far, oldest first, ending with the customer's new message. */
   history: { role: 'user' | 'assistant'; text: string }[];
@@ -27,11 +28,12 @@ export interface AgentResult {
 }
 
 export function systemPrompt(i: AgentInput['isp'], customerName: string): string {
-  const persona = i.personaName?.trim() || 'Asisten';
+  const lang = i.language ?? 'id';
+  const persona = i.personaName?.trim() || say(lang, 'Asisten', 'Assistant');
   return [
     `Kamu ${persona}, asisten WhatsApp otomatis dari ${i.name}, penyedia layanan internet. Kamu sedang mengobrol dengan pelanggan bernama ${customerName}.`,
     '',
-    'Gaya: bahasa Indonesia sehari-hari yang sopan, hangat, dan singkat (maksimal 3-4 kalimat), seperti admin yang sigap. Tanpa daftar menu panjang. Ikuti bahasa pelanggan.',
+    `Gaya: ${say(lang, 'bahasa Indonesia', 'bahasa Inggris')} sehari-hari yang sopan, hangat, dan singkat (maksimal 3-4 kalimat), seperti admin yang sigap. Tanpa daftar menu panjang. Ikuti bahasa pelanggan.`,
     'Kejujuran: kamu asisten otomatis, bukan manusia. Bila ditanya, akui dengan ramah dan tawarkan staf. Jangan mengaku sebagai orang tertentu.',
     '',
     'Aturan keras:',
@@ -71,7 +73,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   }
   // The model kept calling tools: stop and let a person take over.
   return {
-    reply: 'Maaf Kak, saya belum bisa memastikan ini. Saya teruskan ke tim kami ya, mereka akan membalas di sini.',
+    reply: say(input.isp.language ?? 'id', 'Maaf Kak, saya belum bisa memastikan ini. Saya teruskan ke tim kami ya, mereka akan membalas di sini.', 'Sorry, I cannot confirm this yet. I am passing you to our team; they will reply here.'),
     handoff: handoff ?? { summary: 'Agen AI tidak dapat menyelesaikan permintaan pelanggan.' },
     toolsUsed,
   };

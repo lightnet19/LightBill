@@ -1,4 +1,5 @@
 import { formatMoney } from '@/lib/money';
+import { say, type Language } from '@/lib/i18n';
 import { tenantLocale } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { pushAccount } from '@/lib/router-account';
@@ -177,16 +178,16 @@ export async function reactivateIfClear(customerId: string): Promise<Reactivatio
 }
 
 /** Customer-facing sentence describing a reactivation outcome. */
-export function reactivationNote(status: ReactivationStatus | undefined): string {
+export function reactivationNote(status: ReactivationStatus | undefined, lang: Language): string {
   switch (status) {
     case 'success':
     case 'reactivated_db_only':
-      return '🚀 _Layanan internet Anda telah diaktifkan kembali secara otomatis. Silakan cek koneksi Anda._';
+      return say(lang, '🚀 _Layanan internet Anda telah diaktifkan kembali secara otomatis. Silakan cek koneksi Anda._', '🚀 _Your internet service has been restored automatically. Please check your connection._');
     case 'skipped_has_remaining_tunggakan':
-      return '⚠️ _Pembayaran berhasil diverifikasi, namun Anda masih memiliki tunggakan lain yang belum lunas. Layanan internet Anda akan tetap terisolir sampai seluruh tunggakan dilunasi._';
+      return say(lang, '⚠️ _Pembayaran berhasil diverifikasi, namun Anda masih memiliki tunggakan lain yang belum lunas. Layanan internet Anda akan tetap terisolir sampai seluruh tunggakan dilunasi._', '⚠️ _Your payment is confirmed, but other bills are still unpaid. Your service stays suspended until all of them are paid._');
     case 'skipped_suspended_temporarily':
-      return '⏸️ _Status Anda saat ini sedang Ditangguhkan (Berhenti Sementara). Hubungi admin jika ingin mengaktifkan kembali layanan._';
+      return say(lang, '⏸️ _Status Anda saat ini sedang Ditangguhkan (Berhenti Sementara). Hubungi admin jika ingin mengaktifkan kembali layanan._', '⏸️ _Your service is paused (temporary stop). Contact us when you want it switched on again._');
     default:
-      return '📡 _Status internet Anda telah diperbarui._';
+      return say(lang, '📡 _Status internet Anda telah diperbarui._', '📡 _Your internet status has been updated._');
   }
 }

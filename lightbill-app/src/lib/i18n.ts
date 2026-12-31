@@ -17,6 +17,12 @@ export const ISP_LANGUAGE_COOKIE = 'lb_isp_lang';
 /** Pages for customers. The dashboard and partner portal are Indonesian only for now. */
 export const isCustomerPage = (path: string): boolean => /^\/(client|invoice|isolir|bayar|daftar|hotspot|ref)(\/|$)/.test(path);
 
+/**
+ * A message the server sends (WhatsApp, email, Telegram, bot), written in both
+ * languages side by side: the ISP's language picks one.
+ */
+export const say = (lang: Language, id: string, en: string): string => (lang === 'en' ? en : id);
+
 /** For Intl: day before month in both, so 05/06 means the same everywhere. */
 export const intlLocale = (lang: Language): string => (lang === 'en' ? 'en-GB' : 'id-ID');
 

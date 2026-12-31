@@ -64,7 +64,7 @@ describe('payment links', () => {
   it('the bot sends the full address of the invoice page, not an earlier payment', async () => {
     await gateway({});
     await invoice(`/invoice/${INVOICE}?ref=T-1`);
-    const text = await payReply({ id: CUSTOMER, name: 'Tautan', tenantId: FX.tenantId }, 'catatan');
+    const text = await payReply({ id: CUSTOMER, name: 'Tautan', tenantId: FX.tenantId }, 'whatsapp');
     expect(text).toContain(`${ISP}/invoice/${INVOICE}`);
     expect(text).not.toContain('ref=T-1');
   });

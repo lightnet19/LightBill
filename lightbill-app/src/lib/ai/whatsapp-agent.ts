@@ -7,6 +7,7 @@
  * falls back to the number-menu bot. An empty reply means staff answered while
  * the agent was still thinking: nothing is sent. It never throws.
  */
+import { say, isLanguage, type Language } from '@/lib/i18n';
 import { zoneOf } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { rateLimitShared } from '@/lib/rate-limit';
@@ -22,7 +23,9 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const HISTORY_LIMIT = 10;
 
-const LIMIT_REPLY = 'Kak, pesan kita hari ini sudah cukup banyak untuk saya tangani sendiri. Saya teruskan ke tim kami ya, mereka akan membalas di sini.';
+const limitReply = (lang: Language) => say(lang,
+  'Kak, pesan kita hari ini sudah cukup banyak untuk saya tangani sendiri. Saya teruskan ke tim kami ya, mereka akan membalas di sini.',
+  'We have exchanged quite a few messages today, more than I can handle on my own. I am passing you to our team; they will reply here.');
 
 /** Test seam: replaces the real provider (which calls the AI service). */
 let providerOverride: ((config: { provider: string; model: string; apiKey: string }) => AiProvider) | null = null;
@@ -39,12 +42,14 @@ export async function agentReply(
     const tenant = await prisma.tenant.findUnique({
       where: { id: customer.tenantId },
       select: {
-        name: true, timezone: true, currency: true, lnbServerUrl: true, paymentGateway: true,
+        name: true, timezone: true, currency: true, language: true, lnbServerUrl: true, paymentGateway: true,
         aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true,
         aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true,
       },
     });
     if (!tenant?.aiAgentEnabled || !tenant.aiApiKey || !tenant.aiModel) return { handled: false };
+    const lang: Language = isLanguage(tenant.language) ? tenant.language : 'id';
+    const assistant = tenant.aiPersonaName?.trim() || say(lang, 'Asisten', 'Assistant');
 
     // Daily budget per ISP: when spent, the cheaper menu bot answers.
     const daily = await rateLimitShared(`ai-agent:tenant:${customer.tenantId}`, tenant.aiDailyLimit, DAY);
@@ -55,8 +60,9 @@ export async function agentReply(
     // Per customer per hour: past it, a person takes over (and no AI call is made).
     const hourly = await rateLimitShared(`ai-agent:customer:${customer.id}`, tenant.aiHourlyLimit, HOUR);
     if (!hourly.success) {
-      await handOver(customer, conversationId, 'Pelanggan melewati batas pesan AI per jam.', LIMIT_REPLY);
-      return { handled: true, reply: LIMIT_REPLY, handedOff: true };
+      const reply = limitReply(lang);
+      await handOver(customer, conversationId, 'Pelanggan melewati batas pesan AI per jam.', reply, assistant);
+      return { handled: true, reply, handedOff: true };
     }
 
     const messages = await prisma.chatMessage.findMany({
@@ -83,10 +89,11 @@ export async function agentReply(
         customerId: customer.id,
         timezone: zoneOf(tenant),
         currency: tenant.currency,
+        language: lang,
         baseUrl: getServerBaseUrl(null, tenant),
         paymentGateway: tenant.paymentGateway,
       },
-      isp: { name: tenant.name, personaName: tenant.aiPersonaName, info: tenant.aiInfo },
+      isp: { name: tenant.name, personaName: tenant.aiPersonaName, info: tenant.aiInfo, language: lang },
       customerName: customer.name,
       history,
       onTool: (name) => {
@@ -100,9 +107,9 @@ export async function agentReply(
       return { handled: true, reply: '', handedOff: false };
     }
     await prisma.chatMessage.create({
-      data: { conversationId, senderType: 'bot', senderName: tenant.aiPersonaName?.trim() || 'Asisten', content: result.reply, contentType: 'text' },
+      data: { conversationId, senderType: 'bot', senderName: assistant, content: result.reply, contentType: 'text' },
     });
-    if (result.handoff) await handOver(customer, conversationId, result.handoff.summary, null);
+    if (result.handoff) await handOver(customer, conversationId, result.handoff.summary, null, assistant);
     return { handled: true, reply: result.reply, handedOff: !!result.handoff };
   } catch (err) {
     log(`[AI] Agen gagal, memakai bot menu: ${errorMessage(err)}`);
@@ -111,9 +118,9 @@ export async function agentReply(
 }
 
 /** From now on staff answer: the same "livechat" mode the menu bot uses. */
-async function handOver(customer: { id: string; tenantId: string }, conversationId: string, summary: string, notice: string | null) {
+async function handOver(customer: { id: string; tenantId: string }, conversationId: string, summary: string, notice: string | null, assistant: string) {
   if (notice) {
-    await prisma.chatMessage.create({ data: { conversationId, senderType: 'bot', senderName: 'Asisten', content: notice, contentType: 'text' } });
+    await prisma.chatMessage.create({ data: { conversationId, senderType: 'bot', senderName: assistant, content: notice, contentType: 'text' } });
   }
   await prisma.chatMessage.create({
     data: { conversationId, senderType: 'system', senderName: 'Sistem', content: `Diteruskan ke staf oleh asisten. Ringkasan: ${summary}`, contentType: 'text' },

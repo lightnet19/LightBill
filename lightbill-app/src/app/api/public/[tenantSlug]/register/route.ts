@@ -1,4 +1,5 @@
-import { localeOf } from '@/lib/tenant-zone';
+import { say } from '@/lib/i18n';
+import { localeOf, tenantLocale } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getServerBaseUrl } from '@/lib/server-url';
@@ -182,11 +183,14 @@ export async function POST(
     if (uniqueNotify.length > 0) {
       // Configured address only: a Host header must not decide where an admin is sent.
       const detailLink = `${getServerBaseUrl(null, tenant)}/dashboard/registrasi`;
-      const adminMessage = `🔔 *PENDAFTARAN MANDIRI BARU (PUBLIK)*\n\nHalo Admin, ada pendaftaran pelanggan baru secara mandiri:\n\n• *Pelanggan:* ${nameKtp}\n• *No. HP:* ${phone}\n• *Alamat:* ${address}\n• *Paket:* ${registration.package.name}\n• *Kode Referral:* ${referralCode || '-'}\n\nSilakan tinjau dan setujui pendaftaran ini di dashboard:\n🔗 ${detailLink}`;
+      const { language: lang } = await tenantLocale(tenant.id);
+      const adminMessage = say(lang,
+        `🔔 *PENDAFTARAN MANDIRI BARU (PUBLIK)*\n\nHalo Admin, ada pendaftaran pelanggan baru secara mandiri:\n\n• *Pelanggan:* ${nameKtp}\n• *No. HP:* ${phone}\n• *Alamat:* ${address}\n• *Paket:* ${registration.package.name}\n• *Kode Referral:* ${referralCode || '-'}\n\nSilakan tinjau dan setujui pendaftaran ini di dashboard:\n🔗 ${detailLink}`,
+        `🔔 *NEW ONLINE REGISTRATION*\n\nHello Admin, a new customer registered online:\n\n• *Customer:* ${nameKtp}\n• *Phone:* ${phone}\n• *Address:* ${address}\n• *Package:* ${registration.package.name}\n• *Referral code:* ${referralCode || '-'}\n\nPlease review and approve it in the dashboard:\n🔗 ${detailLink}`);
 
       for (const phoneNum of uniqueNotify) {
         sendDirectNotification(tenant.id, { phone: phoneNum }, {
-          subject: 'PENDAFTARAN MANDIRI BARU',
+          subject: say(lang, 'PENDAFTARAN MANDIRI BARU', 'New online registration'),
           text: adminMessage
         }).catch((err) => {
           console.error(`[Notify Admin Public Reg] Gagal kirim notifikasi ke ${phoneNum}:`, err);

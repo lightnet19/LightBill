@@ -139,7 +139,7 @@ export default function WhatsAppDashboard() {
   const [clearingLogs, setClearingLogs] = useState(false);
 
   // Bot Chat Simulator State
-  const [simulatorSender, setSimulatorSender] = useState('081234567001'); // Ahmad Fauzi's phone
+  const [simulatorSender, setSimulatorSender] = useState('');
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<Array<{ sender: 'client' | 'bot'; text: string; time: string }>>([
     { sender: 'bot', text: '🤖 *ASISTEN OTOMATIS LIGHT.BILL* 🤖\n\nHalo Kak, Selamat datang di Bot WhatsApp Gateway kami. Ketik perintah berikut untuk mengakses layanan:\n\n• *!tagihan* : Cek info tagihan bulanan terbaru Anda.\n• *!status* : Cek profil paket & status koneksi internet Anda.\n• *!gangguan* : Laporkan kendala koneksi & buat tiket perbaikan otomatis.', time: '14:00' }
@@ -982,59 +982,26 @@ export default function WhatsAppDashboard() {
                 <div className="lg:col-span-1 space-y-4">
                   <div className="card bg-darker p-4 rounded-lg border">
                     <h5 className="font-bold text-sm mb-3 flex items-center gap-1.5 text-primary"><Zap size={14} /> Simulator Controller</h5>
-                    <p className="text-xs text-muted mb-4">Pilih salah satu nomor pelanggan di bawah ini untuk mensimulasikan pesan masuk ke WhatsApp Bot ISP.</p>
-                    
-                    <div className="form-group space-y-3">
-                      <label className="form-label block font-semibold text-xs">Kirim Sebagai Pelanggan:</label>
-                      
-                      <div className="space-y-2 max-h-62.5 overflow-y-auto pr-1">
-                        <div
-                          className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
-                            simulatorSender === '081234567001' ? 'border-primary bg-primary-glow/10' : 'border-border hover:bg-dark'
-                          }`}
-                          onClick={() => setSimulatorSender('081234567001')}
-                        >
-                          <div className="avatar w-6 h-6 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold text-xxs">AF</div>
-                          <div className="min-w-0">
-                            <span className="font-bold text-xs text-foreground block truncate">Ahmad Fauzi</span>
-                            <span className="text-xxs text-muted block">081234567001 (Aktif - Patrang)</span>
-                          </div>
-                        </div>
+                    <p className="text-xs text-muted mb-4">Ketik nomor WhatsApp salah satu pelanggan Anda. Jawabannya sama dengan jawaban bot asli.</p>
 
-                        <div
-                          className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
-                            simulatorSender === '081234567008' ? 'border-primary bg-primary-glow/10' : 'border-border hover:bg-dark'
-                          }`}
-                          onClick={() => setSimulatorSender('081234567008')}
-                        >
-                          <div className="avatar w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-xxs">JW</div>
-                          <div className="min-w-0">
-                            <span className="font-bold text-xs text-foreground block truncate">Joko Widodo</span>
-                            <span className="text-xxs text-muted block">081234567008 (Isolir - Sumbersari)</span>
-                          </div>
-                        </div>
-
-                        <div
-                          className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
-                            simulatorSender === '081234567015' ? 'border-primary bg-primary-glow/10' : 'border-border hover:bg-dark'
-                          }`}
-                          onClick={() => setSimulatorSender('081234567015')}
-                        >
-                          <div className="avatar w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xxs">RD</div>
-                          <div className="min-w-0">
-                            <span className="font-bold text-xs text-foreground block truncate">Ratna Dewi</span>
-                            <span className="text-xxs text-muted block">081234567015 (Isolir - Kaliwates)</span>
-                          </div>
-                        </div>
-                      </div>
+                    <div className="form-group">
+                      <label className="form-label block font-semibold text-xs" htmlFor="simulator-sender">Kirim sebagai nomor:</label>
+                      <input
+                        id="simulator-sender"
+                        type="tel"
+                        className="form-control text-xs"
+                        placeholder="Nomor WhatsApp pelanggan"
+                        value={simulatorSender}
+                        onChange={(e) => setSimulatorSender(e.target.value)}
+                      />
                     </div>
 
                     <div className="mt-4 pt-3 border-t text-xs text-muted space-y-1.5">
                       <p className="font-bold text-foreground">💡 Contoh Triger Perintah:</p>
                       <ul className="list-disc pl-4 space-y-1">
                         <li>Ketik <strong className="text-primary font-mono">!tagihan</strong> untuk cek info tagihan dari DB.</li>
-                        <li>Ketik <strong className="text-primary font-mono">!status</strong> untuk cek IP, paket & koneksi.</li>
-                        <li>Ketik <strong className="text-primary font-mono">!gangguan</strong> + detail gangguan untuk lapor tiket otomatis.</li>
+                        <li>Ketik <strong className="text-primary font-mono">!status</strong> untuk cek paket & status layanan.</li>
+                        <li>Ketik <strong className="text-primary font-mono">!gangguan</strong> + keluhan untuk membuat tiket. Tiketnya sungguhan.</li>
                       </ul>
                     </div>
                   </div>
@@ -1078,7 +1045,7 @@ export default function WhatsAppDashboard() {
                         className="form-control flex-1 text-xs bg-[#2a2f32] border-[#2a2f32] text-white placeholder-slate-500 rounded-full px-4 h-9"
                         disabled={sendingChat}
                       />
-                      <button type="submit" className="btn btn-primary btn-sm btn-icon w-9 h-9 rounded-full flex items-center justify-center" disabled={sendingChat || !chatInput.trim()}>
+                      <button type="submit" className="btn btn-primary btn-sm btn-icon w-9 h-9 rounded-full flex items-center justify-center" disabled={sendingChat || !chatInput.trim() || !simulatorSender.trim()}>
                         <Send size={14} />
                       </button>
                     </form>

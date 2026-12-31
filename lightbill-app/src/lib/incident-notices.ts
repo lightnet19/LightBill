@@ -4,6 +4,7 @@
  * and delivery goes through the existing blast queue, so the anti-ban limits
  * (random delays, batches and cooldowns, daily cap) apply unchanged.
  */
+import { say, intlLocale, type Language } from '@/lib/i18n';
 import { phoneNumbers } from '@/lib/phone-format';
 import { tenantLocale } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
@@ -54,29 +55,35 @@ export async function noticeRecipients(
 /** Free text from staff goes into a customer's chat: one line, no control characters. */
 export const oneLine = (s: string) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-const clock = (d: Date, tz: string) => d.toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
+const clock = (d: Date, tz: string, lang: Language) => d.toLocaleString(intlLocale(lang), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
 
 export function noticeMessage(
   kind: NoticeKind,
-  p: { isp: string; timezone: string; customerName: string; title: string; estimatedEnd: Date | null },
+  p: { isp: string; timezone: string; language?: Language; customerName: string; title: string; estimatedEnd: Date | null },
 ): string {
-  const name = oneLine(p.customerName) || 'Pelanggan';
+  const lang = p.language ?? 'id';
+  const name = oneLine(p.customerName) || say(lang, 'Pelanggan', 'Customer');
   const title = oneLine(p.title);
   const isp = oneLine(p.isp);
+  const greeting = say(lang, `Halo ${name}, ini pesan otomatis dari ${isp}.`, `Hello ${name}, this is an automatic message from ${isp}.`);
   if (kind === 'resolved') {
     return [
-      `Halo ${name}, ini pesan otomatis dari ${isp}.`,
+      greeting,
       '',
-      `Gangguan "${title}" di area Anda sudah ditangani, jadi internet seharusnya sudah kembali normal.`,
-      'Bila masih bermasalah, balas pesan ini dan kami bantu. Terima kasih atas kesabarannya.',
+      say(lang, `Gangguan "${title}" di area Anda sudah ditangani, jadi internet seharusnya sudah kembali normal.`, `The outage "${title}" in your area has been dealt with, so your internet should be back to normal.`),
+      say(lang, 'Bila masih bermasalah, balas pesan ini dan kami bantu. Terima kasih atas kesabarannya.', 'If you still have a problem, reply to this message and we will help. Thank you for your patience.'),
     ].join('\n');
   }
   // An estimate that has passed would tell customers the outage is over.
-  const eta = p.estimatedEnd && p.estimatedEnd.getTime() > Date.now() ? `Perkiraan selesai: ${clock(p.estimatedEnd, p.timezone)}.` : 'Perkiraan selesai belum dapat kami pastikan.';
+  const eta = p.estimatedEnd && p.estimatedEnd.getTime() > Date.now()
+    ? say(lang, `Perkiraan selesai: ${clock(p.estimatedEnd, p.timezone, lang)}.`, `Expected to be fixed: ${clock(p.estimatedEnd, p.timezone, lang)}.`)
+    : say(lang, 'Perkiraan selesai belum dapat kami pastikan.', 'We cannot give an estimated time yet.');
   return [
-    `Halo ${name}, ini pesan otomatis dari ${isp}.`,
+    greeting,
     '',
-    `Saat ini ada gangguan "${title}" di area Anda, sehingga internet bisa lambat atau terputus. Tim kami sedang menanganinya. ${eta}`,
-    'Mohon maaf atas ketidaknyamanannya. Anda tidak perlu membalas pesan ini; kami kabari lagi bila sudah pulih.',
+    say(lang,
+      `Saat ini ada gangguan "${title}" di area Anda, sehingga internet bisa lambat atau terputus. Tim kami sedang menanganinya. ${eta}`,
+      `There is an outage "${title}" in your area, so your internet may be slow or cut off. Our team is working on it. ${eta}`),
+    say(lang, 'Mohon maaf atas ketidaknyamanannya. Anda tidak perlu membalas pesan ini; kami kabari lagi bila sudah pulih.', 'Sorry for the trouble. There is no need to reply; we will tell you when it is fixed.'),
   ].join('\n');
 }

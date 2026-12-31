@@ -51,9 +51,9 @@ describe('messages to customers', () => {
   it('carry the name of their ISP and its own account number', async () => {
     const c = { id: `${T}-c`, name: 'Budi', tenantId: T };
     expect(await billReply(c)).toContain('INFO TAGIHAN DESA NET');
-    expect(await payReply(c, 'catatan')).not.toMatch(/light\.bill|Rekening transfer/i);
+    expect(await payReply(c, 'whatsapp')).not.toMatch(/light\.bill|Rekening transfer/i);
     await prisma.tenant.update({ where: { id: T }, data: { manualTransferInfo: 'Bank Desa 123\na.n. Desa Net' } });
-    expect(await payReply(c, 'catatan')).toContain('Bank Desa 123');
+    expect(await payReply(c, 'whatsapp')).toContain('Bank Desa 123');
   });
   it('show a speed with one unit', () => {
     expect([speedLabel('20M/20M'), speedLabel('20'), speedLabel(null)]).toEqual(['20M/20M', '20 Mbps', '-']);

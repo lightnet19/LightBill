@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/lib/tenant-zone';
+import { say, isLanguage } from '@/lib/i18n';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { safeEqual } from '@/lib/payment/verify';
@@ -61,16 +63,24 @@ export async function POST(
 
           // Send confirmation message back to customer via Telegram API.
           // sendTelegramMessage retries unformatted when a name breaks Markdown.
-          const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
-          await sendTelegramMessage(tenantId, chatId, `✅ *Penautan Berhasil!*\n\nHalo *${linkToken.customer.name}*,\nAkun Anda berhasil ditautkan dengan bot notifikasi *${tenant?.name}*.\n\nAnda akan menerima informasi tagihan, pemberitahuan isolir, dan status layanan langsung di sini.`);
+          const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, language: true } });
+          await sendTelegramMessage(tenantId, chatId, say(isLanguage(tenant?.language) ? tenant.language : 'id',
+            `✅ *Penautan Berhasil!*\n\nHalo *${linkToken.customer.name}*,\nAkun Anda berhasil ditautkan dengan bot notifikasi *${tenant?.name}*.\n\nAnda akan menerima informasi tagihan, pemberitahuan isolir, dan status layanan langsung di sini.`,
+            `✅ *Linked!*\n\nHello *${linkToken.customer.name}*,\nYour account is now linked to the notification bot of *${tenant?.name}*.\n\nYou will get your bills, suspension notices and service status here.`));
         } else {
           // Token invalid or expired
-          await sendTelegramMessage(tenantId, chatId, `❌ *Tautan tidak valid atau telah kedaluwarsa.*\n\nSilakan buat kode penautan baru dari Portal Klien dan coba lagi.`);
+          const { language } = await tenantLocale(tenantId);
+          await sendTelegramMessage(tenantId, chatId, say(language,
+            `❌ *Tautan tidak valid atau telah kedaluwarsa.*\n\nSilakan buat kode penautan baru dari Portal Klien dan coba lagi.`,
+            `❌ *This link is invalid or has expired.*\n\nPlease create a new one in the customer portal and try again.`));
         }
       } else {
         // Just /start without token
-        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
-        await sendTelegramMessage(tenantId, chatId, `👋 *Halo!*\n\nBot ini digunakan untuk mengirimkan notifikasi resmi dari *${tenant?.name || 'Light.Bill'}*.\n\nUntuk menghubungkan akun Anda, silakan masuk ke Portal Pelanggan, pilih profil Anda, lalu klik "Hubungkan Telegram".`);
+        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, language: true } });
+        const isp = tenant?.name || 'Light.Bill';
+        await sendTelegramMessage(tenantId, chatId, say(isLanguage(tenant?.language) ? tenant.language : 'id',
+          `👋 *Halo!*\n\nBot ini digunakan untuk mengirimkan notifikasi resmi dari *${isp}*.\n\nUntuk menghubungkan akun Anda, silakan masuk ke Portal Pelanggan, pilih profil Anda, lalu klik "Hubungkan Telegram".`,
+          `👋 *Hello!*\n\nThis bot sends official notices from *${isp}*.\n\nTo link your account, sign in to the customer portal, open your profile and choose "Connect Telegram".`));
       }
     }
 

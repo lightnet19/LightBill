@@ -1,3 +1,4 @@
+import { say, isLanguage } from '@/lib/i18n';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import prisma from '@/lib/prisma';
 import { sendNotification } from '@/lib/notification-service';
@@ -48,8 +49,12 @@ export async function sendLoginOtp(customerId: string, tenantName: string): Prom
   }
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  const text = `Kode masuk portal pelanggan ${tenantName}: *${code}*\n\nBerlaku 5 menit. Jangan berikan kode ini kepada siapa pun, termasuk petugas.`;
-  const delivery = await sendNotification(customerId, { subject: `Kode masuk ${tenantName}`, text });
+  const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { tenant: { select: { language: true } } } });
+  const lang = isLanguage(customer?.tenant.language) ? customer.tenant.language : 'id';
+  const text = say(lang,
+    `Kode masuk portal pelanggan ${tenantName}: *${code}*\n\nBerlaku 5 menit. Jangan berikan kode ini kepada siapa pun, termasuk petugas.`,
+    `Your ${tenantName} customer portal code: *${code}*\n\nIt is valid for 5 minutes. Do not give this code to anyone, including our staff.`);
+  const delivery = await sendNotification(customerId, { subject: say(lang, `Kode masuk ${tenantName}`, `${tenantName} sign-in code`), text });
   if (!delivery.success || delivery.channelUsed === 'none') return { ok: false, reason: 'undeliverable' };
 
   await prisma.$transaction([

@@ -1,3 +1,4 @@
+import { gatewayItemName } from '@/lib/gateway-item';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
@@ -10,7 +11,6 @@ import { invoicesWithAdvance, parseAdvanceMonths } from '@/lib/payment/advance';
 import { recordGatewayOrder, setOrderInvoices } from '@/lib/payment/orders';
 import { serverError } from '@/lib/http';
 import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
-import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 
 export async function POST(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -55,8 +55,8 @@ export async function POST(req: NextRequest) {
     const invoiceIdsToPay = invoicesToPay.map(inv => inv.id);
 
     const description = invoicesToPay.length > 1 
-      ? `Tagihan Internet (Advance ${invoicesToPay.length} Bulan)`
-      : `Tagihan Internet Periode ${formatPeriodIndonesian(invoice.period)}`;
+      ? (tenant.language === 'en' ? `Internet bill (${invoicesToPay.length} months)` : `Tagihan Internet (Advance ${invoicesToPay.length} Bulan)`)
+      : gatewayItemName(tenant, invoice.period);
 
     // ==========================================
     // SUMOPOD GATEWAY (QRIS)

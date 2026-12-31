@@ -1,3 +1,5 @@
+import { localeOf } from '@/lib/tenant-zone';
+import { say } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
@@ -168,11 +170,15 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
       if (unlocked.count === 0) continue; // by a payment processed at the same time
 
       // Notify Referrer via WA
-      if (reward.referrer.phone) {
-        const message = `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *${formatMoney(reward.amount, invoice.tenant.currency)}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *${invoice.tenant.name}*!`;
+      {
+        const lang = localeOf(invoice.tenant).language;
+        const discount = formatMoney(reward.amount, invoice.tenant.currency, lang);
+        const message = say(lang,
+          `🎁 *BONUS REFERRAL AKTIF* 🎉\n\nHalo Kak *${reward.referrer.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan diskon sebesar *${discount}* yang akan terakumulasi dan otomatis memotong tagihan Anda pada siklus bulan berikutnya.\n\nTerima kasih telah berbagi layanan *${invoice.tenant.name}*!`,
+          `🎁 *REFERRAL BONUS* 🎉\n\nHello *${reward.referrer.name}*,\n\nThe customer you referred (*${invoice.customer.name}*) has paid their first bill!\n\nYou earned a discount of *${discount}*, which is taken off your next bill automatically.\n\nThank you for recommending *${invoice.tenant.name}*!`);
         
         sendNotification(reward.referrer.id, {
-          subject: 'BONUS REFERRAL AKTIF',
+          subject: say(lang, 'BONUS REFERRAL AKTIF', 'Referral bonus'),
           text: message
         }).catch((err) => {
           console.error(`[Referral Reward Alert] Gagal kirim WA ke ${reward.referrer.phone}:`, err);
@@ -244,10 +250,15 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
       if (credited) {
           // Notify Mitra via WA
           if (mitra.phone) {
-            const message = `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *${formatMoney(commAmount, invoice.tenant.currency)}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *${formatMoney(mitra.balance + commAmount, invoice.tenant.currency)}*.\n\nTerima kasih atas kerja samanya!`;
+            const lang = localeOf(invoice.tenant).language;
+            const commission = formatMoney(commAmount, invoice.tenant.currency, lang);
+            const balance = formatMoney(mitra.balance + commAmount, invoice.tenant.currency, lang);
+            const message = say(lang,
+              `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *${commission}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *${balance}*.\n\nTerima kasih atas kerja samanya!`,
+              `🎁 *REFERRAL COMMISSION* 🎉\n\nHello *${mitra.name}*,\n\nThe customer you referred (*${invoice.customer.name}*) has paid their first bill!\n\nA commission of *${commission}* has been added to your balance.\n\nYour balance now: *${balance}*.\n\nThank you for working with us!`);
             
             sendDirectNotification(invoice.tenantId, { phone: mitra.phone }, {
-              subject: 'KOMISI REFERRAL MASUK',
+              subject: say(lang, 'KOMISI REFERRAL MASUK', 'Referral commission'),
               text: message
             }).catch((err) => {
               console.error(`[Mitra Referral Alert] Gagal kirim WA ke ${mitra.phone}:`, err);

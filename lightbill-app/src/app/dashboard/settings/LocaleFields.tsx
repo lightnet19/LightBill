@@ -64,13 +64,13 @@ export default function LocaleFields({ value, currencyLocked, onChange }: {
       <TimezoneField value={value.timezone} onChange={(timezone) => onChange({ timezone })} />
       <div className="form-group mb-0">
         <label className="form-label flex items-center gap-1" htmlFor="language">
-          <Languages size={12} style={{ color: 'var(--primary)' }} /> Bahasa Halaman Pelanggan
+          <Languages size={12} style={{ color: 'var(--primary)' }} /> Bahasa untuk Pelanggan
         </label>
         <select id="language" className="form-control" value={value.language} onChange={(e) => onChange({ language: e.target.value as Language })}>
           {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </select>
         <span className="text-xs text-muted" style={{ display: 'block', marginTop: 4 }}>
-          Untuk portal, tagihan, pendaftaran, dan voucher. Pelanggan bisa menggantinya sendiri. Pesan WhatsApp dan dashboard masih berbahasa Indonesia.
+          Untuk halaman pelanggan, pesan WhatsApp, email, Telegram, dan bot. Di halaman, pelanggan bisa menggantinya sendiri. Dashboard masih berbahasa Indonesia.
         </span>
       </div>
     </>
