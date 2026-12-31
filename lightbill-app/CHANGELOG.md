@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.13] - 2026-12-31
+
 ### Fixed
 - **Nomor tagihan "INV-…" kembar pada banyak pelanggan**, karena diambil dari bagian id yang berisi waktu pembuatan. Kini setiap tagihan punya nomor sendiri, dan nomornya sama di halaman bayar, portal pelanggan, Billing, kwitansi, dan Verifikasi Bukti Bayar.
 - Nomor tiket berbeda antara bot, portal pelanggan, dan halaman tiket staf, dan di daftar tiket staf hampir semuanya tampak sama. Kini satu nomor pendek di semua tempat.
