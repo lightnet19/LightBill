@@ -8,7 +8,7 @@ const sum = (lines: { value: number }[]) => lines.reduce((n, l) => n + l.value, 
 describe('bill lines', () => {
   for (const enableProrata of [false, true]) for (const taxType of ['inclusive', 'exclusive'] as const) for (const enableTax of [false, true]) for (const enableAdminFee of [false, true]) for (const discountAmount of [0, 7000]) {
     it(`add up: prorata=${enableProrata} tax=${enableTax && taxType} fee=${enableAdminFee} discount=${discountAmount}`, () => {
-      const b = buildInvoiceBreakdown(150000, new Date('2026-11-12T03:00:00Z'), '2026-11', { enableProrata, enableTax, taxRate: 11, taxType, enableAdminFee, adminFeeType: 'percent', adminFeeValue: 2 });
+      const b = buildInvoiceBreakdown(150000, new Date('2026-11-12T03:00:00Z'), '2026-11', { timezone: 'Asia/Jakarta', enableProrata, enableTax, taxRate: 11, taxType, enableAdminFee, adminFeeType: 'percent', adminFeeValue: 2 });
       const bill = { ...b, totalAmount: b.totalAmount - discountAmount, discountAmount };
       const lines = billLines(bill);
       expect(sum(lines)).toBe(bill.totalAmount);

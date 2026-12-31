@@ -5,6 +5,7 @@ import { apiFetch, dateInputValue } from '@/lib/api';
 import { toCsv } from '@/lib/csv';
 import Link from 'next/link';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface FinancialSummary {
   invoiceIncome: number;
@@ -132,7 +133,7 @@ export default function FinancePage() {
 
   // Export functions
   const exportToCSV = (type: 'incomes' | 'expenses') => {
-    const date = (d: string) => new Date(d).toLocaleDateString('id-ID');
+    const date = (d: string) => new Date(d).toLocaleDateString('id-ID', zoned());
     const csv = type === 'incomes'
       ? toCsv(['Sumber', 'Nama Pembayar', 'Jumlah (IDR)', 'Tanggal'], incomesList.map((i) => [i.source, i.name, i.amount, date(i.date)]))
       : toCsv(['Kategori', 'Keterangan', 'Jumlah (IDR)', 'Tanggal'], expensesList.map((e) => [e.category, e.description, e.amount, date(e.date)]));
@@ -323,7 +324,7 @@ export default function FinancePage() {
                 ) : (
                   incomesList.map((inc, index) => (
                     <tr key={index}>
-                      <td><code style={{ fontSize: '11px' }}>{new Date(inc.date).toLocaleDateString('id-ID')}</code></td>
+                      <td><code style={{ fontSize: '11px' }}>{new Date(inc.date).toLocaleDateString('id-ID', zoned())}</code></td>
                       <td>
                         <div style={{ fontWeight: 'bold' }}>👤 {inc.name}</div>
                         <span className="text-xs text-muted">🏷️ {inc.source}</span>
@@ -362,7 +363,7 @@ export default function FinancePage() {
                 ) : (
                   expensesList.map((exp) => (
                     <tr key={exp.id}>
-                      <td><code style={{ fontSize: '11px' }}>{new Date(exp.date).toLocaleDateString('id-ID')}</code></td>
+                      <td><code style={{ fontSize: '11px' }}>{new Date(exp.date).toLocaleDateString('id-ID', zoned())}</code></td>
                       <td>
                         <div style={{ fontWeight: 'bold' }}>📂 {exp.category}</div>
                         {exp.description && <span className="text-xs text-muted">📝 {exp.description}</span>}

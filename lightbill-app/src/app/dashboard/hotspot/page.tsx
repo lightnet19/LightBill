@@ -6,6 +6,7 @@ import { afterEffect } from '@/lib/after-effect';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { ratePercent } from '@/lib/rate-percent';
+import { zoned } from '@/lib/isp-zone';
 
 interface Router {
   id: string;
@@ -390,7 +391,7 @@ export default function HotspotPage() {
                           <span className="badge badge-draft" style={{ background: 'rgba(148, 163, 184, 0.15)' }}>Internal / Kasir</span>
                         )}
                       </td>
-                      <td>{new Date(batch.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td>{new Date(batch.createdAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td>
                       <td style={{ textAlign: 'right' }}>
                         <button className="btn btn-primary btn-sm" onClick={() => handleViewBatch(batch.id)}>
                           👁️ Lihat & Cetak Vouchers
@@ -665,7 +666,7 @@ export default function HotspotPage() {
                     <div>
                       <strong className="text-sm">{r.mitraName}</strong>
                       <div className="text-xs text-muted">{r.description.replace('[PENDING] ', '')}</div>
-                      <div className="text-xs text-muted">{new Date(r.createdAt).toLocaleString('id-ID')}</div>
+                      <div className="text-xs text-muted">{new Date(r.createdAt).toLocaleString('id-ID', zoned())}</div>
                     </div>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button className="btn btn-success btn-sm" disabled={mitraActionLoading || !r.amount} onClick={() => answerDeposit(r, true)}>Setujui</button>

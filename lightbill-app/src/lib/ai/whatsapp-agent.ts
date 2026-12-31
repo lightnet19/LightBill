@@ -7,6 +7,7 @@
  * falls back to the number-menu bot. An empty reply means staff answered while
  * the agent was still thinking: nothing is sent. It never throws.
  */
+import { zoneOf } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { rateLimitShared } from '@/lib/rate-limit';
 import { getServerBaseUrl } from '@/lib/server-url';
@@ -38,7 +39,7 @@ export async function agentReply(
     const tenant = await prisma.tenant.findUnique({
       where: { id: customer.tenantId },
       select: {
-        name: true, lnbServerUrl: true, paymentGateway: true,
+        name: true, timezone: true, lnbServerUrl: true, paymentGateway: true,
         aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true,
         aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true,
       },
@@ -80,6 +81,7 @@ export async function agentReply(
       tools: {
         tenantId: customer.tenantId,
         customerId: customer.id,
+        timezone: zoneOf(tenant),
         baseUrl: getServerBaseUrl(null, tenant),
         paymentGateway: tenant.paymentGateway,
       },

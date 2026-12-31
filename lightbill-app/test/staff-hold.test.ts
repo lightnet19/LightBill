@@ -197,7 +197,7 @@ describe('a customer with two numbers in one field', () => {
 
 it('the AI agent does not call an abandoned voucher order a bill', async () => {
   await prisma.invoice.create({ data: { tenantId: FX.tenantId, customerId: ID, period: '2026-01', amount: 5000, totalAmount: 5000, status: 'terbit', dueDate: new Date(), notes: 'HOTSPOT_VOUCHER:x' } });
-  const ctx = { tenantId: FX.tenantId, customerId: ID, baseUrl: 'https://x.example', paymentGateway: 'midtrans' };
+  const ctx = { tenantId: FX.tenantId, customerId: ID, timezone: 'Asia/Jakarta', baseUrl: 'https://x.example', paymentGateway: 'midtrans' };
   expect(JSON.parse((await runTool(ctx, 'lihat_tagihan', {})).result).belum_dibayar).toEqual([]);
   expect((await runTool(ctx, 'buat_link_bayar', {})).result).toContain('Tidak ada tagihan');
 });

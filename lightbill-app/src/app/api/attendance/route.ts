@@ -19,13 +19,13 @@ export async function GET(request: Request) {
 
     // One calendar day in the ISP's timezone, today unless asked otherwise.
     const asked = /^(\d{4})-(\d{2})-(\d{2})$/.exec(searchParams.get('date') ?? '');
-    const day = asked ? { year: Number(asked[1]), month: Number(asked[2]), day: Number(asked[3]) } : zonedParts(new Date());
+    const day = asked ? { year: Number(asked[1]), month: Number(asked[2]), day: Number(asked[3]) } : zonedParts(new Date(), user.timezone);
 
     const attendances = await prisma.attendance.findMany({
       where: {
         tenantId: user.tenantId,
         staffId: staffId ? staffId : undefined,
-        createdAt: { gte: startOfZonedDay(day), lte: endOfZonedDay(day) },
+        createdAt: { gte: startOfZonedDay(day, user.timezone), lte: endOfZonedDay(day, user.timezone) },
       },
       include: {
         staff: {

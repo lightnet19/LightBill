@@ -4,16 +4,11 @@ import Link from 'next/link';
 import MonthlyMatrixReport from './components/MonthlyMatrixReport';
 import DailyReportSummary from './components/DailyReportSummary';
 import YearlyReport from './components/YearlyReport';
+import { dateInputValue } from '@/lib/api';
 
 export default function LaporanKeuanganPage() {
   const [activeTab, setActiveTab] = useState<'monthly' | 'daily' | 'yearly'>('monthly');
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
-    // Current date in local Asia/Jakarta equivalent
-    const now = new Date();
-    const offset = now.getTimezoneOffset() * 60000;
-    const localISOTime = (new Date(now.getTime() - offset)).toISOString().slice(0, 10);
-    return localISOTime;
-  });
+  const [selectedDate, setSelectedDate] = useState<string>(() => dateInputValue());
 
   const handleSelectDate = (dateStr: string) => {
     setSelectedDate(dateStr);

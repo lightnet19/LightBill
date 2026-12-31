@@ -73,7 +73,7 @@ export async function GET(request: Request) {
     // Group invoices
     paidInvoices.forEach((inv) => {
       const date = inv.paidDate || new Date();
-      const monthKey = periodOf(zonedParts(new Date(date)));
+      const monthKey = periodOf(zonedParts(new Date(date), user.timezone));
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
 
     // Group hotspot purchases
     mitraPurchases.forEach((tx) => {
-      const monthKey = periodOf(zonedParts(tx.createdAt));
+      const monthKey = periodOf(zonedParts(tx.createdAt, user.timezone));
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
 
     // Group expenses
     expenses.forEach((exp) => {
-      const monthKey = periodOf(zonedParts(exp.date));
+      const monthKey = periodOf(zonedParts(exp.date, user.timezone));
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = { income: 0, expense: 0, profit: 0 };
       }

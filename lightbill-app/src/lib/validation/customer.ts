@@ -1,4 +1,5 @@
 import { isIPv4 } from 'net';
+import { parseDay } from '@/lib/time';
 import { normalizeIdPhone } from '@/lib/phone';
 
 /**
@@ -52,7 +53,7 @@ function oneOf(v: unknown, allowed: string[]): string | null {
 }
 
 function date(v: unknown): string | null {
-  return Number.isNaN(new Date(v as string).getTime()) ? 'Tanggal tidak valid.' : null;
+  return !parseDay(v, 'UTC') ? 'Tanggal tidak valid.' : null;
 }
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === '';

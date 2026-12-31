@@ -1,5 +1,7 @@
 'use client';
 import { billLines, isProrated } from '@/lib/bill-lines';
+import { addMonths, periodOf } from '@/lib/time';
+import { ispDate } from '@/lib/isp-zone';
 import { invoiceCode } from '@/lib/codes';
 import { EXTRA_BILL_NOTE, isExtraBill } from '@/lib/billing';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
@@ -343,15 +345,13 @@ export default function BillingPage() {
     loadCustomers();
     // Default period setup for generators
     const now = new Date();
-    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const nextMonth = now.getMonth() === 11 ? 0 : now.getMonth() + 1;
-    const nextYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-    const next = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`;
+    const current = periodOf(ispDate(now));
+    const next = periodOf(addMonths(ispDate(now), 1));
     
     setGenForm(prev => ({
       ...prev,
       period: next,
-      dueDate: `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-10`,
+      dueDate: `${next}-10`,
     }));
 
     setAddForm(prev => ({

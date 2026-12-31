@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
@@ -11,7 +12,6 @@ import { verifyCronRequest } from '@/lib/cron-auth';
 import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
-import { appTimezone } from '@/lib/time';
 import { alertPhones } from '@/lib/phone';
 
 export const dynamic = 'force-dynamic';
@@ -93,7 +93,7 @@ async function runJob(req: NextRequest) {
         recentLogs.length >= 4 && recentLogs.slice(1, 4).every((l) => l.status === 'offline');
 
       const timestampStr = new Date().toLocaleString('id-ID', {
-        timeZone: appTimezone(),
+        timeZone: zoneOf(router.tenant),
         dateStyle: 'medium',
         timeStyle: 'medium',
       });

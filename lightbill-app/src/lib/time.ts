@@ -1,6 +1,8 @@
 /**
- * Calendar helpers in the ISP's timezone (APP_TIMEZONE, default
- * Asia/Jakarta), independent of the server's own timezone.
+ * Calendar helpers in the ISP's timezone, independent of the server's own.
+ * Each ISP chooses its zone in the settings (Tenant.timezone, see tenantZone);
+ * without a choice it is APP_TIMEZONE, by default Asia/Jakarta. The zone is a
+ * required argument so that no calculation can silently use another ISP's.
  *
  * Billing days, due dates and report boundaries are calendar concepts in
  * the ISP's local time; computing them with `new Date(y, m, d)` or
@@ -14,8 +16,15 @@ export interface DateParts {
   day: number;
 }
 
+/** The zone of an ISP that has not chosen one. */
 export function appTimezone(): string {
   return process.env.APP_TIMEZONE || 'Asia/Jakarta';
+}
+
+/** Whether `tz` is a timezone name ("America/New_York", "UTC"); offsets such as "+07:00" are not. */
+export function isTimezone(tz: unknown): tz is string {
+  if (typeof tz !== 'string' || !/^[A-Za-z]/.test(tz)) return false;
+  try { return !!new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch { return false; }
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -41,13 +50,13 @@ function wallClock(date: Date, tz: string) {
 }
 
 /** Calendar date of `date` in the timezone. */
-export function zonedParts(date: Date, tz = appTimezone()): DateParts {
+export function zonedParts(date: Date, tz: string): DateParts {
   const w = wallClock(date, tz);
   return { year: w.year, month: w.month, day: w.day };
 }
 
 /** "10 Mei 2031", the calendar date in the ISP's timezone. */
-export function formatDateIndonesian(date: Date, tz = appTimezone()): string {
+export function formatDateIndonesian(date: Date, tz: string): string {
   return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
 }
 
@@ -59,7 +68,7 @@ function offsetMs(date: Date, tz: string): number {
 }
 
 /** Instant of the given local wall-clock time in the timezone. */
-export function zonedTime(year: number, month: number, day: number, h = 0, m = 0, s = 0, ms = 0, tz = appTimezone()): Date {
+export function zonedTime(year: number, month: number, day: number, [h = 0, m = 0, s = 0, ms = 0]: number[], tz: string): Date {
   const guess = Date.UTC(year, month - 1, day, h, m, s, ms);
   let result = guess - offsetMs(new Date(guess), tz);
   // Re-evaluate once in case the offset differs at the target instant (DST zones).
@@ -67,8 +76,17 @@ export function zonedTime(year: number, month: number, day: number, h = 0, m = 0
   return new Date(result);
 }
 
-export const startOfZonedDay = (p: DateParts, tz = appTimezone()) => zonedTime(p.year, p.month, p.day, 0, 0, 0, 0, tz);
-export const endOfZonedDay = (p: DateParts, tz = appTimezone()) => zonedTime(p.year, p.month, p.day, 23, 59, 59, 999, tz);
+/** First moment of the day; 01:00 where the clock goes forward at midnight. */
+export function startOfZonedDay(p: DateParts, tz: string): Date {
+  const at = zonedTime(p.year, p.month, p.day, [], tz);
+  const w = wallClock(at, tz);
+  if (w.day === p.day) return at;
+  // Midnight does not exist on this day: the day begins when the skipped hour ends.
+  return new Date(at.getTime() + ((24 - w.hour) * 60 - w.minute) * 60_000 - w.second * 1000);
+}
+
+/** Last moment of the day, up to the start of the next one. */
+export const endOfZonedDay = (p: DateParts, tz: string) => new Date(startOfZonedDay(addDays(p, 1), tz).getTime() - 1);
 
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -90,17 +108,32 @@ export function periodOf(p: Pick<DateParts, 'year' | 'month'>): string {
   return `${p.year}-${String(p.month).padStart(2, '0')}`;
 }
 
+/** The date typed as "2026-12-10"; null if it is not one, undefined if it is no real day. */
+function typedDate(raw: unknown): DateParts | null | undefined {
+  const m = typeof raw === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim()) : null;
+  if (!m) return null;
+  const p = { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+  return p.month < 1 || p.month > 12 || p.day < 1 || p.day > daysInMonth(p.year, p.month) ? undefined : p;
+}
+
 /**
  * A deadline typed as a date ("2026-12-10") lasts until the end of that day in
  * the ISP's timezone; `new Date()` would end it at 07:00 WIB. Null if invalid.
  */
-export function parseDeadline(raw: unknown, tz = appTimezone()): Date | null {
-  const m = typeof raw === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim()) : null;
-  if (m) {
-    const p = { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
-    if (p.month < 1 || p.month > 12 || p.day < 1 || p.day > daysInMonth(p.year, p.month)) return null;
-    return endOfZonedDay(p, tz);
-  }
+export function parseDeadline(raw: unknown, tz: string): Date | null {
+  const p = typedDate(raw);
+  if (p) return endOfZonedDay(p, tz);
   const d = new Date(raw as string);
-  return raw && !Number.isNaN(d.getTime()) ? d : null;
+  return p === null && raw && !Number.isNaN(d.getTime()) ? d : null;
+}
+
+/**
+ * Something that happened on a typed date: that morning in the ISP's timezone.
+ * `new Date("2026-12-10")` is midnight UTC, still the 9th in America.
+ */
+export function parseDay(raw: unknown, tz: string): Date | null {
+  const p = typedDate(raw);
+  if (p) return zonedTime(p.year, p.month, p.day, [7], tz);
+  const d = new Date(raw as string);
+  return p === null && raw && !Number.isNaN(d.getTime()) ? d : null;
 }

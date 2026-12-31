@@ -3,6 +3,7 @@ import { useState, useEffect, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { waNumber } from '@/lib/phone';
+import { setIspZone, zoned } from '@/lib/isp-zone';
 
 interface CustomerData {
   id: string;
@@ -54,6 +55,7 @@ export default function IsolirPage() {
       const data = await res.json();
 
       if (res.ok && data.found) {
+        setIspZone(data.tenant?.timezone);
         setCustomer(data.customer);
         setTenant(data.tenant);
         setInvoices(data.invoices);
@@ -203,7 +205,7 @@ export default function IsolirPage() {
                           Tagihan Bulan {formatPeriod(inv.period)}
                         </p>
                         <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>
-                          Jatuh Tempo: {new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                          Jatuh Tempo: {new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'long', year: 'numeric' }))}
                         </p>
                       </div>
                       <div style={{ textAlign: 'right' }}>

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Zona waktu untuk seluruh dunia.** Setiap ISP memilih zonanya di Pengaturan, bagian Profil Identitas ISP; bawaannya tetap WIB. Tanggal tagih, jatuh tempo, isolir, laporan, absensi, pemakaian bulanan, batas kirim WhatsApp, dan semua tanggal di layar mengikuti pilihan itu, termasuk di negara dengan jam musim panas. Beberapa ISP dalam satu server boleh memakai zona berbeda. Saat zona diganti, tanggal jatuh tempo dan tanggal tagih yang sudah ada tetap sama. Perlu migrasi database `0021`.
+- `scripts/create-tenant.ts` menerima `--timezone`.
+
+### Fixed
+- **Jatuh tempo tampil sehari lebih lambat di HP atau komputer berzona WITA/WIT**, misalnya 21 Mei padahal 20 Mei, sehingga pelanggan mengira masih punya waktu. Kini semua tanggal mengikuti zona waktu ISP.
+- Menyimpan ulang penangguhan pembayaran dari perangkat WITA/WIT memperpanjangnya sehari. Kini tanggalnya tetap.
+- Laporan harian memberi label "WIB" pada jam perangkat. Kini jam dan labelnya sesuai zona waktu ISP.
+- Portal mitra: sesi yang habis hanya menampilkan "Unauthorized", dan mitra selalu dikeluarkan setelah 12 jam walau sedang bekerja. Kini diarahkan ke halaman login, dan sesi diperpanjang selama portal dipakai.
+- Mencari pelanggan dengan nomor yang disalin dari WhatsApp ("+62 812-…") tidak menemukan apa pun. Kini semua bentuk penulisan dikenali di Pelanggan, Billing, Registrasi, Live Chat, dan Verifikasi.
+
 ## [5.20.13] - 2026-12-31
 
 ### Fixed

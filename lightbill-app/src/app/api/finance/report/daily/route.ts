@@ -18,13 +18,13 @@ export async function GET(request: Request) {
     
     // Selected day (YYYY-MM-DD) or today, as a calendar date in the ISP's
     // timezone; boundaries are that day's local midnight and end of day.
-    let dayParts = zonedParts(new Date());
+    let dayParts = zonedParts(new Date(), user.timezone);
     if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
       const [y, m, d] = dateParam.split('-').map(Number);
       dayParts = { year: y, month: m, day: d };
     }
-    const startDate = startOfZonedDay(dayParts);
-    const endDate = endOfZonedDay(dayParts);
+    const startDate = startOfZonedDay(dayParts, user.timezone);
+    const endDate = endOfZonedDay(dayParts, user.timezone);
 
     // 1. Fetch Invoices paid on this day
     const paidInvoices = await prisma.invoice.findMany({

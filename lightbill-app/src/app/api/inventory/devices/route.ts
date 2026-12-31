@@ -1,3 +1,4 @@
+import { parseDay } from '@/lib/time';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: `Maksimal ${MAX_ITEMS} perangkat sekali input.` }, { status: 400 });
   }
   for (const d of [purchaseDate, warrantyExpiry]) {
-    if (d && Number.isNaN(new Date(d).getTime())) {
+    if (d && !parseDay(d, user.timezone)) {
       return Response.json({ error: 'Tanggal tidak valid.' }, { status: 400 });
     }
   }
@@ -90,8 +91,8 @@ export async function POST(req: NextRequest) {
         macAddress: item.macAddress ? item.macAddress.trim() : null,
         status: 'AVAILABLE',
         supplier: supplier || null,
-        purchaseDate: purchaseDate ? new Date(purchaseDate) : null,
-        warrantyExpiry: warrantyExpiry ? new Date(warrantyExpiry) : null,
+        purchaseDate: purchaseDate ? parseDay(purchaseDate, user.timezone) : null,
+        warrantyExpiry: warrantyExpiry ? parseDay(warrantyExpiry, user.timezone) : null,
         notes: notes || null,
       },
     });

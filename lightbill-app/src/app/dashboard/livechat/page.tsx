@@ -4,6 +4,7 @@ import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, formatDateTime, timeAgo } from '@/lib/api';
 import AuthImage from '@/components/AuthImage';
 import { errorMessage } from '@/lib/errors';
+import { phoneIncludes } from '@/lib/phone-search';
 
 interface Customer {
   id: string;
@@ -222,7 +223,7 @@ export default function LiveChatPage() {
     const term = search.toLowerCase();
     return (
       c.customer.name.toLowerCase().includes(term) ||
-      (c.customer.phone && c.customer.phone.includes(term)) ||
+      phoneIncludes(c.customer.phone, term) ||
       (c.customer.pppoeUser && c.customer.pppoeUser.toLowerCase().includes(term))
     );
   });

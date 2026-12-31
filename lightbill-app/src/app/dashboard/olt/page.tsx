@@ -3,6 +3,7 @@ import { afterEffect } from '@/lib/after-effect';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface OltNode {
   id: string;
@@ -673,7 +674,7 @@ export default function OltPage() {
                               )}
                             </td>
                             <td style={{ padding: '14px 20px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                              {ont.lastPolled ? new Date(ont.lastPolled).toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit' }) : '-'}
+                              {ont.lastPolled ? new Date(ont.lastPolled).toLocaleString('id-ID', zoned({ hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit' })) : '-'}
                             </td>
                             <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                               <button

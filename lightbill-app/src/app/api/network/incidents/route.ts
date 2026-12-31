@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       const cap = Math.min(MAX_NOTICE_RECIPIENTS, remainingDailyQuota(user.tenantId));
       const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
       const make = (customerName: string, about: { title: string; estimatedEnd: Date | null } = incident) =>
-        noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', customerName, title: about.title, estimatedEnd: about.estimatedEnd });
+        noticeMessage(kind, { isp: tenant?.name ?? 'ISP Anda', timezone: user.timezone, customerName, title: about.title, estimatedEnd: about.estimatedEnd });
 
       if (action === 'notice_preview') {
         return NextResponse.json({

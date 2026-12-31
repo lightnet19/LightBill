@@ -2,7 +2,7 @@ import { cutOffOverdue, isolateOnRouter } from '@/lib/isolir-overdue';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { contains } from '@/lib/text-search';
+import { contains, phoneContains } from '@/lib/text-search';
 import { codeInSearch } from '@/lib/codes';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       { customer: { OR: [
         { name: contains(search) },
         { pppoeUser: contains(search) },
-        { phone: contains(search) },
+        ...phoneContains(search),
       ] } },
       ...(code ? [{ id: { endsWith: code } }] : []), // the number printed on the bill
     ];
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'Periode harus berformat YYYY-MM.' }, { status: 400 });
       }
 
-      const parsedDueDate = parseDeadline(dueDate);
+      const parsedDueDate = parseDeadline(dueDate, user.timezone);
       if (!parsedDueDate) {
         return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
       }
@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
 
       const isTaxEnabled = enableTax !== undefined ? enableTax : tenant.enablePPN;
       const options = {
+        timezone: user.timezone,
         enableProrata: enableProrata === true,
         enableTax: isTaxEnabled,
         taxRate: tenant.ppnRate,
@@ -231,7 +232,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Status tagihan tidak valid.' }, { status: 400 });
     }
 
-    const parsedDueDate = parseDeadline(dueDate);
+    const parsedDueDate = parseDeadline(dueDate, user.timezone);
     if (!parsedDueDate) {
       return Response.json({ error: 'Tanggal jatuh tempo tidak valid.' }, { status: 400 });
     }
@@ -259,6 +260,7 @@ export async function POST(req: NextRequest) {
       customer.activatedAt || customer.installDate,
       period,
       {
+        timezone: user.timezone,
         enableProrata: enableProrata === true && !extra,
         enableTax: isTaxEnabled,
         taxRate: tenant.ppnRate,

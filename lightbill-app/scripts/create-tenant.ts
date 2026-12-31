@@ -3,7 +3,11 @@
  * database, without the demo data that `prisma db seed` adds.
  *
  *   npx tsx scripts/create-tenant.ts --name "Nama ISP" --slug nama-isp \
- *     --owner-username owner --owner-name "Nama Pemilik" [--phone 0812...] [--address "..."]
+ *     --owner-username owner --owner-name "Nama Pemilik" [--phone 0812...] [--address "..."] \
+ *     [--timezone America/New_York]
+ *
+ * --timezone takes any IANA name; without it the ISP is in APP_TIMEZONE
+ * (default Asia/Jakarta, WIB). It can be changed later in the settings.
  *
  * The owner password is read from OWNER_PASSWORD (at least 12 characters);
  * when it is not set, a random password is generated and printed once.
@@ -12,6 +16,7 @@
 import { randomBytes } from 'crypto';
 import { hashSync } from 'bcryptjs';
 import prisma from '../src/lib/prisma';
+import { isTimezone } from '../src/lib/time';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -36,6 +41,12 @@ async function main() {
     process.exit(1);
   }
 
+  const timezone = arg('timezone');
+  if (timezone !== undefined && !isTimezone(timezone)) {
+    console.error('Zona waktu tidak dikenal. Contoh: Asia/Makassar, Asia/Riyadh, America/New_York.');
+    process.exit(1);
+  }
+
   let password = process.env.OWNER_PASSWORD;
   const generated = !password;
   if (!password) password = randomBytes(12).toString('base64url');
@@ -54,7 +65,7 @@ async function main() {
   }
 
   const tenant = await prisma.tenant.create({
-    data: { name, slug, phone: arg('phone') || null, address: arg('address') || null },
+    data: { name, slug, phone: arg('phone') || null, address: arg('address') || null, timezone: timezone ?? null },
   });
   await prisma.staff.create({
     data: { tenantId: tenant.id, name: ownerName, username: ownerUsername, role: 'owner', passwordHash: hashSync(password, 10) },

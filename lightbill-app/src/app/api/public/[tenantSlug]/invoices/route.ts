@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { computeInvoicePriority } from '@/lib/invoice-priority';
@@ -125,6 +126,7 @@ export async function GET(
       })),
       tenant: {
         name: tenant.name,
+        timezone: zoneOf(tenant),
         slug: tenant.slug,
         logo: tenant.logo,
         phone: tenant.phone,

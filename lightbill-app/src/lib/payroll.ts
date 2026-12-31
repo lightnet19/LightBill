@@ -1,7 +1,8 @@
 /** What one staff member earned in a month: base salary, days worked, incentives. */
+import { tenantZone } from '@/lib/tenant-zone';
 import type { Attendance, PayrollProfile } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { addMonths, daysInMonth, periodOf, zonedParts, zonedTime } from '@/lib/time';
+import { addMonths, daysInMonth, endOfZonedDay, periodOf, startOfZonedDay, zonedParts } from '@/lib/time';
 
 const HOUR = 3600_000;
 /** A check-out later than this after the check-in belongs to another, forgotten one. */
@@ -12,10 +13,10 @@ const LONGEST_SHIFT = 18 * HOUR;
  * it began on, so one that ends the next morning is still a day worked.
  * `attendances` oldest first.
  */
-function workedDays(attendances: Pick<Attendance, 'type' | 'createdAt'>[], mode: string): Date[] {
+function workedDays(attendances: Pick<Attendance, 'type' | 'createdAt'>[], mode: string, tz: string): Date[] {
   const days = new Map<string, Date>();
   const add = (began: Date, counted: Date) => {
-    const d = zonedParts(began);
+    const d = zonedParts(began, tz);
     const key = `${d.year}-${d.month}-${d.day}`;
     if (!days.has(key)) days.set(key, counted);
   };
@@ -33,11 +34,11 @@ function workedDays(attendances: Pick<Attendance, 'type' | 'createdAt'>[], mode:
 }
 
 /** Allowance and incentives of a month; with `after`, only what was earned since then. */
-async function earned(profile: PayrollProfile, period: string, mode: string, after?: Date) {
+async function earned(profile: PayrollProfile, period: string, mode: string, tz: string, after?: Date) {
   const [year, month] = period.split('-').map(Number);
-  // The month is counted in the ISP's time zone (APP_TIMEZONE, default WIB).
-  const start = zonedTime(year, month, 1);
-  const end = zonedTime(year, month, daysInMonth(year, month), 23, 59, 59, 999);
+  // The month is counted in the ISP's time zone.
+  const start = startOfZonedDay({ year, month, day: 1 }, tz);
+  const end = endOfZonedDay({ year, month, day: daysInMonth(year, month) }, tz);
   const own = { tenantId: profile.tenantId, staffId: profile.staffId };
 
   const attendances = await prisma.attendance.findMany({
@@ -45,7 +46,7 @@ async function earned(profile: PayrollProfile, period: string, mode: string, aft
     where: { ...own, OR: [{ createdAt: { gte: start, lte: end } }, { type: 'out', createdAt: { gt: end, lte: new Date(end.getTime() + LONGEST_SHIFT) } }] },
     orderBy: { createdAt: 'asc' },
   });
-  const days = workedDays(attendances, mode).filter((counted) => !after || counted > after).length;
+  const days = workedDays(attendances, mode, tz).filter((counted) => !after || counted > after).length;
   const incentives = await prisma.incentiveLog.aggregate({
     where: { ...own, createdAt: { gte: start, lte: end, ...(after ? { gt: after } : {}) } },
     _sum: { amount: true },
@@ -62,11 +63,12 @@ export const automaticDeduction = (setting: string, baseSalary: number) => (sett
  */
 export async function payrollAmounts(profile: PayrollProfile, period: string, mode: string) {
   const [year, month] = period.split('-').map(Number);
-  const own = await earned(profile, period, mode);
+  const tz = await tenantZone(profile.tenantId);
+  const own = await earned(profile, period, mode, tz);
   const previous = periodOf(addMonths({ year, month }, -1));
   // A paid slip is not edited any more, so updatedAt is when it was paid.
   const paid = await prisma.payroll.findFirst({ where: { staffId: profile.staffId, period: previous, status: 'PAID' } });
-  const late = paid ? await earned(profile, previous, mode, paid.updatedAt) : { allowance: 0, incentive: 0 };
+  const late = paid ? await earned(profile, previous, mode, tz, paid.updatedAt) : { allowance: 0, incentive: 0 };
   return {
     baseSalary: profile.baseSalary,
     totalAllowance: own.allowance + late.allowance,

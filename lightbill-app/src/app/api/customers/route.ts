@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server';
 import { ispName } from '@/lib/isp-name';
 import { isStillReferenced, isUniqueViolation } from '@/lib/prisma-errors';
-import { formatDateIndonesian, parseDeadline } from '@/lib/time';
+import { formatDateIndonesian, parseDay, parseDeadline } from '@/lib/time';
 import prisma from '@/lib/prisma';
-import { contains } from '@/lib/text-search';
+import { contains, phoneContains } from '@/lib/text-search';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { redactCustomer } from '@/lib/redact';
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     where.OR = [
       { name: contains(search) },
       { pppoeUser: contains(search) },
-      { phone: contains(search) },
+      ...phoneContains(search),
       { address: contains(search) },
     ];
   }
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
     const { customerId, gracePeriodUntil, gracePeriodReason } = body;
     
     // The promised date itself still counts: grace ends when that day ends.
-    const graceUntil = gracePeriodUntil ? parseDeadline(gracePeriodUntil) : null;
+    const graceUntil = gracePeriodUntil ? parseDeadline(gracePeriodUntil, user.timezone) : null;
     if (gracePeriodUntil && !graceUntil) {
       return Response.json({ error: 'Tanggal penangguhan tidak valid.' }, { status: 400 });
     }
@@ -173,7 +173,7 @@ export async function POST(req: NextRequest) {
         staffId: user.id,
         action: 'customer_grace_period',
         detail: graceUntil
-          ? `Memberikan penangguhan pembayaran s/d ${formatDateIndonesian(graceUntil)} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
+          ? `Memberikan penangguhan pembayaran s/d ${formatDateIndonesian(graceUntil, user.timezone)} untuk ${customer.name}. Alasan: ${gracePeriodReason}`
           : `Menghapus penangguhan pembayaran untuk ${customer.name}`
       }
     });
@@ -295,8 +295,8 @@ export async function POST(req: NextRequest) {
         idType: body.idType || 'KTP', idNumber: body.idNumber || null,
         billingMode: body.billingMode || 'FIXED_DATE',
         billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : 1,
-        activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
-        installDate: body.installDate ? new Date(body.installDate) : new Date(),
+        activatedAt: body.activatedAt ? parseDay(body.activatedAt, user.timezone) : activatedAt,
+        installDate: parseDay(body.installDate, user.timezone) ?? new Date(),
         notes: body.notes || null,
       },
       include: { router: { select: { id: true, name: true } }, package: { select: { id: true, name: true, speed: true, price: true } } },
@@ -395,7 +395,7 @@ export async function PUT(req: NextRequest) {
         idType: body.idType, idNumber,
         billingMode: body.billingMode,
         billingDayFixed: body.billingDayFixed ? parseInt(body.billingDayFixed) : undefined,
-        activatedAt: body.activatedAt ? new Date(body.activatedAt) : activatedAt,
+        activatedAt: body.activatedAt ? parseDay(body.activatedAt, user.timezone) : activatedAt,
         ...suspensionEnd,
         ...(revokePortalSessions ? { clientTokenVersion: { increment: 1 } } : {}),
       },
@@ -412,7 +412,7 @@ export async function PUT(req: NextRequest) {
     await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_final', detail: `${customer.name} dinonaktifkan: hari terpakai ditagih pada tagihan ${finalBills.join(', ')}` } });
   }
   // Only when the schedule itself changed: other edits never create a bill.
-  const rescheduled = customer.paymentType !== existingCustomer.paymentType || billingDay(customer) !== billingDay(existingCustomer);
+  const rescheduled = customer.paymentType !== existingCustomer.paymentType || billingDay(customer, user.timezone) !== billingDay(existingCustomer, user.timezone);
   const billedNow = rescheduled ? await billSkippedMonths(existingCustomer, customer.id) : [];
   if (billedNow.length > 0) {
     await prisma.activityLog.create({ data: { tenantId: user.tenantId, staffId: user.id, action: 'invoice_schedule_change', detail: `Jadwal tagih ${customer.name} diubah: tagihan ${billedNow.join(', ')} dibuat sekarang karena tidak tercakup jadwal baru` } });

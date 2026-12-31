@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { afterEffect } from '@/lib/after-effect';
 import { Activity, Search, Filter, ChevronLeft, ChevronRight, RefreshCw, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
+import { zoned } from '@/lib/isp-zone';
 
 interface ActivityLog {
   id: string;
@@ -154,10 +155,10 @@ export default function ActivityLogsPage() {
                 logs.map((log) => (
                   <tr key={log.id} className="border-b border-[var(--border-color)] last:border-0 hover:bg-[var(--bg-secondary)] transition-colors">
                     <td className="py-3 px-4 text-sm text-[var(--text-secondary)] whitespace-nowrap">
-                      {new Date(log.createdAt).toLocaleString('id-ID', {
+                      {new Date(log.createdAt).toLocaleString('id-ID', zoned({
                         day: '2-digit', month: 'short', year: 'numeric',
                         hour: '2-digit', minute: '2-digit', second: '2-digit'
-                      })}
+                      }))}
                     </td>
                     <td className="py-3 px-4 text-sm whitespace-nowrap font-medium">
                       {log.staff ? log.staff.name : 'Sistem'}

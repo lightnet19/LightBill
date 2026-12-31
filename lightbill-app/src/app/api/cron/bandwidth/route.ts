@@ -1,3 +1,4 @@
+import { tenantZone } from '@/lib/tenant-zone';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getRouterClient } from '@/lib/mikrotik';
@@ -62,9 +63,9 @@ async function runJob(req: NextRequest) {
             }
           }
 
-          // Usage is booked to the month of the ISP's time zone (APP_TIMEZONE, default WIB).
+          // Usage is booked to the month of the ISP's time zone.
           const now = new Date();
-          const { month: currentMonth, year: currentYear } = zonedParts(now);
+          const { month: currentMonth, year: currentYear } = zonedParts(now, await tenantZone(router.tenantId));
 
           for (const customer of customers) {
             const username = customer.pppoeUser!.toLowerCase();

@@ -11,8 +11,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!guard.ok) return guard.response;
   const user = guard.user;
 
-  // Same month as the bandwidth cron books usage to (APP_TIMEZONE, default WIB).
-  const { month, year } = zonedParts(new Date());
+  // Same month as the bandwidth cron books usage to.
+  const { month, year } = zonedParts(new Date(), user.timezone);
 
   try {
     const usages = await prisma.monthlyUsage.findMany({

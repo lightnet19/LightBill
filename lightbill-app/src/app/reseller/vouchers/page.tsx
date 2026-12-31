@@ -12,9 +12,10 @@ import {
   CheckCircle,
   AlertCircle
 } from 'lucide-react';
-import { hasSession } from '@/lib/api';
+import { apiFetch, hasSession } from '@/lib/api';
 import FormError from '@/components/FormError';
 import { ratePercent } from '@/lib/rate-percent';
+import { zoned } from '@/lib/isp-zone';
 
 interface Voucher {
   id: string;
@@ -100,7 +101,7 @@ export default function ResellerVouchersPage() {
       }
 
       // Fetch dashboard to get balance & commission
-      const dashRes = await fetch(`/api/reseller/dashboard`, {
+      const dashRes = await apiFetch(`/api/reseller/dashboard`, {
         credentials: 'same-origin'
       });
       const dashData = await dashRes.json();
@@ -109,7 +110,7 @@ export default function ResellerVouchersPage() {
         setCommissionRate(dashData.mitra.commissionRate);
       }
 
-      const res = await fetch(`/api/reseller/purchase-voucher`, {
+      const res = await apiFetch(`/api/reseller/purchase-voucher`, {
         credentials: 'same-origin'
       });
       const data = await res.json();
@@ -144,7 +145,7 @@ export default function ResellerVouchersPage() {
     setPurchaseLoading(true);
 
     try {
-      const res = await fetch(`/api/reseller/purchase-voucher`, {
+      const res = await apiFetch(`/api/reseller/purchase-voucher`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -184,7 +185,7 @@ export default function ResellerVouchersPage() {
     setError('');
 
     try {
-      const res = await fetch(`/api/reseller/vouchers/${batchId}`, {
+      const res = await apiFetch(`/api/reseller/vouchers/${batchId}`, {
         credentials: 'same-origin'
       });
       const data = await res.json();
@@ -224,7 +225,7 @@ export default function ResellerVouchersPage() {
 
   const handleDownloadDirect = async (batch: VoucherBatch) => {
     try {
-      const res = await fetch(`/api/reseller/vouchers/${batch.id}`, {
+      const res = await apiFetch(`/api/reseller/vouchers/${batch.id}`, {
         credentials: 'same-origin'
       });
       const data = await res.json();
@@ -343,13 +344,13 @@ export default function ResellerVouchersPage() {
                     </td>
                     <td>Rp {batch.price.toLocaleString('id-ID')}</td>
                     <td className="text-xs text-muted">
-                      {new Date(batch.createdAt).toLocaleDateString('id-ID', {
+                      {new Date(batch.createdAt).toLocaleDateString('id-ID', zoned({
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit'
-                      })}
+                      }))}
                     </td>
                     <td className="text-right">
                       <div className="flex justify-end gap-2">

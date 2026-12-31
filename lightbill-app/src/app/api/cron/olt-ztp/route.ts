@@ -1,3 +1,4 @@
+import { zoneOf } from '@/lib/tenant-zone';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getOltClient } from '@/lib/olt/OltClientFactory';
@@ -205,7 +206,7 @@ async function runJob(req: NextRequest) {
 
             // Step E: Send Notifications to Admins
             const timestampStr = new Date().toLocaleString('id-ID', {
-              timeZone: 'Asia/Jakarta',
+              timeZone: zoneOf(olt.tenant),
               dateStyle: 'medium',
               timeStyle: 'medium',
             });

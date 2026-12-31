@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 describe('BUG-02 billing timezone', () => {
   it('prorata counts the activation day in local time', () => {
     // 2026-03-15 00:30 WIB = 2026-03-14 17:30 UTC -> 17 of 31 days
-    const r = calculateProrata(310000, new Date('2026-03-14T17:30:00Z'), '2026-03');
+    const r = calculateProrata(310000, new Date('2026-03-14T17:30:00Z'), '2026-03', 'Asia/Jakarta');
     expect(r.note).toContain('sisa 17 dari 31 hari');
     expect(r.baseAmount).toBe(170000);
   });

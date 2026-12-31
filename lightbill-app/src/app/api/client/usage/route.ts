@@ -8,8 +8,8 @@ export async function GET(req: NextRequest) {
   if (!client) return unauthorizedClient();
 
   try {
-    // Same month as the bandwidth cron books usage to (APP_TIMEZONE, default WIB).
-    const { month, year } = zonedParts(new Date());
+    // Same month as the bandwidth cron books usage to.
+    const { month, year } = zonedParts(new Date(), client.timezone);
 
     const usage = await monthlyUsage(client.id);
     const bytesIn = Number(usage.download);

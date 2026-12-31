@@ -204,8 +204,8 @@ describe('RADIUS usage', () => {
     expect((await acct({ 'Acct-Output-Gigawords': '1' })).status).toBe(200);
     const s = await prisma.radiusSession.findUniqueOrThrow({ where: { sessionId: `S-${R}` } });
     expect(s.bytesOut).toBe(BigInt(4) * GB);
-    const { year, month } = zonedParts(new Date());
-    await prisma.radiusSession.create({ data: { sessionId: `old-${R}`, tenantId: T, customerId: id, routerId: R, status: 'closed', bytesIn: BigInt(7) * GB, bytesOut: BigInt(0), startTime: startOfZonedDay({ year, month, day: 1 }) } });
+    const { year, month } = zonedParts(new Date(), 'Asia/Jakarta');
+    await prisma.radiusSession.create({ data: { sessionId: `old-${R}`, tenantId: T, customerId: id, routerId: R, status: 'closed', bytesIn: BigInt(7) * GB, bytesOut: BigInt(0), startTime: startOfZonedDay({ year, month, day: 1 }, 'Asia/Jakarta') } });
     await acct({ 'Acct-Output-Gigawords': '1' });
     expect((await prisma.radiusSession.findUniqueOrThrow({ where: { sessionId: `S-${R}` } })).isFupEnforced).toBe(true);
     expect(await login()).toContain('2M/2M');

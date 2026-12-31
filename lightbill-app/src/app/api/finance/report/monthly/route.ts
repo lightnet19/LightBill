@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const monthParam = searchParams.get('month'); // format: YYYY-MM
-    const nowParts = zonedParts(new Date());
+    const nowParts = zonedParts(new Date(), user.timezone);
     let year = nowParts.year;
     let month = nowParts.month;
 
@@ -24,12 +24,10 @@ export async function GET(request: Request) {
       month = parseInt(parts[1]);
     }
 
-    // Set local dates in Asia/Jakarta timezone equivalent (UTC+7)
-    // Start date of month (00:00:00 WIB = YYYY-MM-01T00:00:00+07:00 => YYYY-MM-01T17:00:00-1day UTC)
-    // To make query timezone-safe, let's create Date objects in local time
+    // The month in the ISP's timezone.
     const daysInMonth = monthLength(year, month);
-    const startDate = startOfZonedDay({ year, month, day: 1 });
-    const endDate = endOfZonedDay({ year, month, day: daysInMonth });
+    const startDate = startOfZonedDay({ year, month, day: 1 }, user.timezone);
+    const endDate = endOfZonedDay({ year, month, day: daysInMonth }, user.timezone);
 
     // 1. Fetch successful invoices
     const paidInvoices = await prisma.invoice.findMany({
@@ -96,7 +94,7 @@ export async function GET(request: Request) {
       };
     });
 
-    const getDayIndex = (date: Date) => zonedParts(date).day - 1;
+    const getDayIndex = (date: Date) => zonedParts(date, user.timezone).day - 1;
 
     // Populate invoices
     paidInvoices.forEach((inv) => {

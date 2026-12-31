@@ -35,7 +35,8 @@ export interface BillingBreakdown {
 export function calculateProrata(
   packagePrice: number,
   activationDate: Date,
-  period: string
+  period: string,
+  tz: string
 ): ProrataResult {
   const [yearStr, monthStr] = period.split('-');
   const year = parseInt(yearStr, 10);
@@ -43,7 +44,7 @@ export function calculateProrata(
   const totalDaysInMonth = daysInMonth(year, month);
 
   // Compare calendar dates in the ISP's timezone (not the server's).
-  const act = zonedParts(new Date(activationDate));
+  const act = zonedParts(new Date(activationDate), tz);
   const actKey = act.year * 100 + act.month;
   const periodKey = year * 100 + month;
 
@@ -146,6 +147,7 @@ export function buildInvoiceBreakdown(
   activationDate: Date,
   period: string,
   options: {
+    timezone: string; // the ISP's
     enableProrata: boolean;
     enableTax: boolean;
     taxRate: number;
@@ -161,7 +163,7 @@ export function buildInvoiceBreakdown(
   let prorataNote = 'Bulan penuh';
 
   if (options.enableProrata) {
-    const prorataResult = calculateProrata(packagePrice, activationDate, period);
+    const prorataResult = calculateProrata(packagePrice, activationDate, period, options.timezone);
     factor = prorataResult.factor;
     proratedAmount = prorataResult.baseAmount;
     prorataNote = prorataResult.note;

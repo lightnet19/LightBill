@@ -8,6 +8,8 @@ import { formatPeriodIndonesian } from '@/lib/invoice-priority';
 import { errorMessage } from '@/lib/errors';
 import FormError from '@/components/FormError';
 import { Action, can } from '@/lib/permissions';
+import { ispDate, zoned } from '@/lib/isp-zone';
+import { periodOf } from '@/lib/time';
 
 interface PayrollProfile {
   id: string;
@@ -74,11 +76,7 @@ export default function PayrollPage() {
   });
 
   // Payroll calculation run states
-  const [selectedPeriod, setSelectedPeriod] = useState(() => {
-    const d = new Date();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    return `${d.getFullYear()}-${mm}`;
-  });
+  const [selectedPeriod, setSelectedPeriod] = useState(() => periodOf(ispDate()));
   const [payrolls, setPayrolls] = useState<PayrollRecord[]>([]);
   const [generating, setGenerating] = useState(false);
   const [activeTab, setActiveTab] = useState<'run' | 'profiles' | 'settings'>('run');
@@ -799,7 +797,7 @@ export default function PayrollPage() {
                       <tbody>
                         {myIncentives.map(item => (
                           <tr key={item.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                            <td style={{ padding: '8px' }}>{new Date(item.createdAt).toLocaleDateString('id-ID')}</td>
+                            <td style={{ padding: '8px' }}>{new Date(item.createdAt).toLocaleDateString('id-ID', zoned())}</td>
                             <td style={{ padding: '8px' }}>
                               <span className={`badge ${item.type === 'TICKET_RESOLVED' ? 'bg-primary' : 'bg-success'}`}>
                                 {item.type === 'TICKET_RESOLVED' ? 'SLA Trouble Ticket' : 'Registrasi Pelanggan Baru'}

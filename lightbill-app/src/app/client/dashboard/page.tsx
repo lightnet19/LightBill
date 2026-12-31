@@ -30,6 +30,8 @@ import { clockTime } from '@/lib/api';
 import { billLines } from '@/lib/bill-lines';
 import { invoiceCode, ticketCode } from '@/lib/codes';
 import { copyText } from '@/lib/clipboard';
+import { addMonths } from '@/lib/time';
+import { ispDate, setIspZone, zoned } from '@/lib/isp-zone';
 
 interface CustomerPackage {
   id: string;
@@ -378,6 +380,7 @@ export default function ClientDashboardPage() {
         return;
       }
       setErrorMsg('');
+      setIspZone(data.customer?.tenant?.timezone);
       setCustomer(data.customer);
       setEmailInput(data.customer?.email || '');
       setInvoices(data.invoices);
@@ -882,9 +885,8 @@ export default function ClientDashboardPage() {
                   </div>
                   <div className="text-xs mt-1" style={{ fontSize: '9px', opacity: 0.6 }}>
                     Reset Kuota: <strong>{(() => {
-                      const now = new Date();
-                      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-                      return nextMonth.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                      const next = addMonths(ispDate(), 1);
+                      return `1 ${indonesianMonths[next.month - 1]} ${next.year}`;
                     })()}</strong>
                   </div>
                 </>
@@ -928,7 +930,7 @@ export default function ClientDashboardPage() {
                 Periode: <strong>
                   {usage 
                     ? `${indonesianMonths[usage.month - 1]} ${usage.year}`
-                    : `${indonesianMonths[new Date().getMonth()]} ${new Date().getFullYear()}`
+                    : `${indonesianMonths[ispDate().month - 1]} ${ispDate().year}`
                   }
                 </strong>
               </p>
@@ -1066,7 +1068,7 @@ export default function ClientDashboardPage() {
                       {invoices.map((inv) => (
                         <tr key={inv.id}>
                           <td className="font-bold">{formatPeriodIndonesian(inv.period)}</td>
-                          <td>{new Date(inv.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                          <td>{new Date(inv.dueDate).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short', year: 'numeric' }))}</td>
                           <td>
                             <div className="font-bold text-primary">Rp {(inv.totalAmount ?? inv.amount).toLocaleString('id-ID')}</div>
                             {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
@@ -1099,7 +1101,7 @@ export default function ClientDashboardPage() {
                               <div className="text-xs">
                                 <span className="font-semibold" style={{ textTransform: 'uppercase' }}>{inv.method || 'Transfer'}</span>
                                 <div className="text-muted" style={{ fontSize: '10px' }}>
-                                  {inv.paidDate ? new Date(inv.paidDate).toLocaleDateString('id-ID') : ''}
+                                  {inv.paidDate ? new Date(inv.paidDate).toLocaleDateString('id-ID', zoned()) : ''}
                                 </div>
                               </div>
                             ) : '-'}
@@ -1202,7 +1204,7 @@ export default function ClientDashboardPage() {
                               {['HIGH', 'URGENT'].includes(t.priority?.toUpperCase()) ? 'TINGGI' : 'NORMAL'}
                             </span>
                           </td>
-                          <td className="text-xs">{new Date(t.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</td>
+                          <td className="text-xs">{new Date(t.createdAt).toLocaleDateString('id-ID', zoned({ day: 'numeric', month: 'short' }))}</td>
                           <td>
                             <span className={`badge ${
                               t.status?.toUpperCase() === 'OPEN' ? 'badge-isolir' : 
@@ -1550,8 +1552,8 @@ export default function ClientDashboardPage() {
                             </span>
                           </td>
                           <td>
-                            <div className="font-bold">{new Date(s.connectedAt).toLocaleDateString('id-ID')}</div>
-                            <div className="text-xs text-muted">{new Date(s.connectedAt).toLocaleTimeString('id-ID')}</div>
+                            <div className="font-bold">{new Date(s.connectedAt).toLocaleDateString('id-ID', zoned())}</div>
+                            <div className="text-xs text-muted">{new Date(s.connectedAt).toLocaleTimeString('id-ID', zoned())}</div>
                           </td>
                           <td className="font-bold">
                             {getFormattedDuration(s.connectedAt, s.disconnectedAt)}
@@ -1762,7 +1764,7 @@ export default function ClientDashboardPage() {
                         return (
                           <tr key={reward.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                             <td style={{ padding: '8px 12px' }}>
-                              <div className="font-semibold">{new Date(reward.createdAt).toLocaleDateString('id-ID')}</div>
+                              <div className="font-semibold">{new Date(reward.createdAt).toLocaleDateString('id-ID', zoned())}</div>
                             </td>
                             <td style={{ padding: '8px 12px' }}>
                               <div className="font-semibold">{desc}</div>
@@ -2051,7 +2053,7 @@ export default function ClientDashboardPage() {
               
               <div className="space-y-1">
                 <div className="flex justify-between"><span>No. Invoice:</span><span>{invoiceCode(viewingReceipt.id)}</span></div>
-                <div className="flex justify-between"><span>Tanggal Bayar:</span><span>{viewingReceipt.paidDate ? new Date(viewingReceipt.paidDate).toLocaleString('id-ID') : '-'}</span></div>
+                <div className="flex justify-between"><span>Tanggal Bayar:</span><span>{viewingReceipt.paidDate ? new Date(viewingReceipt.paidDate).toLocaleString('id-ID', zoned()) : '-'}</span></div>
                 <div className="flex justify-between"><span>Metode Bayar:</span><span style={{ textTransform: 'uppercase' }}>{viewingReceipt.method || 'TRANSFER'}</span></div>
               </div>
               

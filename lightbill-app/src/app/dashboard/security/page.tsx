@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, logout } from '@/lib/api';
 import { afterEffect } from '@/lib/after-effect';
 import { copyText } from '@/lib/clipboard';
+import { zoned } from '@/lib/isp-zone';
 
 interface Status {
   enabled: boolean;
@@ -168,7 +169,7 @@ export default function SecurityPage() {
         <div className="card" style={{ padding: 20 }}>
           <p style={{ marginTop: 0 }}>
             Status: <strong style={{ color: 'var(--success)' }}>aktif</strong>
-            {status.enabledAt && <> sejak {new Date(status.enabledAt).toLocaleDateString('id-ID')}</>}
+            {status.enabledAt && <> sejak {new Date(status.enabledAt).toLocaleDateString('id-ID', zoned())}</>}
           </p>
           <p className="text-sm text-muted">Sisa kode cadangan: {status.recoveryCodesLeft}{status.recoveryCodesLeft <= 3 ? ' — sebaiknya buat ulang.' : ''}</p>
 

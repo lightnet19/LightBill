@@ -533,9 +533,9 @@ export async function POST(request: Request) {
       // Drafts for the running month. Last, so that a bill in the backup wins.
       if (newSubscribers.length > 0) {
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
-        const today = zonedParts(new Date());
+        const today = zonedParts(new Date(), user.timezone);
         const period = periodOf(today);
-        const dueDate = endOfZonedDay(addDays(today, 7));
+        const dueDate = endOfZonedDay(addDays(today, 7), user.timezone);
         for (const c of newSubscribers) {
           if (await tx.invoice.findFirst({ where: { customerId: c.id, period, ...notExtraBill }, select: { id: true } })) continue;
           const pkg = await tx.package.findUniqueOrThrow({ where: { id: c.packageId } });

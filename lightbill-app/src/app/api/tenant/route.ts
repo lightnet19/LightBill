@@ -1,3 +1,7 @@
+import { moveTimezone } from '@/lib/move-timezone';
+import { loadWhatsAppSettings } from '@/lib/whatsapp-engine';
+import { isTimezone } from '@/lib/time';
+import { zoneOf } from '@/lib/tenant-zone';
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
@@ -41,6 +45,7 @@ export async function GET(req: NextRequest) {
       name: tenant.name,
       address: tenant.address,
       phone: tenant.phone,
+      timezone: zoneOf(tenant),
       paymentGateway: tenant.paymentGateway,
       midtransClientKey: tenant.midtransClientKey,
       midtransServerKey: tenant.midtransServerKey ? '✏️ DIISI (KUNCI DIKUNCI)' : '',
@@ -113,6 +118,7 @@ export async function PUT(req: NextRequest) {
       name,
       address,
       phone,
+      timezone,
       paymentGateway,
       midtransClientKey,
       midtransServerKey,
@@ -191,11 +197,17 @@ export async function PUT(req: NextRequest) {
       return Response.json({ error: 'Nama ISP wajib diisi.' }, { status: 400 });
     }
 
+    if (timezone !== undefined && !isTimezone(timezone)) {
+      return Response.json({ error: 'Zona waktu tidak dikenal.' }, { status: 400 });
+    }
+
     // Build update object dynamically to avoid wiping keys if not provided / unchanged
     const updateData: Prisma.TenantUpdateInput & Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
     if (address !== undefined) updateData.address = address;
     if (phone !== undefined) updateData.phone = phone;
+    // Saving the form as it is leaves an ISP on the server's default.
+    const newZone = timezone !== undefined && timezone !== user.timezone;
     if (paymentGateway !== undefined) updateData.paymentGateway = paymentGateway;
     if (midtransClientKey !== undefined) updateData.midtransClientKey = midtransClientKey;
     if (midtransIsProduction !== undefined) updateData.midtransIsProduction = midtransIsProduction;
@@ -356,15 +368,17 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    if (newZone) await moveTimezone(user.tenantId, user.timezone, timezone);
     const updatedTenant = await prisma.tenant.update({
       where: { id: user.tenantId },
       data: updateData
     });
+    if (newZone) await loadWhatsAppSettings(user.tenantId); // its daily limit and log follow
     if (totpRequirementChanged) {
       await auditSecurity(req, 'settings.require_totp', { tenantId: user.tenantId, staffId: user.id }, updateData.requireAdminTotp ? 'diwajibkan' : 'tidak diwajibkan');
     }
     await auditSecurity(req, paymentChanged ? 'settings.payment' : 'settings.tenant', { tenantId: user.tenantId, staffId: user.id },
-      `kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
+      `${newZone ? `zona waktu: ${user.timezone} -> ${timezone}; ` : ''}kolom: ${Object.keys(updateData).join(', ').slice(0, 400)}`);
 
     // A bot without a webhook secret is not registered yet: its token is new, an
     // earlier attempt failed, or it dates from before webhook verification.

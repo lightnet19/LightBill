@@ -8,6 +8,7 @@
  * discounted. Days of a temporary stop are not charged: someone who returns and
  * pays an old bill "plus the next months" was away for some of those.
  */
+import { zoneOf } from '@/lib/tenant-zone';
 import type { Invoice } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { notExtraBill } from '@/lib/billing';
@@ -21,7 +22,7 @@ export const parseAdvanceMonths = (raw: unknown) => Math.min(Math.max(Math.floor
 export async function invoicesWithAdvance(invoice: Invoice, months: number, price: number, tenant: BillingSettings) {
   const invoices: Invoice[] = [invoice];
   const [year, month] = invoice.period.split('-').map(Number);
-  const due = zonedParts(new Date(invoice.dueDate));
+  const due = zonedParts(new Date(invoice.dueDate), zoneOf(tenant));
   const customer = await prisma.customer.findUniqueOrThrow({ where: { id: invoice.customerId } });
 
   for (let i = 1; i <= months; i++) {
@@ -48,7 +49,7 @@ export async function invoicesWithAdvance(invoice: Invoice, months: number, pric
             prorataFactor: b.prorataFactor,
             prorataNote: b.prorataNote,
             status: 'terbit',
-            dueDate: endOfZonedDay({ ...dueMonth, day }),
+            dueDate: endOfZonedDay({ ...dueMonth, day }, zoneOf(tenant)),
           },
         });
       } catch (err) {

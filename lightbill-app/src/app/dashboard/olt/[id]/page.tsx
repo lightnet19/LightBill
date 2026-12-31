@@ -7,6 +7,7 @@ import { apiFetch, clockTime } from '@/lib/api';
 import RegisterModal from './register-modal';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
 import { errorMessage } from '@/lib/errors';
+import { zoned } from '@/lib/isp-zone';
 
 interface OltDetails {
   id: string;
@@ -792,12 +793,12 @@ export default function OltDetailsPage({ params }: { params: Promise<{ id: strin
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={[...historyData.history].reverse().map(h => ({
-                        waktu: new Date(h.recordedAt).toLocaleString('id-ID', {
+                        waktu: new Date(h.recordedAt).toLocaleString('id-ID', zoned({
                           day: '2-digit',
                           month: '2-digit',
                           hour: '2-digit',
                           minute: '2-digit'
-                        }),
+                        })),
                         'Rx Power': h.rxPower,
                         'Tx Power': h.txPower
                       }))}

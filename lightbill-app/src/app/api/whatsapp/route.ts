@@ -29,16 +29,16 @@ import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
 import { AI_PROVIDERS } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
-import { appTimezone, endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
+import { endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { notVoucherOrderWhere, subscriberWhere } from '@/lib/hotspot-customer';
 import { billReply, unpaidInvoicesArgs } from '@/lib/bot-billing';
 import { renderTemplate, templateValues } from '@/lib/message-template';
 
 /** "2031-05-10" from a date input; anything else is read as an instant. */
-function dateParts(value: string) {
+function dateParts(value: string, tz: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return m ? { year: +m[1], month: +m[2], day: +m[3] } : zonedParts(new Date(value));
+  return m ? { year: +m[1], month: +m[2], day: +m[3] } : zonedParts(new Date(value), tz);
 }
 
 export async function GET(request: Request) {
@@ -256,7 +256,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'local_clear_logs') {
-      waEngine.logs = [`[SYSTEM] Log dibersihkan (${new Date().toLocaleTimeString('id-ID', { timeZone: appTimezone() })}).`];
+      waEngine.logs = [`[SYSTEM] Log dibersihkan (${new Date().toLocaleTimeString('id-ID', { timeZone: user.timezone })}).`];
       return NextResponse.json({ success: true });
     }
 
@@ -322,8 +322,8 @@ export async function POST(request: Request) {
         if (dueDateStart || dueDateEnd) {
           invoiceWhere.dueDate = {};
           // Whole calendar days in the ISP's timezone; due dates sit at the end of the day.
-          if (dueDateStart) invoiceWhere.dueDate.gte = startOfZonedDay(dateParts(dueDateStart));
-          if (dueDateEnd) invoiceWhere.dueDate.lte = endOfZonedDay(dateParts(dueDateEnd));
+          if (dueDateStart) invoiceWhere.dueDate.gte = startOfZonedDay(dateParts(dueDateStart, user.timezone), user.timezone);
+          if (dueDateEnd) invoiceWhere.dueDate.lte = endOfZonedDay(dateParts(dueDateEnd, user.timezone), user.timezone);
         }
 
         unpaidInRange = invoiceWhere;
@@ -385,6 +385,7 @@ export async function POST(request: Request) {
         packageSpeed: c.package?.speed,
         invoice: c.invoices?.[0] ?? null,
         ispName: tenant?.name ?? 'ISP Anda',
+        timezone: user.timezone,
         ispPhone: tenant?.phone || tenant?.waPhoneNumber,
         baseUrl,
       }));

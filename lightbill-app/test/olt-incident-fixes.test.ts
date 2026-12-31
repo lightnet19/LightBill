@@ -98,7 +98,7 @@ describe('outages', () => {
   });
 
   it('does not announce an estimate that has passed', () => {
-    const say = (ms: number) => noticeMessage('start', { isp: 'ISP', customerName: 'Budi', title: 'Kabel putus', estimatedEnd: new Date(Date.now() + ms) });
+    const say = (ms: number) => noticeMessage('start', { isp: 'ISP', timezone: 'Asia/Jakarta', customerName: 'Budi', title: 'Kabel putus', estimatedEnd: new Date(Date.now() + ms) });
     expect(say(-3_600_000)).toContain('belum dapat kami pastikan');
     expect(say(3_600_000)).toContain('Perkiraan selesai: ');
   });

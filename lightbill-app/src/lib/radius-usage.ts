@@ -1,3 +1,4 @@
+import { tenantZone } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { startOfZonedDay, zonedParts } from '@/lib/time';
 
@@ -10,7 +11,7 @@ const ZERO = BigInt(0);
  */
 export async function bookRadiusUsage(customer: { id: string; tenantId: string }, upload: bigint, download: bigint): Promise<void> {
   if (upload <= ZERO && download <= ZERO) return;
-  const { year, month } = zonedParts(new Date());
+  const { year, month } = zonedParts(new Date(), await tenantZone(customer.tenantId));
   await prisma.monthlyUsage.upsert({
     where: { customerId_month_year: { customerId: customer.id, month, year } },
     create: { customerId: customer.id, tenantId: customer.tenantId, month, year, totalBytesIn: download, totalBytesOut: upload },
@@ -20,12 +21,15 @@ export async function bookRadiusUsage(customer: { id: string; tenantId: string }
 
 /** Bytes used this calendar month (ISP timezone). */
 export async function monthlyUsage(customerId: string): Promise<{ download: bigint; upload: bigint; total: bigint }> {
-  const { year, month } = zonedParts(new Date());
+  const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { tenantId: true } });
+  if (!customer) return { download: ZERO, upload: ZERO, total: ZERO };
+  const tz = await tenantZone(customer.tenantId);
+  const { year, month } = zonedParts(new Date(), tz);
   const [booked, sessions] = await Promise.all([
     prisma.monthlyUsage.findUnique({ where: { customerId_month_year: { customerId, month, year } } }),
     // In the month of the upgrade to booked usage, the part before it is only here.
     prisma.radiusSession.aggregate({
-      where: { customerId, startTime: { gte: startOfZonedDay({ year, month, day: 1 }) } },
+      where: { customerId, startTime: { gte: startOfZonedDay({ year, month, day: 1 }, tz) } },
       _sum: { bytesIn: true, bytesOut: true },
     }),
   ]);
