@@ -1,4 +1,6 @@
 import { formatMoney } from '@/lib/money';
+import { say } from '@/lib/i18n';
+import { localeOf } from '@/lib/tenant-zone';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireReseller } from '@/lib/auth';
@@ -18,7 +20,12 @@ export async function GET(request: Request) {
         tenant: {
           select: {
             name: true,
-            phone: true
+            phone: true,
+            manualTransferInfo: true,
+            timezone: true,
+            country: true,
+            currency: true,
+            language: true
           }
         }
       }
@@ -41,8 +48,9 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       deposits,
-      // The ISP's own contact; there is no bank account on record to show.
-      contact: { name: mitra.tenant.name, phone: mitra.tenant.phone },
+      // Where to transfer, and whom to ask.
+      contact: { name: mitra.tenant.name, phone: mitra.tenant.phone, manualTransferInfo: mitra.tenant.manualTransferInfo },
+      locale: localeOf(mitra.tenant),
       balance: mitra.balance
     });
   } catch (error) {
@@ -97,18 +105,22 @@ export async function POST(request: Request) {
     // Send WhatsApp notification to Admin/Tenant Owner
     const adminPhone = mitra.tenant.phone;
     if (adminPhone) {
-      const message = `🔔 *KONFIRMASI DEPOSIT MITRA/RESELLER*\n\n` +
-                      `Nama Mitra: *${mitra.name}*\n` +
+      const lang = localeOf(mitra.tenant).language;
+      const amountText = formatMoney(depAmount, user.currency, lang);
+      const details = `${say(lang, 'Nama Mitra', 'Partner')}: *${mitra.name}*\n` +
                       `Slug/Ref: *${mitra.slug}*\n` +
-                      `Nominal: *${formatMoney(depAmount, user.currency)}*\n` +
-                      `Transfer Via: *${senderBank}*\n` +
-                      `Pengirim: *${senderName}*\n` +
-                      `Keterangan: ${notes || '-'}\n\n` +
-                      `Silakan periksa mutasi rekening Anda dan setujui deposit di panel admin Light.Bill.`;
+                      `${say(lang, 'Nominal', 'Amount')}: *${amountText}*\n` +
+                      `${say(lang, 'Transfer Via', 'Sent via')}: *${senderBank}*\n` +
+                      `${say(lang, 'Pengirim', 'Sender')}: *${senderName}*\n` +
+                      `${say(lang, 'Keterangan', 'Note')}: ${notes || '-'}\n\n`;
+      const title = say(lang, 'KONFIRMASI DEPOSIT MITRA/RESELLER', 'PARTNER DEPOSIT REPORTED');
+      const message = `🔔 *${title}*\n\n${details}` + say(lang,
+        'Silakan periksa mutasi rekening Anda dan setujui deposit di panel admin Light.Bill.',
+        'Check your bank statement, then approve the deposit in the Light.Bill admin panel.');
       
       try {
         await sendDirectNotification(mitra.tenantId, { phone: adminPhone }, {
-          subject: 'KONFIRMASI DEPOSIT MITRA/RESELLER',
+          subject: title,
           text: message
         });
       } catch (waErr) {

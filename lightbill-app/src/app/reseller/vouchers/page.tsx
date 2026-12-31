@@ -1,5 +1,5 @@
 'use client';
-import { money } from '@/lib/isp-money';
+import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
@@ -16,13 +16,14 @@ import {
 import { apiFetch, hasSession } from '@/lib/api';
 import FormError from '@/components/FormError';
 import { ratePercent } from '@/lib/rate-percent';
-import { zoned } from '@/lib/isp-zone';
 
 interface Voucher {
   id: string;
   username: string;
   password: string;
   status: string;
+  /** Set while the router has not received the voucher. */
+  routerPending?: string | null;
 }
 
 interface VoucherBatch {
@@ -60,6 +61,7 @@ interface Router {
 }
 export default function ResellerVouchersPage() {
   const router = useRouter();
+  const { t, money, date } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [batches, setBatches] = useState<VoucherBatch[]>([]);
@@ -125,18 +127,20 @@ export default function ResellerVouchersPage() {
       setPackages(data.hotspotPackages);
       setRouters(data.routers);
 
-      // Set defaults for purchase form
-      if (data.routers.length > 0) {
-        setPurchaseForm(prev => ({ ...prev, routerId: data.routers[0].id }));
-      }
-      if (data.hotspotPackages.length > 0) {
-        setPurchaseForm(prev => ({ ...prev, packageId: data.hotspotPackages[0].id }));
-      }
+      // Defaults for the form. A reload after a purchase keeps what was chosen.
+      const keep = (chosen: string, list: { id: string }[]) => (list.some((item) => item.id === chosen) ? chosen : list[0]?.id ?? '');
+      setPurchaseForm(prev => ({ ...prev, routerId: keep(prev.routerId, data.routers), packageId: keep(prev.packageId, data.hotspotPackages) }));
     } catch {
       setError('Kesalahan koneksi internet.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const openPurchase = () => {
+    setError('');
+    setSuccess('');
+    setShowPurchaseModal(true);
   };
 
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
@@ -233,10 +237,10 @@ export default function ResellerVouchersPage() {
       if (res.ok && data.batch && data.batch.vouchers) {
         downloadBatchTxt(batch, data.batch.vouchers);
       } else {
-        alert('Gagal mendownload data voucher.');
+        alert(t('Gagal mendownload data voucher.'));
       }
     } catch {
-      alert('Kesalahan koneksi saat mendownload.');
+      alert(t('Kesalahan koneksi saat mendownload.'));
     }
   };
 
@@ -263,25 +267,25 @@ export default function ResellerVouchersPage() {
       <div className="flex justify-between items-center flex-wrap gap-3">
         <button className="btn btn-secondary flex items-center gap-2" onClick={() => router.push('/reseller')}>
           <ArrowLeft style={{ width: '16px', height: '16px' }} />
-          <span>Kembali ke Dashboard</span>
+          <span>{t('Kembali ke Dashboard')}</span>
         </button>
-        <button className="btn btn-primary flex items-center gap-2" onClick={() => setShowPurchaseModal(true)}>
+        <button className="btn btn-primary flex items-center gap-2" onClick={openPurchase}>
           <Plus style={{ width: '18px', height: '18px' }} />
-          <span>Beli Batch Voucher Baru</span>
+          <span>{t('Beli Batch Voucher Baru')}</span>
         </button>
       </div>
 
       {error && (
         <div className="alert alert-error flex items-start gap-2">
           <AlertCircle className="shrink-0" style={{ width: '18px', height: '18px' }} />
-          <span>{error}</span>
+          <span>{t(error)}</span>
         </div>
       )}
 
       {success && (
         <div className="alert alert-success flex items-start gap-2">
           <CheckCircle className="shrink-0" style={{ width: '18px', height: '18px', color: 'var(--success)' }} />
-          <span>{success}</span>
+          <span>{t(success)}</span>
         </div>
       )}
 
@@ -290,14 +294,14 @@ export default function ResellerVouchersPage() {
         <div className="flex justify-between items-center flex-wrap gap-3 mb-4 pb-3" style={{ borderBottom: '1px solid var(--glass-border)' }}>
           <h3 className="text-lg font-bold flex items-center gap-2 mb-0">
             <Ticket style={{ width: '18px', height: '18px', color: 'var(--primary-clr)' }} />
-            <span>Koleksi Voucher Batch Anda</span>
+            <span>{t('Koleksi Voucher Batch Anda')}</span>
           </h3>
           <div className="relative" style={{ width: '250px' }}>
             <span className="absolute" style={{ left: '12px', top: '10px', color: 'var(--text-muted)' }}><Search style={{ width: '14px', height: '14px' }} /></span>
             <input
               type="text"
               className="form-input py-1.5 pl-8 text-xs"
-              placeholder="Cari nama batch / profile..."
+              placeholder={t('Cari nama batch / profile...')}
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
             />
@@ -307,24 +311,24 @@ export default function ResellerVouchersPage() {
         {loading ? (
           <div className="text-center py-10">
             <div className="spinner mb-3" style={{ margin: '0 auto' }}></div>
-            <p className="text-muted text-sm">Memuat data batch...</p>
+            <p className="text-muted text-sm">{t('Memuat data batch...')}</p>
           </div>
         ) : filteredBatches.length === 0 ? (
           <div className="text-center py-10">
-            <p className="text-muted mb-4">Tidak ada voucher batch yang ditemukan.</p>
-            <button className="btn btn-secondary btn-sm" onClick={() => setShowPurchaseModal(true)}>Mulai Beli Voucher</button>
+            <p className="text-muted mb-4">{t('Tidak ada voucher batch yang ditemukan.')}</p>
+            <button className="btn btn-secondary btn-sm" onClick={openPurchase}>{t('Mulai Beli Voucher')}</button>
           </div>
         ) : (
           <div className="table-responsive">
             <table>
               <thead>
                 <tr>
-                  <th>Nama Batch</th>
-                  <th>Paket Hotspot</th>
-                  <th>Jumlah (Qty)</th>
-                  <th>Harga Satuan</th>
-                  <th>Tanggal Pembelian</th>
-                  <th className="text-right">Aksi</th>
+                  <th>{t('Nama Batch')}</th>
+                  <th>{t('Paket Hotspot')}</th>
+                  <th>{t('Jumlah (Qty)')}</th>
+                  <th>{t('Harga Satuan')}</th>
+                  <th>{t('Tanggal Pembelian')}</th>
+                  <th className="text-right">{t('Aksi')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -340,36 +344,36 @@ export default function ResellerVouchersPage() {
                       </span>
                     </td>
                     <td>
-                      <strong className="text-sm">{batch.qty} pcs</strong>
-                      {!!batch.routerPending && <div className="text-xs text-warning">{batch.routerPending} belum masuk router</div>}
+                      <strong className="text-sm">{batch.qty} {t('pcs')}</strong>
+                      {!!batch.routerPending && <div className="text-xs text-warning">{t('{n} belum masuk router', { n: batch.routerPending })}</div>}
                     </td>
                     <td>{money(batch.price)}</td>
                     <td className="text-xs text-muted">
-                      {new Date(batch.createdAt).toLocaleDateString('id-ID', zoned({
+                      {date(batch.createdAt, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit'
-                      }))}
+                      })}
                     </td>
                     <td className="text-right">
                       <div className="flex justify-end gap-2">
                         <button 
                           className="btn btn-secondary btn-sm flex items-center gap-1.5"
                           onClick={() => viewBatchDetails(batch.id)}
-                          title="Lihat Detail Voucher"
+                          title={t('Lihat Detail Voucher')}
                         >
                           <Eye style={{ width: '14px', height: '14px' }} />
-                          <span>Lihat</span>
+                          <span>{t('Lihat')}</span>
                         </button>
                         <button 
                           className="btn btn-secondary btn-sm flex items-center gap-1.5"
                           onClick={() => handleDownloadDirect(batch)}
-                          title="Download Berkas TXT"
+                          title={t('Download Berkas TXT')}
                         >
                           <Download style={{ width: '14px', height: '14px' }} />
-                          <span>TXT</span>
+                          <span>{t('TXT')}</span>
                         </button>
                       </div>
                     </td>
@@ -386,14 +390,14 @@ export default function ResellerVouchersPage() {
         <div className="modal-overlay" style={{ zIndex: 1000 }}>
           <div className="modal" style={{ maxWidth: '550px' }}>
             <div className="modal-header">
-              <h3 className="text-lg font-bold mb-0">Beli Batch Voucher</h3>
+              <h3 className="text-lg font-bold mb-0">{t('Beli Batch Voucher')}</h3>
               <button className="modal-close" onClick={() => setShowPurchaseModal(false)}>×</button>
             </div>
             
             <form onSubmit={handlePurchaseSubmit} className="modal-body flex flex-col gap-4">
-              <FormError message={error} />
+              <FormError message={t(error)} />
               <div className="form-group">
-                <label className="form-label font-semibold">Pilih Router Tujuan</label>
+                <label className="form-label font-semibold">{t('Pilih Router Tujuan')}</label>
                 <select
                   className="form-input"
                   value={purchaseForm.routerId}
@@ -407,7 +411,7 @@ export default function ResellerVouchersPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label font-semibold">Pilih Paket Hotspot</label>
+                <label className="form-label font-semibold">{t('Pilih Paket Hotspot')}</label>
                 <select
                   className="form-input"
                   value={purchaseForm.packageId}
@@ -424,11 +428,11 @@ export default function ResellerVouchersPage() {
 
               <div className="grid-2 gap-4">
                 <div className="form-group">
-                  <label className="form-label font-semibold">Nama Batch Voucher</label>
+                  <label className="form-label font-semibold">{t('Nama Batch Voucher')}</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Contoh: Batch-KiosSiti-1"
+                    placeholder={t('Contoh: Batch-KiosSiti-1')}
                     value={purchaseForm.name}
                     onChange={e => setPurchaseForm(prev => ({ ...prev, name: e.target.value }))}
                     required
@@ -436,7 +440,7 @@ export default function ResellerVouchersPage() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label font-semibold">Jumlah Voucher (Qty)</label>
+                  <label className="form-label font-semibold">{t('Jumlah Voucher (Qty)')}</label>
                   <input
                     type="number"
                     min="1"
@@ -451,23 +455,23 @@ export default function ResellerVouchersPage() {
 
               {/* Advanced collapse toggle */}
               <div className="p-3 rounded-md" style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid var(--glass-border)' }}>
-                <span className="text-xs font-semibold text-muted uppercase tracking-wider block mb-2">Kustomisasi Kode Voucher (Opsional)</span>
+                <span className="text-xs font-semibold text-muted uppercase tracking-wider block mb-2">{t('Kustomisasi Kode Voucher (Opsional)')}</span>
                 
                 <div className="grid-3 gap-2 mb-2">
                   <div>
-                    <label className="text-xxs text-muted block mb-1">Mode Voucher</label>
+                    <label className="text-xxs text-muted block mb-1">{t('Mode Voucher')}</label>
                     <select
                       className="form-input py-1 text-xs"
                       value={purchaseForm.userMode}
                       onChange={e => setPurchaseForm(prev => ({ ...prev, userMode: e.target.value }))}
                     >
-                      <option value="vc">Hanya Kode (User=Pass)</option>
-                      <option value="up">User & Password Terpisah</option>
+                      <option value="vc">{t('Hanya Kode (User=Pass)')}</option>
+                      <option value="up">{t('User & Password Terpisah')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-xxs text-muted block mb-1">Panjang Karakter</label>
+                    <label className="text-xxs text-muted block mb-1">{t('Panjang Karakter')}</label>
                     <input
                       type="number"
                       min="4"
@@ -479,25 +483,25 @@ export default function ResellerVouchersPage() {
                   </div>
 
                   <div>
-                    <label className="text-xxs text-muted block mb-1">Jenis Karakter</label>
+                    <label className="text-xxs text-muted block mb-1">{t('Jenis Karakter')}</label>
                     <select
                       className="form-input py-1 text-xs"
                       value={purchaseForm.charType}
                       onChange={e => setPurchaseForm(prev => ({ ...prev, charType: e.target.value }))}
                     >
-                      <option value="mix">Campuran (Huruf+Angka)</option>
-                      <option value="num">Hanya Angka</option>
-                      <option value="upper">Hanya Huruf Besar</option>
+                      <option value="mix">{t('Campuran (Huruf+Angka)')}</option>
+                      <option value="num">{t('Hanya Angka')}</option>
+                      <option value="upper">{t('Hanya Huruf Besar')}</option>
                     </select>
                   </div>
                 </div>
 
                 <div className="form-group mb-0">
-                  <label className="text-xxs text-muted block mb-1">Prefix Kode (Contoh: SITI-)</label>
+                  <label className="text-xxs text-muted block mb-1">{t('Prefix Kode (Contoh: SITI-)')}</label>
                   <input
                     type="text"
                     className="form-input py-1 text-xs"
-                    placeholder="Misal: SITI-"
+                    placeholder={t('Misal: SITI-')}
                     value={purchaseForm.prefix}
                     onChange={e => setPurchaseForm(prev => ({ ...prev, prefix: e.target.value }))}
                   />
@@ -507,19 +511,19 @@ export default function ResellerVouchersPage() {
               {/* pricing summary */}
               <div className="p-4 rounded-md" style={{ backgroundColor: 'rgba(99, 102, 241, 0.05)', border: '1px dashed var(--primary-clr)' }}>
                 <div className="flex justify-between items-center text-xs mb-1">
-                  <span>Harga Retail ({purchaseForm.qty} x {money(selectedPkg?.price ?? 0)}):</span>
+                  <span>{t('Harga eceran')} ({purchaseForm.qty} x {money(selectedPkg?.price ?? 0)}):</span>
                   <span>{money(retailPrice)}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs mb-2" style={{ color: 'var(--success)' }}>
-                  <span>Diskon Komisi Reseller ({ratePercent(commissionRate)}%):</span>
+                  <span>{t('Diskon komisi reseller ({rate}%):', { rate: ratePercent(commissionRate) })}</span>
                   <span>-{money(netDiscount)}</span>
                 </div>
                 <div className="flex justify-between items-center font-bold text-sm mb-2 pt-2" style={{ borderTop: '1px solid var(--glass-border)' }}>
-                  <span>Total Harus Dibayar:</span>
+                  <span>{t('Total Harus Dibayar:')}</span>
                   <span style={{ color: 'var(--primary-clr)' }}>{money(resellerPrice)}</span>
                 </div>
                 <div className="flex justify-between items-center text-xxs text-muted">
-                  <span>Saldo Reseller Anda:</span>
+                  <span>{t('Saldo Reseller Anda:')}</span>
                   <span className={balance < resellerPrice ? 'text-danger font-bold' : ''}>
                     {money(balance)}
                   </span>
@@ -532,14 +536,14 @@ export default function ResellerVouchersPage() {
                   className="btn btn-secondary"
                   onClick={() => setShowPurchaseModal(false)}
                 >
-                  Batal
+                  {t('Batal')}
                 </button>
                 <button
                   type="submit"
                   className="btn btn-primary"
                   disabled={purchaseLoading || balance < resellerPrice || resellerPrice <= 0}
                 >
-                  {purchaseLoading ? 'Memproses...' : balance < resellerPrice ? 'Saldo Tidak Cukup' : 'Beli & Potong Saldo'}
+                  {t(purchaseLoading ? 'Memproses...' : balance < resellerPrice ? 'Saldo Tidak Cukup' : 'Beli & Potong Saldo')}
                 </button>
               </div>
             </form>
@@ -553,7 +557,7 @@ export default function ResellerVouchersPage() {
           <div className="modal modal-lg">
             <div className="modal-header">
               <div>
-                <h3 className="text-lg font-bold mb-0">Detail Batch: {selectedBatch?.name}</h3>
+                <h3 className="text-lg font-bold mb-0">{t('Detail batch:')} {selectedBatch?.name}</h3>
                 <span className="text-xxs text-muted font-mono">{selectedBatch?.router.name} • {selectedBatch?.profileName}</span>
               </div>
               <button className="modal-close" onClick={() => setShowDetailsModal(false)}>×</button>
@@ -562,18 +566,18 @@ export default function ResellerVouchersPage() {
             {detailsLoading ? (
               <div className="modal-body text-center py-10">
                 <div className="spinner mb-3" style={{ margin: '0 auto' }}></div>
-                <p className="text-muted text-sm">Mengambil detail voucher...</p>
+                <p className="text-muted text-sm">{t('Mengambil detail voucher...')}</p>
               </div>
             ) : (
               <div className="modal-body flex flex-col gap-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-muted">Daftar Akun Voucher Hotspot ({selectedBatchVouchers.length} lembar)</span>
+                  <span className="text-xs text-muted">{t('Daftar akun voucher hotspot ({n} lembar)', { n: selectedBatchVouchers.length })}</span>
                   <button 
                     className="btn btn-secondary btn-sm flex items-center gap-1.5"
                     onClick={() => selectedBatch && downloadBatchTxt(selectedBatch, selectedBatchVouchers)}
                   >
                     <Download style={{ width: '14px', height: '14px' }} />
-                    <span>Download TXT</span>
+                    <span>{t('Download TXT')}</span>
                   </button>
                 </div>
 
@@ -581,9 +585,9 @@ export default function ResellerVouchersPage() {
                   <table style={{ margin: 0 }}>
                     <thead style={{ position: 'sticky', top: 0, background: 'var(--card-bg)', zIndex: 1 }}>
                       <tr>
-                        <th>Username / Kode</th>
-                        <th>Password</th>
-                        <th>Status</th>
+                        <th>{t('Username / Kode')}</th>
+                        <th>{t('Password')}</th>
+                        <th>{t('Status')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -592,8 +596,8 @@ export default function ResellerVouchersPage() {
                           <td className="font-mono text-sm text-primary font-bold">{v.username}</td>
                           <td className="font-mono text-sm">{v.password}</td>
                           <td>
-                            <span className={`badge ${v.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
-                              {v.status === 'active' ? 'Aktif (Belum pakai)' : 'Sudah Terpakai'}
+                            <span className={`badge ${v.routerPending ? 'badge-warning' : v.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
+                              {t(v.routerPending ? 'Belum masuk router' : v.status === 'active' ? 'Aktif (Belum pakai)' : v.status === 'expired' ? 'Kedaluwarsa' : 'Sudah Terpakai')}
                             </span>
                           </td>
                         </tr>
@@ -604,7 +608,7 @@ export default function ResellerVouchersPage() {
 
                 <div className="flex justify-end mt-3">
                   <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>
-                    Tutup
+                    {t('Tutup')}
                   </button>
                 </div>
               </div>

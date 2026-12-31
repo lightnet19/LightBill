@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  DEFAULT_LANGUAGE, ISP_LANGUAGE_COOKIE, LANGUAGE_COOKIE, formatPeriod, intlLocale, isCustomerPage, isLanguage, translate,
+  DEFAULT_LANGUAGE, ISP_LANGUAGE_COOKIE, LANGUAGE_COOKIE, formatPeriod, intlLocale, isLanguage, isTranslatedPage, translate,
   type Language, type Vars,
 } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
@@ -25,7 +25,7 @@ export default function LanguageProvider({ chosen: initial, isp: initialIsp, chi
   const [chosen, setChosen] = useState(initial);
   const [isp, setIsp] = useState(initialIsp);
   const pathname = usePathname();
-  const lang = isCustomerPage(pathname) ? chosen ?? isp : DEFAULT_LANGUAGE;
+  const lang = isTranslatedPage(pathname) ? chosen ?? isp : DEFAULT_LANGUAGE;
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const choose = useCallback((to: Language) => { remember(LANGUAGE_COOKIE, to); setChosen(to); }, []);
   const learn = useCallback((to: Language) => { remember(ISP_LANGUAGE_COOKIE, to); setIsp(to); }, []);
@@ -36,7 +36,7 @@ export default function LanguageProvider({ chosen: initial, isp: initialIsp, chi
 /** Texts, amounts and dates in the language of the page. */
 export function useLanguage() {
   const { chosen, isp, choose, learn } = useContext(LanguageContext);
-  const lang = isCustomerPage(usePathname()) ? chosen ?? isp : DEFAULT_LANGUAGE;
+  const lang = isTranslatedPage(usePathname()) ? chosen ?? isp : DEFAULT_LANGUAGE;
   return useMemo(() => {
     const locale = intlLocale(lang);
     return {

@@ -17,7 +17,11 @@ export async function GET(request: Request) {
           select: {
             id: true,
             name: true,
-            slug: true
+            slug: true,
+            timezone: true,
+            country: true,
+            currency: true,
+            language: true
           }
         }
       }

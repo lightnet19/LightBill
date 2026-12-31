@@ -1,5 +1,6 @@
 'use client';
-import { money } from '@/lib/isp-money';
+import { useLanguage } from '@/components/LanguageProvider';
+import { ledgerText } from '@/lib/partner-ledger';
 import { useEffect, useState, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
@@ -17,7 +18,6 @@ import {
 import { apiFetch, hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
 import { copyText } from '@/lib/clipboard';
-import { zoned } from '@/lib/isp-zone';
 
 interface ReferredCustomer {
   id: string;
@@ -48,6 +48,7 @@ interface ResellerInfo {
 }
 export default function ResellerReferralPage() {
   const router = useRouter();
+  const { t, money, date, setIsp } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -81,6 +82,7 @@ export default function ResellerReferralPage() {
         return;
       }
 
+      setIsp(data.mitra.tenant);
       setReseller({
         name: data.mitra.name,
         slug: data.mitra.slug || '',
@@ -132,6 +134,7 @@ export default function ResellerReferralPage() {
 
       setSuccess(data.message || 'Slug referral berhasil diperbarui!');
       setReseller(prev => prev ? { ...prev, slug: data.slug } : null);
+      setCustomSlug(data.slug);
     } catch {
       setError('Terjadi kesalahan koneksi.');
     } finally {
@@ -149,7 +152,7 @@ export default function ResellerReferralPage() {
       <div className="flex items-center justify-center" style={{ minHeight: '60vh' }}>
         <div className="card text-center" style={{ padding: '40px' }}>
           <div className="spinner mb-4" style={{ margin: '0 auto' }}></div>
-          <p className="text-muted">Memuat data referral...</p>
+          <p className="text-muted">{t('Memuat data referral...')}</p>
         </div>
       </div>
     );
@@ -163,21 +166,21 @@ export default function ResellerReferralPage() {
       <div>
         <button className="btn btn-secondary flex items-center gap-2" onClick={() => router.push('/reseller')}>
           <ArrowLeft style={{ width: '16px', height: '16px' }} />
-          <span>Kembali ke Dashboard</span>
+          <span>{t('Kembali ke Dashboard')}</span>
         </button>
       </div>
 
       {error && (
         <div className="alert alert-error flex items-start gap-2">
           <AlertCircle className="shrink-0" style={{ width: '18px', height: '18px' }} />
-          <span>{error}</span>
+          <span>{t(error)}</span>
         </div>
       )}
 
       {success && (
         <div className="alert alert-success flex items-start gap-2">
           <CheckCircle className="shrink-0" style={{ width: '18px', height: '18px', color: 'var(--success)' }} />
-          <span>{success}</span>
+          <span>{t(success)}</span>
         </div>
       )}
 
@@ -186,10 +189,10 @@ export default function ResellerReferralPage() {
         <div className="col-span-2 card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
           <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
             <Link style={{ width: '20px', height: '20px', color: 'var(--primary-clr)' }} />
-            <span>Link Referral & Promosi Anda</span>
+            <span>{t('Link Referral & Promosi Anda')}</span>
           </h3>
 
-          <p className="text-sm text-muted mb-5">Sebarkan link referral unik Anda ke calon pelanggan. Ketika pelanggan mendaftar melalui link ini dan membayar tagihan pertama mereka, komisi akan otomatis ditambahkan ke saldo deposit Anda.</p>
+          <p className="text-sm text-muted mb-5">{t('Sebarkan link referral unik Anda ke calon pelanggan. Ketika pelanggan mendaftar melalui link ini dan membayar tagihan pertama mereka, komisi akan otomatis ditambahkan ke saldo deposit Anda.')}</p>
 
           <div className="flex items-center gap-3 flex-wrap mb-6">
             <input
@@ -201,7 +204,7 @@ export default function ResellerReferralPage() {
             />
             <button className="btn btn-primary flex items-center gap-2 py-3 px-5" onClick={handleCopyLink}>
               {copied ? <CheckCircle style={{ width: '16px', height: '16px', color: 'var(--success)' }} /> : <Copy style={{ width: '16px', height: '16px' }} />}
-              <span>{copied ? 'Disalin' : 'Copy Link'}</span>
+              <span>{t(copied ? 'Disalin' : 'Salin Link')}</span>
             </button>
           </div>
 
@@ -209,17 +212,17 @@ export default function ResellerReferralPage() {
           <form onSubmit={handleSaveSlug} style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '20px' }}>
             <h4 className="text-sm font-bold mb-2 flex items-center gap-1.5">
               <Edit3 style={{ width: '16px', height: '16px', color: 'var(--warning)' }} />
-              <span>Kustomisasi Slug Referral</span>
+              <span>{t('Kustomisasi Slug Referral')}</span>
             </h4>
-            <p className="text-xs text-muted mb-4">Ubah bagian akhir dari link referral Anda (slug) agar lebih personal dan mudah diingat.</p>
+            <p className="text-xs text-muted mb-4">{t('Ubah bagian akhir dari link referral Anda (slug) agar lebih personal dan mudah diingat.')}</p>
 
             <div className="flex items-end gap-3 flex-wrap">
               <div className="form-group mb-0" style={{ flex: 1, minWidth: '220px' }}>
-                <label className="text-xxs text-muted block mb-1">Domain Anda: {window.location.origin}/ref/</label>
+                <label className="text-xxs text-muted block mb-1">{t('Alamat link Anda:')} {window.location.origin}{t('/ref/')}</label>
                 <input
                   type="text"
                   className="form-input text-xs"
-                  placeholder="Contoh: sitinet-berkah"
+                  placeholder={t('Contoh: sitinet-berkah')}
                   value={customSlug}
                   onChange={e => setCustomSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                   required
@@ -230,10 +233,10 @@ export default function ResellerReferralPage() {
                 className="btn btn-secondary text-xs py-2.5"
                 disabled={savingSlug || !customSlug || customSlug.trim() === reseller?.slug}
               >
-                {savingSlug ? 'Menyimpan...' : 'Perbarui Slug'}
+                {t(savingSlug ? 'Menyimpan...' : 'Perbarui Slug')}
               </button>
             </div>
-            <span className="text-xxs text-muted block mt-1">Hanya diperbolehkan huruf kecil, angka, dan tanda hubung (-).</span>
+            <span className="text-xxs text-muted block mt-1">{t('Hanya huruf kecil, angka, dan tanda hubung (-). Link lama berhenti berfungsi setelah slug diganti.')}</span>
           </form>
         </div>
 
@@ -241,27 +244,27 @@ export default function ResellerReferralPage() {
         <div className="card h-fit" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
           <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
             <Gift style={{ width: '20px', height: '20px', color: 'var(--warning)' }} />
-            <span>Program Komisi</span>
+            <span>{t('Program Komisi')}</span>
           </h3>
 
           <div className="p-4 rounded-md mb-4 text-center" style={{ backgroundColor: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.1)' }}>
-            <span className="text-xs text-muted block mb-1">Persentase Komisi</span>
+            <span className="text-xs text-muted block mb-1">{t('Persentase Komisi')}</span>
             <h2 className="text-4xl font-extrabold text-warning">{reseller ? ratePercent(reseller.commissionRate) : '-'}%</h2>
-            <span className="text-xxs text-muted mt-2 block">Dari total nilai paket bulanan pelanggan yang mendaftar</span>
+            <span className="text-xxs text-muted mt-2 block">{t('Dari tagihan pertama tiap pelanggan baru')}</span>
           </div>
 
           <div className="text-xs text-muted flex flex-col gap-2">
             <div className="flex gap-2 items-start">
               <span>✅</span>
-              <span>Komisi dihitung dari tagihan pertama yang dilunasi oleh pelanggan.</span>
+              <span>{t('Komisi dihitung dari tagihan pertama yang dilunasi oleh pelanggan.')}</span>
             </div>
             <div className="flex gap-2 items-start">
               <span>✅</span>
-              <span>WhatsApp notifikasi akan langsung terkirim saat komisi masuk.</span>
+              <span>{t('Anda mendapat pesan WhatsApp saat komisi masuk.')}</span>
             </div>
             <div className="flex gap-2 items-start">
               <span>✅</span>
-              <span>Saldo komisi dapat digunakan langsung untuk membeli stok voucher hotspot.</span>
+              <span>{t('Saldo komisi dapat digunakan langsung untuk membeli stok voucher hotspot.')}</span>
             </div>
           </div>
         </div>
@@ -272,23 +275,23 @@ export default function ResellerReferralPage() {
         <div className="col-span-2 card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
           <h3 className="text-lg font-bold mb-4 pb-3 flex items-center gap-2" style={{ borderBottom: '1px solid var(--glass-border)' }}>
             <Users style={{ width: '18px', height: '18px', color: 'var(--primary-clr)' }} />
-            <span>Detail Pelanggan Terdaftar ({referredCustomers.length})</span>
+            <span>{t('Detail Pelanggan Terdaftar ({n})', { n: referredCustomers.length })}</span>
           </h3>
 
           {referredCustomers.length === 0 ? (
             <div className="text-center py-10">
-              <p className="text-muted mb-0">Belum ada pelanggan terdaftar menggunakan link referral Anda.</p>
+              <p className="text-muted mb-0">{t('Belum ada pelanggan terdaftar menggunakan link referral Anda.')}</p>
             </div>
           ) : (
             <div className="table-responsive">
               <table>
                 <thead>
                   <tr>
-                    <th>Nama Pelanggan</th>
-                    <th>Nomor Telepon</th>
-                    <th>Alamat</th>
-                    <th>Paket Layanan</th>
-                    <th>Tanggal Disetujui</th>
+                    <th>{t('Nama Pelanggan')}</th>
+                    <th>{t('Nomor Telepon')}</th>
+                    <th>{t('Alamat')}</th>
+                    <th>{t('Paket Layanan')}</th>
+                    <th>{t('Tanggal Disetujui')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -304,7 +307,7 @@ export default function ResellerReferralPage() {
                         <div className="text-xxs text-muted">{money(cust.package.price)}</div>
                       </td>
                       <td className="text-xs text-muted">
-                        {cust.reviewedAt ? new Date(cust.reviewedAt).toLocaleDateString('id-ID', zoned()) : '-'}
+                        {cust.reviewedAt ? date(cust.reviewedAt) : '-'}
                       </td>
                     </tr>
                   ))}
@@ -318,25 +321,25 @@ export default function ResellerReferralPage() {
         <div className="card" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
           <h3 className="text-lg font-bold mb-4 pb-3 flex items-center gap-2" style={{ borderBottom: '1px solid var(--glass-border)' }}>
             <DollarSign style={{ width: '18px', height: '18px', color: 'var(--success)' }} />
-            <span>Mutasi Komisi Masuk</span>
+            <span>{t('Mutasi Komisi Masuk')}</span>
           </h3>
 
           {commissionTransactions.length === 0 ? (
             <div className="text-center py-10">
-              <p className="text-muted text-sm mb-0">Belum ada komisi masuk.</p>
+              <p className="text-muted text-sm mb-0">{t('Belum ada komisi masuk.')}</p>
             </div>
           ) : (
             <div className="flex flex-col gap-3" style={{ maxHeight: '450px', overflowY: 'auto' }}>
               {commissionTransactions.map(tx => (
                 <div key={tx.id} className="p-3 rounded-md" style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid var(--glass-border)' }}>
                   <div className="flex justify-between items-start mb-1">
-                    <strong className="text-xs" style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '140px' }} title={tx.description || ''}>
-                      {tx.description?.replace('Komisi referral: ', '')}
+                    <strong className="text-xs" style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '140px' }} title={ledgerText(tx.description)}>
+                      {ledgerText(tx.description).replace(/^Komisi referral( pelanggan baru)?: /, '')}
                     </strong>
                     <span className="font-mono text-sm font-bold text-success">+{money(tx.amount)}</span>
                   </div>
                   <div className="text-xxs text-muted text-right mt-1">
-                    {new Date(tx.createdAt).toLocaleDateString('id-ID', zoned({ hour: '2-digit', minute: '2-digit' }))}
+                    {date(tx.createdAt, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </div>
                 </div>
               ))}

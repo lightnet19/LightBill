@@ -36,6 +36,12 @@ async function main() {
       data: { tenantId: tenant.id, customerId: debtor.id, period, amount: 100000, totalAmount: 100000, status: 'jatuh_tempo', dueDate: new Date(`${period}-20`) },
     })).id);
   }
+  // A partner of a second ISP, which writes English.
+  const abroad = await prisma.tenant.create({ data: { name: 'ISP Abroad', slug: 'isp-abroad', language: 'en', currency: 'USD' } });
+  const partner = await prisma.staff.create({
+    data: { tenantId: abroad.id, name: 'Partner Abroad', username: 'partner-abroad', role: 'reseller', passwordHash: hashSync('partner-abroad-pass', 4) },
+  });
+  await prisma.mitra.create({ data: { tenantId: abroad.id, name: 'Partner Abroad', phone: '081211110009', staffId: partner.id, slug: 'mitra-abroad' } });
   // An ISP on its first day: no customers, routers or packages yet.
   const fresh = await prisma.tenant.create({ data: { name: 'ISP Baru', slug: 'isp-baru' } });
   await prisma.staff.create({
