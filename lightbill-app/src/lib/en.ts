@@ -2541,6 +2541,7 @@ export const EN: Record<string, string> = {
   "Tidak ada log detail untuk versi ini.": "No details recorded for this version.",
   "Version History & Changelog": "Version history & changelog",
   // Errors and results the server sends
+  'Nama, kecepatan, dan profil paket harus diisi.': 'The package name, speed and profile are required.',
   "Gagal memuat absensi.": "Could not load attendance.",
   "Tipe absensi (in/out) tidak valid.": "Invalid attendance type (in/out).",
   "Gagal menyimpan absensi.": "Could not save attendance.",

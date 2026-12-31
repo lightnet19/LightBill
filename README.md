@@ -201,7 +201,7 @@ Di produksi server **berhenti saat start** bila salah satu secret wajib kosong, 
 | WhatsApp Baileys (mode lokal) | ✅ | ❌ (pakai mode cloud) |
 | Unggah bukti transfer | ✅ disk lokal | ❌ filesystem tidak persisten |
 | Rate limit | `RATE_LIMIT_STORE=memory` | `RATE_LIMIT_STORE=db` |
-| Cron | crontab (5 job) | Vercel Cron (paket gratis: 2 job) |
+| Cron | crontab (5 job) | Vercel Cron (paket gratis: hanya jadwal harian) |
 
 ### Ringkasan instalasi produksi
 
