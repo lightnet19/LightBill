@@ -21,7 +21,8 @@ export async function GET(request: Request) {
             timezone: true,
             country: true,
             currency: true,
-            language: true
+            language: true,
+            commissionBasis: true
           }
         }
       }

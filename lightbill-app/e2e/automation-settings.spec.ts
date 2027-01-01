@@ -16,8 +16,11 @@ test('the billing automation settings are on by default and are saved', async ({
   await expect(usage).toBeChecked();
   await expect(page.getByLabel('Nyalakan Internet Saat Penangguhan Diberikan')).toBeChecked();
   await usage.uncheck();
+  const basis = page.getByLabel('Dasar Komisi Mitra untuk Pelanggan Baru');
+  await basis.selectOption({ label: 'Tagihan bulan penuh pertama' });
+  await expect(page.getByText('Komisi menunggu sampai pelanggan melunasi tagihan untuk satu bulan penuh.')).toBeVisible();
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/set-${info.project.name}.png` });
   await page.getByRole('button', { name: /Simpan/ }).first().click();
-  await expect.poll(() => [sent.billUsageOnStop, sent.graceReconnects]).toEqual([false, true]);
+  await expect.poll(() => [sent.billUsageOnStop, sent.graceReconnects, sent.commissionBasis]).toEqual([false, true, 'full_month']);
   await ctx.close();
 });

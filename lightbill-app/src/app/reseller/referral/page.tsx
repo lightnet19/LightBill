@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
+import { COMMISSION_TEXT, commissionBasisOf, type CommissionBasis } from '@/lib/commission';
 import { copyText } from '@/lib/clipboard';
 
 interface ReferredCustomer {
@@ -44,6 +45,7 @@ interface ResellerInfo {
   name: string;
   slug: string;
   commissionRate: number;
+  commissionBasis: CommissionBasis;
   balance: number;
 }
 export default function ResellerReferralPage() {
@@ -87,6 +89,7 @@ export default function ResellerReferralPage() {
         name: data.mitra.name,
         slug: data.mitra.slug || '',
         commissionRate: data.mitra.commissionRate,
+        commissionBasis: commissionBasisOf(data.mitra.tenant.commissionBasis),
         balance: data.mitra.balance
       });
       setCustomSlug(data.mitra.slug || '');
@@ -192,7 +195,7 @@ export default function ResellerReferralPage() {
             <span>{t('Link Referral & Promosi Anda')}</span>
           </h3>
 
-          <p className="text-sm text-muted mb-5">{t('Sebarkan link referral unik Anda ke calon pelanggan. Ketika pelanggan mendaftar melalui link ini dan membayar tagihan pertama mereka, komisi akan otomatis ditambahkan ke saldo deposit Anda.')}</p>
+          <p className="text-sm text-muted mb-5">{t('Sebarkan link referral unik Anda ke calon pelanggan. Ketika pelanggan mendaftar melalui link ini dan membayar tagihannya, komisi akan otomatis ditambahkan ke saldo deposit Anda.')}</p>
 
           <div className="flex items-center gap-3 flex-wrap mb-6">
             <input
@@ -250,13 +253,13 @@ export default function ResellerReferralPage() {
           <div className="p-4 rounded-md mb-4 text-center" style={{ backgroundColor: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.1)' }}>
             <span className="text-xs text-muted block mb-1">{t('Persentase Komisi')}</span>
             <h2 className="text-4xl font-extrabold text-warning">{reseller ? ratePercent(reseller.commissionRate) : '-'}%</h2>
-            <span className="text-xxs text-muted mt-2 block">{t('Dari tagihan pertama tiap pelanggan baru')}</span>
+            <span className="text-xxs text-muted mt-2 block">{t(COMMISSION_TEXT[reseller?.commissionBasis ?? 'bill'].from)}</span>
           </div>
 
           <div className="text-xs text-muted flex flex-col gap-2">
             <div className="flex gap-2 items-start">
               <span>✅</span>
-              <span>{t('Komisi dihitung dari tagihan pertama yang dilunasi oleh pelanggan.')}</span>
+              <span>{t(COMMISSION_TEXT[reseller?.commissionBasis ?? 'bill'].rule)}</span>
             </div>
             <div className="flex gap-2 items-start">
               <span>✅</span>
