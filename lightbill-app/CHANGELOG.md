@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`scripts/radius-setup.sh` tidak bisa dipakai:** FreeRADIUS gagal start, rahasia API tidak terkirim saat login, dan balasan yang berhasil tetap menjadi penolakan. Ketiganya diperbaiki dan diuji dengan FreeRADIUS 3.2. Bila skrip versi lama pernah dijalankan, jalankan lagi, lalu perbarui `RADIUS_API_SECRET` dan secret di router.
+- Panduan RADIUS kini menyebut bahwa server PPPoE harus memakai PAP saja, dan secret dicetak oleh skrip (bukan dibuat sendiri lalu dimasukkan).
+- Skrip backup harian di panduan deploy gagal di server yang tidak memakai WhatsApp lokal, sehingga backup lama tidak pernah dihapus. Bila skrip itu sudah dipasang, perbarui `/opt/lightbill/backup.sh` menurut `docs/DEPLOYMENT.md` bagian 8.1.
+
 ## [5.27.1] - 2027-01-01
 
 ### Fixed

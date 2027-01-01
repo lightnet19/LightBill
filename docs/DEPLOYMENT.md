@@ -378,11 +378,22 @@ Tambahkan OLT di **OLT Manager**. Bila server tidak bisa menjangkau OLT langsung
 
 ### 5.7 RADIUS (opsional)
 
-Bila autentikasi PPPoE terpusat lewat FreeRADIUS:
+Bila autentikasi PPPoE terpusat lewat FreeRADIUS (Ubuntu/Debian):
 
-1. Buat secret (≥ 24 karakter), isi `RADIUS_API_SECRET` dan `RADIUS_ALLOWED_IPS` (IP server FreeRADIUS) di `.env`, lalu `sudo -u lightbill pm2 restart lightbill`.
-2. Di server FreeRADIUS, jalankan `sudo bash scripts/radius-setup.sh` dari repo dan masukkan secret yang sama.
-3. Ganti RADIUS secret di setiap router dengan nilai yang dicetak skrip.
+1. Di server FreeRADIUS, jalankan `sudo bash scripts/radius-setup.sh` dari repo. Skrip menanyakan alamat API (`https://billing.isp-anda.id/api/radius`) dan subnet router, lalu **mencetak dua nilai satu kali**: `RADIUS_API_SECRET` dan secret RADIUS untuk router.
+2. Di server Light.Bill, isi `.env` dengan `RADIUS_API_SECRET` tersebut dan `RADIUS_ALLOWED_IPS` (IP server FreeRADIUS), lalu `sudo -u lightbill pm2 restart lightbill`.
+3. Di **Router Manager**, ubah router ke mode **RADIUS Server Terpusat**, isi secret RADIUS dari skrip dan **NAS IP Address** (alamat router sebagaimana dikirim ke FreeRADIUS).
+4. Di terminal MikroTik (ganti alamat dan secret):
+
+```
+/radius add service=ppp address=IP-FREERADIUS secret=SECRET-DARI-SKRIP
+/ppp aaa set use-radius=yes accounting=yes interim-update=5m
+/interface pppoe-server server set [find] authentication=pap
+```
+
+**Harus PAP.** Light.Bill memeriksa password sendiri, sehingga memerlukan password sebagaimana dikirim router. Dengan CHAP atau MS-CHAP (bawaan MikroTik) semua login ditolak. PAP tidak mengenkripsi password di antara modem dan router.
+
+Bila `radius-setup.sh` versi 5.27.1 atau lebih lama pernah dijalankan, jalankan lagi versi terbaru: versi lama membuat FreeRADIUS tidak bisa start. Nilai secret berubah, jadi ulangi langkah 2 sampai 4.
 
 ### 5.8 OCR bukti transfer (opsional)
 
@@ -550,7 +561,10 @@ set -euo pipefail
 STAMP=$(date +%F)
 DEST=/var/backups/lightbill
 sqlite3 /var/lib/lightbill/lightbill.db ".backup '$DEST/db-$STAMP.sqlite'"
-tar -czf "$DEST/files-$STAMP.tar.gz" /var/lib/lightbill/receipts /var/lib/lightbill/whatsapp_session /opt/lightbill/app/lightbill-app/.env
+# Folder sesi WhatsApp baru ada setelah WhatsApp lokal dipakai.
+FILES="/var/lib/lightbill/receipts /opt/lightbill/app/lightbill-app/.env"
+[ -d /var/lib/lightbill/whatsapp_session ] && FILES="$FILES /var/lib/lightbill/whatsapp_session"
+tar -czf "$DEST/files-$STAMP.tar.gz" $FILES
 find "$DEST" -type f -mtime +14 -delete
 ```
 

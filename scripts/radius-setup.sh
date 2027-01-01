@@ -24,6 +24,7 @@ fi
 # Secrets: the REST password must match RADIUS_API_SECRET in Light.Bill's
 # environment; the RADIUS shared secret must match the routers' RADIUS config.
 API_SECRET="$(openssl rand -hex 24)"
+API_BASIC="$(printf 'radius:%s' "$API_SECRET" | base64 -w0)"
 RADIUS_SHARED_SECRET="$(openssl rand -hex 16)"
 read -p "Router subnet allowed to send RADIUS requests (e.g. 10.0.0.0/8) [0.0.0.0/0]: " ROUTER_SUBNET
 ROUTER_SUBNET="${ROUTER_SUBNET:-0.0.0.0/0}"
@@ -52,17 +53,14 @@ rest {
     # Use JSON for encoding attributes
     body = 'json'
 
-    # Authentication request (HTTP Basic auth to Light.Bill)
-    # Option names follow FreeRADIUS 3.0 rlm_rest; check them against the
-    # installed version (/etc/freeradius/3.0/mods-available/rest.orig).
+    # Authentication request. rlm_rest would log in here with the subscriber's
+    # own name and password, so the API secret is sent as a header instead
+    # (see the authorize section of the virtual server).
     authenticate {
         uri = "\${..connect_uri}/auth"
         method = 'post'
         body = 'json'
-        auth = 'basic'
-        username = 'radius'
-        password = '${API_SECRET}'
-        require_auth = yes
+        auth = 'none'
     }
 
     # Accounting request
@@ -117,18 +115,27 @@ server default {
     }
 
     authorize {
-        # Process requests through REST module
-        rest
-        if (ok) {
+        # Light.Bill checks the password itself, so it needs the password as
+        # the router sent it: PAP only (no CHAP / MS-CHAP).
+        if (User-Password) {
             update control {
                 Auth-Type := rest
+                REST-HTTP-Header := "Authorization: Basic ${API_BASIC}"
             }
+        }
+        else {
+            reject
         }
     }
 
     authenticate {
         Auth-Type rest {
             rest
+            # rlm_rest answers "updated" when the reply carries attributes
+            # (speed, isolation pool), which alone does not count as accepted.
+            if (updated) {
+                ok
+            }
         }
     }
 
@@ -141,6 +148,9 @@ EOF
 # Disable default and inner-tunnel, enable lightbill-rest
 rm -f /etc/freeradius/3.0/sites-enabled/default
 rm -f /etc/freeradius/3.0/sites-enabled/inner-tunnel
+# EAP (Wi-Fi 802.1X) needs the sites removed above; FreeRADIUS does not start
+# with it enabled.
+rm -f /etc/freeradius/3.0/mods-enabled/eap
 ln -sf /etc/freeradius/3.0/sites-available/lightbill-rest /etc/freeradius/3.0/sites-enabled/lightbill-rest
 
 # 5. Setup Clients (MikroTik routers)
@@ -160,8 +170,8 @@ client lightbill_routers {
     require_message_authenticator = no
 }
 EOF
-chgrp freerad clients.conf mods-available/rest
-chmod 640 clients.conf mods-available/rest
+chgrp freerad clients.conf mods-available/rest sites-available/lightbill-rest
+chmod 640 clients.conf mods-available/rest sites-available/lightbill-rest
 
 # 6. Restart Service
 echo "-> Restarting FreeRADIUS service..."
@@ -178,5 +188,7 @@ echo "      RADIUS_API_SECRET=${API_SECRET}"
 echo "      RADIUS_ALLOWED_IPS=<this server's IP as seen by Light.Bill>"
 echo " 2) Set this RADIUS secret on every MikroTik router:"
 echo "      ${RADIUS_SHARED_SECRET}"
+echo " 3) On every router, let the PPPoE server use PAP only:"
+echo "      /interface pppoe-server server set [find] authentication=pap"
 echo " Store both values somewhere safe; they are not shown again."
 echo "============================================================"
