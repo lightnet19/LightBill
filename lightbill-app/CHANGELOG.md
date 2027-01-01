@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.27.3] - 2027-01-01
+
 ### Fixed
 - OLT lewat Telnet: perintah tidak menunggu OLT selesai menjawab, hanya menunggu 2 detik. Jawaban yang lambat terpotong, sehingga perintah yang ditolak OLT (misalnya saat registrasi atau hapus ONT) bisa tercatat berhasil. Kini menunggu prompt, dan gagal bila prompt tidak muncul dalam 30 detik.
 - Bridge Agent OLT: pada instalasi menurut panduan, setiap perintah Telnet baru dijawab setelah 10 detik atau lebih. Kini dijawab begitu OLT selesai. **Pengguna agen perlu mengganti `index.js` di komputer agen** dengan `src/lib/olt/agent/index.js` versi ini, lalu menjalankan ulang layanannya.
