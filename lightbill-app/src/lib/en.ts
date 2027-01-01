@@ -3972,6 +3972,7 @@ export const EN_PATTERNS: Record<string, string> = {
   "Gagal menghubungi server {gateway}.": "Could not reach the {gateway} server.",
   "Telat bayar tagihan ({count}x)": "Paid bills late ({count}x)",
   "Baris tanpa ID dilewati di {file}": "A row without an ID was skipped in {file}",
+  "Pemetaan ODP {count} pelanggan tidak dipulihkan karena ODP-nya tidak ada di sini (ODC/ODP tidak termasuk backup).": "The ODP mapping of {count} customers was not restored because their ODPs do not exist here (ODC/ODP are not part of a backup).",
   "Perangkat dengan ID {id} tidak ditemukan.": "Device ID {id} not found.",
   "Perangkat {device} (SN: {sn}) tidak tersedia (status: {status}).": "Device {device} (SN: {sn}) is not available (status: {status}).",
   "Perangkat {device} (SN: {sn}) baru saja diambil orang lain.": "Device {device} (SN: {sn}) was just taken by someone else.",
