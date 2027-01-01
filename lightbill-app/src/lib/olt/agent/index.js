@@ -255,10 +255,12 @@ app.post('/api/olt-proxy/command', async (req, res) => {
     const promptRegex = parsePrompt(customPrompt, session.shellPrompt);
 
     if (session.type === 'telnet') {
-      const output = await session.connection.send(command, {
-        shellPrompt: promptRegex,
-        timeout: 15000
-      });
+      // Without waitFor, send() returns after a fixed time, answer complete or not.
+      const output = String(await session.connection.send(command, {
+        waitFor: promptRegex,
+        sendTimeout: 25000
+      }));
+      if (!promptRegex.test(output)) throw new Error(`Command execution timeout: ${command}`);
       return res.json({ success: true, output });
     } else if (session.type === 'ssh') {
       const output = await session.sendCommand(command, promptRegex, 15000);

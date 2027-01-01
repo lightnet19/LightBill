@@ -35,13 +35,16 @@ export class TelnetSession {
     await this.connection.connect(params);
   }
 
-  async sendCommand(cmd: string, customPrompt?: string | RegExp): Promise<string> {
+  /**
+   * `send` of telnet-client returns after a fixed time unless `waitFor` is
+   * given: a slow answer came back cut off, and an error in the missing part
+   * went unnoticed. Wait for the prompt, and fail when it does not come.
+   */
+  async sendCommand(cmd: string, customPrompt?: string | RegExp, timeoutMs = 30000): Promise<string> {
     assertCliSafe(cmd);
-    const prompt = customPrompt || this.shellPrompt;
-    const response = await this.connection.send(cmd, {
-      shellPrompt: prompt,
-      timeout: 10000
-    });
+    const prompt = new RegExp(customPrompt || this.shellPrompt);
+    const response = String(await this.connection.send(cmd, { waitFor: prompt, sendTimeout: timeoutMs }));
+    if (!prompt.test(response)) throw new Error(`Command execution timeout: ${cmd}`);
     return response;
   }
 
