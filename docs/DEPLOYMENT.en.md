@@ -380,11 +380,22 @@ Add the OLT in **OLT**. When the server cannot reach it directly, install the br
 
 ### 5.7 RADIUS (optional)
 
-For central PPPoE authentication through FreeRADIUS:
+For central PPPoE authentication through FreeRADIUS (Ubuntu/Debian):
 
-1. Create a secret (24 characters or more), set `RADIUS_API_SECRET` and `RADIUS_ALLOWED_IPS` (the FreeRADIUS server's IP) in `.env`, then `sudo -u lightbill pm2 restart lightbill`.
-2. On the FreeRADIUS server run `sudo bash scripts/radius-setup.sh` from the repository and enter the same secret.
-3. Replace the RADIUS secret on every router with the value the script prints.
+1. On the FreeRADIUS server run `sudo bash scripts/radius-setup.sh` from the repository. It asks for the API address (`https://billing.isp-anda.id/api/radius`) and the router subnet, then **prints two values once**: `RADIUS_API_SECRET` and the RADIUS secret for the routers.
+2. On the Light.Bill server put that `RADIUS_API_SECRET` and `RADIUS_ALLOWED_IPS` (the FreeRADIUS server's IP) in `.env`, then `sudo -u lightbill pm2 restart lightbill`.
+3. In **Router Manager** switch the router to the central RADIUS mode, and enter the RADIUS secret from the script and the **NAS IP Address** (the router's address as it sends it to FreeRADIUS).
+4. In the MikroTik terminal (replace the address and secret):
+
+```
+/radius add service=ppp address=FREERADIUS-IP secret=SECRET-FROM-SCRIPT
+/ppp aaa set use-radius=yes accounting=yes interim-update=5m
+/interface pppoe-server server set [find] authentication=pap
+```
+
+**PAP is required.** Light.Bill checks passwords itself, so it needs the password as the router sends it. With CHAP or MS-CHAP (the MikroTik default) every login is refused. PAP does not encrypt the password between the modem and the router.
+
+If `radius-setup.sh` of version 5.27.1 or older was run, run the current one again: the old one leaves FreeRADIUS unable to start. The secrets change, so repeat steps 2 to 4.
 
 ### 5.8 Receipt OCR (optional)
 
@@ -552,7 +563,10 @@ set -euo pipefail
 STAMP=$(date +%F)
 DEST=/var/backups/lightbill
 sqlite3 /var/lib/lightbill/lightbill.db ".backup '$DEST/db-$STAMP.sqlite'"
-tar -czf "$DEST/files-$STAMP.tar.gz" /var/lib/lightbill/receipts /var/lib/lightbill/whatsapp_session /opt/lightbill/app/lightbill-app/.env
+# The WhatsApp session folder exists only once local WhatsApp has been used.
+FILES="/var/lib/lightbill/receipts /opt/lightbill/app/lightbill-app/.env"
+[ -d /var/lib/lightbill/whatsapp_session ] && FILES="$FILES /var/lib/lightbill/whatsapp_session"
+tar -czf "$DEST/files-$STAMP.tar.gz" $FILES
 find "$DEST" -type f -mtime +14 -delete
 ```
 
