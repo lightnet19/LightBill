@@ -5,7 +5,7 @@ import prisma, { type PrismaTx } from '@/lib/prisma';
 import { sendNotification, sendDirectNotification } from '@/lib/notification-service';
 import { isUniqueViolation } from '@/lib/prisma-errors';
 import { randomVoucherString } from '@/lib/voucher-codes';
-import { isExtraBill } from '@/lib/billing';
+import { commissionableAmount, commissionBasisOf } from '@/lib/commission';
 
 /**
  * Generates a unique, URL-friendly referral code for a customer.
@@ -196,8 +196,9 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
     }
   });
 
-  // Commission is on the subscription, not on an installation or equipment bill.
-  if (reg && reg.referralCode && !isExtraBill(invoice)) {
+  const basis = commissionBasisOf(invoice.tenant.commissionBasis);
+  const commissionable = commissionableAmount(invoice, basis);
+  if (reg && reg.referralCode && commissionable > 0) {
     // Find Mitra by slug (case-insensitive)
     const mitra = await prisma.mitra.findFirst({
       where: {
@@ -221,7 +222,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
         }
       });
 
-      const commAmount = Math.round(invoice.amount * mitra.commissionRate);
+      const commAmount = Math.round(commissionable * mitra.commissionRate);
       let credited = false;
       if (!existingComm && commAmount > 0) {
         try {
@@ -254,8 +255,8 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
             const commission = formatMoney(commAmount, invoice.tenant.currency, lang);
             const balance = formatMoney(mitra.balance + commAmount, invoice.tenant.currency, lang);
             const message = say(lang,
-              `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi tagihan pertamanya!\n\nAnda mendapatkan komisi sebesar *${commission}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *${balance}*.\n\nTerima kasih atas kerja samanya!`,
-              `🎁 *REFERRAL COMMISSION* 🎉\n\nHello *${mitra.name}*,\n\nThe customer you referred (*${invoice.customer.name}*) has paid their first bill!\n\nA commission of *${commission}* has been added to your balance.\n\nYour balance now: *${balance}*.\n\nThank you for working with us!`);
+              `🎁 *KOMISI REFERRAL MASUK* 🎉\n\nHalo Mitra *${mitra.name}*,\n\nPelanggan yang Anda referensikan (*${invoice.customer.name}*) telah melunasi ${basis === 'full_month' ? 'tagihan bulan penuh pertamanya' : 'tagihan pertamanya'}!\n\nAnda mendapatkan komisi sebesar *${commission}* yang telah ditambahkan ke saldo Anda.\n\nSaldo Anda saat ini: *${balance}*.\n\nTerima kasih atas kerja samanya!`,
+              `🎁 *REFERRAL COMMISSION* 🎉\n\nHello *${mitra.name}*,\n\nThe customer you referred (*${invoice.customer.name}*) has paid their first ${basis === 'full_month' ? 'full-month bill' : 'bill'}!\n\nA commission of *${commission}* has been added to your balance.\n\nYour balance now: *${balance}*.\n\nThank you for working with us!`);
             
             sendDirectNotification(invoice.tenantId, { phone: mitra.phone }, {
               subject: say(lang, 'KOMISI REFERRAL MASUK', 'Referral commission'),

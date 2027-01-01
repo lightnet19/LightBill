@@ -1,3 +1,4 @@
+import { COMMISSION_BASES, commissionBasisOf } from '@/lib/commission';
 import { isCountry } from '@/lib/countries';
 import { isCurrency } from '@/lib/money';
 import { isLanguage } from '@/lib/i18n';
@@ -76,6 +77,7 @@ export async function GET(req: NextRequest) {
       ppnType: tenant.ppnType,
       billUsageOnStop: tenant.billUsageOnStop,
       graceReconnects: tenant.graceReconnects,
+      commissionBasis: commissionBasisOf(tenant.commissionBasis),
       enableAdminFee: tenant.enableAdminFee,
       adminFeeType: tenant.adminFeeType,
       adminFeeValue: tenant.adminFeeValue,
@@ -151,6 +153,7 @@ export async function PUT(req: NextRequest) {
       ppnType,
       billUsageOnStop,
       graceReconnects,
+      commissionBasis,
       enableAdminFee,
       adminFeeType,
       adminFeeValue,
@@ -252,6 +255,7 @@ export async function PUT(req: NextRequest) {
     if (ppnType !== undefined) updateData.ppnType = ppnType;
     if (typeof billUsageOnStop === 'boolean') updateData.billUsageOnStop = billUsageOnStop;
     if (typeof graceReconnects === 'boolean') updateData.graceReconnects = graceReconnects;
+    if (COMMISSION_BASES.includes(commissionBasis)) updateData.commissionBasis = commissionBasis;
     if (enableAdminFee !== undefined) updateData.enableAdminFee = enableAdminFee;
     if (adminFeeType !== undefined) updateData.adminFeeType = adminFeeType;
     if (adminFeeValue !== undefined) updateData.adminFeeValue = parseFloat(adminFeeValue) || 0;

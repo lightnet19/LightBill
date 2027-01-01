@@ -62,6 +62,7 @@ interface TenantSettings {
   currencyLocked: boolean;
   billUsageOnStop: boolean;
   graceReconnects: boolean;
+  commissionBasis: string;
   enableAdminFee: boolean;
   adminFeeType: 'flat' | 'percent';
   adminFeeValue: number;
@@ -128,6 +129,7 @@ export default function SettingsPage() {
     currencyLocked: true,
     billUsageOnStop: true,
     graceReconnects: true,
+    commissionBasis: 'bill',
     enableAdminFee: false,
     adminFeeType: 'flat',
     adminFeeValue: 0,
@@ -206,6 +208,7 @@ export default function SettingsPage() {
             currencyLocked: data.currencyLocked,
             billUsageOnStop: data.billUsageOnStop !== false,
             graceReconnects: data.graceReconnects !== false,
+            commissionBasis: data.commissionBasis || 'bill',
             enableAdminFee: !!data.enableAdminFee,
             adminFeeType: data.adminFeeType || 'flat',
             adminFeeValue: data.adminFeeValue !== undefined ? Number(data.adminFeeValue) : 0,
@@ -1212,6 +1215,31 @@ export default function SettingsPage() {
                     {t('Pelanggan yang terisolir langsung aktif kembali sampai tanggal janji bayar, lalu diisolir otomatis bila belum membayar.')}
                   </span>
                 </div>
+              </div>
+              <div className="p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <label htmlFor="commissionBasis" className="font-semibold text-sm" style={{ display: 'block' }}>
+                  {t('Dasar Komisi Mitra untuk Pelanggan Baru')}
+                </label>
+                <select
+                  id="commissionBasis"
+                  className="form-input"
+                  style={{ marginTop: 8 }}
+                  value={settings.commissionBasis}
+                  onChange={e => setSettings({ ...settings, commissionBasis: e.target.value })}
+                >
+                  <option value="bill">{t('Tagihan pertama yang dibayar')}</option>
+                  <option value="full_month">{t('Tagihan bulan penuh pertama')}</option>
+                  <option value="package">{t('Harga paket penuh')}</option>
+                </select>
+                <span className="text-xs text-muted leading-relaxed" style={{ display: 'block', marginTop: 8 }}>
+                  {settings.commissionBasis === 'full_month'
+                    ? t('Komisi menunggu sampai pelanggan melunasi tagihan untuk satu bulan penuh. Tagihan yang hanya beberapa hari dilewati.')
+                    : settings.commissionBasis === 'package'
+                      ? t('Komisi penuh langsung masuk pada pelunasan pertama. Untuk pelanggan yang aktif di akhir bulan, komisinya bisa lebih besar daripada yang dibayar.')
+                      : t('Komisi langsung masuk, sebanding dengan hari yang ditagih. Pelanggan yang aktif di akhir bulan menghasilkan komisi kecil.')}
+                  {' '}{settings.commissionBasis !== 'package' && t('Pajak dan biaya admin tidak dihitung.')}
+                  {' '}{t('Komisi yang sudah masuk tidak berubah.')}
+                </span>
               </div>
             </div>
 

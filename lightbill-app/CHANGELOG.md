@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Dasar komisi mitra bisa dipilih** di Pengaturan: tagihan pertama yang dibayar, tagihan bulan penuh pertama, atau harga paket penuh. Keterangan di portal mitra mengikuti pilihannya. Migrasi `0024_commission_basis`: ISP yang sudah ada tetap memakai harga paket penuh sampai mengubahnya; ISP baru memakai tagihan pertama yang dibayar.
+
+### Fixed
+- Portal mitra menulis komisi dihitung dari tagihan pertama yang dilunasi, padahal dihitung dari harga paket penuh. Pelanggan yang aktif di akhir bulan bisa menghasilkan komisi yang lebih besar daripada pembayarannya.
+
 ## [5.27.6] - 2027-01-01
 
 ### Fixed

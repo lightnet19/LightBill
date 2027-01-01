@@ -87,6 +87,8 @@ model Tenant {
   billUsageOnStop Boolean @default(true) // tagih hari terpakai saat pelanggan berhenti (sementara/nonaktif)
   graceReconnects Boolean @default(true) // penangguhan langsung menyalakan pelanggan yang terisolir
 
+  commissionBasis String @default("bill") // dasar komisi mitra: bill, full_month, package (lib/commission.ts)
+
   // OLT Alert & History Config
   oltAlertEnabled         Boolean @default(false)
   oltAlertThresholdWarn   Float   @default(-26.0)

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, hasSession } from '@/lib/api';
 import { ratePercent } from '@/lib/rate-percent';
+import { COMMISSION_TEXT, commissionBasisOf } from '@/lib/commission';
 import { copyText } from '@/lib/clipboard';
 
 interface Transaction {
@@ -50,6 +51,7 @@ interface MitraData {
   tenant: {
     name: string;
     timezone?: string; country?: string; currency?: string; language?: string;
+    commissionBasis: string;
   };
 }
 
@@ -201,7 +203,7 @@ export default function ResellerDashboard() {
           </div>
           <div className="text-xs text-muted flex items-center gap-1">
             <TrendingUp style={{ width: '12px', height: '12px', color: 'var(--warning)' }} />
-            <span>{t('Komisi: {rate}% dari tagihan pertama', { rate: ratePercent(mitra.commissionRate) })}</span>
+            <span>{t(COMMISSION_TEXT[commissionBasisOf(mitra.tenant.commissionBasis)].card, { rate: ratePercent(mitra.commissionRate) })}</span>
           </div>
         </div>
 
