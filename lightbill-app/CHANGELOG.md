@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.27.1] - 2027-01-01
+
 ### Fixed
 - Nama atau username karyawan dan nama, kecepatan, atau profil paket yang hanya berisi spasi kini ditolak. Sebelumnya bisa tercipta akun tanpa username yang tidak bisa dipakai masuk.
 - Panduan deploy Vercel keliru menyebut paket gratis mengizinkan 2 cron. Paket gratis hanya menerima jadwal harian, sehingga `vercel.json` bawaan perlu disesuaikan.
