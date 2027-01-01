@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.27.2] - 2027-01-01
+
 ### Fixed
 - **`scripts/radius-setup.sh` tidak bisa dipakai:** FreeRADIUS gagal start, rahasia API tidak terkirim saat login, dan balasan yang berhasil tetap menjadi penolakan. Ketiganya diperbaiki dan diuji dengan FreeRADIUS 3.2. Bila skrip versi lama pernah dijalankan, jalankan lagi, lalu perbarui `RADIUS_API_SECRET` dan secret di router.
 - Panduan RADIUS kini menyebut bahwa server PPPoE harus memakai PAP saja, dan secret dicetak oleh skrip (bukan dibuat sendiri lalu dimasukkan).
