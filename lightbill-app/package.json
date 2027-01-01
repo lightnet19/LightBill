@@ -1,6 +1,6 @@
 {
   "name": "lightbill-app",
-  "version": "5.27.6",
+  "version": "5.28.0",
   "private": true,
   "scripts": {
     "postinstall": "prisma generate",
