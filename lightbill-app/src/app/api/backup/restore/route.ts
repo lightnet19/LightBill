@@ -454,6 +454,9 @@ export async function POST(request: Request) {
         return found;
       };
 
+      // ODC/ODP are not part of a backup, so a new server has none of them.
+      let unmappedOdp = 0;
+
       // 2. Process records file by file
       for (const fileItem of filesToProcess) {
         const records = parse(fileItem.content, CSV_OPTIONS);
@@ -488,6 +491,7 @@ export async function POST(request: Request) {
             if (existingStaff) mapped.tokenVersion = existingStaff.tokenVersion + 1;
           }
 
+          let odpLost = false;
           try {
             const existing = await delegate(tx, modelName).findUnique({ where: { id: mapped.id }, select: { tenantId: true } });
             if (existing && existing.tenantId !== user.tenantId) {
@@ -497,7 +501,17 @@ export async function POST(request: Request) {
             if (modelName === 'customer' && !skip) {
               if (!(await isOwn('router', mapped.routerId))) throw new RestoreError('router pelanggan ini tidak ada. Sertakan routers.csv.');
               if (!(await isOwn('package', mapped.packageId))) throw new RestoreError('paket pelanggan ini tidak ada. Sertakan packages.csv.');
-              if (mapped.odpId && !(await isOwn('odp', mapped.odpId))) { mapped.odpId = null; mapped.odpPort = null; }
+              if (mapped.odpId && !(await isOwn('odp', mapped.odpId))) {
+                odpLost = true;
+                // A customer already here keeps the port used today.
+                if (existing) {
+                  delete mapped.odpId;
+                  delete mapped.odpPort;
+                } else {
+                  mapped.odpId = null;
+                  mapped.odpPort = null;
+                }
+              }
               if (mapped.referralCode) {
                 const holder = await tx.customer.findUnique({ where: { referralCode: String(mapped.referralCode) }, select: { id: true } });
                 if (holder && holder.id !== mapped.id) delete mapped.referralCode;
@@ -530,6 +544,7 @@ export async function POST(request: Request) {
               await delegate(tx, modelName).update({ where: { id: mapped.id }, data: mapped });
               results.updated++;
             }
+            if (odpLost) unmappedOdp++;
 
             // Customer specific post-processing
             // New active subscribers only; suspended and voucher customers owe nothing.
@@ -551,6 +566,10 @@ export async function POST(request: Request) {
             await tx.customer.updateMany({ where: { id: row.id, ...(mode === 'add' ? { referredById: null } : {}) }, data: { referredById: row.referredById } });
           }
         }
+      }
+
+      if (unmappedOdp > 0) {
+        results.errors.push(`Pemetaan ODP ${unmappedOdp} pelanggan tidak dipulihkan karena ODP-nya tidak ada di sini (ODC/ODP tidak termasuk backup).`);
       }
 
       // Drafts for the running month. Last, so that a bill in the backup wins.
