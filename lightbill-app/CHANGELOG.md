@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.27.5] - 2027-01-01
+
 ### Fixed
 - Restore tidak lagi melepas pemetaan ODP secara diam-diam. Jumlah pelanggan yang pemetaannya tidak bisa dipulihkan kini dilaporkan, dan pada mode Timpa pelanggan yang sudah ada tetap memakai ODP-nya sekarang.
 
