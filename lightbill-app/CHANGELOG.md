@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.27.4] - 2027-01-01
+
 ### Fixed
 - Backup yang menyertakan modul **Akun Staf** tidak bisa direstore oleh siapa pun: berkasnya selalu memuat akun owner, dan satu baris owner membatalkan seluruh restore. Kini baris owner dilewati dan data lainnya direstore. Berkas backup lama tidak perlu dibuat ulang.
 - Restore mode **Timpa** tanpa pilihan "Pulihkan Password Karyawan" tidak lagi mengganti password akun yang sudah ada dengan password acak dan menonaktifkannya. Password dan status akun yang ada dipertahankan.
