@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `scripts/backfill-invoice-period-key.ts` tidak lagi menandai tagihan tambahan sebagai tagihan bulanan, dan tidak lagi melaporkannya (atau tagihan per hari pelengkap) sebagai tagihan ganda yang perlu dibatalkan. Hanya berpengaruh bila skrip dijalankan pada database yang sudah memuat tagihan seperti itu.
+
 ## [5.27.5] - 2027-01-01
 
 ### Fixed
