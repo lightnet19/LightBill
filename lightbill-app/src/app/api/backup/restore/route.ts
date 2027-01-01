@@ -94,6 +94,8 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
+    /** A manifest means the archive came out of "Export", not from hand. */
+    let fromExport = false;
     /** Currency of the amounts; unknown for a single CSV. */
     let backupCurrency = user.currency;
     const filesToProcess: { name: string; content: string }[] = [];
@@ -111,7 +113,7 @@ export async function POST(request: Request) {
         if (manifestEntry && manifestEntry.header.size < 100_000) {
           try {
             const parsed = JSON.parse(manifestEntry.getData().toString('utf8'));
-            if (Array.isArray(parsed?.files)) manifestFiles = parsed.files;
+            if (Array.isArray(parsed?.files)) { manifestFiles = parsed.files; fromExport = true; }
             backupCurrency = parsed?.currency ?? DEFAULT_CURRENCY;
           } catch {
             return NextResponse.json({ error: 'manifest.json pada backup rusak.' }, { status: 400 });
@@ -165,13 +167,21 @@ export async function POST(request: Request) {
 
     // Staff rows: validate roles before touching the database. Nobody can
     // import an owner account, and non-owners cannot import roles at or
-    // above their own rank.
+    // above their own rank. Rows that are never written are let through:
+    // every export holds the owner and the person who made it.
     const importerRank = ROLE_RANK[user.role as Role] ?? 0;
     const staffFile = filesToProcess.find(f => f.name === 'staff.csv');
     if (staffFile) {
       const rows = parse(staffFile.content, CSV_OPTIONS) as Record<string, string>[];
+      const mine = await prisma.staff.findMany({ where: { tenantId: user.tenantId }, select: { id: true, role: true } });
+      const current = new Map(mine.map((s) => [s.id, s.role]));
       for (const row of rows) {
         const role = (row.role || '').toLowerCase();
+        const untouched = row.id === user.id || current.get(row.id) === 'owner'
+          || (mode === 'add' && current.has(row.id))
+          // The owner of the installation the backup came from.
+          || (fromExport && role === 'owner');
+        if (untouched) continue;
         const allowed = isRole(role) && role !== 'owner' &&
           (user.role === 'owner' ? true : ROLE_RANK[role] < importerRank);
         if (!allowed) {
@@ -470,7 +480,7 @@ export async function POST(request: Request) {
           // In Staff module, never touch the importer or any owner account.
           if (modelName === 'staff') {
             const existingStaff = await tx.staff.findUnique({ where: { id: mapped.id } });
-            if (mapped.id === user.id || existingStaff?.role === 'owner') {
+            if (mapped.id === user.id || mapped.role === 'owner' || existingStaff?.role === 'owner') {
               results.skipped++;
               continue;
             }
@@ -510,6 +520,12 @@ export async function POST(request: Request) {
               if (modelName === 'customer') {
                 delete mapped.routerSyncPending;
                 delete mapped.clientTokenVersion;
+              }
+              // Without the passwords of the file, an account that is here
+              // keeps its own password and stays as active as it is.
+              if (modelName === 'staff' && !keepStaffPasswords) {
+                delete mapped.passwordHash;
+                delete mapped.isActive;
               }
               await delegate(tx, modelName).update({ where: { id: mapped.id }, data: mapped });
               results.updated++;
