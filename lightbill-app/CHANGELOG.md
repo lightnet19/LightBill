@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.30.0] - 2027-01-02
+
 ### Changed (tampilan HP untuk semua peran)
 - **Portal pelanggan di HP** memakai bilah bawah (Tagihan, Tiket, Bayar, Koneksi, Akun). Jumlah yang belum dibayar dan tombol Bayar Sekarang ada di atas; riwayat tagihan, tiket, sesi, dan referral tampil sebagai kartu; jendela chat memenuhi lebar layar.
 - **Portal mitra di HP** mendapat bilah bawah (Beranda, Top-Up, Voucher, Referral, Menu).
