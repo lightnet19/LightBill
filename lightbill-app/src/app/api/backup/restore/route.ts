@@ -229,13 +229,14 @@ export async function POST(request: Request) {
         }
         if (resets('staff.csv')) {
           const theirs = { ...mine, staff: { id: { not: user.id }, role: { not: 'owner' } } };
-          const [payrolls, attendance, incentives, inventory] = await Promise.all([
+          const [payrolls, attendance, incentives, cash, inventory] = await Promise.all([
             tx.payroll.count({ where: theirs }),
             tx.attendance.count({ where: theirs }),
             tx.incentiveLog.count({ where: theirs }),
+            tx.cashEntry.count({ where: theirs }),
             tx.inventoryLog.count({ where: { ...mine, actor: { id: { not: user.id }, role: { not: 'owner' } } } }),
           ]);
-          if (payrolls + attendance + incentives + inventory > 0) {
+          if (payrolls + attendance + incentives + cash + inventory > 0) {
             throw new RestoreError('Mode reset tidak dapat dipakai: riwayat gaji, absensi, insentif, atau inventaris karyawan akan ikut terhapus dan tidak ada di backup. Gunakan mode Timpa. Tidak ada data yang diubah.');
           }
         }
@@ -352,6 +353,7 @@ export async function POST(request: Request) {
         passwordHash: keepStaffPasswords ? row.passwordHash : hashSync(randomBytes(24).toString('hex'), 10),
         role: (row.role || '').toLowerCase(),
         avatar: row.avatar || null,
+        ...when(row, 'commissionType', () => ({ commissionType: row.commissionType || null, commissionValue: parseFloat(row.commissionValue) || 0, commissionPayout: row.commissionPayout === 'potong' ? 'potong' : 'payroll' })),
         isActive: keepStaffPasswords ? row.isActive !== 'false' : false,
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
         updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined,

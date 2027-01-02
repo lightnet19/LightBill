@@ -6,7 +6,8 @@ interface NavItem { href: string; label: string; icon: string; actions?: Action[
 export const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
   { section: 'Menu Utama', items: [
     { href: '/dashboard', label: 'Dashboard', icon: '📊' },
-    { href: '/dashboard/loket', label: 'Loket Kasir', icon: '💰', actions: [Action.VERIFY_PAYMENTS] },
+    { href: '/dashboard/loket', label: 'Loket Kasir', icon: '💰', actions: [Action.COLLECT_PAYMENTS] },
+    { href: '/dashboard/setoran', label: 'Setoran & Komisi', icon: '🤝', actions: [Action.COLLECT_PAYMENTS] },
     { href: '/dashboard/pelanggan', label: 'Pelanggan', icon: '👥', actions: [Action.VIEW_CUSTOMERS] },
     { href: '/dashboard/billing', label: 'Billing & Tagihan', icon: '💳', actions: [Action.VIEW_BILLING] },
     { href: '/dashboard/registrasi', label: 'Registrasi Lapangan', icon: '📝', actions: [Action.SUBMIT_REGISTRATION, Action.APPROVE_REGISTRATION] },

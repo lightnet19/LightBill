@@ -171,7 +171,7 @@ export default function PelangganPage() {
   // Authenticated user & grace period states
   const [user, setUser] = useState<{ name: string; role: string; id: string } | null>(null);
   const canManage = can(user, Action.MANAGE_CUSTOMERS);
-  const canPay = can(user, Action.VERIFY_PAYMENTS);
+  const canPay = can(user, Action.COLLECT_PAYMENTS);
   const [showGraceForm, setShowGraceForm] = useState(false);
   const [graceDate, setGraceDate] = useState('');
   const [graceReason, setGraceReason] = useState('');

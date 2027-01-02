@@ -51,7 +51,7 @@ interface PayrollRecord {
 
 interface IncentiveLog {
   id: string;
-  type: 'TICKET_RESOLVED' | 'INSTALLATION_DONE';
+  type: 'TICKET_RESOLVED' | 'INSTALLATION_DONE' | 'COLLECTION';
   amount: number;
   referenceId: string;
   createdAt: string;
@@ -799,7 +799,7 @@ export default function PayrollPage() {
                             <td style={{ padding: '8px' }}>{date(item.createdAt)}</td>
                             <td style={{ padding: '8px' }}>
                               <span className={`badge ${item.type === 'TICKET_RESOLVED' ? 'bg-primary' : 'bg-success'}`}>
-                                {item.type === 'TICKET_RESOLVED' ? t('SLA Trouble Ticket') : t('Registrasi Pelanggan Baru')}
+                                {item.type === 'TICKET_RESOLVED' ? t('SLA Trouble Ticket') : item.type === 'COLLECTION' ? t('Komisi Penagihan') : t('Registrasi Pelanggan Baru')}
                               </span>
                             </td>
                             <td style={{ padding: '8px' }}>

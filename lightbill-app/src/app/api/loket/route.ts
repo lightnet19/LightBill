@@ -25,7 +25,7 @@ const ispLanguage = async (tenantId: string) => {
 
 /** Without ?q= the customers who owe something; with it, whoever matches, owing or not. */
 export async function GET(req: NextRequest) {
-  const guard = await requireStaff(req, Action.VERIFY_PAYMENTS);
+  const guard = await requireStaff(req, Action.COLLECT_PAYMENTS);
   if (!guard.ok) return guard.response;
   const user = guard.user;
 
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
 
 /** Take one customer's payment for one or more of their bills. */
 export async function POST(req: NextRequest) {
-  const guard = await requireStaff(req, Action.VERIFY_PAYMENTS);
+  const guard = await requireStaff(req, Action.COLLECT_PAYMENTS);
   if (!guard.ok) return guard.response;
   const user = guard.user;
 

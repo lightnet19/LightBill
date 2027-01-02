@@ -281,6 +281,7 @@ export async function POST(request: Request) {
         prisma.payroll.count({ where: { staffId: target.id } }),
         prisma.attendance.count({ where: { staffId: target.id } }),
         prisma.incentiveLog.count({ where: { staffId: target.id } }),
+        prisma.cashEntry.count({ where: { staffId: target.id } }),
         prisma.inventoryLog.count({ where: { actorId: target.id } }),
       ]);
       if (history.some((n) => n > 0)) {

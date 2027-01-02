@@ -355,6 +355,7 @@ export default function StaffPage() {
       admin: '🛡️ Administrator',
       kasir: '💵 Kasir Keuangan',
       teknisi: '🔧 Teknisi Lapangan',
+      kolektor: '🛵 Kolektor',
     };
     return t(map[role] || role);
   };
@@ -465,6 +466,7 @@ export default function StaffPage() {
                   <option value="noc">{t('🖥️ NOC (Jaringan & Tiket)')}</option>
                   <option value="kasir">{t('💵 Kasir Keuangan')}</option>
                   <option value="teknisi">{t('🔧 Teknisi Jaringan Lapangan')}</option>
+                  <option value="kolektor">{t('🛵 Kolektor (tagih di lapangan)')}</option>
                 </select>
               </div>
               <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

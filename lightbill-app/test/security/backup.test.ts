@@ -121,11 +121,16 @@ describe('P1-8 reset mode and archive limits', () => {
     expect((await restore(form(csv, { mode: 'reset', confirm: TEST_TENANT_SLUG }))).status).toBe(200);
   });
   it('reset of staff keeps owner accounts', async () => {
+    // Money held by staff is history a reset refuses to drop; other files leave some.
+    await prisma.cashEntry.deleteMany({ where: { tenantId: FX.tenantId } });
+    const cash = await prisma.cashEntry.create({ data: { tenantId: FX.tenantId, staffId: FX.staffId('kasir'), kind: 'tagih', amount: 1, createdById: FX.staffId('kasir') } });
+    expect((await restore(form(staffCsv([]), { mode: 'reset', confirm: TEST_TENANT_SLUG }))).status).toBe(409);
+    await prisma.cashEntry.delete({ where: { id: cash.id } });
     const r = await restore(form(staffCsv([]), { mode: 'reset', confirm: TEST_TENANT_SLUG }));
     expect(r.status).toBe(200);
     expect(await prisma.staff.count({ where: { id: FX.staffId('owner') } })).toBe(1);
     // restore other fixture accounts for later tests
-    for (const role of ['admin', 'noc', 'kasir', 'teknisi', 'reseller']) {
+    for (const role of ['admin', 'noc', 'kasir', 'teknisi', 'kolektor', 'reseller']) {
       await prisma.staff.upsert({
         where: { id: FX.staffId(role) },
         update: {},

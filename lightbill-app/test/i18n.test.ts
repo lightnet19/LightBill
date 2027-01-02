@@ -21,7 +21,7 @@ const FILES = [
   'app/bayar/[tenantSlug]/page.tsx', 'app/bayar/[tenantSlug]/sukses/page.tsx', 'app/hotspot/buy/page.tsx',
   'app/daftar/[tenantSlug]/page.tsx', 'app/ref/[resellerSlug]/page.tsx',
   'app/reseller/layout.tsx', 'app/reseller/page.tsx', 'app/reseller/vouchers/page.tsx', 'app/reseller/deposit/page.tsx', 'app/reseller/referral/page.tsx',
-  'app/login/page.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/page.tsx', 'app/dashboard/loket/page.tsx', 'components/MobileNav.tsx', 'components/HomeMenu.tsx', 'lib/nav-items.ts',
+  'app/login/page.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/page.tsx', 'app/dashboard/loket/page.tsx', 'app/dashboard/setoran/page.tsx', 'components/MobileNav.tsx', 'components/HomeMenu.tsx', 'lib/nav-items.ts',
   'app/dashboard/pelanggan/page.tsx', 'app/dashboard/billing/page.tsx', 'app/dashboard/finance/verifikasi/page.tsx', 'app/dashboard/registrasi/page.tsx',
   'app/dashboard/tickets/page.tsx', 'app/dashboard/livechat/page.tsx', 'app/dashboard/whatsapp/page.tsx', 'app/dashboard/templates/page.tsx',
   'app/dashboard/whatsapp/AiAgentCard.tsx', 'app/dashboard/whatsapp/StaffHoldSetting.tsx',

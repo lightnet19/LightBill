@@ -22,6 +22,8 @@ const statuses = async () => (await prisma.invoice.findMany({ where: { id: { in:
 async function clean() {
   // Other test files record payments as these users too.
   await prisma.invoice.updateMany({ where: { paidById: { in: [FX.staffId('kasir'), FX.staffId('admin')] } }, data: { paidById: null } });
+  // Cash in a cashier's hands is history a staff reset must not throw away.
+  await prisma.cashEntry.deleteMany({ where: { tenantId: FX.tenantId } });
   await prisma.invoice.deleteMany({ where: { customerId: ID } });
   await prisma.customer.deleteMany({ where: { id: ID } });
 }
