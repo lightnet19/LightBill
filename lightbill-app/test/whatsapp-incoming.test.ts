@@ -103,3 +103,34 @@ describe('sender of an incoming message', () => {
     expect(sent[0].text).not.toContain('Voucher ISP Lain');
   });
 });
+
+describe('a reply typed on the ISP phone', () => {
+  const peer = '6285911112222@s.whatsapp.net';
+  const fromPhone = (type: 'notify' | 'append', text: string) =>
+    sockets[0].emit('messages.upsert', { type, messages: [{ key: { fromMe: true, id: text, remoteJid: peer }, message: { conversation: text } }] });
+  const chat = () => prisma.chatConversation.findFirst({ where: { customerId: 'cust-lid' }, include: { messages: true } });
+
+  it('is kept in live chat as a staff reply, and the bot stays quiet', async () => {
+    await fromPhone('notify', 'Teknisi kami berangkat');
+    const c = await chat();
+    expect(c).toMatchObject({ subject: 'livechat', unreadByStaff: 0 });
+    expect(c!.messages).toMatchObject([{ senderType: 'staff', content: 'Teknisi kami berangkat' }]);
+    await receive({ remoteJid: peer }, 'baik, ditunggu');
+    expect(sockets[0].sent).toEqual([]);
+  });
+
+  it('does not count what the engine itself sent', async () => {
+    await fromPhone('append', 'Tagihan Anda terbit');
+    expect(await chat()).toBeNull();
+  });
+
+  it('can be switched off for a number with automatic messages', async () => {
+    await prisma.tenant.update({ where: { id: FX.tenantId }, data: { waPhoneReplies: false } });
+    try {
+      await fromPhone('notify', 'Kami sedang tutup');
+      expect(await chat()).toBeNull();
+    } finally {
+      await prisma.tenant.update({ where: { id: FX.tenantId }, data: { waPhoneReplies: true } });
+    }
+  });
+});

@@ -58,6 +58,9 @@ export default function StaffAlertsCard() {
           {t('Staf tidak selalu membuka aplikasi. Pilih nomor atau grup yang diberi tahu saat ada chat yang menunggu atau tiket baru. Teknisi yang ditugasi diberi tahu lewat nomor di data karyawannya.')}
         </p>
         <p className="text-xxs text-muted mt-1">
+          {t('Notifikasi di HP staf tidak perlu diatur di sini: tiap staf menekan “Aktifkan notifikasi” di beranda, dan menerima sesuai perannya.')}
+        </p>
+        <p className="text-xxs text-muted mt-1">
           {t('Untuk Telegram: masukkan bot ke grup (atau mulai chat dengannya), lalu kirim /idchat untuk mendapatkan ID-nya.')}
           {!telegramReady && <>{' '}<span className="text-danger">{t('Bot Telegram belum diatur di Pengaturan.')}</span></>}
         </p>

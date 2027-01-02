@@ -156,6 +156,10 @@ model Tenant {
   aiApiKey         String?
   aiBaseUrl        String? // alamat layanan kompatibel OpenAI; null = OpenAI resmi
   staffAlerts      String? // JSON: siapa diberi tahu apa (lib/staff-alerts.ts)
+  waPhoneReplies   Boolean @default(true) // balasan dari HP nomor ISP dihitung sebagai balasan staf
+  vapidPublicKey   String? // kunci Web Push, dibuat otomatis saat pertama dipakai
+  vapidPrivateKey  String?
+  pushSubscriptions PushSubscription[]
   aiPersonaName    String?
   aiInfo           String? // info umum ISP yang boleh dijawab agen
   aiHourlyLimit    Int     @default(20) // pesan AI per pelanggan per jam
@@ -190,6 +194,7 @@ model Staff {
   // Where this person is told about tickets assigned to them.
   phone          String?
   telegramChatId String?
+  pushSubscriptions PushSubscription[]
 
   // Two-factor authentication (TOTP, RFC 6238). Secrets are encrypted at
   // rest (ENCRYPTED_FIELDS); recovery codes are stored as HMAC hashes.
@@ -1231,4 +1236,20 @@ model CashEntry {
   staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, staffId])
+}
+
+// A phone or browser where a staff member allowed notifications.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  tenantId  String
+  staffId   String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }

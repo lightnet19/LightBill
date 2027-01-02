@@ -3,6 +3,7 @@ import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState } from 'react';
 import { apiFetch, timeAgo } from '@/lib/api';
 import HomeMenu from '@/components/HomeMenu';
+import PushSetting from '@/components/PushSetting';
 import { Action, can } from '@/lib/permissions';
 import { useStoredUser } from '@/lib/use-stored-user';
 
@@ -40,6 +41,7 @@ export default function DashboardPage() {
 
   return (
     <div className="animate-in">
+      <PushSetting />
       {/* Outage Warning Banner */}
       {activeOutages.length > 0 && (
         <div className="card mb-6" style={{ 

@@ -67,13 +67,15 @@ export async function GET(request: Request) {
     // The gateway API key and the device-pairing QR code grant control of the
     // ISP's WhatsApp account: only messaging managers may see them.
     const canManage = can(user, Action.MANAGE_MESSAGING);
+    const hold = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { staffHoldMinutes: true, waPhoneReplies: true } });
     const settings = {
       gatewayMode: waEngine.gatewayMode,
       apiUrl: waEngine.apiUrl,
       apiKey: canManage ? waEngine.apiKey : undefined,
       phoneNumber: waEngine.phoneNumber,
       botEnabled: waEngine.botEnabled,
-      staffHoldMinutes: (await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { staffHoldMinutes: true } }))?.staffHoldMinutes ?? 60,
+      staffHoldMinutes: hold?.staffHoldMinutes ?? 60,
+      phoneReplies: hold?.waPhoneReplies ?? true,
       localStatus: waEngine.status,
       localUptime: waEngine.uptime
         ? Math.floor((Date.now() - waEngine.uptime.getTime()) / 60000) + 'm'

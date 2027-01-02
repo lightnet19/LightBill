@@ -3922,6 +3922,16 @@ export const EN: Record<string, string> = {
   'Tujuan WhatsApp berupa nomor atau ID grup.': 'A WhatsApp destination is a number or a group id.',
   'Pilih minimal satu jenis pemberitahuan untuk setiap penerima.': 'Choose at least one kind of notification for every recipient.',
   'Nomor WhatsApp tidak valid.': 'The WhatsApp number is not valid.',
+  '🔔 Notifikasi aktif di perangkat ini.': '🔔 Notifications are on for this device.',
+  '🔕 Notifikasi diblokir. Izinkan dari pengaturan situs di browser.': '🔕 Notifications are blocked. Allow them in the site settings of your browser.',
+  '🔕 Browser ini belum mendukung notifikasi. Di iPhone, pasang dulu aplikasi ke Layar Utama.': '🔕 This browser does not support notifications yet. On iPhone, add the app to the Home Screen first.',
+  '🔕 Aktifkan notifikasi agar chat dan tiket sampai walau aplikasi tertutup.': '🔕 Turn on notifications so chats and tickets reach you while the app is closed.',
+  'Matikan': 'Turn off',
+  'Aktifkan notifikasi': 'Turn on notifications',
+  'Perangkat ini tidak bisa didaftarkan untuk notifikasi.': 'This device cannot be registered for notifications.',
+  'Balasan dari HP nomor ISP dihitung sebagai balasan staf': 'Count replies typed on the ISP\'s phone as staff replies',
+  'Matikan bila nomor ini memakai pesan otomatis WhatsApp Business.': 'Turn off if this number uses WhatsApp Business automatic messages.',
+  'Notifikasi di HP staf tidak perlu diatur di sini: tiap staf menekan “Aktifkan notifikasi” di beranda, dan menerima sesuai perannya.': 'Notifications on staff phones need no setup here: each person presses “Turn on notifications” on the home page and gets what concerns their role.',
   'Alamat API AI tidak valid.': 'The AI API address is not valid.',
 };
 

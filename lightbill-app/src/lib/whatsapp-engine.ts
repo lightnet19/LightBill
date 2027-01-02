@@ -3,6 +3,7 @@ import { localeOf } from '@/lib/tenant-zone';
 import type { Customer, Package } from '@prisma/client';
 import { ispName } from '@/lib/isp-name';
 import makeWASocket, {
+  type WAMessage,
   DisconnectReason,
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
@@ -22,7 +23,7 @@ import { errorMessage } from '@/lib/errors';
 import { appTimezone, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
 import { menuReply, notRegisteredReply } from '@/lib/bot-menu';
-import { say } from '@/lib/i18n';
+import { isLanguage, say } from '@/lib/i18n';
 import { tenantLocale } from '@/lib/tenant-zone';
 import { oldestUnpaidInvoice } from '@/lib/bot-billing';
 import { botResumed, findOrOpenConversation, heldByStaff, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
@@ -195,6 +196,30 @@ function extractNumber(jid: string): string {
  * remoteJidAlt or is known from an earlier message. Null for groups, status
  * and channels. Replies still go to the original address.
  */
+/** Staff answering from the ISP's phone: kept in Live Chat, and the bot stays quiet as for any staff reply. */
+async function recordPhoneReply(tenantId: string, sock: WASocket, msg: WAMessage): Promise<void> {
+  const jid = msg.key.remoteJid;
+  if (!jid || !msg.message) return;
+  const { text, image, other } = readIncoming(msg.message);
+  const content = text.trim() || other?.note || (image ? '📷' : '');
+  if (!content) return; // reactions, receipts and the like
+  const phoneJid = await senderPhoneJid(tenantId, sock, msg.key);
+  if (!phoneJid) return;
+  const customer = await findCustomerByPhone(extractNumber(phoneJid), tenantId);
+  if (!customer) return;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { waPhoneReplies: true, language: true } });
+  if (!tenant?.waPhoneReplies) return;
+  const conversation = await findOrOpenConversation(tenantId, customer.id, 'whatsapp');
+  await prisma.chatMessage.create({
+    data: { conversationId: conversation.id, senderType: 'staff', senderName: say(isLanguage(tenant.language) ? tenant.language : 'id', 'HP ISP', 'ISP phone'), content, contentType: 'text' },
+  });
+  await prisma.chatConversation.update({
+    where: { id: conversation.id },
+    data: { ...heldByStaff(), lastMessageAt: new Date(), unreadByStaff: 0, channel: 'whatsapp' },
+  });
+  addEngineLog(tenantId, `[LIVECHAT] Balasan dari HP ISP ke +${extractNumber(phoneJid)} dicatat; bot diam.`);
+}
+
 async function senderPhoneJid(tenantId: string, sock: WASocket, key: proto.IMessageKey & { remoteJidAlt?: string }): Promise<string | null> {
   const jid = key.remoteJid;
   if (jid?.endsWith('@s.whatsapp.net')) return jid;
@@ -257,6 +282,7 @@ export interface WhatsAppSettings {
   botEnabled?: boolean;
   /** Minutes without a staff reply before the bot answers again; 0 = only once the chat is closed. */
   staffHoldMinutes?: number;
+  phoneReplies?: boolean;
 }
 
 function applySettings(waEngine: GlobalWhatsAppState, t: {
@@ -306,6 +332,7 @@ export async function saveWhatsAppSettings(
     if (settings.phoneNumber !== undefined) data.waPhoneNumber = settings.phoneNumber || null;
     if (settings.botEnabled !== undefined) data.waBotEnabled = !!settings.botEnabled;
     if (settings.staffHoldMinutes !== undefined) data.staffHoldMinutes = settings.staffHoldMinutes;
+    if (settings.phoneReplies !== undefined) data.waPhoneReplies = !!settings.phoneReplies;
   }
   if (blastConfig) data.waBlastConfig = JSON.stringify({ ...waEngine.defaultBlastConfig, ...blastConfig });
   const tenant = await prisma.tenant.update({ where: { id: tenantId }, data, select: SETTINGS_SELECT });
@@ -504,7 +531,12 @@ export async function startWhatsAppEngine(tenantId: string) {
       for (const msg of m.messages) {
         // One message that fails must not take the rest of the batch with it.
         try {
-        if (msg.key.fromMe || !msg.message) continue;
+        if (!msg.message) continue;
+        // 'notify' with fromMe: typed on another device of this number. The engine's own sends arrive as 'append'.
+        if (msg.key.fromMe) {
+          await recordPhoneReply(tenantId, sock, msg);
+          continue;
+        }
         const jid = msg.key.remoteJid;
         const phoneJid = await senderPhoneJid(tenantId, sock, msg.key);
         if (!jid || !phoneJid) continue;

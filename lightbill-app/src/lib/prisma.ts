@@ -52,7 +52,7 @@ export const ENCRYPTED_FIELDS = {
   tenant: [
     'midtransServerKey', 'xenditApiKey', 'xenditCallbackToken', 'ocrSpaceApiKey',
     'tripayApiKey', 'tripayPrivateKey', 'duitkuApiKey', 'sumopodApiKey', 'sumopodWebhookSecret', 'telegramBotToken',
-    'telegramWebhookSecret', 'emailSmtpPass', 'resendApiKey', 'churnAiApiKey', 'waApiKey', 'aiApiKey',
+    'telegramWebhookSecret', 'emailSmtpPass', 'resendApiKey', 'churnAiApiKey', 'waApiKey', 'aiApiKey', 'vapidPrivateKey',
   ],
   customer: ['pppoePass'],
   customerRegistration: ['pppoePass'],

@@ -154,6 +154,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/routers/ping': { POST: { kind: 'staff', action: Action.MONITOR_NETWORK } },
   '/api/routers/test': { GET: { kind: 'staff', action: Action.MANAGE_NETWORK }, POST: { kind: 'staff', action: Action.MANAGE_NETWORK } },
   '/api/settings/setup-guide/[routerId]': { GET: { kind: 'staff', action: Action.MANAGE_NETWORK } },
+  '/api/push': { GET: { kind: 'anyStaff' }, POST: { kind: 'anyStaff' }, DELETE: { kind: 'anyStaff' } },
   '/api/settings/staff-alerts': { GET: { kind: 'staff', action: Action.MANAGE_SETTINGS }, PUT: { kind: 'staff', action: Action.MANAGE_SETTINGS }, POST: { kind: 'staff', action: Action.MANAGE_SETTINGS } },
   '/api/staff': { GET: { kind: 'staff', action: Action.VIEW_STAFF }, POST: { kind: 'staff', action: Action.MANAGE_STAFF } },
   '/api/telegram/webhook/[tenantId]': { POST: { kind: 'machine' } },

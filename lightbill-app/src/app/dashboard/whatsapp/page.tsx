@@ -68,6 +68,7 @@ export default function WhatsAppDashboard() {
     phoneNumber: '',
     botEnabled: true,
     staffHoldMinutes: 60,
+    phoneReplies: true,
     localStatus: 'disconnected' as 'disconnected' | 'initializing' | 'pairing' | 'connected',
     localUptime: '0s',
     localMemoryUsage: '0 MB',
@@ -1113,7 +1114,7 @@ export default function WhatsAppDashboard() {
             </div>
 
             {/* Only messaging managers may change it (they also receive `ai`). */}
-            {ai && <StaffHoldSetting minutes={settings.staffHoldMinutes} onSaved={fetchData} />}
+            {ai && <StaffHoldSetting minutes={settings.staffHoldMinutes} phoneReplies={settings.phoneReplies} onSaved={fetchData} />}
 
             {/* IF MODE: Cloud (Fonnte/Wablas) */}
             {settings.gatewayMode === 'cloud' && (

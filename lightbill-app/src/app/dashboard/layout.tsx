@@ -8,6 +8,7 @@ import PhoneTables from '@/components/PhoneTables';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import MobileNav from '@/components/MobileNav';
+import { disablePush } from '@/lib/push-client';
 import { useLanguage } from '@/components/LanguageProvider';
 import { visibleNav } from '@/lib/nav-items';
 import { Action, can } from '@/lib/permissions';
@@ -208,6 +209,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }, [user]);
 
   const handleLogout = async () => {
+    await disablePush().catch(() => {}); // a shared phone must stop receiving this person's notices
     await logout();
     router.push('/');
   };

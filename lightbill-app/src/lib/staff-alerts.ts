@@ -14,6 +14,8 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
 import { sendTelegramMessage } from '@/lib/telegram-engine';
 import { ticketCode } from '@/lib/codes';
 import { waNumber } from '@/lib/phone-format';
+import { pushToStaff } from '@/lib/push';
+import { Action, can } from '@/lib/permissions';
 
 export const ALERT_KINDS = ['chat', 'gangguan', 'tagihan', 'lainnya'] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
@@ -84,10 +86,31 @@ async function deliver(tenant: Tenant, targets: Pick<AlertRecipient, 'channel' |
   return sent;
 }
 
-/** To everyone who asked for this kind of event. */
-async function announce(tenant: Tenant, kind: AlertKind, text: (lang: Language) => string): Promise<number> {
+/** Whose phones ring for each kind; nothing to set up beyond allowing notifications. */
+const PUSH_ROLES: Record<AlertKind | 'eskalasi', string[]> = {
+  chat: ['owner', 'admin', 'noc', 'kasir', 'teknisi', 'kolektor'].filter((role) => can(role, Action.USE_LIVECHAT)),
+  gangguan: ['owner', 'admin', 'noc', 'teknisi'],
+  tagihan: ['owner', 'admin', 'kasir'],
+  lainnya: ['owner', 'admin'],
+  eskalasi: ['owner', 'admin'],
+};
+
+/** The message as a notification: its first line, the rest, and the page its link opens. */
+function asPush(text: string, tag: string) {
+  const lines = text.split('\n').filter(Boolean);
+  const link = lines.at(-1)?.startsWith('http') ? lines.pop()! : '';
+  return { title: lines[0].replace(/\*/g, ''), body: lines.slice(1).join('\n'), url: link ? new URL(link).pathname : '/dashboard', tag };
+}
+
+/** To everyone who asked for this kind of event, and to the devices of the staff it concerns. */
+async function announce(tenant: Tenant, kind: AlertKind, tag: string, text: (lang: Language) => string): Promise<number> {
   const targets = parseStaffAlerts(tenant.staffAlerts).recipients.filter((r) => r.kinds.includes(kind));
-  return targets.length ? deliver(tenant, targets, text(localeOf(tenant).language)) : 0;
+  const message = text(localeOf(tenant).language);
+  const [pushed, sent] = await Promise.all([
+    pushToStaff(tenant.id, { roles: PUSH_ROLES[kind] }, asPush(message, tag)),
+    deliver(tenant, targets, message),
+  ]);
+  return pushed + sent;
 }
 
 const quietly = (work: Promise<unknown>) => work.then(() => {}, (err) => console.error('[Staff alert]', err));
@@ -101,11 +124,11 @@ export function alertChatWaiting(conversationId: string, summary: string): Promi
     });
     if (!conversation) return;
     const tenant = await tenantOf(conversation.tenantId);
-    if (!tenant || !parseStaffAlerts(tenant.staffAlerts).recipients.some((r) => r.kinds.includes('chat'))) return;
+    if (!tenant) return;
     const answering = await prisma.chatMessage.count({ where: { conversationId, senderType: 'staff', createdAt: { gte: new Date(Date.now() - CHAT_REPEAT) } } });
     if (answering || !(await rateLimitShared(`staff-chat:${conversationId}`, 1, CHAT_REPEAT)).success) return;
     const name = conversation.customer.name;
-    await announce(tenant, 'chat', (lang) => say(lang,
+    await announce(tenant, 'chat', `chat:${conversationId}`, (lang) => say(lang,
       `💬 *Pelanggan menunggu balasan*\n${name}\n${short(summary)}\n\n${linkTo(tenant, '/dashboard/livechat')}`,
       `💬 *A customer is waiting for a reply*\n${name}\n${short(summary)}\n\n${linkTo(tenant, '/dashboard/livechat')}`));
   })());
@@ -123,7 +146,7 @@ export function alertNewTicket(ticketId: string): Promise<void> {
     const t = await ticketOf(ticketId);
     const tenant = t && await tenantOf(t.tenantId);
     if (!t || !tenant) return;
-    await announce(tenant, kindOfTicket(t.category), (lang) => say(lang,
+    await announce(tenant, kindOfTicket(t.category), `ticket:${t.id}`, (lang) => say(lang,
       `🎫 *Tiket baru ${ticketCode(t.id)}* (${t.category})\n${t.customer.name}\n${short(t.subject)}\n\n${linkTo(tenant, '/dashboard/tickets')}`,
       `🎫 *New ticket ${ticketCode(t.id)}* (${t.category})\n${t.customer.name}\n${short(t.subject)}\n\n${linkTo(tenant, '/dashboard/tickets')}`));
   })());
@@ -142,9 +165,10 @@ export function alertAssigned(ticketId: string, staffId: string): Promise<void> 
     ];
     const lang = localeOf(tenant).language;
     const where = t.customer.address ? `\n${short(t.customer.address)}` : '';
-    await deliver(tenant, targets, say(lang,
+    const message = say(lang,
       `🛠️ *Tiket ${ticketCode(t.id)} ditugaskan kepada Anda*\n${t.customer.name}${where}\n${short(t.subject)}\n\n${linkTo(tenant, '/dashboard/tickets')}`,
-      `🛠️ *Ticket ${ticketCode(t.id)} is assigned to you*\n${t.customer.name}${where}\n${short(t.subject)}\n\n${linkTo(tenant, '/dashboard/tickets')}`));
+      `🛠️ *Ticket ${ticketCode(t.id)} is assigned to you*\n${t.customer.name}${where}\n${short(t.subject)}\n\n${linkTo(tenant, '/dashboard/tickets')}`);
+    await Promise.all([pushToStaff(tenant.id, { staffId }, asPush(message, `ticket:${t.id}`)), deliver(tenant, targets, message)]);
   })());
 }
 
@@ -161,14 +185,17 @@ export async function escalateWaiting(now = new Date()): Promise<number> {
       const chosen = config.recipients.filter((r) => r.escalation);
       // Nobody picked for it: the ISP's own number.
       const targets = chosen.length ? chosen : tenant.phone ? [{ channel: 'whatsapp' as const, to: tenant.phone }] : [];
-      if (!targets.length) continue;
       const cutoff = new Date(now.getTime() - config.escalateMinutes * 60 * 1000);
       // Older than a day is a backlog, not news.
       const oldest = new Date(cutoff.getTime() - 24 * HOUR);
       const lang = localeOf(tenant).language;
       const raise = async (key: string, text: string) => {
         if (await prisma.activityLog.count({ where: { tenantId: tenant.id, action: ESCALATED, detail: key } })) return;
-        if (!(await deliver(tenant, targets, text))) return;
+        const [pushed, sent] = await Promise.all([
+          pushToStaff(tenant.id, { roles: PUSH_ROLES.eskalasi }, asPush(text, key)),
+          deliver(tenant, targets, text),
+        ]);
+        if (!pushed && !sent) return;
         await prisma.activityLog.create({ data: { tenantId: tenant.id, action: ESCALATED, detail: key } });
         raised++;
       };
