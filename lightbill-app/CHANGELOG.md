@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (koneksi dan foto tiket)
+- **Status sambungan di portal pelanggan** berwarna (tersambung, terputus, diisolir, berhenti sementara), dengan pemberitahuan bila ada gangguan di areanya.
+- **Foto di tiket:** pelanggan dan teknisi bisa mengirim foto dari kamera atau galeri. Disimpan di folder privat `storage/ticket-photos` (atur dengan `TICKET_PHOTO_DIR`; ikutkan dalam backup).
+- **Sering Putus** di Monitor Koneksi: daftar pelanggan yang koneksinya berulang kali putus; rentang dan ambangnya bisa dipilih. Perlu skrip on-up/on-down di router atau RADIUS.
+- Migrasi database `0028_ticket_photo`.
+
 ### Added (pembatalan pembayaran)
 - **Batalkan Pembayaran** di halaman Tagihan, untuk pembayaran yang salah catat. Alasan wajib dan tercatat di log. Owner selalu boleh; admin boleh bila owner mengizinkannya di Pengaturan.
 - Tagihan kembali belum dibayar; uang setoran, komisi kolektor, bonus referral pelanggan, dan komisi mitra dari pembayaran itu ditarik. Pembayaran lewat payment gateway tidak bisa dibatalkan.

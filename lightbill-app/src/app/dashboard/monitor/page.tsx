@@ -1,5 +1,6 @@
 'use client';
 
+import UnstableCustomers from '@/components/UnstableCustomers';
 import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
@@ -473,6 +474,7 @@ export default function ConnectionMonitorPage() {
         )}
       </div>
 
+      <UnstableCustomers />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import LineStatus from '@/components/LineStatus';
+import { PhotoButton, TicketPhoto } from '@/components/TicketPhoto';
 import { useLanguage } from '@/components/LanguageProvider';
 import BandwidthVisualizer from '@/components/BandwidthVisualizer';
 import { 
@@ -119,6 +121,7 @@ interface TicketMessage {
   id: string;
   sender: 'customer' | 'staff';
   message: string;
+  photoKey?: string | null;
   createdAt: string;
 }
 
@@ -688,6 +691,22 @@ export default function ClientDashboardPage() {
     }
   };
 
+  const sendPhoto = async (file: File) => {
+    if (!selectedTicket) return;
+    setIsSendingReply(true);
+    try {
+      const form = new FormData();
+      form.append('photo', file);
+      const res = await fetch(`/api/client/tickets/${selectedTicket.id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+      if (res.ok) fetchDashboardData(token!);
+      else alert(t((await res.json()).error || 'Gagal mengirim balasan.'));
+    } catch {
+      alert(t('Gagal mengirim balasan tiket.'));
+    } finally {
+      setIsSendingReply(false);
+    }
+  };
+
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyMessage.trim() || !selectedTicket) return;
@@ -825,6 +844,7 @@ export default function ClientDashboardPage() {
               )}
             </div>
           </div>
+          {token && <LineStatus token={token} />}
         </div>
       </section>
 
@@ -1153,8 +1173,8 @@ export default function ClientDashboardPage() {
 
         {/* 2. TICKETS TAB */}
         {activeTab === 'tickets' && (
-          <div className="grid grid-7-3" style={{ gap: '20px' }}>
-            {/* List Tickets */}
+          <div className="grid grid-7-3 pb-24 md:pb-0" style={{ gap: '20px' }}>
+            {/* List Tickets (bottom space: the reply box scrolls clear of the chat button) */}
             <div className="card">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>{t('Tiket Laporan Gangguan')}</h3>
@@ -1268,6 +1288,7 @@ export default function ClientDashboardPage() {
                               border: isCustomer ? 'none' : '1px solid var(--glass-border)'
                             }}
                           >
+                            {m.photoKey && <TicketPhoto src={`/api/client/tickets/${selectedTicket.id}/photos/${m.id}`} token={token ?? undefined} />}
                             <p>{m.message}</p>
                           </div>
                           <span className="text-xs text-muted mt-1" style={{ fontSize: '10px' }}>
@@ -1281,6 +1302,7 @@ export default function ClientDashboardPage() {
                   {/* Chat Input */}
                   {selectedTicket.status?.toUpperCase() !== 'RESOLVED' && selectedTicket.status?.toUpperCase() !== 'CLOSED' ? (
                     <form className="p-3 flex gap-2 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--glass-border)' }}>
+                      <PhotoButton disabled={isSendingReply} onPick={sendPhoto} />
                       <input 
                         type="text" 
                         className="form-input flex-1" 

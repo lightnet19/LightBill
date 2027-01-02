@@ -1,4 +1,5 @@
 'use client';
+import { PhotoButton, TicketPhoto } from '@/components/TicketPhoto';
 import { useLanguage } from '@/components/LanguageProvider';
 import type { StoredUser } from '@/lib/use-stored-user';
 import { useEffect, useState, useCallback, useRef, useEffectEvent } from 'react';
@@ -21,6 +22,7 @@ interface TicketMessage {
   id: string;
   sender: string;
   message: string;
+  photoKey?: string | null;
   createdAt: string;
 }
 
@@ -173,6 +175,23 @@ export default function TicketsDashboardPage() {
     } catch (err) {
       console.error('Action error:', err);
       alert(t('Terjadi kesalahan saat memproses permintaan.'));
+    }
+  };
+
+  const sendPhoto = async (file: File) => {
+    if (!selectedTicket) return;
+    setIsSendingReply(true);
+    try {
+      const form = new FormData();
+      form.append('photo', file);
+      const res = await apiFetch(`/api/tickets/${selectedTicket.id}/messages`, { method: 'POST', body: form });
+      const data = await res.json();
+      if (res.ok && data.success) loadTickets();
+      else alert(t(data.error || 'Gagal mengirim pesan.'));
+    } catch {
+      alert(t('Gagal mengirim pesan.'));
+    } finally {
+      setIsSendingReply(false);
     }
   };
 
@@ -531,6 +550,7 @@ export default function TicketsDashboardPage() {
                           lineHeight: '1.4',
                           fontSize: '13px'
                         }}>
+                          {m.photoKey && <TicketPhoto src={`/api/tickets/${selectedTicket.id}/photos/${m.id}`} />}
                           {m.message}
                         </div>
                         <div className="text-xs text-muted mt-0.5" style={{ fontSize: '9px' }}>
@@ -546,6 +566,7 @@ export default function TicketsDashboardPage() {
               {/* Chat Input form */}
               {selectedTicket.status !== 'CLOSED' ? (
                 <form className="p-4 flex gap-2.5 border-t" onSubmit={handleSendReply} style={{ borderColor: 'var(--border)', background: 'rgba(255, 255, 255, 0.01)' }}>
+                  <PhotoButton disabled={isSendingReply} onPick={sendPhoto} />
                   <input 
                     className="form-input flex-1 animate-in"
                     placeholder={t('Balas pesan ke pelanggan...')}

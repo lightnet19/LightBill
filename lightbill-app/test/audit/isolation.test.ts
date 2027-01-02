@@ -4,6 +4,9 @@
  * URL, in the body, in the query. A new route takes part by itself.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 vi.mock('@/lib/olt/OltClientFactory', () => ({
   getOltClient: () => ({
@@ -18,16 +21,23 @@ import { call } from '../helpers/request';
 import { signToken } from '@/lib/jwt';
 import { signClientToken } from '@/lib/auth-client';
 import { listHandlers, plausible, urlFor, type Handler } from './handlers';
-import { clearLimits, dump, idOf, resetWorld, restoreOriginal, setStaffRole } from './world';
+import { clearLimits, dump, idOf, photoKey, resetWorld, restoreOriginal, setStaffRole } from './world';
 
 // Cron jobs serve every ISP; public pages answer whoever knows the address of the ISP or the invoice.
 const handlers = listHandlers().filter((h) => ['staff', 'staffAnyOf', 'anyStaff', 'reseller', 'client'].includes(h.kind));
 
+const photos = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-audit-'));
 beforeAll(() => {
+  vi.stubEnv('TICKET_PHOTO_DIR', photos);
+  for (const side of ['a', 'b'] as const) {
+    const file = path.join(photos, photoKey(side));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `rahasia-${side}-photo`);
+  }
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }));
   for (const m of ['log', 'warn', 'error'] as const) vi.spyOn(console, m).mockImplementation(() => {});
 });
-afterAll(() => { restoreOriginal(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterAll(() => { restoreOriginal(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); fs.rmSync(photos, { recursive: true, force: true }); });
 
 async function tokenFor(h: Handler, side: 'a' | 'b') {
   if (h.kind === 'client') return signClientToken(idOf('Customer', side), idOf('Tenant', side));

@@ -478,6 +478,8 @@ input, select, textarea { font-family: inherit; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 .grid-7-3 { display: grid; grid-template-columns: 7fr 3fr; gap: 16px; }
+/* A wide table scrolls inside its card instead of widening the page. */
+.grid-2 > *, .grid-3 > *, .grid-7-3 > * { min-width: 0; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1024px) {
   .grid-2, .grid-3, .grid-7-3 { grid-template-columns: 1fr; }

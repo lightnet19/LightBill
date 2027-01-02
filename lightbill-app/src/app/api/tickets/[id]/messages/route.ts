@@ -5,6 +5,8 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { sendNotification } from '@/lib/notification-service';
+import { ReceiptError } from '@/lib/receipt-storage';
+import { readReply, saveTicketPhoto } from '@/lib/ticket-photo';
 
 export async function POST(
   req: NextRequest,
@@ -18,9 +20,11 @@ export async function POST(
   const ticketId = resolvedParams.id;
 
   try {
-    const { message } = await req.json();
+    const body = await readReply(req);
+    const { photo } = body;
+    const message = typeof body.message === 'string' ? body.message : '';
 
-    if (!message || !message.trim()) {
+    if (!photo && !message.trim()) {
       return NextResponse.json({ error: 'Pesan tidak boleh kosong.' }, { status: 400 });
     }
 
@@ -39,7 +43,8 @@ export async function POST(
       data: {
         ticketId: ticket.id,
         sender: user.name || 'Staff',
-        message: message.trim(),
+        message: message.trim() || '📷 Foto',
+        photoKey: photo ? await saveTicketPhoto(photo) : null,
         createdAt: new Date()
       }
     });
@@ -67,6 +72,7 @@ export async function POST(
     });
 
   } catch (err) {
+    if (err instanceof ReceiptError) return NextResponse.json({ error: err.message }, { status: 400 });
     console.error('[Admin Add Ticket Message Error]', err);
     return NextResponse.json({ error: 'Gagal mengirim pesan.' }, { status: 500 });
   }
