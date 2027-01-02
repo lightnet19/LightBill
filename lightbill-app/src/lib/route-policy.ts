@@ -93,6 +93,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/inventory/movement/install': { POST: { kind: 'staff', action: Action.USE_INVENTORY } },
   '/api/inventory/movement/return': { POST: { kind: 'staff', action: Action.USE_INVENTORY } },
   '/api/invoices': { GET: { kind: 'staff', action: Action.VIEW_BILLING }, POST: { kind: 'staff', action: Action.MANAGE_BILLING }, PUT: { kind: 'staff', action: Action.MANAGE_BILLING }, DELETE: { kind: 'staff', action: Action.MANAGE_BILLING } },
+  '/api/invoices/cancel-payment': { POST: { kind: 'staff', action: Action.MANAGE_BILLING } },
   '/api/isolir/lookup': { GET: { kind: 'public' } },
   '/api/jobs': { GET: { kind: 'staff', action: Action.VIEW_JOBS }, POST: { kind: 'staff', action: Action.VIEW_JOBS } },
   '/api/logs': { GET: { kind: 'staff', action: Action.VIEW_LOGS } },

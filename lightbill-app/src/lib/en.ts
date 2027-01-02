@@ -3994,6 +3994,17 @@ export const EN_PATTERNS: Record<string, string> = {
   "Serial Number {sn} sudah terdaftar.": "Serial number {sn} already exists.",
   "Xendit menjawab {status}": "Xendit answered {status}",
   "Layanan AI menjawab status {status}.": "The AI service answered with status {status}.",
+  // Pembatalan pembayaran
+  "↩️ Batalkan Pembayaran": "↩️ Cancel Payment",
+  "Batalkan Pembayaran": "Cancel Payment",
+  "Alasan pembatalan": "Reason for cancelling",
+  "Tagihan kembali belum dibayar. Uang setoran dan komisi yang timbul dari pembayaran ini ikut ditarik. Pelanggan yang menunggak akan diisolir lagi oleh jadwal isolir.": "The bill becomes unpaid again. Cash to hand over and commissions from this payment are taken back. A customer in arrears is isolated again by the isolation schedule.",
+  "Admin boleh membatalkan pembayaran yang salah catat (owner selalu boleh; hanya owner yang bisa mengubah ini).": "An admin may cancel a wrongly recorded payment (the owner always can; only the owner can change this).",
+  "Tagihan ini belum lunas.": "This bill is not paid.",
+  "Tagihan ini lunas tanpa uang (diskon), jadi tidak ada pembayaran yang dibatalkan.": "This bill was settled without money (a discount), so there is no payment to cancel.",
+  "Tagihan ini dibayar lewat payment gateway. Uangnya sudah diterima, jadi tidak bisa dibatalkan di sini.": "This bill was paid through the payment gateway. The money was received, so it cannot be cancelled here.",
+  "Hanya owner yang boleh membatalkan pembayaran.": "Only the owner may cancel a payment.",
+  "Tulis alasan pembatalan (paling sedikit 5 huruf).": "Write the reason for cancelling (at least 5 characters).",
   // Setoran
   "Cara komisi dibayar": "How commission is paid",
   "Dibayar bersama gaji": "Paid with salary",

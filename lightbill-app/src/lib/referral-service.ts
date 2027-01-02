@@ -213,7 +213,9 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
       // mitra. (Commissions recorded before refKey existed are found by the
       // description, which carries the customer id.)
       const refKey = `commission:${invoice.customerId}`;
-      const existingComm = await prisma.mitraTransaction.findFirst({
+      // A commission taken back after a cancelled payment counts as none.
+      const { _sum } = await prisma.mitraTransaction.aggregate({
+        _sum: { amount: true },
         where: {
           tenantId: invoice.tenantId,
           mitraId: mitra.id,
@@ -221,6 +223,7 @@ export async function unlockReferralRewards(invoiceId: string): Promise<void> {
           OR: [{ refKey }, { description: { contains: invoice.customerId } }],
         }
       });
+      const existingComm = (_sum.amount ?? 0) > 0;
 
       const commAmount = Math.round(commissionable * mitra.commissionRate);
       let credited = false;

@@ -77,6 +77,7 @@ export async function GET(req: NextRequest) {
       ppnType: tenant.ppnType,
       billUsageOnStop: tenant.billUsageOnStop,
       graceReconnects: tenant.graceReconnects,
+      adminCancelPayment: tenant.adminCancelPayment,
       commissionBasis: commissionBasisOf(tenant.commissionBasis),
       enableAdminFee: tenant.enableAdminFee,
       adminFeeType: tenant.adminFeeType,
@@ -153,6 +154,7 @@ export async function PUT(req: NextRequest) {
       ppnType,
       billUsageOnStop,
       graceReconnects,
+      adminCancelPayment,
       commissionBasis,
       enableAdminFee,
       adminFeeType,
@@ -255,6 +257,8 @@ export async function PUT(req: NextRequest) {
     if (ppnType !== undefined) updateData.ppnType = ppnType;
     if (typeof billUsageOnStop === 'boolean') updateData.billUsageOnStop = billUsageOnStop;
     if (typeof graceReconnects === 'boolean') updateData.graceReconnects = graceReconnects;
+    // Who may undo money is the owner's decision; others save the form without changing it.
+    if (typeof adminCancelPayment === 'boolean' && user.role === 'owner') updateData.adminCancelPayment = adminCancelPayment;
     if (COMMISSION_BASES.includes(commissionBasis)) updateData.commissionBasis = commissionBasis;
     if (enableAdminFee !== undefined) updateData.enableAdminFee = enableAdminFee;
     if (adminFeeType !== undefined) updateData.adminFeeType = adminFeeType;

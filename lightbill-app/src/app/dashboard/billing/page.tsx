@@ -25,6 +25,7 @@ interface Invoice {
   method: string | null;
   notes: string | null;
   paymentUrl?: string | null;
+  cancellable?: boolean;
   paymentToken?: string | null;
   externalId?: string | null;
   baseAmount?: number | null;
@@ -59,6 +60,52 @@ interface CustomerOption {
 /** What the stored state of a bill is called. */
 const STATUS_LABELS: Record<string, string> = { lunas: 'Lunas', terbit: 'Terbit', jatuh_tempo: 'Jatuh Tempo', draft: 'Draft', batal: 'Batal' };
 
+/** A reason is required: it goes to the activity log and onto the bill. */
+function CancelPaymentDialog({ invoice, onClose, onDone }: { invoice: Invoice; onClose: () => void; onDone: () => void }) {
+  const { t, money } = useLanguage();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState('');
+
+  const submit = async () => {
+    setBusy(true);
+    setFailed('');
+    try {
+      const res = await apiFetch('/api/invoices/cancel-payment', { method: 'POST', body: JSON.stringify({ id: invoice.id, reason }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      onClose();
+      onDone();
+    } catch (err) {
+      setFailed(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-label={t('Batalkan Pembayaran')} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3>{t('Batalkan Pembayaran')}</h3>
+          <button className="modal-close" aria-label={t('Tutup')} onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">
+          <p className="font-bold">{money(invoice.paidAmount ?? 0)}</p>
+          <p className="text-sm text-muted">{t('Tagihan kembali belum dibayar. Uang setoran dan komisi yang timbul dari pembayaran ini ikut ditarik. Pelanggan yang menunggak akan diisolir lagi oleh jadwal isolir.')}</p>
+          <label className="form-label mt-2" htmlFor="cancel-reason">{t('Alasan pembatalan')}</label>
+          <textarea id="cancel-reason" className="form-input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+          {failed && <div role="alert" className="alert alert-error mt-2">{t(failed)}</div>}
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>{t('Batal')}</button>
+          <button className="btn btn-primary" disabled={busy || reason.trim().length < 5} onClick={submit}>{t('Batalkan Pembayaran')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function BillingPage() {
   const { lang, t, money, ispLanguage } = useLanguage();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -77,6 +124,7 @@ export default function BillingPage() {
 
   // Modals
   const [showPayModal, setShowPayModal] = useState(false);
+  const [cancelling, setCancelling] = useState<Invoice | null>(null);
   const [showGenModal, setShowGenModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
@@ -574,6 +622,11 @@ export default function BillingPage() {
                           >
                             {t('🖨️ Cetak')}
                           </button>
+                          {inv.cancellable && (
+                            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)', fontSize: '11px', padding: '4px 8px' }} onClick={() => setCancelling(inv)}>
+                              {t('↩️ Batalkan Pembayaran')}
+                            </button>
+                          )}
                           {inv.status !== 'lunas' && (
                             <button
                               className="btn btn-ghost btn-sm btn-icon"
@@ -594,6 +647,8 @@ export default function BillingPage() {
           </div>
         )}
       </div>
+
+      {cancelling && <CancelPaymentDialog invoice={cancelling} onClose={() => setCancelling(null)} onDone={loadInvoices} />}
 
       {/* MODAL: RECORD PAYMENT */}
       {showPayModal && selectedInvoice && (

@@ -10,6 +10,7 @@ datasource db {
 }
 
 model Tenant {
+  adminCancelPayment Boolean @default(false) // may an admin cancel a recorded payment, besides the owner
   cashMethods String @default("tunai") // payments a collector has to hand over, comma separated
   id        String   @id @default(cuid())
   name      String
