@@ -3995,6 +3995,7 @@ export const EN_PATTERNS: Record<string, string> = {
   "Xendit menjawab {status}": "Xendit answered {status}",
   "Layanan AI menjawab status {status}.": "The AI service answered with status {status}.",
   // Loket Kasir
+  "Pilih semua": "Select all",
   "Tiket": "Tickets",
   "Registrasi": "Registration",
   "Monitor": "Monitor",

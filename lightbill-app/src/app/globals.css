@@ -1954,3 +1954,50 @@ input, select, textarea { font-family: inherit; }
   /* Above the bottom bar, across the screen. */
   .custom-toast { left: 12px !important; right: 12px !important; bottom: 90px !important; max-width: none !important; }
 }
+
+/* Lists that are tables on a computer become one card a row on a phone, so
+   nothing has to be dragged sideways. */
+@media (max-width: 768px) {
+  .page-content table.stack-table { display: block; overflow: visible; width: 100%; }
+  .stack-table tbody, .stack-table thead { display: block; }
+  .stack-table tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    padding: 14px; border-bottom: 1px solid var(--border-color);
+  }
+  .page-content table.stack-table td { display: block; padding: 0 !important; border: 0; text-align: left !important; min-width: 0; }
+  .stack-table th { display: none; }
+  .stack-table thead th.cell-check { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
+  .stack-table th.cell-check::after { content: attr(data-label); }
+  .stack-table thead tr { padding: 10px 14px; }
+  .page-content table.stack-table td.cell-hide { display: none; }
+  .page-content table.stack-table td[data-cell="empty"] { width: 100%; text-align: center !important; }
+  .stack-table .cell-title { flex: 1 1 0; order: 1; font-size: 15px; }
+  .stack-table .cell-badge { order: 2; }
+  .stack-table .cell-main { order: 3; flex: 1 1 100%; }
+  .stack-table .cell-line, .stack-table .cell-due { order: 4; font-size: 12px; }
+  .stack-table .cell-code { order: 5; font-size: 12px; }
+  .stack-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); }
+  .stack-table .cell-actions { order: 6; flex: 1 1 100%; }
+  .page-content table.stack-table .cell-actions > div { justify-content: flex-start !important; gap: 8px !important; }
+  .page-content table.stack-table .cell-actions button { flex: 1 1 0; }
+  .page-content table.stack-table .cell-actions button.btn-icon { flex: 0 0 52px; }
+  .stack-customers .cell-check { order: 0; }
+  .stack-customers .cell-actions button.btn-icon { flex: 1 1 0 !important; }
+  .stack-bills .cell-main { font-size: 20px; }
+  .stack-bills .cell-code { margin-left: auto; }
+
+  /* Four figures in two short rows, so the list starts on the first screen. */
+  .page-content .bill-summary.keep-grid { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .bill-summary > .card { padding: 12px !important; }
+  .bill-summary > .card > div:first-child { display: none !important; }
+
+  .page-content .page-intro { display: none; }
+  .page-content .page-actions { width: 100%; gap: 8px !important; }
+  .page-content .page-actions > button { flex: 1 1 140px; justify-content: center; font-size: 12px; }
+
+  /* Status filters stay on one line and slide. */
+  .page-content .chip-row { flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; }
+  .page-content .chip-row > button { flex: 0 0 auto; white-space: nowrap; }
+  .page-content .filter-row { width: 100%; }
+  .page-content .filter-row > * { flex: 1 1 140px; width: auto !important; min-width: 0 !important; }
+}

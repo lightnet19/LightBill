@@ -30,10 +30,10 @@ test('receipts and bills', async ({ browser }, info) => {
     { ...bill, id: 'print-extra', period: '2026-10', amount: 250000, baseAmount: 250000, taxAmount: 0, adminFee: 0, discountAmount: 0, totalAmount: 250000, prorataFactor: 1, prorataNote: 'Tagihan tambahan', status: 'terbit', paidDate: null },
   ] }));
   await page.goto('/dashboard/billing');
-  await page.locator('tr', { hasText: '2026-11' }).getByRole('button', { name: /Kwitansi|Cetak|🖨/ }).first().click();
+  await page.locator('tr', { hasText: 'November 2026' }).getByRole('button', { name: /Kwitansi|Cetak|🖨/ }).first().click();
   await printed(page, 'kwitansi', ['Kwitansi Pembayaran', 'November 2026', 'Diskon:', '-Rp 10.000', 'Rp 50.000', 'Total Pembayaran:'], 1);
   await page.locator('.modal-close').click();
-  await page.locator('tr', { hasText: '2026-10' }).getByRole('button', { name: /Kwitansi|Cetak|🖨/ }).first().click();
+  await page.locator('tr', { hasText: 'Oktober 2026' }).getByRole('button', { name: /Kwitansi|Cetak|🖨/ }).first().click();
   await printed(page, 'tagihan', ['Tagihan (Belum Dibayar)', 'Total Tagihan:'], 1);
   await expect(page.locator('.print-area')).not.toContainText('Paket Cetak');
   await expect(page.locator('.print-area')).not.toContainText('1 Bulan');

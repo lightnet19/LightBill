@@ -30,6 +30,9 @@ for (const { user, bar, pages } of ROLES) {
       await page.goto(url);
       await page.waitForLoadState('networkidle').catch(() => {});
       expect.soft(await tooSmall(page), url).toEqual([]);
+      // A list never has to be dragged sideways to be read.
+      const dragged = await page.evaluate(() => [...document.querySelectorAll('.page-content table.stack-table')].filter((t) => [...t.querySelectorAll('td, button')].some((e) => e.getBoundingClientRect().right > window.innerWidth)).length);
+      expect.soft(dragged, `list wider than the screen on ${url}`).toBe(0);
       const title = await page.locator('.main-header h2').evaluate((h) => ({ text: h.textContent, cut: h.scrollWidth > h.clientWidth }));
       expect.soft(title.cut, `title cut off: ${title.text}`).toBe(false);
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll ${url}`).toBe(true);

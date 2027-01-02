@@ -384,10 +384,10 @@ export default function BillingPage() {
       <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{t('Billing & Manajemen Tagihan')}</h2>
-          <p className="text-sm text-muted" style={{ margin: '4px 0 0 0' }}>{t('Kelola invoice bulanan, pencatatan pembayaran manual, dan isolir otomatis pelanggan.')}</p>
+          <p className="text-sm text-muted page-intro" style={{ margin: '4px 0 0 0' }}>{t('Kelola invoice bulanan, pencatatan pembayaran manual, dan isolir otomatis pelanggan.')}</p>
         </div>
         
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <div className="page-actions" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" onClick={runAutoIsolir} disabled={isolating} style={{ borderColor: 'rgba(239, 68, 68, 0.2)', color: 'var(--danger)' }}>
             {isolating ? t('🛡️ memproses...') : t('🛡️ Jalankan Auto-Isolir')}
           </button>
@@ -401,7 +401,7 @@ export default function BillingPage() {
       </div>
 
       {/* KPI Stats Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '20px' }}>
+      <div className="bill-summary keep-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '20px' }}>
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '20px' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>💰</div>
           <div>
@@ -440,7 +440,7 @@ export default function BillingPage() {
         <div style={{ padding: '20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           
           {/* Status Tabs */}
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          <div className="chip-row" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {[
               { val: '', label: 'Semua' },
               { val: 'lunas', label: '🟢 Lunas' },
@@ -461,7 +461,7 @@ export default function BillingPage() {
           </div>
 
           {/* Search and Period Filter */}
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="filter-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
             <select
               className="form-select"
               style={{ padding: '8px 12px', fontSize: '13px', minWidth: '130px' }}
@@ -470,7 +470,7 @@ export default function BillingPage() {
             >
               <option value="">{t('Semua Periode')}</option>
               {periods.map(p => (
-                <option key={p} value={p}>{p}</option>
+                <option key={p} value={p}>{formatPeriod(p, lang)}</option>
               ))}
             </select>
             <input
@@ -490,7 +490,7 @@ export default function BillingPage() {
           <div className="text-center text-muted" style={{ padding: '80px' }}>{t('Belum ada data tagihan ditemukan.')}</div>
         ) : (
           <div className="table-responsive">
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <table className="stack-table stack-bills" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
                   <th style={{ padding: '16px 20px', fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t('No. Invoice')}</th>
@@ -507,12 +507,12 @@ export default function BillingPage() {
                   const isOverdue = ['terbit', 'jatuh_tempo'].includes(inv.status) && new Date(inv.dueDate) < new Date();
                   return (
                     <tr key={inv.id} style={{ borderBottom: '1px solid var(--border)' }} className="hover-trigger">
-                      <td style={{ padding: '16px 20px' }}>
+                      <td className="cell-code" style={{ padding: '16px 20px' }}>
                         <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 'bold', fontSize: '12px', color: 'var(--text-muted)' }}>
                           {invoiceCode(inv.id)}
                         </span>
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
+                      <td className="cell-title" style={{ padding: '16px 20px' }}>
                         <div>
                           <strong style={{ color: 'var(--foreground)' }}>{inv.customer.name}</strong>
                           <div className="text-xs text-muted" style={{ display: 'flex', gap: '8px', marginTop: '2px' }}>
@@ -521,10 +521,10 @@ export default function BillingPage() {
                           </div>
                         </div>
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
-                        <span className="badge badge-info">{inv.period}</span>
+                      <td className="cell-line" style={{ padding: '16px 20px' }}>
+                        <span className="badge badge-info">{formatPeriod(inv.period, lang)}</span>
                       </td>
-                      <td style={{ padding: '16px 20px', fontWeight: 800, color: 'var(--foreground)' }}>
+                      <td className="cell-main" style={{ padding: '16px 20px', fontWeight: 800, color: 'var(--foreground)' }}>
                         <div>
                           {money(inv.totalAmount ?? inv.amount)}
                           {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
@@ -536,7 +536,7 @@ export default function BillingPage() {
                           )}
                         </div>
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
+                      <td className="cell-badge" style={{ padding: '16px 20px' }}>
                         <span className={`badge badge-${
                           inv.status === 'lunas' ? 'online' : 
                           inv.status === 'terbit' ? 'warning' :
@@ -546,10 +546,10 @@ export default function BillingPage() {
                           {isOverdue ? t('Jatuh Tempo') : t(STATUS_LABELS[inv.status] ?? inv.status).toUpperCase()}
                         </span>
                       </td>
-                      <td style={{ padding: '16px 20px', color: isOverdue ? 'var(--danger)' : 'var(--text-muted)', fontSize: '13px', fontWeight: isOverdue ? 700 : 'normal' }}>
+                      <td className="cell-due" data-label={t('Jatuh Tempo')} style={{ padding: '16px 20px', color: isOverdue ? 'var(--danger)' : 'var(--text-muted)', fontSize: '13px', fontWeight: isOverdue ? 700 : 'normal' }}>
                         {formatDate(inv.dueDate, lang)}
                       </td>
-                      <td style={{ padding: '16px 20px', textAlign: 'right' }}>
+                      <td className="cell-actions" style={{ padding: '16px 20px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
                           {['terbit', 'jatuh_tempo'].includes(inv.status) && (
                             <button

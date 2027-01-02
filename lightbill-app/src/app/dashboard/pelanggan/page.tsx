@@ -790,10 +790,10 @@ export default function PelangganPage() {
         <div className="text-center text-muted" style={{ padding: '40px' }}>{t('Memuat data pelanggan...')}</div>
       ) : (
         <div className="table-container">
-          <table className="data-table">
+          <table className="data-table stack-table stack-customers">
             <thead>
               <tr>
-                <th style={{ width: '40px', textAlign: 'center' }}>
+                <th className="cell-check" data-label={t('Pilih semua')} style={{ width: '40px', textAlign: 'center' }}>
                   <input
                     type="checkbox"
                     disabled={!canManage}
@@ -816,7 +816,7 @@ export default function PelangganPage() {
             <tbody>
               {customers.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center text-muted" style={{ padding: '40px' }}>
+                  <td colSpan={10} data-cell="empty" className="text-center text-muted" style={{ padding: '40px' }}>
                     {t('Tidak ada data pelanggan yang cocok.')}
                   </td>
                 </tr>
@@ -825,7 +825,7 @@ export default function PelangganPage() {
                   const isChecked = selectedIds.includes(c.id);
                   return (
                     <tr key={c.id} className={isChecked ? 'row-selected' : ''}>
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="cell-check" style={{ textAlign: 'center' }}>
                         <input
                           type="checkbox"
                           disabled={!canManage}
@@ -834,7 +834,7 @@ export default function PelangganPage() {
                           style={{ cursor: 'pointer' }}
                         />
                       </td>
-                      <td style={{ cursor: 'pointer' }} onClick={() => openDetail(c)}>
+                      <td className="cell-title" style={{ cursor: 'pointer' }} onClick={() => openDetail(c)}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span style={{ fontWeight: 700, color: 'var(--foreground)' }}>{c.name}</span>
                           {c.gracePeriodUntil && new Date(c.gracePeriodUntil) >= new Date() && (
@@ -858,7 +858,7 @@ export default function PelangganPage() {
                         </div>
                         {c.phone && <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{c.phone}</div>}
                       </td>
-                      <td>
+                      <td className="cell-line" data-label="PPPoE">
                         {c.pppoeUser ? (
                           <code style={{ background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: '4px', fontSize: '11px', border: '1px solid var(--border)' }}>
                             {c.pppoeUser}
@@ -867,28 +867,28 @@ export default function PelangganPage() {
                           <span className="text-xs text-muted">-</span>
                         )}
                       </td>
-                      <td>
+                      <td className="cell-main">
                         <div style={{ fontWeight: 600, color: 'var(--foreground)', fontSize: '12px' }}>{c.package?.name}</div>
                         <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{money(c.package?.price || 0)}</div>
                       </td>
-                      <td className="text-sm">{c.router?.name}</td>
-                      <td>
+                      <td className="text-sm cell-hide">{c.router?.name}</td>
+                      <td className="cell-hide">
                         {c.ipAddress ? (
                           <code style={{ fontSize: '12px' }}>{c.ipAddress}</code>
                         ) : (
                           <span className="text-xs text-muted">-</span>
                         )}
                       </td>
-                      <td>
+                      <td className="cell-badge">
                         <span className={`badge badge-${c.status}`}>
                           <span className="badge-dot" />{t(c.status)}
                         </span>
                       </td>
-                      <td>
+                      <td className="cell-hide">
                         <span className="text-sm" style={{ textTransform: 'capitalize' }}>{c.paymentType}</span>
                       </td>
-                      <td className="text-sm text-muted">{formatDate(c.installDate, lang)}</td>
-                      <td>
+                      <td className="text-sm text-muted cell-hide">{formatDate(c.installDate, lang)}</td>
+                      <td className="cell-actions">
                         <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
                           <button
                             className="btn btn-ghost btn-sm btn-icon"
