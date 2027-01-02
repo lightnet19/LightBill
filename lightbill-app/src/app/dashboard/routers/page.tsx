@@ -315,7 +315,7 @@ export default function RoutersPage() {
               </div>
 
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px', paddingRight: '90px' /* the edit and delete buttons */ }}>
                   <div style={{
                     width: '42px',
                     height: '42px',
