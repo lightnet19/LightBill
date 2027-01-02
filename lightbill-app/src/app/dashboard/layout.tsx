@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { logout, hasSession } from '@/lib/api';
+import PhoneTables from '@/components/PhoneTables';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import MobileNav from '@/components/MobileNav';
@@ -227,6 +228,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-layout">
+      <PhoneTables />
       {/* Toast Alert */}
       {toastMessage && (
         <div className="custom-toast" style={{

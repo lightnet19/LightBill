@@ -1930,11 +1930,11 @@ input, select, textarea { font-family: inherit; }
    inline styles never set min-height, so the target sizes hold.
    ======================================================== */
 @media (max-width: 768px) {
-  .page-content :where(button, a.btn, select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])),
+  :is(.page-content, .portal-main) :where(button, a.btn, select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])),
   .modal :where(button, a.btn, select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])) {
     min-height: 44px;
   }
-  .page-content :where(button), .modal :where(button) { min-width: 44px; }
+  :is(.page-content, .portal-main) :where(button), .modal :where(button) { min-width: 44px; }
   /* Under 16px iOS zooms the page in when a field is tapped. */
   .page-content :where(input, select, textarea), .modal :where(input, select, textarea) { font-size: 16px !important; }
   /* A long option (a router's name) must not widen the screen. */
@@ -1960,19 +1960,19 @@ input, select, textarea { font-family: inherit; }
 /* Lists that are tables on a computer become one card a row on a phone, so
    nothing has to be dragged sideways. */
 @media (max-width: 768px) {
-  .page-content table.stack-table { display: block; overflow: visible; width: 100%; }
+  :is(.page-content, .portal-main) table.stack-table { display: block; overflow: visible; width: 100%; }
   .stack-table tbody, .stack-table thead { display: block; }
   .stack-table tr {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
     padding: 14px; border-bottom: 1px solid var(--border-color);
   }
-  .page-content table.stack-table td { display: block; padding: 0 !important; border: 0; text-align: left !important; min-width: 0; }
+  :is(.page-content, .portal-main) table.stack-table td { display: block; padding: 0 !important; border: 0; text-align: left !important; min-width: 0; }
   .stack-table th { display: none; }
   .stack-table thead th.cell-check { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
   .stack-table th.cell-check::after { content: attr(data-label); }
   .stack-table thead tr { padding: 10px 14px; }
-  .page-content table.stack-table td.cell-hide { display: none; }
-  .page-content table.stack-table td[data-cell="empty"] { width: 100%; text-align: center !important; }
+  :is(.page-content, .portal-main) table.stack-table td.cell-hide { display: none; }
+  :is(.page-content, .portal-main) table.stack-table td[data-cell="empty"] { width: 100%; text-align: center !important; }
   .stack-table .cell-title { flex: 1 1 0; order: 1; font-size: 15px; }
   .stack-table .cell-badge { order: 2; }
   .stack-table .cell-main { order: 3; flex: 1 1 100%; }
@@ -1980,9 +1980,9 @@ input, select, textarea { font-family: inherit; }
   .stack-table .cell-code { order: 5; font-size: 12px; }
   .stack-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); }
   .stack-table .cell-actions { order: 6; flex: 1 1 100%; }
-  .page-content table.stack-table .cell-actions > div { justify-content: flex-start !important; gap: 8px !important; }
-  .page-content table.stack-table .cell-actions button { flex: 1 1 0; }
-  .page-content table.stack-table .cell-actions button.btn-icon { flex: 0 0 52px; }
+  :is(.page-content, .portal-main) table.stack-table .cell-actions > div { justify-content: flex-start !important; gap: 8px !important; }
+  :is(.page-content, .portal-main) table.stack-table .cell-actions button { flex: 1 1 0; }
+  :is(.page-content, .portal-main) table.stack-table .cell-actions button.btn-icon { flex: 0 0 52px; }
   .stack-customers .cell-check { order: 0; }
   .stack-customers .cell-actions button.btn-icon { flex: 1 1 0 !important; }
   .stack-bills .cell-main { font-size: 20px; }
@@ -2025,4 +2025,28 @@ input, select, textarea { font-family: inherit; }
   .page-content .contact-row > a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; text-decoration: none; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
   /* A finger can hit the link without hitting the card's name above it. */
   .page-content .debt-line a { display: inline-block; padding: 8px 0; text-decoration: underline; pointer-events: auto; }
+}
+
+/* Customer portal on a phone: one subject at a time, chosen in the bar below. */
+.phone-only { display: none; }
+@media (max-width: 768px) {
+  .phone-only { display: block; }
+  button.phone-only { display: flex; }
+  .phone-hide { display: none !important; }
+  .portal-main { padding-bottom: 160px !important; }
+  .portal-due-total { font-size: 28px; font-weight: 800; margin: 2px 0 10px; }
+  .portal-chat { bottom: calc(82px + env(safe-area-inset-bottom)) !important; right: 12px !important; }
+  .portal-chat-window { width: calc(100vw - 24px) !important; height: min(500px, calc(100dvh - 220px)) !important; }
+}
+
+/* Every other table of the dashboard and partner pages: cards on a phone (components/PhoneTables). */
+@media (max-width: 768px) {
+  .page-content table[data-cards] { display: block; width: 100%; min-width: 0 !important; overflow: visible; }
+  .page-content table[data-cards] thead { display: none; }
+  .page-content table[data-cards] :is(tbody, tfoot) { display: block; }
+  .page-content table[data-cards] tr { display: block; padding: 10px 14px; margin-bottom: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); }
+  .page-content table[data-cards] td { display: block; width: auto !important; max-width: none !important; padding: 4px 0 !important; border: 0; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; justify-content: flex-start !important; }
+  .page-content table[data-cards] td:empty { display: none; }
+  .page-content table[data-cards] td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .page-content table[data-cards] td[colspan] { text-align: center !important; }
 }

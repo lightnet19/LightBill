@@ -5,6 +5,7 @@ import { afterEffect } from '@/lib/after-effect';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import BottomBar from '@/components/BottomBar';
 import LineStatus from '@/components/LineStatus';
 import { PhotoButton, TicketPhoto } from '@/components/TicketPhoto';
 import { useLanguage } from '@/components/LanguageProvider';
@@ -691,6 +692,20 @@ export default function ClientDashboardPage() {
     }
   };
 
+  // Bills a customer still owes, and the one that has to be paid first.
+  const owed = invoices.filter((inv) => ['terbit', 'jatuh_tempo'].includes(inv.status) && !inv.isSkipped);
+  const owedTotal = owed.reduce((sum, inv) => sum + (inv.totalAmount ?? inv.amount), 0);
+  const startPayment = (inv: Invoice) => {
+    setSelectedInvoice(inv);
+    setAdvanceMonths(0);
+    setPaymentMethod(null);
+  };
+  const payNow = () => {
+    setActiveTab('billing');
+    const next = owed.find((inv) => inv.isPayable);
+    if (next) startPayment(next);
+  };
+
   const sendPhoto = async (file: File) => {
     if (!selectedTicket) return;
     setIsSendingReply(true);
@@ -849,7 +864,7 @@ export default function ClientDashboardPage() {
       </section>
 
       {/* METRIC GRID */}
-      <section className="p-5 md:p-6" style={{ paddingTop: '16px', paddingBottom: '0' }}>
+      <section className={`p-5 md:p-6 ${activeTab === 'sessions' ? '' : 'phone-hide'}`} style={{ paddingTop: '16px', paddingBottom: '0' }}>
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
           {/* Active Package Card */}
           <div className="kpi-card" style={{ '--kpi-color': 'var(--primary)' } as React.CSSProperties}>
@@ -992,12 +1007,12 @@ export default function ClientDashboardPage() {
       </section>
 
       {/* REAL-TIME BANDWIDTH VISUALIZER */}
-      <section className="p-5 md:p-6" style={{ paddingTop: '16px', paddingBottom: '0' }}>
+      <section className={`p-5 md:p-6 ${activeTab === 'sessions' ? '' : 'phone-hide'}`} style={{ paddingTop: '16px', paddingBottom: '0' }}>
         {token && <BandwidthVisualizer token={token} />}
       </section>
 
       {/* CORE NAVIGATION TABS */}
-      <section className="p-5 md:p-6" style={{ paddingTop: '16px', paddingBottom: '0' }}>
+      <section className="p-5 md:p-6 phone-hide" style={{ paddingTop: '16px', paddingBottom: '0' }}>
         <div className="tabs">
           <button 
             className={`tab-btn ${activeTab === 'billing' ? 'active' : ''}`}
@@ -1045,7 +1060,7 @@ export default function ClientDashboardPage() {
       </section>
 
       {/* MAIN VIEW CONTENT AREA */}
-      <main className="p-5 md:p-6" style={{ paddingTop: '12px', flex: 1 }}>
+      <main className="portal-main p-5 md:p-6" style={{ paddingTop: '12px', flex: 1 }}>
         {errorMsg && (
           <div className="alert alert-error mb-4" role="alert">
             <ShieldAlert size={16} />
@@ -1057,6 +1072,17 @@ export default function ClientDashboardPage() {
         {/* 1. BILLING TAB */}
         {activeTab === 'billing' && (
           <div className="space-y-4">
+            <div className="card phone-only portal-due">
+              {owed.length === 0 ? (
+                <div className="font-bold">{t('✅ Tidak ada tagihan yang harus dibayar')}</div>
+              ) : (
+                <>
+                  <div className="text-xs text-muted">{t('Belum dibayar ({n} tagihan)', { n: owed.length })}</div>
+                  <div className="portal-due-total">{money(owedTotal)}</div>
+                  <button className="btn btn-primary w-full" onClick={payNow}>{t('Bayar Sekarang')}</button>
+                </>
+              )}
+            </div>
             <div className="card">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-semibold text-lg" style={{ letterSpacing: '-0.3px' }}>{t('Semua Tagihan Bulanan')}</h3>
@@ -1071,7 +1097,7 @@ export default function ClientDashboardPage() {
                 </div>
               ) : (
                 <div className="table-container">
-                  <table className="data-table">
+                  <table className="data-table stack-table">
                     <thead>
                       <tr>
                         <th>{t('Periode')}</th>
@@ -1085,9 +1111,9 @@ export default function ClientDashboardPage() {
                     <tbody>
                       {invoices.map((inv) => (
                         <tr key={inv.id}>
-                          <td className="font-bold">{period(inv.period)}</td>
-                          <td>{date(inv.dueDate)}</td>
-                          <td>
+                          <td className="font-bold cell-title">{period(inv.period)}</td>
+                          <td className="cell-due" data-label={t('Batas Tempo')}>{date(inv.dueDate)}</td>
+                          <td className="cell-main">
                             <div className="font-bold text-primary">{money(inv.totalAmount ?? inv.amount)}</div>
                             {((inv.totalAmount && inv.totalAmount !== inv.amount) || (inv.prorataFactor && inv.prorataFactor < 1)) && (
                               <div className="text-muted" style={{ fontSize: '10px', marginTop: '2px' }}>
@@ -1099,7 +1125,7 @@ export default function ClientDashboardPage() {
                               </div>
                             )}
                           </td>
-                          <td>
+                          <td className="cell-badge">
                             {inv.status === 'lunas' ? (
                               <span className="badge badge-lunas">{t('LUNAS')}</span>
                             ) : inv.isSkipped ? (
@@ -1114,7 +1140,7 @@ export default function ClientDashboardPage() {
                               <span className="badge badge-draft">{t('BELUM BAYAR')}</span>
                             )}
                           </td>
-                          <td>
+                          <td className={inv.status === 'lunas' ? 'cell-code' : 'cell-hide'}>
                             {inv.status === 'lunas' ? (
                               <div className="text-xs">
                                 <span className="font-semibold" style={{ textTransform: 'uppercase' }}>{t(inv.method || 'Transfer')}</span>
@@ -1124,7 +1150,7 @@ export default function ClientDashboardPage() {
                               </div>
                             ) : '-'}
                           </td>
-                          <td className="text-right">
+                          <td className="text-right cell-actions">
                             {inv.status !== 'lunas' ? (
                               inv.status === 'batal' ? null : inv.isSkipped ? (
                                 <span className="text-xs text-muted">{t('Bebas Tagihan')}</span>
@@ -1133,13 +1159,7 @@ export default function ClientDashboardPage() {
                                   <button 
                                     className="btn btn-primary btn-sm"
                                     disabled={!inv.isPayable}
-                                    onClick={() => {
-                                      if (inv.isPayable) {
-                                        setSelectedInvoice(inv);
-                                        setAdvanceMonths(0);
-                                        setPaymentMethod(null);
-                                      }
-                                    }}
+                                    onClick={() => { if (inv.isPayable) startPayment(inv); }}
                                   >
                                     {t('Bayar Sekarang')}
                                   </button>
@@ -1191,7 +1211,7 @@ export default function ClientDashboardPage() {
                 </div>
               ) : (
                 <div className="table-container">
-                  <table className="data-table">
+                  <table className="data-table stack-table">
                     <thead>
                       <tr>
                         <th>{t('Tiket ID')}</th>
@@ -1205,9 +1225,9 @@ export default function ClientDashboardPage() {
                     <tbody>
                       {tickets.map((ticket) => (
                         <tr key={ticket.id} className={selectedTicket?.id === ticket.id ? 'active' : ''} style={selectedTicket?.id === ticket.id ? { background: 'rgba(59, 130, 246, 0.06)' } : {}}>
-                          <td className="font-bold text-xs">{ticketCode(ticket.id)}</td>
-                          <td>
-                            <div className="flex items-center gap-2">
+                          <td className="font-bold text-xs cell-code">{ticketCode(ticket.id)}</td>
+                          <td className="cell-main">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold truncate" style={{ maxWidth: '180px' }}>{ticket.subject}</span>
                               <span className="badge text-xs" style={{ background: 'rgba(99, 132, 255, 0.1)', color: 'var(--primary-clr)', fontSize: '10px', padding: '1px 6px' }}>
                                 {t(ticket.category || 'LAINNYA')}
@@ -1217,13 +1237,13 @@ export default function ClientDashboardPage() {
                               {t('Pesan terakhir:')} {ticket.messages?.[ticket.messages.length - 1]?.message.slice(0, 30) || ''}...
                             </span>
                           </td>
-                          <td>
+                          <td className={['HIGH', 'URGENT'].includes(ticket.priority?.toUpperCase()) ? 'cell-line' : 'cell-hide'}>
                             <span className={`badge text-xs ${['HIGH', 'URGENT'].includes(ticket.priority?.toUpperCase()) ? 'badge-danger' : 'badge-info'}`}>
                               {['HIGH', 'URGENT'].includes(ticket.priority?.toUpperCase()) ? t('TINGGI') : t('NORMAL')}
                             </span>
                           </td>
-                          <td className="text-xs">{date(ticket.createdAt, { day: 'numeric', month: 'short' })}</td>
-                          <td>
+                          <td className="text-xs cell-title">{date(ticket.createdAt, { day: 'numeric', month: 'short' })}</td>
+                          <td className="cell-badge">
                             <span className={`badge ${
                               ticket.status?.toUpperCase() === 'OPEN' ? 'badge-isolir' : 
                               ticket.status?.toUpperCase() === 'IN_PROGRESS' ? 'badge-active' :
@@ -1233,10 +1253,14 @@ export default function ClientDashboardPage() {
                               {ticket.status?.toUpperCase()}
                             </span>
                           </td>
-                          <td className="text-right">
+                          <td className="text-right cell-actions">
                             <button 
                               className="btn btn-ghost btn-sm"
-                              onClick={() => setSelectedTicket(ticket)}
+                              onClick={() => {
+                                setSelectedTicket(ticket);
+                                // On a phone the conversation is below the list.
+                                requestAnimationFrame(() => document.getElementById('ticket-thread')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+                              }}
                             >
                               {t('Buka Chat')}
                             </button>
@@ -1250,7 +1274,7 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* Chat Thread Panel */}
-            <div className="card flex flex-col" style={{ minHeight: '450px', padding: '0', overflow: 'hidden' }}>
+            <div id="ticket-thread" className={`card flex flex-col ${selectedTicket ? '' : 'phone-hide'}`} style={{ minHeight: '450px', padding: '0', overflow: 'hidden' }}>
               {selectedTicket ? (
                 <div className="flex flex-col h-full" style={{ height: '450px' }}>
                   {/* Chat Header */}
@@ -1334,6 +1358,11 @@ export default function ClientDashboardPage() {
         )}
 
         {/* 3. PROFILE TAB */}
+        {activeTab === 'profile' && customer?.tenant?.referralEnabled && (
+          <button className="btn btn-secondary w-full mb-4 phone-only" onClick={() => setActiveTab('referral')}>
+            <Gift size={15} /> {t('Program Referral')}
+          </button>
+        )}
         {activeTab === 'profile' && (
           <div className="card max-w-3xl mx-auto">
             <h3 className="font-semibold text-lg mb-4" style={{ letterSpacing: '-0.3px' }}>{t('Informasi Lengkap Akun')}</h3>
@@ -1396,7 +1425,7 @@ export default function ClientDashboardPage() {
                       <button
                         onClick={() => setIsEditingEmail(true)}
                         className="btn btn-secondary text-xs"
-                        style={{ padding: '2px 8px', minHeight: 'unset' }}
+                        style={{ padding: '2px 8px' }}
                       >
                         {customer?.email ? t('Ubah') : t('Tambah')}
                       </button>
@@ -1511,7 +1540,7 @@ export default function ClientDashboardPage() {
               </div>
             ) : (
               <div className="table-container">
-                <table className="data-table" style={{ fontSize: '13px' }}>
+                <table className="data-table stack-table" style={{ fontSize: '13px' }}>
                   <thead>
                     <tr>
                       <th>{t('Status')}</th>
@@ -1554,7 +1583,7 @@ export default function ClientDashboardPage() {
 
                       return (
                         <tr key={s.id} style={{ opacity: isOnline ? 1 : 0.85 }}>
-                          <td>
+                          <td className="cell-badge">
                             <span 
                               className={`badge ${isOnline ? 'badge-lunas' : 'badge-draft'}`} 
                               style={{ 
@@ -1571,18 +1600,18 @@ export default function ClientDashboardPage() {
                               {isOnline ? t('ONLINE') : t('OFFLINE')}
                             </span>
                           </td>
-                          <td>
+                          <td className="cell-title">
                             <div className="font-bold">{date(s.connectedAt)}</div>
                             <div className="text-xs text-muted">{time(s.connectedAt)}</div>
                           </td>
-                          <td className="font-bold">
+                          <td className="font-bold cell-line" data-label={t('Durasi')}>
                             {getFormattedDuration(s.connectedAt, s.disconnectedAt)}
                           </td>
-                          <td>
+                          <td className="cell-code">
                             <code style={{ color: 'var(--primary-clr)' }}>{s.ipAddress || '-'}</code>
                             <div className="text-xs text-muted" style={{ fontSize: '10px' }}>{s.macAddress || '-'}</div>
                           </td>
-                          <td className="text-right font-bold">
+                          <td className={s.bytesIn + s.bytesOut > 0 ? 'text-right font-bold cell-main' : 'cell-hide'}>
                             {/* The router script reports no volume; "0 B" would say that nothing was used. */}
                             {s.bytesIn + s.bytesOut > 0 ? (
                               <>
@@ -1591,7 +1620,7 @@ export default function ClientDashboardPage() {
                               </>
                             ) : '-'}
                           </td>
-                          <td className="text-right text-muted text-xs" style={{ textTransform: 'capitalize' }}>
+                          <td className={s.terminateCause ? 'text-right text-muted text-xs cell-line' : 'cell-hide'} style={{ textTransform: 'capitalize' }}>
                             {s.terminateCause || '-'}
                           </td>
                         </tr>
@@ -1752,7 +1781,7 @@ export default function ClientDashboardPage() {
                 </div>
               ) : (
                 <div className="table-container">
-                  <table className="data-table" style={{ fontSize: '13px', width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="data-table stack-table" style={{ fontSize: '13px', width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr>
                         <th style={{ textAlign: 'left', padding: '8px 12px' }}>{t('Tanggal')}</th>
@@ -1783,19 +1812,19 @@ export default function ClientDashboardPage() {
 
                         return (
                           <tr key={reward.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                            <td style={{ padding: '8px 12px' }}>
+                            <td className="cell-code" style={{ padding: '8px 12px' }}>
                               <div className="font-semibold">{date(reward.createdAt)}</div>
                             </td>
-                            <td style={{ padding: '8px 12px' }}>
+                            <td className="cell-main" style={{ padding: '8px 12px' }}>
                               <div className="font-semibold">{desc}</div>
                             </td>
-                            <td style={{ padding: '8px 12px' }}>
+                            <td className="cell-line" style={{ padding: '8px 12px' }}>
                               <span className="text-xs text-muted">{relationText}</span>
                             </td>
-                            <td style={{ padding: '8px 12px' }}>
+                            <td className="cell-title" style={{ padding: '8px 12px' }}>
                               <span className="font-mono font-bold text-primary" style={{ color: 'var(--primary-clr)' }}>{money(reward.amount)}</span>
                             </td>
-                            <td style={{ padding: '8px 12px' }}>
+                            <td className="cell-badge" style={{ padding: '8px 12px' }}>
                               {reward.status === 'PENDING' && (
                                 <span className="badge badge-isolir" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>
                                   {t('⌛ MENUNGGU BAYAR')}
@@ -1908,7 +1937,8 @@ export default function ClientDashboardPage() {
 
                   {/* Manual Transfer Option */}
                   <button 
-                    className="btn btn-ghost w-full py-4 flex justify-between items-center px-5"
+                    className="btn btn-ghost w-full py-4 flex flex-wrap justify-between items-center gap-2 px-5"
+                    style={{ whiteSpace: 'normal' }}
                     onClick={() => setPaymentMethod('manual')}
                   >
                     <span className="flex items-center gap-2"><Upload size={18} /> <strong>{t('Konfirmasi Transfer Manual')}</strong></span>
@@ -2116,8 +2146,16 @@ export default function ClientDashboardPage() {
         </div>
       )}
 
+      <BottomBar items={[
+        { label: 'Tagihan', icon: '🧾', active: activeTab === 'billing', onClick: () => setActiveTab('billing') },
+        { label: 'Tiket', icon: '🎫', active: activeTab === 'tickets', onClick: () => setActiveTab('tickets') },
+        { label: 'Bayar', icon: '💰', main: true, onClick: payNow },
+        { label: 'Koneksi', icon: '📶', active: activeTab === 'sessions', onClick: () => { setActiveTab('sessions'); window.scrollTo({ top: 0 }); } },
+        { label: 'Akun', icon: '👤', active: activeTab === 'profile' || activeTab === 'referral', onClick: () => setActiveTab('profile') },
+      ]} />
+
       {/* FLOATING CHAT PORTAL WIDGET (FAB) */}
-      <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 9999 }}>
+      <div className="portal-chat" style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 9999 }}>
         {/* Toggle Button */}
         <button
           onClick={() => setIsChatOpen(!isChatOpen)}
@@ -2170,7 +2208,7 @@ export default function ClientDashboardPage() {
 
         {/* Chat Window */}
         {isChatOpen && (
-          <div style={{
+          <div className="portal-chat-window" style={{
             position: 'absolute',
             bottom: '76px',
             right: '0',

@@ -3,6 +3,8 @@ import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState } from 'react';
 import { apiFetch, timeAgo } from '@/lib/api';
 import HomeMenu from '@/components/HomeMenu';
+import { Action, can } from '@/lib/permissions';
+import { useStoredUser } from '@/lib/use-stored-user';
 
 interface DashboardData {
   kpi: { totalCustomers: number; activeCustomers: number; isolirCustomers: number; nonaktifCustomers: number; totalRouters: number; onlineRouters: number; offlineRouters: number; revenue: number | null; tunggakan: number | null; paidInvoices: number; unpaidInvoices: number; };
@@ -22,6 +24,9 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const { lang, t, money } = useLanguage();
+  const staff = useStoredUser();
+  // Router status means nothing to someone who only takes money.
+  const seesNetwork = !staff || can(staff, Action.MONITOR_NETWORK);
 
   useEffect(() => {
     apiFetch('/api/dashboard').then(r => (r.ok ? r.json() : null)).then(d => { setData(d); setLoading(false); }).catch(() => setLoading(false));
@@ -98,6 +103,7 @@ export default function DashboardPage() {
           </div>
         </div>
         </>)}
+        {seesNetwork && (
         <div className="kpi-card" style={{ '--kpi-color': 'var(--info)' } as React.CSSProperties}>
           <div className="kpi-icon" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
             <span style={{ fontSize: '20px' }}>🔧</span>
@@ -108,6 +114,7 @@ export default function DashboardPage() {
             {kpi.offlineRouters > 0 && <div className="kpi-change down">● {t('{n} offline', { n: kpi.offlineRouters })}</div>}
           </div>
         </div>
+        )}
       </div>
 
       <HomeMenu />

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { newContext, staffLogin } from './helpers';
+import { IDS, newContext, staffLogin } from './helpers';
 
 /**
  * Phones come first for cashiers and technicians: the page name is readable,
@@ -62,4 +62,54 @@ test('home menu, reaching a customer, and installing', async ({ browser }, info)
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest.display).toBe('standalone');
   for (const icon of manifest.icons) expect((await page.request.get(icon.src)).status(), icon.src).toBe(200);
+});
+
+test('a customer moves through the portal from the bar below', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const page = await (await newContext(browser, info)).newPage();
+  await page.goto('/client/login');
+  await page.locator('form input').nth(0).fill(IDS.customer.identifier);
+  await page.locator('form input').nth(1).fill(IDS.customer.phone);
+  await Promise.all([page.waitForURL(/\/client\/dashboard/), page.click('button[type="submit"]')]);
+
+  const bar = page.getByRole('navigation', { name: 'Menu cepat' });
+  await expect(bar.getByRole('button')).toHaveCount(5);
+  for (const tab of ['Tagihan', 'Tiket', 'Koneksi', 'Akun']) {
+    await bar.getByRole('button', { name: tab, exact: true }).click();
+    await expect(bar.getByRole('button', { name: tab, exact: true })).toHaveAttribute('aria-current', 'page');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), tab).toBeLessThanOrEqual(0);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/portal-${tab}.png` });
+  }
+  // The middle button opens the payment of the oldest bill from any tab.
+  await bar.getByRole('button', { name: 'Bayar', exact: true }).click();
+  await expect(page.locator('.modal')).toBeVisible();
+});
+
+test('a partner gets the bar and readable lists', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'reseller', 'reseller123');
+  await page.goto('/reseller');
+  const bar = page.getByRole('navigation', { name: 'Menu cepat' });
+  await bar.getByRole('button', { name: 'Voucher' }).click();
+  await expect(page).toHaveURL(/\/reseller\/vouchers/);
+  await bar.getByRole('button', { name: 'Top-Up' }).click();
+  await expect(page).toHaveURL(/\/reseller\/deposit/);
+});
+
+test('staff tables become cards, and a money role is not shown routers', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  for (const url of ['/dashboard/paket', '/dashboard/finance', '/dashboard/logs']) {
+    await page.goto(url);
+    const table = page.locator('.page-content table[data-cards]').first();
+    await expect(table, url).toBeVisible();
+    expect(await table.evaluate((t) => t.scrollWidth - t.clientWidth), url).toBeLessThanOrEqual(1);
+  }
+  const cashier = await (await newContext(browser, info)).newPage();
+  await staffLogin(cashier, 'kasir', 'kasir123');
+  await cashier.goto('/dashboard');
+  await expect(cashier.getByRole('navigation', { name: 'Semua menu' })).toBeVisible();
+  await expect(cashier.getByText('Router Online')).toHaveCount(0);
 });
