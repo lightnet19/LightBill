@@ -528,6 +528,7 @@ export default function SettingsPage() {
                   {t('Setelah ID dan nomor HP cocok, pelanggan harus memasukkan kode 6 digit yang dikirim lewat WhatsApp (cadangan: Telegram/email sesuai urutan notifikasi). Aktifkan hanya bila WhatsApp gateway tersambung; tanpa kanal pengiriman, pelanggan tidak dapat masuk.')}
                 </span>
               </div>
+            </div>
             <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)', marginTop: 12 }}>
               <input
                 type="checkbox"
@@ -544,7 +545,6 @@ export default function SettingsPage() {
                   {t('Owner dan admin harus memakai aplikasi authenticator saat login. Akun yang belum mengaktifkan 2FA hanya dapat membuka halaman Keamanan Akun sampai 2FA aktif. Hanya owner yang dapat mengubah pengaturan ini.')}
                 </span>
               </div>
-            </div>
             </div>
           </div>
         </div>

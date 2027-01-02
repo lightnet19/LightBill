@@ -1493,7 +1493,7 @@ export default function ClientDashboardPage() {
                     <li>{t('Kirim perintah start yang terisi otomatis atau ketik')} <code className="font-mono bg-dark p-0.5 rounded">{t('/start')} {telegramPairing.token}</code> {t('di chat.')}</li>
                     <li>{t('Akun Anda akan otomatis terhubung seketika!')}</li>
                   </ol>
-                  <div className="flex items-center gap-3 mt-2">
+                  <div className="flex flex-wrap items-center gap-3 mt-2">
                     <a
                       href={`https://t.me/${telegramPairing.botName}?start=${telegramPairing.token}`}
                       target="_blank"

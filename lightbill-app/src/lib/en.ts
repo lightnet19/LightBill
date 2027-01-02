@@ -1946,7 +1946,7 @@ export const EN: Record<string, string> = {
   "Mac Address (Opsional untuk single)": "MAC address (optional, single device)",
   "Contoh: AA:BB:CC:11:22:33": "e.g. AA:BB:CC:11:22:33",
   "Serial Number * (Pisahkan dengan koma atau baris baru untuk bulk import)": "Serial number * (separate with commas or new lines for bulk import)",
-  "ZTEG123456&#10;ZTEG123457&#10;ZTEG123458": "ZTEG123456&#10;ZTEG123457&#10;ZTEG123458",
+  "ZTEG123456\nZTEG123457\nZTEG123458": "ZTEG123456\nZTEG123457\nZTEG123458",
   "Batas Garansi": "Warranty until",
   "Supplier / Vendor": "Supplier / vendor",
   "Contoh: PT. Fiber Utama": "e.g. PT. Fiber Utama",

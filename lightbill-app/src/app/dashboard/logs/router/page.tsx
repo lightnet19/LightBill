@@ -135,12 +135,12 @@ export default function RouterSyslogPage() {
         </div>
         
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Server size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <select
               value={selectedRouter}
               onChange={(e) => setSelectedRouter(e.target.value)}
-              className="input pl-9 bg-[var(--bg-card)] border border-[var(--border-color)]"
+              className="input w-full pl-9 bg-[var(--bg-card)] border border-[var(--border-color)]"
             >
               {routers.map(r => (
                 <option key={r.id} value={r.id}>{r.name} ({r.host})</option>
@@ -205,12 +205,12 @@ export default function RouterSyslogPage() {
           )}
           
           {logs.map((log) => (
-            <div key={log.id} className="flex gap-3 mb-1 hover:bg-white/5 px-2 rounded transition-colors group">
-              <span className="text-gray-500 shrink-0 w-[140px] hidden sm:block">[{log.time}]</span>
-              <span className={`shrink-0 ${getTopicColor(log.topics)} font-semibold w-[160px] truncate`} title={log.topics}>
+            <div key={log.id} className="flex flex-wrap sm:flex-nowrap gap-x-3 mb-2 sm:mb-1 hover:bg-white/5 px-2 rounded transition-colors group">
+              <span className="text-gray-500 shrink-0 sm:w-[140px]">[{log.time}]</span>
+              <span className={`shrink-0 ${getTopicColor(log.topics)} font-semibold sm:w-[160px] truncate`} title={log.topics}>
                 {log.topics}
               </span>
-              <span className="text-gray-300 break-all">{log.message}</span>
+              <span className="text-gray-300 w-full sm:w-auto break-words">{log.message}</span>
             </div>
           ))}
         </div>

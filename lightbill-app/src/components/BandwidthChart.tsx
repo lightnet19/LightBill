@@ -40,7 +40,7 @@ export function BandwidthChart({ data }: BandwidthChartProps) {
 
   return (
     <div className="w-full h-[320px] bg-card border border-border rounded-xl p-4 shadow-sm relative overflow-hidden">
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
         <div>
           <h3 className="text-sm font-semibold text-foreground">Grafik Real-Time Bandwidth</h3>
           <p className="text-xs text-muted-foreground">Menampilkan trafik masuk (download) dan keluar (upload)</p>

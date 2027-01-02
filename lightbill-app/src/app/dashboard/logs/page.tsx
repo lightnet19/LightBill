@@ -181,7 +181,7 @@ export default function ActivityLogsPage() {
 
         {/* Pagination */}
         {!loading && logs.length > 0 && (
-          <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-color)]">
+          <div className="flex flex-wrap gap-3 items-center justify-between mt-5 pt-4 border-t border-[var(--border-color)]">
             <span className="text-sm text-[var(--text-secondary)]">{t('Menampilkan {limit} - {total} dari {total2} entri', { limit: ((page - 1) * pagination.limit) + 1, total: Math.min(page * pagination.limit, pagination.total), total2: pagination.total })}</span>
             <div className="flex items-center gap-2">
               <button

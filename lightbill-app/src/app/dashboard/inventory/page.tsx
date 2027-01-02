@@ -1120,7 +1120,7 @@ export default function InventoryPage() {
                   style={{ minHeight: '80px', resize: 'vertical', fontFamily: 'var(--font-mono)' }}
                   value={deviceForm.sns}
                   onChange={e => setDeviceForm({ ...deviceForm, sns: e.target.value })}
-                  placeholder={t('ZTEG123456&#10;ZTEG123457&#10;ZTEG123458')}
+                  placeholder={t('ZTEG123456\nZTEG123457\nZTEG123458')}
                 />
               </div>
 

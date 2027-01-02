@@ -1301,7 +1301,16 @@ export default function NetworkDashboard() {
                     </div>
                   </div>
                   {/* SVG Viewport */}
-                  <div className="topology-svg-wrapper border rounded-b-lg overflow-auto" style={{ height: '580px', position: 'relative' }}>
+                  <div
+                    className="topology-svg-wrapper border rounded-b-lg overflow-auto"
+                    style={{ height: '580px', position: 'relative' }}
+                    ref={(box) => {
+                      // A tall tree has its root halfway down: open there, not on an empty corner.
+                      if (!box || box.dataset.centred || !topologyTree) return;
+                      box.dataset.centred = '1';
+                      box.scrollTop = (buildSvgLayout().nodes[0]?.y ?? 0) * zoomScale - box.clientHeight / 2;
+                    }}
+                  >
                     {topologyTree ? (
                       (() => {
                         const layout = buildSvgLayout();
