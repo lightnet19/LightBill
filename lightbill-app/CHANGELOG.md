@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.31.0] - 2027-01-02
+
 Release note: database migration `0029` (one optional column). Upgrade: back up, `npm ci`, `npx prisma migrate deploy`, `npm run build`, restart.
 
 ### Added
