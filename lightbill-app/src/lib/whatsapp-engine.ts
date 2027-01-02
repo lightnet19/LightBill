@@ -537,6 +537,14 @@ export async function startWhatsAppEngine(tenantId: string) {
             addEngineLog(tenantId, `[BOT] Staf tidak membalas +${senderNum}; percakapan kembali ke bot.`);
           }
 
+          // Only what the bot will answer is marked read; what waits for staff stays unread.
+          if (answers !== 'staff') {
+            const arrived = new Date();
+            await readThenType(sock, jid, msg.key);
+            // A person may have answered during the pause: then the bot stays quiet.
+            if (await prisma.chatConversation.count({ where: { id: conversation.id, staffActiveAt: { gte: arrived } } })) continue;
+          }
+
           if (image) {
             const botAnswers = answers !== 'staff';
             addEngineLog(tenantId, botAnswers
@@ -570,6 +578,7 @@ export async function startWhatsAppEngine(tenantId: string) {
           }
         } else {
           // Unregistered number
+          if (waEngine.botEnabled && (image || text.trim())) await readThenType(sock, jid, msg.key);
           if (image && waEngine.botEnabled) {
             handleImageMessage(tenantId, sock, jid, senderNum, image).catch(() => {});
           } else if (text.trim() && waEngine.botEnabled) {
@@ -941,7 +950,10 @@ export async function answerWithBot(
   if (['chat', '!chat'].includes(text.trim().toLowerCase())) return handleBotReply(customer.tenantId, sock, jid, senderNum, text, customer, conversationId);
   const ai = await agentReply(customer, conversationId, text, (line) => addEngineLog(customer.tenantId, line));
   if (ai.handled) {
-    if (!ai.reply) return;
+    if (!ai.reply) {
+      await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+      return;
+    }
     await sendBotMessageWithPresence(sock, jid, ai.reply);
     if (ai.handedOff) addEngineLog(customer.tenantId, `[AI] Percakapan +${senderNum} diteruskan ke staf.`);
     return;
@@ -1001,13 +1013,30 @@ async function recordBotReply(conversationId: string | undefined, content: strin
     .catch((err) => console.error('Bot reply not recorded in live chat:', err)); // the customer has the answer already
 }
 
+/** A random pause, so the bot does not answer with machine regularity. */
+const pause = (min: number, max: number) => delay(min + Math.floor(Math.random() * (max - min)));
+
+/** The way a person does it: read the message a moment after it arrives, then start typing. */
+async function readThenType(sock: WASocket, jid: string, key: proto.IMessageKey) {
+  try {
+    await pause(1000, 3000);
+    await sock.readMessages([key]);
+    await pause(1000, 2000);
+    await sock.presenceSubscribe(jid);
+    await sock.sendPresenceUpdate('available');
+    await sock.sendPresenceUpdate('composing', jid);
+  } catch { /* looks only: the answer is still sent */ }
+}
+
 /** Sends a bot answer; with a conversation, also shows it to staff in Live Chat. */
 async function sendBotMessageWithPresence(sock: WASocket, senderJid: string, reply: string, conversationId?: string) {
-  const delayTime = Math.min(Math.max(reply.length * 20, 1000), 4000);
+  const typing = Math.min(Math.max(reply.length * 30, 1500), 8000);
   await sock.sendPresenceUpdate('composing', senderJid);
-  await delay(delayTime);
+  await pause(typing, typing + 1000);
   await sock.sendPresenceUpdate('paused', senderJid);
   await sock.sendMessage(senderJid, { text: reply });
+  // Offline again, so the ISP's own phone keeps getting notifications.
+  await sock.sendPresenceUpdate('unavailable').catch(() => {});
   await recordBotReply(conversationId, reply);
 }
 

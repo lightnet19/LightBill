@@ -151,6 +151,7 @@ model Tenant {
   aiProvider       String  @default("openai") // openai | gemini
   aiModel          String?
   aiApiKey         String?
+  aiBaseUrl        String? // alamat layanan kompatibel OpenAI; null = OpenAI resmi
   aiPersonaName    String?
   aiInfo           String? // info umum ISP yang boleh dijawab agen
   aiHourlyLimit    Int     @default(20) // pesan AI per pelanggan per jam

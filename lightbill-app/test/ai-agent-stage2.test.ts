@@ -174,6 +174,14 @@ describe('cek_modem', () => {
     expect(results(m.seen[1].items)[0].modem.kondisi).toBe('tidak terpantau');
   });
 
+  it('does not insist on isolation when the router still shows a session', async () => {
+    await prisma.customer.update({ where: { id: ME }, data: { status: 'isolir' } });
+    routerMock.active = [{ name: `${ME}-user`, uptime: '1d' }];
+    const m = scripted([use('cek_modem'), say('ok')]);
+    await ask('lambat', m.provider);
+    expect(results(m.seen[1].items)[0].catatan).toContain('masih tersambung');
+  });
+
   it('tells the model when the service is isolated for billing', async () => {
     await prisma.customer.update({ where: { id: ME }, data: { status: 'isolir' } });
     const m = scripted([use('cek_modem'), say('ok')]);

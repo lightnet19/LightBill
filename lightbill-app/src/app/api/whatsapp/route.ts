@@ -25,7 +25,7 @@ import {
   BlastQueueItem,
 } from '@/lib/whatsapp-engine';
 import { serverError } from '@/lib/http';
-import { AI_PROVIDERS } from '@/lib/ai/provider';
+import { AI_PROVIDERS, aiBaseUrl } from '@/lib/ai/provider';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { endOfZonedDay, startOfZonedDay, zonedParts } from '@/lib/time';
 import { findCustomerByPhone } from '@/lib/customer-by-phone';
@@ -111,11 +111,15 @@ export async function GET(request: Request) {
     const aiRow = canManage
       ? await prisma.tenant.findUnique({
           where: { id: user.tenantId },
-          select: { aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true, aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true },
+          select: { aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true, aiBaseUrl: true, aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true },
         })
       : null;
+    const failedSince = { tenantId: user.tenantId, action: 'ai_agent_failed', createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } };
+    const failures = aiRow ? await prisma.activityLog.count({ where: failedSince }) : 0;
+    const lastFailure = failures ? await prisma.activityLog.findFirst({ where: failedSince, orderBy: { createdAt: 'desc' }, select: { detail: true, createdAt: true } }) : null;
     // The AI key is never sent back, only whether one is saved.
     const ai = aiRow && {
+      baseUrl: aiRow.aiBaseUrl ?? '', failures, lastFailure: lastFailure?.detail ?? '',
       enabled: aiRow.aiAgentEnabled, provider: aiRow.aiProvider, model: aiRow.aiModel ?? '', hasApiKey: !!aiRow.aiApiKey,
       personaName: aiRow.aiPersonaName ?? '', info: aiRow.aiInfo ?? '', hourlyLimit: aiRow.aiHourlyLimit, dailyLimit: aiRow.aiDailyLimit,
     };
@@ -203,6 +207,15 @@ export async function POST(request: Request) {
         if (a.apiKey !== null && (typeof a.apiKey !== 'string' || a.apiKey.length > 300)) return bad('API key tidak valid.');
         if (a.apiKey === null) data.aiApiKey = null;
         else if (a.apiKey.trim()) data.aiApiKey = a.apiKey.trim();
+      }
+      if (a.baseUrl !== undefined) {
+        if (typeof a.baseUrl !== 'string' || a.baseUrl.length > 300) return bad('Alamat API tidak valid.');
+        const base = a.baseUrl.trim() ? aiBaseUrl(a.baseUrl) : null;
+        if (a.baseUrl.trim() && !base) return bad('Alamat API harus https, atau http hanya untuk server lokal.');
+        data.aiBaseUrl = base;
+        // A new address must not receive the key saved for the old one.
+        const saved = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { aiBaseUrl: true, aiApiKey: true } });
+        if (saved?.aiApiKey && base !== saved.aiBaseUrl && !data.aiApiKey && a.apiKey !== null) return bad('Alamat API berubah: isi ulang API key.');
       }
       if (a.personaName !== undefined) {
         if (typeof a.personaName !== 'string' || a.personaName.length > 40) return bad('Nama asisten maksimal 40 karakter.');

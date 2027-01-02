@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Release note: database migration `0029` (one optional column). Upgrade: back up, `npm ci`, `npx prisma migrate deploy`, `npm run build`, restart.
+
+### Added
+- AI agent: an optional API address for OpenAI-compatible services. A new address needs the API key entered again, so a saved key is never sent elsewhere.
+- The WhatsApp page shows how often the AI failed to answer in the last 24 hours, and why.
+
 ### Fixed
+- Phones: the quick-reply buttons in Live Chat and the tabs on the router sync page overlapped each other.
+- WhatsApp: the bot now marks a message it will answer as read, shows typing for longer and at an uneven pace, then sends. Messages waiting for staff stay unread.
+- AI agent: a promise to pass something on now really hands the chat to staff.
+- AI agent: leftover tool-call code is removed from answers; if nothing else is left, staff take over.
+- AI agent: a customer marked isolated whose session is still online on the router is no longer told the bill is the cause.
+- AI agent: bills are mentioned with their due date, not only the period.
+- AI requests ask for a non-streamed answer.
 - **Gangguan Jaringan:** teknisi tidak lagi disodori formulir dan tombol "Catat" yang selalu ditolak server; halaman hanya bisa dibaca olehnya.
 - **Dialog pembayaran portal:** label "OTOMATIS" tidak lagi keluar dari tombol di layar 320px.
 

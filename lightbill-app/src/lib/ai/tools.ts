@@ -216,6 +216,11 @@ async function cekModem(ctx: ToolContext): Promise<ToolOutcome> {
   if (customer.status === 'isolir') {
     out.layanan = 'terisolir karena tagihan; internet mati sampai tagihan dibayar';
     notes.push('layanan terisolir');
+    // The router may disagree with the bill records; say so instead of insisting.
+    if ((out.sesi_internet as { tersambung?: boolean } | undefined)?.tersambung) {
+      out.catatan = 'Sesi internet pelanggan masih tersambung di router, padahal tercatat terisolir. Jangan memastikan internetnya mati karena tagihan; bila pelanggan melapor gangguan, buat tiket atau serahkan ke staf.';
+      notes.push('tercatat isolir tetapi sesi masih tersambung: periksa sinkronisasi router');
+    }
   }
   ctx.diagnosis = notes.join('; ');
   return { result: json(out) };

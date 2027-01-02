@@ -309,6 +309,39 @@ describe('AI settings (WhatsApp page API)', () => {
   });
 });
 
+describe('findings of the first field trial', () => {
+  const owner = () => signToken({ id: `${T}-owner`, username: 'o', role: 'owner', tenantId: T, type: 'staff' }, '1h');
+  beforeEach(async () => {
+    await prisma.staff.create({ data: { id: `${T}-owner`, tenantId: T, name: 'Owner', username: `${T}-owner`, passwordHash: 'x', role: 'owner' } });
+    await prisma.tenant.update({ where: { id: T }, data: { aiBaseUrl: null } });
+  });
+  const save = async (ai: Record<string, unknown>) => call(waApi.POST, '/api/whatsapp', { token: await owner(), body: { action: 'save_ai_settings', ai } });
+  const dashboard = async () => (await call(waApi.GET, '/api/whatsapp', { token: await owner() })).json as { ai: Record<string, unknown> };
+
+  it('a new API address never receives the saved key', async () => {
+    expect((await save({ baseUrl: 'https://router.example.com/v1' })).status).toBe(400);
+    expect((await save({ baseUrl: 'http://example.com/v1', apiKey: 'baru' })).status).toBe(400);
+    expect((await save({ baseUrl: 'https://router.example.com/v1/', apiKey: 'baru' })).status).toBe(200);
+    expect((await dashboard()).ai.baseUrl).toBe('https://router.example.com/v1');
+    expect((await save({ baseUrl: 'https://router.example.com/v1', model: 'lain' })).status).toBe(200);
+    expect((await save({ baseUrl: '' })).status).toBe(400);
+  });
+
+  it('calls the chosen address and asks for no streaming', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: 'ya' } }] })));
+    await createAiProvider({ provider: 'openai', model: 'm', apiKey: 'k', baseUrl: 'http://127.0.0.1:20128/v1' }).complete('s', [], []);
+    expect(fetchSpy.mock.calls[0][0]).toBe('http://127.0.0.1:20128/v1/chat/completions');
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]!.body)).stream).toBe(false);
+    fetchSpy.mockRestore();
+  });
+
+  it('shows the owner how often the AI failed', async () => {
+    expect((await dashboard()).ai.failures).toBe(0);
+    await ask('halo', scripted([new AiProviderError('Layanan AI menjawab status 500.')]).provider);
+    expect((await dashboard()).ai).toMatchObject({ failures: 1, lastFailure: 'Layanan AI menjawab status 500.' });
+  });
+});
+
 describe('WhatsApp engine wiring', () => {
   it('sends the agent\'s reply, or the menu bot\'s when the agent cannot answer', async () => {
     const { answerWithBot } = await import('@/lib/whatsapp-engine');

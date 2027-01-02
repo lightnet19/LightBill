@@ -602,6 +602,8 @@ export default function LiveChatPage() {
                     onClick={() => handleQuickReply(quickText(reply.text))}
                     className="btn btn-ghost btn-xs"
                     style={{
+                      // The row scrolls; without this the phone rule (44px minimum) squeezes each button under its text.
+                      flexShrink: 0,
                       whiteSpace: 'nowrap',
                       padding: '4px 10px',
                       fontSize: '11px',

@@ -185,6 +185,9 @@ Keluar dari shell `lightbill` (`exit`), lalu:
 sudo npm install -g pm2
 ```
 
+Bila build berhenti karena kehabisan memori (`JavaScript heap out of memory`), naikkan batas Node untuk sekali build: `NODE_OPTIONS=--max-old-space-size=2560 npm run build`.
+
+
 ```bash
 sudo -u lightbill pm2 start npm --name lightbill --cwd /opt/lightbill/app/lightbill-app -- start
 ```
@@ -368,8 +371,9 @@ Uji dengan satu tagihan bernominal kecil di mode sandbox gateway sebelum beralih
 
 - **Telegram:** isi token bot lalu simpan. Webhook didaftarkan otomatis beserta secret; pesan tanpa secret ditolak.
 - **WhatsApp:** menu WhatsApp → pilih mode Cloud (Fonnte) atau Self-Hosted, lalu pindai QR.
+- **Bot menu aktif sejak awal:** begitu WhatsApp tersambung, bot menu angka langsung membalas pelanggan. Bila belum siap, matikan **Auto-Reply Bot** di pengaturan halaman WhatsApp sebelum memindai QR.
 - **Email:** isi SMTP atau Resend di Pengaturan.
-- **Agen AI WhatsApp (opsional):** pastikan WhatsApp sudah terhubung. Di menu WhatsApp, kartu "Agen AI WhatsApp": pilih penyedia (OpenAI atau Google Gemini), isi API key milik ISP (disimpan terenkripsi, tidak pernah ditampilkan lagi), isi nama asisten dan info umum ISP (jam layanan, alamat kantor, cara bayar), lalu aktifkan. Batas bawaan 20 pesan AI per pelanggan per jam dan 1.000 per hari; atur sesuai anggaran. Tanpa mengaktifkannya, bot menu angka tetap menjawab. Uji dulu dengan nomor sendiri yang terdaftar sebagai pelanggan, lalu sebutkan penggunaan penyedia AI di kebijakan privasi.
+- **Agen AI WhatsApp (opsional):** pastikan WhatsApp sudah terhubung. Di menu WhatsApp, kartu "Agen AI WhatsApp": pilih penyedia (OpenAI atau Google Gemini), isi API key milik ISP (disimpan terenkripsi, tidak pernah ditampilkan lagi; untuk layanan lain yang kompatibel dengan OpenAI, isi juga Alamat API), isi nama asisten dan info umum ISP (jam layanan, alamat kantor, cara bayar), lalu aktifkan. Batas bawaan 20 pesan AI per pelanggan per jam dan 1.000 per hari; atur sesuai anggaran. Tanpa mengaktifkannya, bot menu angka tetap menjawab. Uji dulu dengan nomor sendiri yang terdaftar sebagai pelanggan, lalu sebutkan penggunaan penyedia AI di kebijakan privasi.
 - **Pesan proaktif gangguan:** tidak ada pengaturan tambahan. Di menu Jaringan, halaman Gangguan Jaringan: catat gangguan, lalu tekan "Kabari pelanggan" dan periksa pratinjau sebelum mengirim. Butuh WhatsApp terhubung dan tidak ada blast lain yang sedang berjalan. Setelah gangguan selesai, tekan "Kabari sudah pulih" (hanya bila pesan awal pernah dikirim).
 
 ### 5.6 OLT (opsional)
