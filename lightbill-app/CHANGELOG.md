@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Release note: database migration `0030` (three optional columns). Upgrade: back up, `npm ci`, `npx prisma migrate deploy`, `npm run build`, restart.
+
+### Added
+- **Staff notifications** (WhatsApp page, tab "Notifikasi Staf"): choose who is told when a customer is waiting in chat or a ticket is opened, by WhatsApp (number or group) or Telegram (chat or group, `/idchat` shows the id), per kind: chat, outage, billing, other. A test button checks each recipient.
+- A technician assigned to a ticket is told on the WhatsApp number or Telegram id in their staff record.
+- **Escalation**: open tickets and chats with no reply after the minutes you set are raised once. It runs with the `network-ping` cron.
+- The bot no longer answers a colleague's number (staff record or notification recipient) that writes to the ISP's number.
+
 ## [5.31.0] - 2027-01-02
 
 Release note: database migration `0029` (one optional column). Upgrade: back up, `npm ci`, `npx prisma migrate deploy`, `npm run build`, restart.

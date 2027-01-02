@@ -1,6 +1,7 @@
 import prisma from './prisma';
 import { ticketCode } from './codes';
 import { say, type Language } from './i18n';
+import { alertNewTicket } from './staff-alerts';
 
 /**
  * A customer's outage report from a chat bot. While an earlier report is still
@@ -27,6 +28,7 @@ export async function reportOutage(customer: { id: string; tenantId: string }, t
     },
   });
   await prisma.activityLog.create({ data: { tenantId: customer.tenantId, action: 'ticket_create', detail: `Tiket #${ticket.id} via ${via}` } }).catch(() => {});
+  void alertNewTicket(ticket.id);
   return { id: ticket.id, isNew: true };
 }
 

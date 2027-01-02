@@ -33,6 +33,13 @@ export async function POST(
     const text = message.text.trim();
     const chatId = String(message.chat.id);
 
+    // Staff setting up notifications need the id of their chat or group ("/idchat@bot" in groups).
+    if (/^\/idchat(@\w+)?$/i.test(text)) {
+      const { language } = await tenantLocale(tenantId);
+      await sendTelegramMessage(tenantId, chatId, say(language, `ID chat ini: ${chatId}`, `This chat's id: ${chatId}`));
+      return NextResponse.json({ ok: true });
+    }
+
     // Check if the command starts with /start
     if (text.startsWith('/start')) {
       const parts = text.split(' ');

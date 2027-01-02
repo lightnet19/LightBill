@@ -155,6 +155,7 @@ model Tenant {
   aiModel          String?
   aiApiKey         String?
   aiBaseUrl        String? // alamat layanan kompatibel OpenAI; null = OpenAI resmi
+  staffAlerts      String? // JSON: siapa diberi tahu apa (lib/staff-alerts.ts)
   aiPersonaName    String?
   aiInfo           String? // info umum ISP yang boleh dijawab agen
   aiHourlyLimit    Int     @default(20) // pesan AI per pelanggan per jam
@@ -185,6 +186,10 @@ model Staff {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // Where this person is told about tickets assigned to them.
+  phone          String?
+  telegramChatId String?
 
   // Two-factor authentication (TOTP, RFC 6238). Secrets are encrypted at
   // rest (ENCRYPTED_FIELDS); recovery codes are stored as HMAC hashes.

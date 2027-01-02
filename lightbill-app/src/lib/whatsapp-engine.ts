@@ -26,6 +26,7 @@ import { say } from '@/lib/i18n';
 import { tenantLocale } from '@/lib/tenant-zone';
 import { oldestUnpaidInvoice } from '@/lib/bot-billing';
 import { botResumed, findOrOpenConversation, heldByStaff, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
+import { alertChatWaiting, isStaffNumber } from '@/lib/staff-alerts';
 import { waNumber } from '@/lib/phone-format';
 import { DEFAULT_COUNTRY, DEFAULT_CURRENCY } from '@/lib/countries';
 import { agentReply } from '@/lib/ai/whatsapp-agent';
@@ -236,6 +237,7 @@ export function remainingDailyQuota(tenantId: string): number {
 
 /** Format phone to WA JID */
 function toJid(phone: string, country: string): string {
+  if (phone.endsWith('@g.us')) return phone; // a group
   // Older records may hold two numbers ("0812... / 0813..."): the first one is used.
   const number = phone.split(/[,;/|]/).find((p) => /\d/.test(p)) ?? phone;
   return `${waNumber(number, country)}@s.whatsapp.net`;
@@ -536,6 +538,7 @@ export async function startWhatsAppEngine(tenantId: string) {
             await sendBotMessageWithPresence(sock, jid, botResumed((await tenantLocale(tenantId)).language), conversation.id);
             addEngineLog(tenantId, `[BOT] Staf tidak membalas +${senderNum}; percakapan kembali ke bot.`);
           }
+          if (answers === 'staff') void alertChatWaiting(conversation.id, text.trim() || '📎');
 
           // Only what the bot will answer is marked read; what waits for staff stays unread.
           if (answers !== 'staff') {
@@ -577,7 +580,8 @@ export async function startWhatsAppEngine(tenantId: string) {
             }
           }
         } else {
-          // Unregistered number
+          // Unregistered number. A colleague writing to the ISP's number is not a stranger to the bot.
+          if (await isStaffNumber(tenantId, senderNum)) continue;
           if (waEngine.botEnabled && (image || text.trim())) await readThenType(sock, jid, msg.key);
           if (image && waEngine.botEnabled) {
             handleImageMessage(tenantId, sock, jid, senderNum, image).catch(() => {});
@@ -876,7 +880,8 @@ async function sendViaCloud(waEngine: GlobalWhatsAppState, item: BlastQueueItem)
     addEngineLog(waEngine.tenantId, `[CLOUD] API key belum diisi. Pesan ke ${item.phone} tidak dikirim.`);
     return false;
   }
-  const target = toJid(item.phone, waEngine.country).split('@')[0];
+  const jid = toJid(item.phone, waEngine.country);
+  const target = jid.endsWith('@g.us') ? jid : jid.split('@')[0];
   const base = (waEngine.apiUrl || 'https://api.fonnte.com').replace(/\/+$/, '');
   try {
     const res = await fetch(`${base}/send`, {
@@ -989,7 +994,9 @@ async function handleBotReply(
       channel: 'whatsapp',
       senderNumber: senderNum,
       toStaff: async () => {
-        if (conversationId) await prisma.chatConversation.update({ where: { id: conversationId }, data: heldByStaff() });
+        if (!conversationId) return;
+        await prisma.chatConversation.update({ where: { id: conversationId }, data: heldByStaff() });
+        void alertChatWaiting(conversationId, incomingText);
       },
       progress: (line) => sendBotMessageWithPresence(sock, senderJid, line, conversationId),
       log: (line) => addEngineLog(tenantId, line),
@@ -1173,5 +1180,17 @@ async function handleImageMessage(
 
   } catch (err) {
     addEngineLog(tenantId, `[BOT ERROR] Gagal menangani pesan gambar dari +${senderNum}: ${errorMessage(err)}`);
+  }
+}
+
+/** Groups the ISP's number is in, to pick one for staff notifications. Empty for the cloud gateway. */
+export async function listWhatsAppGroups(tenantId: string): Promise<{ id: string; name: string }[]> {
+  const waEngine = getWaEngine(tenantId);
+  if (waEngine.gatewayMode !== 'local' || waEngine.status !== 'connected' || !waEngine.sock) return [];
+  try {
+    const groups = await waEngine.sock.groupFetchAllParticipating();
+    return Object.values(groups).map((g) => ({ id: g.id, name: g.subject })).sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [];
   }
 }

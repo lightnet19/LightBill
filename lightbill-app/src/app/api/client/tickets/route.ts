@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
+import { alertNewTicket } from '@/lib/staff-alerts';
 
 const MAX_SUBJECT = 200;
 const MAX_MESSAGE = 5000;
@@ -58,6 +59,8 @@ export async function POST(req: NextRequest) {
         createdAt: new Date()
       }
     });
+
+    void alertNewTicket(ticket.id);
 
     // Log Activity
     try {

@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action } from '@/lib/permissions';
 import { checkAndNotifySlaBreaches } from '@/lib/sla-monitor';
+import { alertNewTicket } from '@/lib/staff-alerts';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_TICKETS);
@@ -171,6 +172,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
+    void alertNewTicket(ticket.id);
     return NextResponse.json({
       success: true,
       ticket

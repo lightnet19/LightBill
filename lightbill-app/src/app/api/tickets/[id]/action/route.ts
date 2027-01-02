@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth';
 import { Action, can } from '@/lib/permissions';
 import { sendNotification } from '@/lib/notification-service';
+import { alertAssigned } from '@/lib/staff-alerts';
 
 export async function POST(
   req: NextRequest,
@@ -88,6 +89,7 @@ export async function POST(
       updatedStatus = 'IN_PROGRESS';
       updatedResolvedAt = null; // a resolved ticket is open again
       updatedStaffId = staffId;
+      if (staffId !== user.id && staffId !== ticket.staffId) void alertAssigned(ticket.id, staffId);
       logDetail = say(lang, `Admin ${user.name} menugaskan tiket ini kepada teknisi ${targetStaff.name}.`, `${user.name} assigned this ticket to ${targetStaff.name}.`);
       notificationSubject = say(lang, 'Laporan Anda Sedang Diproses', 'Your report is being handled');
       notificationText = say(lang,

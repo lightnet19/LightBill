@@ -4,7 +4,7 @@ import { translate } from '@/lib/i18n';
 import { sampleBill } from '@/lib/isp-money';
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { apiFetch, clockTime, getUser } from '@/lib/api';
-import { Bot,
+import { BellRing, Bot,
   MessageSquare,
   Send,
   Sliders,
@@ -29,6 +29,8 @@ import { Bot,
 import { errorMessage } from '@/lib/errors';
 import { renderTemplate, SAMPLE_VALUES, TEMPLATE_VARIABLES } from '@/lib/template-variables';
 import AiAgentCard, { type AiSettings } from './AiAgentCard';
+import StaffAlertsCard from './StaffAlertsCard';
+import { Action, can } from '@/lib/permissions';
 import StaffHoldSetting from './StaffHoldSetting';
 import FormError from '@/components/FormError';
 
@@ -52,7 +54,7 @@ const BOT_GREETING = '🤖 *ASISTEN OTOMATIS LIGHT.BILL* 🤖\n\nHalo Kak, Selam
 
 export default function WhatsAppDashboard() {
   const { lang, t, time, ispLanguage } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'blast' | 'templates' | 'bot' | 'simulator' | 'ai'>('blast');
+  const [activeTab, setActiveTab] = useState<'blast' | 'templates' | 'bot' | 'simulator' | 'ai' | 'staf'>('blast');
   
   // Data state
   const [templates, setTemplates] = useState<WaTemplate[]>([]);
@@ -613,6 +615,14 @@ export default function WhatsAppDashboard() {
                 >
                   <Bot size={16} />{' '}{t('Agen AI')}
                 </button>
+                {can(getUser(), Action.MANAGE_SETTINGS) && (
+                  <button
+                    className={`tab-btn flex items-center gap-1.5 ${activeTab === 'staf' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('staf')}
+                  >
+                    <BellRing size={16} />{' '}{t('Notifikasi Staf')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -620,6 +630,8 @@ export default function WhatsAppDashboard() {
             <div className={activeTab === 'ai' ? 'animate-fade-in' : 'hidden'}>
               <AiAgentCard ai={ai} onSaved={fetchData} />
             </div>
+
+            {activeTab === 'staf' && <div className="animate-fade-in"><StaffAlertsCard /></div>}
 
             {/* TAB 1: WhatsApp Blast */}
             {activeTab === 'blast' && (

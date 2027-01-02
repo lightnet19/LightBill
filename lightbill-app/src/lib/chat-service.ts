@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { sendWhatsAppMessage } from '@/lib/whatsapp-engine';
+import { alertChatWaiting } from '@/lib/staff-alerts';
 import { menuReply } from '@/lib/bot-menu';
 import { findOrOpenConversation, heldByStaff, resolvedConversation } from '@/lib/chat-conversation';
 
@@ -161,7 +162,10 @@ export async function handleWebBotReply(
     customer: matchedCust,
     text: incomingText,
     channel: 'web',
-    toStaff: () => prisma.chatConversation.update({ where: { id: conversationId }, data: heldByStaff() }),
+    toStaff: async () => {
+      await prisma.chatConversation.update({ where: { id: conversationId }, data: heldByStaff() });
+      void alertChatWaiting(conversationId, incomingText);
+    },
     progress: (line) => sendMessage(conversationId, 'bot', null, line),
     log: (line) => console.error(line),
   });
