@@ -1,0 +1,39 @@
+import { test, expect, type Page } from '@playwright/test';
+import { newContext, staffLogin } from './helpers';
+
+/**
+ * Phones come first for cashiers and technicians: the page name is readable,
+ * what is tapped is large enough for a thumb, and the bar below offers the
+ * role's own shortcuts.
+ */
+const ROLES = [
+  { user: 'kasir', bar: ['Beranda', 'Pelanggan', 'Bayar', 'Tagihan', 'Menu'], pages: ['/dashboard/loket', '/dashboard/pelanggan', '/dashboard/billing', '/dashboard/finance/verifikasi'] },
+  { user: 'teknisi', bar: ['Beranda', 'Tiket', 'Registrasi', 'Pelanggan', 'Menu'], pages: ['/dashboard/tickets', '/dashboard/registrasi', '/dashboard/pelanggan', '/dashboard/staff'] },
+  { user: 'admin', bar: ['Beranda', 'Pelanggan', 'Bayar', 'Tagihan', 'Menu'], pages: ['/dashboard/routers', '/dashboard/olt', '/dashboard/network', '/dashboard/paket', '/dashboard/settings', '/dashboard/whatsapp', '/dashboard/inventory'] },
+];
+
+/** Buttons and fields of the page that are too small to hit reliably. */
+const tooSmall = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.page-content :is(button, a.btn, select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]))')]
+  .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43; })
+  .map((e) => `${e.tagName.toLowerCase()}.${(e.getAttribute('class') || '').slice(0, 40)} "${(e.textContent || e.getAttribute('placeholder') || '').trim().slice(0, 30)}" ${Math.round(e.getBoundingClientRect().height)}px`));
+
+for (const { user, bar, pages } of ROLES) {
+  test(`${user}: usable with a thumb`, async ({ browser }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone only');
+    test.setTimeout(30_000 + pages.length * 10_000);
+    const page = await (await newContext(browser, info)).newPage();
+    await staffLogin(page, user, `${user}123`);
+    const nav = page.getByRole('navigation', { name: 'Menu cepat' });
+    await expect(nav.getByRole('button')).toHaveText(bar.map((label) => new RegExp(`${label}$`)));
+
+    for (const url of pages) {
+      await page.goto(url);
+      await page.waitForLoadState('networkidle').catch(() => {});
+      expect.soft(await tooSmall(page), url).toEqual([]);
+      const title = await page.locator('.main-header h2').evaluate((h) => ({ text: h.textContent, cut: h.scrollWidth > h.clientWidth }));
+      expect.soft(title.cut, `title cut off: ${title.text}`).toBe(false);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll ${url}`).toBe(true);
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${user}${url.replace(/\//g, '-')}.png` });
+    }
+  });
+}

@@ -403,7 +403,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <div className="main-header-actions" style={{ gap: '16px' }}>
             <LanguageSwitcher />
             <ThemeSwitcher />
-            <span className="text-sm text-muted">{user.role === 'admin' ? '🔴' : user.role === 'kasir' ? '🔵' : '🟢'} {t(user.role)}</span>
+            <span className="text-sm text-muted header-role">{user.role === 'admin' ? '🔴' : user.role === 'kasir' ? '🔵' : '🟢'} {t(user.role)}</span>
           </div>
         </header>
         <main className="page-content">

@@ -32,7 +32,7 @@ const FILES = [
 /** The same in both languages. */
 const SAME = new Set(['Light.Bill Logo', '🟢 Reseller', 'PPPoE', 'LN', 'Refresh', 'ID:', 'PPPoE:', 'WA:', 'Direct / LAN', 'Status', 'Status:', 'Transfer', ' • Admin', 'Admin', 'Receipt', 'NORMAL',
   '/start', '(WhatsApp', 'ONLINE', 'OFFLINE', 'LIGHT.BILL ISP', '🤖 Bot', 'Pending', 'Invoice #', 'Password', 'KTP', 'Logo', 'Powered by', 'Light.Bill',
-  'Menu', 'Normal (3s)', 'DOWNLOAD (RX)', 'UPLOAD (TX)', 'Download', 'Upload', 'Dashboard', '👤 Ahmad Fauzi (Active)', '🎟️ Voucher', '🔄 Restart PPPoE', 'QRIS', '']);
+  'Menu', 'Monitor', 'Normal (3s)', 'DOWNLOAD (RX)', 'UPLOAD (TX)', 'Download', 'Upload', 'Dashboard', '👤 Ahmad Fauzi (Active)', '🎟️ Voucher', '🔄 Restart PPPoE', 'QRIS', '']);
 const missing = (text: string) => !SAME.has(text) && !(text in EN) && translate(text, 'en') === text && !/Virtual Account/.test(text);
 
 describe('every text of a translated page', () => {

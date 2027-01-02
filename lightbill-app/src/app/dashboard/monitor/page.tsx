@@ -238,8 +238,8 @@ export default function ConnectionMonitorPage() {
           ) : routers.length === 0 ? (
             <span className="text-xs text-destructive font-medium">{t('Belum ada router terdaftar')}</span>
           ) : (
-            <div className="flex gap-2 items-center">
-              <span className="text-xs font-medium text-muted-foreground">{t('Pilih Router:')}</span>
+            <div className="flex gap-2 items-center max-w-full min-w-0">
+              <span className="text-xs font-medium text-muted-foreground shrink-0">{t('Pilih Router:')}</span>
               <select
                 className="bg-background text-foreground border border-border rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none font-semibold transition"
                 value={selectedRouterId}
