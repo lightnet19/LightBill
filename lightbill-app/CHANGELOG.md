@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Mengutamakan HP.** Tombol dan isian di layar HP minimal setinggi 44 piksel, dan layar tidak lagi memperbesar sendiri saat isian diketuk. Judul halaman tidak terpotong; peran pengguna pindah ke menu, dan tombol tema tinggal ikonnya.
 - Bilah bawah kini ada untuk semua peran. Teknisi mendapat Tiket, Registrasi, dan Pelanggan; NOC mendapat Monitor.
 - Notifikasi tampil di atas bilah bawah.
+- Di HP, daftar Pelanggan dan Tagihan tampil sebagai kartu, tanpa digeser ke samping. Ringkasan tagihan menjadi dua baris, dan filter status menjadi satu baris geser.
+- Daftar tagihan menulis periode sebagai nama bulan (Maret 2025), bukan 2025-03.
 
 ### Added
 
