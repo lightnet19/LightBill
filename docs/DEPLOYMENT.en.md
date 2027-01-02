@@ -187,6 +187,9 @@ Leave the `lightbill` shell (`exit`), then:
 sudo npm install -g pm2
 ```
 
+If the build stops for lack of memory (`JavaScript heap out of memory`), raise Node's limit for that build: `NODE_OPTIONS=--max-old-space-size=2560 npm run build`.
+
+
 ```bash
 sudo -u lightbill pm2 start npm --name lightbill --cwd /opt/lightbill/app/lightbill-app -- start
 ```
@@ -370,8 +373,9 @@ Test with a small bill in the gateway's sandbox before going live.
 
 - **Telegram:** enter the bot token and save. The webhook is registered automatically with a secret; messages without it are refused.
 - **WhatsApp:** WhatsApp menu → choose Cloud (Fonnte) or Self-Hosted mode, then scan the QR code.
+- **The menu bot is on from the start:** as soon as WhatsApp is connected, the number-menu bot answers customers. If you are not ready, turn **Auto-Reply Bot** off in the WhatsApp page settings before scanning the QR code.
 - **Email:** enter SMTP or Resend in Settings.
-- **WhatsApp AI agent (optional):** connect WhatsApp first. In the WhatsApp menu, card "WhatsApp AI agent": choose the provider (OpenAI or Google Gemini), enter the ISP's own API key (stored encrypted, never shown again), the assistant's name and general ISP information (opening hours, office address, how to pay), then turn it on. The default limits are 20 AI messages per customer per hour and 1,000 per day. While it is off, the number-menu bot keeps answering. Test with your own number registered as a customer, and mention the AI provider in your privacy policy.
+- **WhatsApp AI agent (optional):** connect WhatsApp first. In the WhatsApp menu, card "WhatsApp AI agent": choose the provider (OpenAI or Google Gemini), enter the ISP's own API key (stored encrypted, never shown again; for another OpenAI-compatible service, fill in the API address too), the assistant's name and general ISP information (opening hours, office address, how to pay), then turn it on. The default limits are 20 AI messages per customer per hour and 1,000 per day. While it is off, the number-menu bot keeps answering. Test with your own number registered as a customer, and mention the AI provider in your privacy policy.
 - **Outage notices:** nothing to set up. Network menu, Network outages: record the outage, press **Notify customers** and check the preview before sending. WhatsApp must be connected and no other blast running. After it is resolved, press **Announce recovery** (only if the first one was sent).
 
 ### 5.6 OLT (optional)

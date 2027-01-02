@@ -14,7 +14,7 @@ import { rateLimitShared } from '@/lib/rate-limit';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { errorMessage } from '@/lib/errors';
 import { heldByStaff } from '@/lib/chat-conversation';
-import { createAiProvider, type AiProvider } from './provider';
+import { AiProviderError, createAiProvider, type AiProvider } from './provider';
 import { runAgent } from './agent';
 
 export type AgentOutcome = { handled: false } | { handled: true; reply: string; handedOff: boolean };
@@ -28,7 +28,7 @@ const limitReply = (lang: Language) => say(lang,
   'We have exchanged quite a few messages today, more than I can handle on my own. I am passing you to our team; they will reply here.');
 
 /** Test seam: replaces the real provider (which calls the AI service). */
-let providerOverride: ((config: { provider: string; model: string; apiKey: string }) => AiProvider) | null = null;
+let providerOverride: ((config: { provider: string; model: string; apiKey: string; baseUrl?: string | null }) => AiProvider) | null = null;
 export function setAiProviderFactoryForTests(f: typeof providerOverride) { providerOverride = f; }
 
 export async function agentReply(
@@ -43,7 +43,7 @@ export async function agentReply(
       where: { id: customer.tenantId },
       select: {
         name: true, timezone: true, currency: true, language: true, lnbServerUrl: true, paymentGateway: true,
-        aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true,
+        aiAgentEnabled: true, aiProvider: true, aiModel: true, aiApiKey: true, aiBaseUrl: true,
         aiPersonaName: true, aiInfo: true, aiHourlyLimit: true, aiDailyLimit: true,
       },
     });
@@ -81,7 +81,7 @@ export async function agentReply(
     // The engine saves the customer's message before calling us; make sure it is the last turn.
     if (history.at(-1)?.role !== 'user' || !history.at(-1)!.text.endsWith(text)) history.push({ role: 'user', text });
 
-    const config = { provider: tenant.aiProvider, model: tenant.aiModel, apiKey: tenant.aiApiKey };
+    const config = { provider: tenant.aiProvider, model: tenant.aiModel, apiKey: tenant.aiApiKey, baseUrl: tenant.aiBaseUrl };
     const result = await runAgent({
       provider: (providerOverride ?? createAiProvider)(config),
       tools: {
@@ -113,6 +113,10 @@ export async function agentReply(
     return { handled: true, reply: result.reply, handedOff: !!result.handoff };
   } catch (err) {
     log(`[AI] Agen gagal, memakai bot menu: ${errorMessage(err)}`);
+    // The menu bot answers quietly, so keep a count the dashboard can show.
+    await prisma.activityLog.create({
+      data: { tenantId: customer.tenantId, action: 'ai_agent_failed', detail: err instanceof AiProviderError ? err.message.slice(0, 200) : 'Galat di aplikasi (lihat log mesin WhatsApp).' },
+    }).catch(() => {});
     return { handled: false };
   }
 }

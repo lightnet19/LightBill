@@ -41,6 +41,16 @@ for (const { user, bar, pages } of ROLES) {
   });
 }
 
+test('buttons in a scrolling row are not squeezed under their text', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'admin', 'admin123');
+  await page.goto(`/dashboard/routers/${IDS.routerId}/sync`);
+  await expect(page.getByRole('button', { name: /Tersinkron/ })).toBeVisible();
+  const squeezed = await page.locator('.page-content button').evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth + 2).map((b) => b.textContent));
+  expect(squeezed).toEqual([]);
+});
+
 test('home menu, reaching a customer, and installing', async ({ browser }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const page = await (await newContext(browser, info)).newPage();

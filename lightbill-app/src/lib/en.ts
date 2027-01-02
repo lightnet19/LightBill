@@ -3881,6 +3881,14 @@ export const EN: Record<string, string> = {
   "Akun": "Account",
   "✅ Tidak ada tagihan yang harus dibayar": "✅ Nothing to pay",
   "Belum dibayar ({n} tagihan)": "Unpaid ({n} bills)",
+  'AI gagal menjawab {count} pesan dalam 24 jam terakhir; bot menu yang membalas.': 'The AI could not answer {count} messages in the last 24 hours; the menu bot replied.',
+  'Alamat API (opsional)': 'API address (optional)',
+  'Isi hanya bila memakai layanan lain yang kompatibel dengan OpenAI. Kosong berarti OpenAI resmi. Mengganti alamat berarti mengisi ulang API key.': 'Fill in only for another OpenAI-compatible service. Empty means the official OpenAI. Changing the address means entering the API key again.',
+  'Alamat API tidak valid.': 'The API address is not valid.',
+  'Alamat API harus https, atau http hanya untuk server lokal.': 'The API address must be https, or http for a local server only.',
+  'Alamat API berubah: isi ulang API key.': 'The API address changed: enter the API key again.',
+  'Galat di aplikasi (lihat log mesin WhatsApp).': 'Application error (see the WhatsApp engine log).',
+  'Alamat API AI tidak valid.': 'The AI API address is not valid.',
 };
 
 /** Texts with parts filled in by the server. */

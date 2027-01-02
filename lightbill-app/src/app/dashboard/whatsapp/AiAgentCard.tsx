@@ -14,7 +14,13 @@ export interface AiSettings {
   info: string;
   hourlyLimit: number;
   dailyLimit: number;
+  baseUrl: string;
+  /** Replies the AI could not give in the last 24 hours (the menu bot answered). */
+  failures: number;
+  lastFailure: string;
 }
+
+const OFFICIAL_ADDRESS = 'https://api.openai.com/v1';
 
 /** Settings of the WhatsApp AI agent (replaces the number-menu bot when on). */
 export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; onSaved: () => void }) {
@@ -24,6 +30,7 @@ export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; on
   const [provider, setProvider] = useState('openai');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
   const [personaName, setPersonaName] = useState('');
   const [info, setInfo] = useState('');
   const [hourlyLimit, setHourlyLimit] = useState(20);
@@ -38,6 +45,7 @@ export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; on
     setEnabled(ai.enabled);
     setProvider(ai.provider);
     setModel(ai.model);
+    setBaseUrl(ai.baseUrl);
     setPersonaName(ai.personaName);
     setInfo(ai.info);
     setHourlyLimit(ai.hourlyLimit);
@@ -56,7 +64,7 @@ export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; on
         body: JSON.stringify({
           action: 'save_ai_settings',
           // An empty key field keeps the saved key.
-          ai: { enabled, provider, model, apiKey, personaName, info, hourlyLimit, dailyLimit },
+          ai: { enabled, provider, model, apiKey, baseUrl, personaName, info, hourlyLimit, dailyLimit },
         }),
       });
       const data = await res.json();
@@ -78,6 +86,12 @@ export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; on
             {t('Pelanggan bertanya dengan bahasa sehari-hari; agen menjawab dari data tagihan dan layanan mereka sendiri, mengirim tautan bayar, dan menyerahkan ke staf bila perlu. Bila nonaktif atau layanan AI gagal, bot menu angka yang menjawab.')}
           </p>
         </div>
+
+        {ai.failures > 0 && (
+          <p className="text-xs text-danger" role="alert">
+            {t('AI gagal menjawab {count} pesan dalam 24 jam terakhir; bot menu yang membalas.', { count: ai.failures })}{' '}{t(ai.lastFailure)}
+          </p>
+        )}
 
         <div className="form-group flex items-center justify-between bg-dark p-2 rounded-lg border">
           <span className="font-bold text-xs text-foreground">{t('Aktifkan agen AI')}</span>
@@ -102,6 +116,14 @@ export default function AiAgentCard({ ai, onSaved }: { ai: AiSettings | null; on
           <label className="form-label block mb-1 font-semibold text-xs">{t('API key')}{' '}{ai.hasApiKey && <span className="text-muted">{t('(tersimpan; kosongkan untuk tetap memakainya)')}</span>}</label>
           <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" placeholder={ai.hasApiKey ? '••••••••' : t('API key penyedia AI')} className="form-control w-full text-xs" />
         </div>
+
+        {provider === 'openai' && (
+          <div className="form-group">
+            <label className="form-label block mb-1 font-semibold text-xs">{t('Alamat API (opsional)')}</label>
+            <input type="url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={OFFICIAL_ADDRESS} className="form-control w-full text-xs" maxLength={300} />
+            <p className="text-xxs text-muted mt-1">{t('Isi hanya bila memakai layanan lain yang kompatibel dengan OpenAI. Kosong berarti OpenAI resmi. Mengganti alamat berarti mengisi ulang API key.')}</p>
+          </div>
+        )}
 
         <div className="form-group">
           <label className="form-label block mb-1 font-semibold text-xs">{t('Nama asisten')}</label>

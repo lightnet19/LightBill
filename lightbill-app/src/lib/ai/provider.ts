@@ -71,7 +71,23 @@ const parseArgs = (raw: unknown): Record<string, unknown> => {
   }
 };
 
-function openAiProvider(apiKey: string, model: string): AiProvider {
+export const OPENAI_BASE_URL = 'https://api.openai.com/v1';
+
+/**
+ * An address the ISP gives for an OpenAI-compatible service, tidied; null when
+ * it is not acceptable. The key travels with every call, so plain HTTP is only
+ * allowed to this machine or a private network.
+ */
+export function aiBaseUrl(raw: string): string | null {
+  let url: URL;
+  try { url = new URL(raw.trim()); } catch { return null; }
+  if (url.username || url.password || url.search || url.hash) return null;
+  const local = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\])$/.test(url.hostname);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null;
+  return `${url.origin}${url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '')}`;
+}
+
+function openAiProvider(apiKey: string, model: string, base: string): AiProvider {
   return {
     async complete(system, items, tools) {
       const messages: unknown[] = [{ role: 'system', content: system }];
@@ -86,8 +102,10 @@ function openAiProvider(apiKey: string, model: string): AiProvider {
           });
         } else messages.push({ role: 'tool', tool_call_id: it.callId, content: it.result });
       }
-      const data = await postJson('https://api.openai.com/v1/chat/completions', { Authorization: `Bearer ${apiKey}` }, {
+      const data = await postJson(`${base}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, {
         model,
+        // Some compatible services stream unless told not to.
+        stream: false,
         temperature: 0.3,
         messages,
         ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) } : {}),
@@ -143,9 +161,13 @@ function geminiProvider(apiKey: string, model: string): AiProvider {
   };
 }
 
-export function createAiProvider(config: { provider: string; model: string; apiKey: string }): AiProvider {
+export function createAiProvider(config: { provider: string; model: string; apiKey: string; baseUrl?: string | null }): AiProvider {
   if (!config.model.trim() || !config.apiKey.trim()) throw new AiProviderError('Model atau API key AI belum diisi.');
   if (config.provider === 'gemini') return geminiProvider(config.apiKey, config.model.trim());
-  if (config.provider === 'openai') return openAiProvider(config.apiKey, config.model.trim());
+  if (config.provider === 'openai') {
+    const base = config.baseUrl ? aiBaseUrl(config.baseUrl) : OPENAI_BASE_URL;
+    if (!base) throw new AiProviderError('Alamat API AI tidak valid.');
+    return openAiProvider(config.apiKey, config.model.trim(), base);
+  }
   throw new AiProviderError(`Penyedia AI tidak dikenal: ${config.provider}`);
 }

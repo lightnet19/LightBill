@@ -341,6 +341,7 @@ export default function RouterSyncPage() {
                 color: activeTab === 'onlyInDb' ? 'var(--primary)' : 'var(--text-muted)',
                 borderBottom: activeTab === 'onlyInDb' ? '2px solid var(--primary)' : '2px solid transparent',
                 cursor: 'pointer',
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
@@ -359,6 +360,7 @@ export default function RouterSyncPage() {
                 color: activeTab === 'mismatched' ? 'var(--danger)' : 'var(--text-muted)',
                 borderBottom: activeTab === 'mismatched' ? '2px solid var(--danger)' : '2px solid transparent',
                 cursor: 'pointer',
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
@@ -377,6 +379,7 @@ export default function RouterSyncPage() {
                 color: activeTab === 'onlyInMikrotik' ? 'var(--primary)' : 'var(--text-muted)',
                 borderBottom: activeTab === 'onlyInMikrotik' ? '2px solid var(--primary)' : '2px solid transparent',
                 cursor: 'pointer',
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
@@ -395,6 +398,7 @@ export default function RouterSyncPage() {
                 color: activeTab === 'match' ? 'var(--success)' : 'var(--text-muted)',
                 borderBottom: activeTab === 'match' ? '2px solid var(--success)' : '2px solid transparent',
                 cursor: 'pointer',
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
