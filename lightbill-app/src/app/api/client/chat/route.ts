@@ -5,6 +5,7 @@ import { getOrCreateConversation, sendMessage, markAsRead, handleWebBotReply, ST
 import prisma from '@/lib/prisma';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
 import { botResumed, resolvedConversation, whoAnswers } from '@/lib/chat-conversation';
+import { alertChatWaiting } from '@/lib/staff-alerts';
 
 export async function GET(req: NextRequest) {
   const client = await getAuthClient(req);
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
       const answers = await whoAnswers(conversation);
       if (answers === 'resumed') await sendMessage(conversation.id, 'bot', null, botResumed((await tenantLocale(client.tenantId)).language));
       if (answers !== 'staff') await handleWebBotReply(client.tenantId, client.id, conversation.id, content);
+      else void alertChatWaiting(conversation.id, content);
     }
 
     return NextResponse.json({ success: true, message });

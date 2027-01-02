@@ -14,6 +14,7 @@ import { withCronLock } from '@/lib/cron-lock';
 import { serverError } from '@/lib/http';
 import { errorMessage } from '@/lib/errors';
 import { alertPhones } from '@/lib/phone';
+import { escalateWaiting } from '@/lib/staff-alerts';
 
 export const dynamic = 'force-dynamic';
 
@@ -204,6 +205,7 @@ async function runJob(req: NextRequest) {
 
     // Overdue tickets must raise an alert even when nobody opens the ticket board.
     await checkAndNotifySlaBreaches();
+    await withCronLock('staff-escalation', 5 * 60 * 1000, () => escalateWaiting().then(() => {}));
 
     // This job runs every few minutes and is the only writer of ping logs, so
     // it also clears what nothing reads any more.

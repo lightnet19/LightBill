@@ -378,6 +378,8 @@ Test with a small bill in the gateway's sandbox before going live.
 - **WhatsApp AI agent (optional):** connect WhatsApp first. In the WhatsApp menu, card "WhatsApp AI agent": choose the provider (OpenAI or Google Gemini), enter the ISP's own API key (stored encrypted, never shown again; for another OpenAI-compatible service, fill in the API address too), the assistant's name and general ISP information (opening hours, office address, how to pay), then turn it on. The default limits are 20 AI messages per customer per hour and 1,000 per day. While it is off, the number-menu bot keeps answering. Test with your own number registered as a customer, and mention the AI provider in your privacy policy.
 - **Outage notices:** nothing to set up. Network menu, Network outages: record the outage, press **Notify customers** and check the preview before sending. WhatsApp must be connected and no other blast running. After it is resolved, press **Announce recovery** (only if the first one was sent).
 
+**Staff notifications.** On the WhatsApp page, tab *Staff notifications*, choose the numbers or groups told when a chat is waiting or a ticket is opened. Telegram: add the ISP's bot to a group, send `/idchat`, copy the id. Put each technician's number in their staff record. Escalation runs with the `network-ping` cron, and WhatsApp notices are not sent while the gateway is disconnected, so give one important recipient Telegram.
+
 ### 5.6 OLT (optional)
 
 Add the OLT in **OLT**. When the server cannot reach it directly, install the bridge agent in the OLT's network; follow `docs/olt_connectivity_guide.md` (Indonesian). The agent requires `AGENT_TOKEN` (32 characters or more) and `OLT_ALLOWED_HOSTS`, and by default listens on `127.0.0.1` only.

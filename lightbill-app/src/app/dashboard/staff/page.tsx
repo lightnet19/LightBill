@@ -15,6 +15,8 @@ interface Staff {
   isActive: boolean;
   createdAt: string;
   totpEnabled?: boolean;
+  phone?: string | null;
+  telegramChatId?: string | null;
 }
 
 interface Attendance {
@@ -47,6 +49,9 @@ interface Job {
 const coordinates = ({ lat, lng }: { lat: number; lng: number }, lang: Language) =>
   translate('Koordinat ({lat}, {lng})', lang, { lat: lat.toFixed(5), lng: lng.toFixed(5) });
 
+const PHONE_EXAMPLE = '0812…';
+const CHAT_ID_EXAMPLE = '123456789';
+
 export default function StaffPage() {
   const { t, lang, ispLanguage, date } = useLanguage();
   const [activeTab, setActiveTab] = useState<'karyawan' | 'absensi' | 'tugas'>('karyawan');
@@ -67,6 +72,8 @@ export default function StaffPage() {
     password: '',
     role: 'teknisi',
     isActive: true,
+    phone: '',
+    telegramChatId: '',
   });
   const [staffActionLoading, setStaffActionLoading] = useState(false);
 
@@ -179,7 +186,7 @@ export default function StaffPage() {
       const data = await res.json();
       if (res.ok) {
         alert(t(data.message));
-        setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true });
+        setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true, phone: '', telegramChatId: '' });
         await loadData();
       } else {
         alert(t('Gagal: {error}', { error: t(data.error || '') }));
@@ -200,6 +207,8 @@ export default function StaffPage() {
       password: '',
       role: staff.role,
       isActive: staff.isActive,
+      phone: staff.phone ?? '',
+      telegramChatId: staff.telegramChatId ?? '',
     });
   };
 
@@ -469,13 +478,22 @@ export default function StaffPage() {
                   <option value="kolektor">{t('🛵 Kolektor (tagih di lapangan)')}</option>
                 </select>
               </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="staff-phone">{t('Nomor WhatsApp (opsional)')}</label>
+                <input id="staff-phone" className="form-input" inputMode="tel" placeholder={PHONE_EXAMPLE} value={staffForm.phone} onChange={e => setStaffForm({ ...staffForm, phone: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="staff-telegram">{t('ID chat Telegram (opsional)')}</label>
+                <input id="staff-telegram" className="form-input" placeholder={CHAT_ID_EXAMPLE} value={staffForm.telegramChatId} onChange={e => setStaffForm({ ...staffForm, telegramChatId: e.target.value })} />
+                <p className="text-xs text-muted">{t('Dipakai untuk memberi tahu tiket yang ditugaskan kepadanya.')}</p>
+              </div>
               <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input type="checkbox" checked={staffForm.isActive} onChange={e => setStaffForm({ ...staffForm, isActive: e.target.checked })} id="staff-active-check" style={{ cursor: 'pointer' }} />
                 <label htmlFor="staff-active-check" style={{ fontSize: '13px', cursor: 'pointer' }}>{t('Status Karyawan Aktif')}</label>
               </div>
               <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                 {staffForm.action === 'update' && (
-                  <button className="btn btn-ghost" type="button" onClick={() => setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true })}>{t('Batal')}</button>
+                  <button className="btn btn-ghost" type="button" onClick={() => setStaffForm({ action: 'create', id: '', name: '', username: '', password: '', role: 'teknisi', isActive: true, phone: '', telegramChatId: '' })}>{t('Batal')}</button>
                 )}
                 <button className="btn btn-primary" type="submit" disabled={staffActionLoading} style={{ flex: 1 }}>
                   {staffActionLoading ? t('Memproses...') : t('✓ Simpan Data')}

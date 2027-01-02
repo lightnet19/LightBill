@@ -15,6 +15,7 @@ import { ticketCode } from '@/lib/codes';
 import { getRouterClient } from '@/lib/mikrotik';
 import { rateLimitShared } from '@/lib/rate-limit';
 import { activeIncidentsForCustomer } from '@/lib/network-incidents';
+import { alertNewTicket } from '@/lib/staff-alerts';
 import type { AiToolSpec } from './provider';
 
 export interface ToolContext {
@@ -245,6 +246,7 @@ async function buatTiket(ctx: ToolContext, args: Record<string, unknown>): Promi
   const ticket = await prisma.ticket.create({
     data: { tenantId: ctx.tenantId, customerId: ctx.customerId, subject: subjek, category, messages: { create: { sender: 'customer', message } } },
   });
+  void alertNewTicket(ticket.id);
   await prisma.activityLog.create({ data: { tenantId: ctx.tenantId, action: 'ai_agent_ticket', detail: `Tiket ${ticketCode(ticket.id)} dibuat agen AI untuk pelanggan ${ctx.customerId}` } }).catch(() => {});
   return { result: json({ ok: true, tiket: ticketCode(ticket.id), catatan: 'Tiket dibuat; teknisi atau admin akan menindaklanjuti.' }) };
 }

@@ -14,6 +14,7 @@ import { rateLimitShared } from '@/lib/rate-limit';
 import { getServerBaseUrl } from '@/lib/server-url';
 import { errorMessage } from '@/lib/errors';
 import { heldByStaff } from '@/lib/chat-conversation';
+import { alertChatWaiting } from '@/lib/staff-alerts';
 import { AiProviderError, createAiProvider, type AiProvider } from './provider';
 import { runAgent } from './agent';
 
@@ -136,4 +137,5 @@ async function handOver(customer: { id: string; tenantId: string }, conversation
   await prisma.activityLog.create({
     data: { tenantId: customer.tenantId, action: 'ai_agent_handoff', detail: `Percakapan pelanggan ${customer.id} diteruskan ke staf` },
   });
+  void alertChatWaiting(conversationId, summary);
 }

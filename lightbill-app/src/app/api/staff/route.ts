@@ -34,6 +34,8 @@ export async function GET(request: Request) {
         isActive: true,
         createdAt: true,
         totpEnabledAt: true,
+        phone: true,
+        telegramChatId: true,
       },
       orderBy: { name: 'asc' },
     });
@@ -58,6 +60,18 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { action = 'create', id, name, username, password, role, isActive } = body;
+
+    // Where this person hears about their tickets; left out means unchanged.
+    const contact: { phone?: string | null; telegramChatId?: string | null } = {};
+    for (const [key, pattern, error] of [
+      ['phone', /^\+?[\d\s().-]{7,20}$/, 'Nomor WhatsApp tidak valid.'],
+      ['telegramChatId', /^-?\d{4,20}$/, 'ID chat Telegram berupa angka (grup diawali tanda minus).'],
+    ] as const) {
+      if (body[key] === undefined || (action !== 'create' && action !== 'update')) continue;
+      const value = String(body[key] ?? '').trim();
+      if (value && !pattern.test(value)) return NextResponse.json({ success: false, error }, { status: 400 });
+      contact[key] = value || null;
+    }
 
     const actorRank = ROLE_RANK[user.role as Role] ?? 0;
     const activeOwners = await prisma.staff.count({
@@ -116,6 +130,7 @@ export async function POST(request: Request) {
           passwordHash: hashSync(password, 10),
           role,
           isActive: isActive !== undefined ? isActive : true,
+          ...contact,
         },
       });
 
@@ -192,6 +207,7 @@ export async function POST(request: Request) {
         role,
         // Left out means unchanged: it must not switch a disabled account back on.
         isActive: isActive !== undefined ? isActive : target.isActive,
+        ...contact,
       };
 
       if (password) {

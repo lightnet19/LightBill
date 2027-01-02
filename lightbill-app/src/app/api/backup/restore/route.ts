@@ -353,6 +353,8 @@ export async function POST(request: Request) {
         passwordHash: keepStaffPasswords ? row.passwordHash : hashSync(randomBytes(24).toString('hex'), 10),
         role: (row.role || '').toLowerCase(),
         avatar: row.avatar || null,
+        ...when(row, 'phone', () => ({ phone: row.phone || null })),
+        ...when(row, 'telegramChatId', () => ({ telegramChatId: row.telegramChatId || null })),
         ...when(row, 'commissionType', () => ({ commissionType: row.commissionType || null, commissionValue: parseFloat(row.commissionValue) || 0, commissionPayout: row.commissionPayout === 'potong' ? 'potong' : 'payroll' })),
         isActive: keepStaffPasswords ? row.isActive !== 'false' : false,
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
