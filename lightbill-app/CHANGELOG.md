@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.29.0] - 2027-01-02
+
 ### Added (koneksi dan foto tiket)
 - **Status sambungan di portal pelanggan** berwarna (tersambung, terputus, diisolir, berhenti sementara), dengan pemberitahuan bila ada gangguan di areanya.
 - **Foto di tiket:** pelanggan dan teknisi bisa mengirim foto dari kamera atau galeri. Disimpan di folder privat `storage/ticket-photos` (atur dengan `TICKET_PHOTO_DIR`; ikutkan dalam backup).
