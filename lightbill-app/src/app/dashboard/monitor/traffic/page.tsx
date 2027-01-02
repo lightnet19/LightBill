@@ -246,7 +246,7 @@ export default function TrafficMonitorPage() {
         {/* Real-time Traffic Graph Section */}
         {selectedRouterId && activeInterface && (
           <div>
-            <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ marginBottom: '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
               <span className="badge badge-info" style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>{t('Router: {name}', { name: selectedRouter?.name ?? '' })}
               </span>
               <span className="badge badge-primary" style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>{t('Interface: {activeInterface}', { activeInterface })}

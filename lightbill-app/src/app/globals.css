@@ -2040,7 +2040,7 @@ input, select, textarea { font-family: inherit; }
 }
 
 /* Every other table of the dashboard and partner pages: cards on a phone (components/PhoneTables). */
-@media (max-width: 768px) {
+@media screen and (max-width: 768px) {
   .page-content table[data-cards] { display: block; width: 100%; min-width: 0 !important; overflow: visible; }
   .page-content table[data-cards] thead { display: none; }
   .page-content table[data-cards] :is(tbody, tfoot) { display: block; }
@@ -2049,4 +2049,24 @@ input, select, textarea { font-family: inherit; }
   .page-content table[data-cards] td:empty { display: none; }
   .page-content table[data-cards] td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); }
   .page-content table[data-cards] td[colspan] { text-align: center !important; }
+}
+
+@media screen and (max-width: 768px) {
+  /* Fields side by side on a computer are one above the other on a phone. */
+  :is(.page-content, .modal) [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Controls of the pages outside the dashboard, large enough for a thumb. */
+  .theme-switcher-toggle, .portal-header .btn { min-height: 44px; min-width: 44px; }
+  .form-input, .form-select, .btn:not(.btn-sm, .btn-xs) { min-height: 44px; }
+  .portal-main .btn-ghost { min-height: 44px; min-width: 44px; }
+  /* Live chat of the customer portal: the Send button stays inside a narrow screen. */
+  .portal-chat-window input { min-width: 0; min-height: 44px; }
+  .portal-chat-window button[type="submit"] { flex-shrink: 0; min-height: 44px; }
+  .portal-chat-window button:not([type="submit"], .quick-action-pill) { min-width: 44px; min-height: 44px; }
+  /* The chat button must not lie over the buttons of a dialog. */
+  body:has(.modal-overlay) .portal-chat { display: none; }
+}
+@media screen and (max-width: 400px) {
+  /* Four header buttons: the initials give their room to the ISP's name. */
+  .portal-header { padding: 0 12px !important; }
+  .portal-header .sidebar-brand-icon { display: none !important; }
 }

@@ -113,3 +113,39 @@ test('staff tables become cards, and a money role is not shown routers', async (
   await expect(cashier.getByRole('navigation', { name: 'Semua menu' })).toBeVisible();
   await expect(cashier.getByText('Router Online')).toHaveCount(0);
 });
+
+test('a narrow phone keeps receipts, forms and the chat readable', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const page = await (await newContext(browser, info)).newPage();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await staffLogin(page, 'ownere2e', 'owner-e2e-pass');
+
+  // A receipt is a document: its table is not turned into cards (which hid the amounts).
+  await page.goto('/dashboard/billing');
+  await page.getByRole('button', { name: /Struk|Cetak|Kwitansi|🖨/ }).first().click();
+  const receipt = page.locator('.modal .print-area');
+  await expect(receipt.locator('thead')).toBeVisible();
+  await expect(receipt.locator('table[data-cards]')).toHaveCount(0);
+
+  // The two security settings stand one under the other, each with room for its text.
+  await page.goto('/dashboard/settings');
+  const otp = await page.locator('label[for="clientLoginOtp"]').boundingBox();
+  const totp = await page.locator('label[for="requireAdminTotp"]').boundingBox();
+  expect(totp!.y).toBeGreaterThan(otp!.y + otp!.height);
+  expect(totp!.width).toBeGreaterThan(150);
+
+  const customer = await (await newContext(browser, info)).newPage();
+  await customer.setViewportSize({ width: 320, height: 740 });
+  await customer.goto('/client/login');
+  await customer.locator('form input').nth(0).fill(IDS.customer.identifier);
+  await customer.locator('form input').nth(1).fill(IDS.customer.phone);
+  await Promise.all([customer.waitForURL(/\/client\/dashboard/), customer.click('button[type="submit"]')]);
+  const bar = customer.getByRole('navigation', { name: 'Menu cepat' });
+  await bar.getByRole('button', { name: 'Tiket', exact: true }).click();
+  await customer.getByRole('button', { name: 'Buat Laporan Baru' }).click();
+  await expect(customer.locator('.portal-chat')).toBeHidden();
+  await customer.getByRole('button', { name: 'Batal' }).click();
+  await customer.getByTitle(/Live Chat/).click();
+  const send = await customer.locator('.portal-chat-window button[type="submit"]').boundingBox();
+  expect(send!.x + send!.width).toBeLessThanOrEqual(320);
+});

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (tampilan HP)
+- **Kwitansi di HP** kembali berbentuk kwitansi. Sejak 5.30.0 tabelnya ikut diubah menjadi kartu sehingga nama paket dan nominal tidak terbaca.
+- **Pengaturan:** kotak "Wajibkan 2FA" tidak lagi berada di dalam kotak "Login OTP" (di HP teksnya terjepit satu kata per baris), dan isian yang berdampingan kini bersusun.
+- **Log router** di HP menampilkan jam dan pesan selebar layar, dan pilihan router tidak lagi keluar layar.
+- **Portal pelanggan:** tombol "Kirim" pada live chat tidak terpotong, tombol chat tidak menutupi tombol dialog, dan nama ISP terbaca di layar 320px.
+- **Topologi Pohon** terbuka pada pusat jaringan, bukan pada bidang kosong.
+- Grafik bandwidth, lencana trafik, halaman log aktivitas, dan baris Telegram di portal tidak lagi keluar layar 320px. Tombol kecil di portal dan halaman publik diperbesar.
+- Contoh isian Serial Number di Inventaris tidak lagi menampilkan kode `&#10;`.
+
 ## [5.30.0] - 2027-01-02
 
 ### Changed (tampilan HP untuk semua peran)
