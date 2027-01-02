@@ -297,6 +297,30 @@ input, select, textarea { font-family: inherit; }
 .kpi-change.up { color: var(--success); }
 .kpi-change.down { color: var(--danger); }
 
+/* --- Bottom bar on phones (MobileNav) --- */
+.mobile-nav { display: none; }
+@media (max-width: 768px) {
+  .mobile-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: var(--bg-card); border-top: 1px solid var(--border-color);
+  }
+  .mobile-nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: none; border: none; padding: 4px 0; min-width: 0;
+    font-size: 11px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+  }
+  .mobile-nav-item.active { color: var(--primary); }
+  .mobile-nav-icon { font-size: 20px; line-height: 1.2; }
+  .mobile-nav-main .mobile-nav-icon {
+    display: grid; place-items: center; width: 52px; height: 52px; margin-top: -26px;
+    border-radius: 50%; background: var(--primary); box-shadow: 0 4px 14px var(--primary-glow); font-size: 24px;
+  }
+  /* The end of a page stays above the bar. */
+  .main-content:has(~ .mobile-nav) .page-content { padding-bottom: 96px; }
+}
+
 /* --- Tables --- */
 .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .table-container { overflow-x: auto; border-radius: var(--radius-lg); border: 1px solid var(--border-color); }

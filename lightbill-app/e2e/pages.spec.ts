@@ -17,7 +17,7 @@ const ROLES: Record<string, { login?: [string, string]; pages: () => string[] }>
     login: ['admin', 'admin123'],
     pages: () => [
       '/dashboard', '/dashboard/analytics', '/dashboard/billing', '/dashboard/finance', '/dashboard/finance/laporan',
-      '/dashboard/finance/verifikasi', '/dashboard/hotspot', '/dashboard/inventory', '/dashboard/livechat', '/dashboard/logs',
+      '/dashboard/finance/verifikasi', '/dashboard/hotspot', '/dashboard/inventory', '/dashboard/livechat', '/dashboard/loket', '/dashboard/logs',
       '/dashboard/logs/router', '/dashboard/monitor', '/dashboard/monitor/radius-sessions', '/dashboard/monitor/traffic',
       '/dashboard/network', '/dashboard/olt', '/dashboard/paket', '/dashboard/payroll', '/dashboard/pelanggan',
       '/dashboard/registrasi', '/dashboard/routers', `/dashboard/routers/${IDS.routerId}/sync`, '/dashboard/settings',
@@ -27,7 +27,7 @@ const ROLES: Record<string, { login?: [string, string]; pages: () => string[] }>
   },
   kasir: {
     login: ['kasir', 'kasir123'],
-    pages: () => ['/dashboard', '/dashboard/billing', '/dashboard/pelanggan', '/dashboard/finance/verifikasi', '/dashboard/security'],
+    pages: () => ['/dashboard', '/dashboard/loket', '/dashboard/billing', '/dashboard/pelanggan', '/dashboard/finance/verifikasi', '/dashboard/security'],
   },
   teknisi: {
     login: ['teknisi', 'teknisi123'],

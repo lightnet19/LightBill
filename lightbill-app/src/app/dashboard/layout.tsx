@@ -6,6 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { logout, hasSession } from '@/lib/api';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import MobileNav from '@/components/MobileNav';
 import { useLanguage } from '@/components/LanguageProvider';
 import { Action, can } from '@/lib/permissions';
 import { clearLoadFailures, useLoadFailed } from '@/lib/load-failures';
@@ -16,6 +17,7 @@ import { clearLoadFailures, useLoadFailed } from '@/lib/load-failures';
 const NAV_ITEMS = [
   { section: 'Menu Utama', items: [
     { href: '/dashboard', label: 'Dashboard', icon: '📊' },
+    { href: '/dashboard/loket', label: 'Loket Kasir', icon: '💰', actions: [Action.VERIFY_PAYMENTS] },
     { href: '/dashboard/pelanggan', label: 'Pelanggan', icon: '👥', actions: [Action.VIEW_CUSTOMERS] },
     { href: '/dashboard/billing', label: 'Billing & Tagihan', icon: '💳', actions: [Action.VIEW_BILLING] },
     { href: '/dashboard/registrasi', label: 'Registrasi Lapangan', icon: '📝', actions: [Action.SUBMIT_REGISTRATION, Action.APPROVE_REGISTRATION] },
@@ -409,6 +411,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <MobileNav role={user.role} onMenu={() => setSidebarOpen(true)} />
     </div>
   );
 }

@@ -409,6 +409,7 @@ model Invoice {
   paidDate          DateTime?
   paidAmount        Int?
   method            String? // tunai, transfer, qris, ewallet
+  paidById          String? // staf yang mencatat pembayaran; kosong untuk pembayaran online
   notes             String?
   paymentUrl        String? // URL pembayaran eksternal
   paymentToken      String? // Snap Token atau reference ID
