@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Gangguan Jaringan:** teknisi tidak lagi disodori formulir dan tombol "Catat" yang selalu ditolak server; halaman hanya bisa dibaca olehnya.
+- **Dialog pembayaran portal:** label "OTOMATIS" tidak lagi keluar dari tombol di layar 320px.
+
 ## [5.30.1] - 2027-01-02
 
 ### Fixed (tampilan HP)

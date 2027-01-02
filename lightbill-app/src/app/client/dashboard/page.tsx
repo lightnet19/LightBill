@@ -1926,7 +1926,7 @@ export default function ClientDashboardPage() {
                   {/* Online payment Gateway Option */}
                   {customer?.tenant?.paymentGateway !== 'none' && (
                     <button 
-                      className="btn btn-primary w-full py-4 flex justify-between items-center px-5"
+                      className="btn btn-primary w-full py-4 flex flex-wrap justify-between items-center gap-2 px-5"
                       onClick={() => handleOnlineCheckout(selectedInvoice)}
                       disabled={checkoutLoading}
                     >
