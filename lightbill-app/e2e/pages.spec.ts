@@ -17,7 +17,7 @@ const ROLES: Record<string, { login?: [string, string]; pages: () => string[] }>
     login: ['admin', 'admin123'],
     pages: () => [
       '/dashboard', '/dashboard/analytics', '/dashboard/billing', '/dashboard/finance', '/dashboard/finance/laporan',
-      '/dashboard/finance/verifikasi', '/dashboard/hotspot', '/dashboard/inventory', '/dashboard/livechat', '/dashboard/loket', '/dashboard/logs',
+      '/dashboard/finance/verifikasi', '/dashboard/hotspot', '/dashboard/inventory', '/dashboard/livechat', '/dashboard/loket', '/dashboard/logs', '/dashboard/setoran',
       '/dashboard/logs/router', '/dashboard/monitor', '/dashboard/monitor/radius-sessions', '/dashboard/monitor/traffic',
       '/dashboard/network', '/dashboard/olt', '/dashboard/paket', '/dashboard/payroll', '/dashboard/pelanggan',
       '/dashboard/registrasi', '/dashboard/routers', `/dashboard/routers/${IDS.routerId}/sync`, '/dashboard/settings',

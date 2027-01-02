@@ -6,6 +6,6 @@ import { ROLES } from './setup/constants';
 describe('test harness', () => {
   it('connects to the seeded test database', async () => {
     const staff = await prisma.staff.count({ where: { id: { in: ROLES.map(FX.staffId) } } });
-    expect(staff).toBe(6);
+    expect(staff).toBe(ROLES.length);
   });
 });

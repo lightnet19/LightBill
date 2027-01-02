@@ -4,6 +4,7 @@ import { tenantLocale } from '@/lib/tenant-zone';
 import prisma from '@/lib/prisma';
 import { pushAccount } from '@/lib/router-account';
 import { unlockReferralRewards } from '@/lib/referral-service';
+import { collectionFee } from '@/lib/commission-fee';
 
 /**
  * Single path for marking invoices as paid ("lunas").
@@ -101,6 +102,15 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
   // concurrent calls cannot settle (and notify for) the same invoice twice.
   const settledIds: string[] = [];
   const now = new Date();
+  // Only money a person took in hand: not a gateway, and not a transfer proof
+  // someone merely approved.
+  const collector = opts.source === 'manual' && opts.actor?.staffId
+    ? await prisma.staff.findFirst({
+        where: { id: opts.actor.staffId, tenantId: opts.tenantId },
+        select: { id: true, commissionType: true, commissionValue: true, commissionPayout: true, tenant: { select: { cashMethods: true } } },
+      })
+    : null;
+  const handOver = !!collector && collector.tenant.cashMethods.split(',').includes(opts.method);
   await prisma.$transaction(async (tx) => {
     for (const inv of unpaid) {
       const res = await tx.invoice.updateMany({
@@ -114,7 +124,20 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
           notes: opts.notes || defaultNote,
         },
       });
-      if (res.count === 1) settledIds.push(inv.id);
+      if (res.count !== 1) continue;
+      settledIds.push(inv.id);
+      if (!collector) continue;
+      const paid = opts.paidAmounts?.[inv.id] ?? invoiceTotal(inv);
+      const entry = { tenantId: opts.tenantId, staffId: collector.id, invoiceId: inv.id, createdById: collector.id };
+      if (handOver) await tx.cashEntry.create({ data: { ...entry, kind: 'tagih', amount: paid } });
+      const fee = collectionFee(collector, paid);
+      if (fee <= 0) continue;
+      // Kept from the money in hand; otherwise an incentive that payroll pays.
+      if (handOver && collector.commissionPayout === 'potong') {
+        await tx.cashEntry.create({ data: { ...entry, kind: 'komisi', amount: -Math.min(fee, paid) } });
+      } else {
+        await tx.incentiveLog.create({ data: { tenantId: opts.tenantId, staffId: collector.id, type: 'COLLECTION', amount: fee, referenceId: inv.id } });
+      }
     }
   });
   const alreadyPaidIds = ids.filter((id) => !settledIds.includes(id));

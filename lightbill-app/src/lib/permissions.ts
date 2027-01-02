@@ -27,6 +27,8 @@ export enum Action {
   // Billing & finance
   VIEW_BILLING = 'VIEW_BILLING',
   MANAGE_BILLING = 'MANAGE_BILLING',
+  /** Take a customer's money and record it (counter or field). */
+  COLLECT_PAYMENTS = 'COLLECT_PAYMENTS',
   VERIFY_PAYMENTS = 'VERIFY_PAYMENTS',
   VIEW_FINANCIALS = 'VIEW_FINANCIALS',
   MANAGE_EXPENSES = 'MANAGE_EXPENSES',
@@ -67,7 +69,7 @@ export enum Action {
   ACCESS_RESELLER_PORTAL = 'ACCESS_RESELLER_PORTAL',
 }
 
-export const STAFF_ROLES = ['owner', 'admin', 'noc', 'kasir', 'teknisi'] as const;
+export const STAFF_ROLES = ['owner', 'admin', 'noc', 'kasir', 'teknisi', 'kolektor'] as const;
 export const ALL_ROLES = [...STAFF_ROLES, 'reseller'] as const;
 export type Role = (typeof ALL_ROLES)[number];
 
@@ -78,6 +80,7 @@ export const ROLE_RANK: Record<Role, number> = {
   noc: 3,
   kasir: 3,
   teknisi: 2,
+  kolektor: 2,
   reseller: 1,
 };
 
@@ -119,6 +122,7 @@ export const ROLE_PERMISSIONS: Record<Role, Action[]> = {
     Action.MANAGE_CUSTOMERS,
     Action.VIEW_BILLING,
     Action.MANAGE_BILLING,
+    Action.COLLECT_PAYMENTS,
     Action.VERIFY_PAYMENTS,
     Action.VIEW_FINANCIALS,
     Action.MANAGE_EXPENSES,
@@ -143,6 +147,11 @@ export const ROLE_PERMISSIONS: Record<Role, Action[]> = {
     Action.VIEW_JOBS,
     Action.VIEW_INVENTORY,
     Action.USE_INVENTORY,
+  ],
+  kolektor: [
+    Action.RECORD_ATTENDANCE,
+    Action.VIEW_CUSTOMERS,
+    Action.COLLECT_PAYMENTS,
   ],
   reseller: [Action.ACCESS_RESELLER_PORTAL],
 };

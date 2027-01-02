@@ -11,7 +11,7 @@ const TICKETS: Item = { href: '/dashboard/tickets', icon: '🎫', label: 'Tiket'
 const BILLS: Item = { href: '/dashboard/billing', icon: '🧾', label: 'Tagihan', action: Action.VIEW_BILLING };
 /** The one job each kind of staff does most, as the large button in the middle. */
 const MAIN: Item[] = [
-  { href: '/dashboard/loket', icon: '💰', label: 'Bayar', action: Action.VERIFY_PAYMENTS },
+  { href: '/dashboard/loket', icon: '💰', label: 'Bayar', action: Action.COLLECT_PAYMENTS },
   { href: '/dashboard/registrasi', icon: '📝', label: 'Registrasi', action: Action.SUBMIT_REGISTRATION },
   { href: '/dashboard/monitor', icon: '📡', label: 'Monitor', action: Action.MONITOR_NETWORK },
 ];
@@ -26,7 +26,7 @@ export default function MobileNav({ role, onMenu }: { role: string; onMenu: () =
 
   const allowed = (i: Item) => !i.action || can(role, i.action);
   const main = MAIN.find(allowed);
-  const sides = (main?.action === Action.VERIFY_PAYMENTS ? [CUSTOMERS, BILLS] : [TICKETS, CUSTOMERS]).filter(allowed);
+  const sides = (main?.action === Action.COLLECT_PAYMENTS ? [CUSTOMERS, BILLS] : [TICKETS, CUSTOMERS]).filter(allowed);
 
   const item = ({ href, icon, label }: Item, large = false) => (
     <button

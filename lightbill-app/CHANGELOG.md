@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (setoran kolektor)
+- **Setoran & Komisi:** karyawan melihat uang pelanggan yang belum disetor; owner atau admin mencatat setoran (tidak bisa melebihi yang dipegang).
+- **Aturan per ISP:** tunai selalu disetor; transfer dan QRIS bisa ikut dihitung bila kolektor menerimanya atas namanya. Berlaku untuk pembayaran sesudah diubah.
+- **Komisi per karyawan:** nominal tetap atau persen per tagihan, dibayar bersama gaji atau dipotong langsung dari setoran.
+- **Peran Kolektor:** bisa menerima pembayaran dan melihat pelanggan beserta tunggakannya, tanpa bisa menyetujui bukti transfer.
+- Pembayaran sebelum versi ini tidak ikut dihitung sebagai uang yang belum disetor.
+- Migrasi database `0026_cash_entry`.
+
 ### Added (HP)
 
 - Beranda di HP menampilkan semua menu sebagai tombol besar, dikelompokkan dan sesuai peran.

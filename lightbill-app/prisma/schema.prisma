@@ -7,6 +7,7 @@ datasource db {
 }
 
 model Tenant {
+  cashMethods String @default("tunai") // payments a collector has to hand over, comma separated
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
@@ -129,6 +130,7 @@ model Tenant {
   payrollProfiles       PayrollProfile[]
   payrolls              Payroll[]
   incentiveLogs         IncentiveLog[]
+  cashEntries    CashEntry[]
 
   // Konfigurasi AI Analytics & Churn
   churnAlgorithmMode String              @default("HEURISTIC") // HEURISTIC or AI
@@ -187,6 +189,11 @@ model Staff {
   totpLastStep      Int?
   totpRecoveryCodes String? // JSON array of hashes
 
+  // Paid for each bill this person takes money for; null = no commission.
+  commissionType   String? // "flat" | "percentage"
+  commissionValue  Float   @default(0)
+  commissionPayout String  @default("payroll") // "payroll" | "potong" (kept from the cash)
+
   tenant                 Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   logs                   ActivityLog[]
   tickets                Ticket[]
@@ -201,6 +208,7 @@ model Staff {
   payrollProfile         PayrollProfile?
   payrolls               Payroll[]
   incentiveLogs          IncentiveLog[]
+  cashEntries            CashEntry[]
   mitra                  Mitra?
 
   @@unique([tenantId, username])
@@ -1193,4 +1201,23 @@ model NetworkIncident {
   odp    Odp?    @relation(fields: [odpId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, status])
+}
+
+// Money a staff member holds for the ISP: what they collected (+), handed over
+// or kept as commission (-). Written as it happens, under the rules of that moment.
+model CashEntry {
+  id          String   @id @default(cuid())
+  tenantId    String
+  staffId     String
+  kind        String // "tagih" | "setoran" | "komisi"
+  amount      Float
+  invoiceId   String?
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, staffId])
 }

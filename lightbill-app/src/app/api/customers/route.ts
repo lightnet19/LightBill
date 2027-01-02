@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
     ];
   }
 
-  const seesBills = can(user, Action.VIEW_BILLING);
+  // A collector has to know what to ask for.
+    const seesBills = can(user, Action.VIEW_BILLING) || can(user, Action.COLLECT_PAYMENTS);
   const customers = await prisma.customer.findMany({
     where,
     include: {

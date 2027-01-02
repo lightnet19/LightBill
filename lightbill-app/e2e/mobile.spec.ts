@@ -7,7 +7,7 @@ import { newContext, staffLogin } from './helpers';
  * role's own shortcuts.
  */
 const ROLES = [
-  { user: 'kasir', bar: ['Beranda', 'Pelanggan', 'Bayar', 'Tagihan', 'Menu'], pages: ['/dashboard/loket', '/dashboard/pelanggan', '/dashboard/billing', '/dashboard/finance/verifikasi'] },
+  { user: 'kasir', bar: ['Beranda', 'Pelanggan', 'Bayar', 'Tagihan', 'Menu'], pages: ['/dashboard/loket', '/dashboard/setoran', '/dashboard/pelanggan', '/dashboard/billing', '/dashboard/finance/verifikasi'] },
   { user: 'teknisi', bar: ['Beranda', 'Tiket', 'Registrasi', 'Pelanggan', 'Menu'], pages: ['/dashboard/tickets', '/dashboard/registrasi', '/dashboard/pelanggan', '/dashboard/staff'] },
   { user: 'admin', bar: ['Beranda', 'Pelanggan', 'Bayar', 'Tagihan', 'Menu'], pages: ['/dashboard/routers', '/dashboard/olt', '/dashboard/network', '/dashboard/paket', '/dashboard/settings', '/dashboard/whatsapp', '/dashboard/inventory'] },
 ];
