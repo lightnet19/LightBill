@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (pembatalan pembayaran)
+- **Batalkan Pembayaran** di halaman Tagihan, untuk pembayaran yang salah catat. Alasan wajib dan tercatat di log. Owner selalu boleh; admin boleh bila owner mengizinkannya di Pengaturan.
+- Tagihan kembali belum dibayar; uang setoran, komisi kolektor, bonus referral pelanggan, dan komisi mitra dari pembayaran itu ditarik. Pembayaran lewat payment gateway tidak bisa dibatalkan.
+- Migrasi database `0027_cancel_payment`.
+
 ### Added (setoran kolektor)
 - **Setoran & Komisi:** karyawan melihat uang pelanggan yang belum disetor; owner atau admin mencatat setoran (tidak bisa melebihi yang dipegang).
 - **Aturan per ISP:** tunai selalu disetor; transfer dan QRIS bisa ikut dihitung bila kolektor menerimanya atas namanya. Berlaku untuk pembayaran sesudah diubah.

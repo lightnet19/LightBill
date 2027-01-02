@@ -1,5 +1,6 @@
 'use client';
 
+import { useStoredUser } from '@/lib/use-stored-user';
 import { useLanguage } from '@/components/LanguageProvider';
 import MoneyInput from '@/components/MoneyInput';
 import type { Language } from '@/lib/i18n';
@@ -62,6 +63,7 @@ interface TenantSettings {
   currencyLocked: boolean;
   billUsageOnStop: boolean;
   graceReconnects: boolean;
+  adminCancelPayment: boolean;
   commissionBasis: string;
   enableAdminFee: boolean;
   adminFeeType: 'flat' | 'percent';
@@ -95,6 +97,7 @@ interface TenantSettings {
 
 export default function SettingsPage() {
   const { t } = useLanguage();
+  const user = useStoredUser();
   const [settings, setSettings] = useState<TenantSettings>({
     name: '',
     phone: '',
@@ -129,6 +132,7 @@ export default function SettingsPage() {
     currencyLocked: true,
     billUsageOnStop: true,
     graceReconnects: true,
+    adminCancelPayment: false,
     commissionBasis: 'bill',
     enableAdminFee: false,
     adminFeeType: 'flat',
@@ -208,6 +212,7 @@ export default function SettingsPage() {
             currencyLocked: data.currencyLocked,
             billUsageOnStop: data.billUsageOnStop !== false,
             graceReconnects: data.graceReconnects !== false,
+            adminCancelPayment: data.adminCancelPayment === true,
             commissionBasis: data.commissionBasis || 'bill',
             enableAdminFee: !!data.enableAdminFee,
             adminFeeType: data.adminFeeType || 'flat',
@@ -1216,6 +1221,11 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
+              <label className="flex items-center gap-3 p-4 rounded-lg text-sm cursor-pointer" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                <input type="checkbox" className="w-5 h-5" disabled={user?.role !== 'owner'} checked={settings.adminCancelPayment} onChange={e => setSettings({ ...settings, adminCancelPayment: e.target.checked })} />
+                <span>{t('Admin boleh membatalkan pembayaran yang salah catat (owner selalu boleh; hanya owner yang bisa mengubah ini).')}</span>
+              </label>
+
               <div className="p-4 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
                 <label htmlFor="commissionBasis" className="font-semibold text-sm" style={{ display: 'block' }}>
                   {t('Dasar Komisi Mitra untuk Pelanggan Baru')}

@@ -35,3 +35,19 @@ test('a cashier takes a payment at the counter', async ({ browser }, info) => {
   await page.emulateMedia({ media: null });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('the owner cancels a wrongly recorded payment from the bill list', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one run is enough: it changes data');
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'ownere2e', 'owner-e2e-pass');
+  await page.goto('/dashboard/billing');
+  const button = page.getByRole('button', { name: /Batalkan Pembayaran/ });
+  await expect(button.first()).toBeVisible();
+  const before = await button.count();
+  await button.first().click();
+  const dialog = page.getByRole('dialog', { name: 'Batalkan Pembayaran' });
+  await expect(dialog.getByRole('button', { name: 'Batalkan Pembayaran' })).toBeDisabled();
+  await dialog.getByLabel('Alasan pembatalan').fill('salah pelanggan (uji)');
+  await dialog.getByRole('button', { name: 'Batalkan Pembayaran' }).click();
+  await expect(button).toHaveCount(before - 1);
+});

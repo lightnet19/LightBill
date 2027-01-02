@@ -14,6 +14,7 @@ import { buildInvoiceBreakdown, EXTRA_BILL_NOTE, notExtraBill } from '@/lib/bill
 import { subscriberWhere } from '@/lib/hotspot-customer';
 import { parseDeadline } from '@/lib/time';
 import { applyAccumulatedReferralDiscounts, discountedInvoiceData } from '@/lib/referral-service';
+import { mayCancelPayment } from '@/lib/payment/may-cancel';
 
 export async function GET(req: NextRequest) {
   const guard = await requireStaff(req, Action.VIEW_BILLING);
@@ -63,7 +64,9 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    return Response.json(invoices);
+    const { adminCancelPayment } = await prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { adminCancelPayment: true } });
+    const cancellable = mayCancelPayment(user, adminCancelPayment);
+    return Response.json(invoices.map((inv) => ({ ...inv, cancellable: cancellable && inv.status === 'lunas' && !!inv.paidAmount })));
   } catch (error) {
     return serverError(error, 'api/invoices', 'Gagal mengambil data invoice.');
   }
