@@ -149,3 +149,24 @@ test('a narrow phone keeps receipts, forms and the chat readable', async ({ brow
   const send = await customer.locator('.portal-chat-window button[type="submit"]').boundingBox();
   expect(send!.x + send!.width).toBeLessThanOrEqual(320);
 });
+
+test('a technician reads outages without being offered to record one; the pay badge fits', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const tech = await (await newContext(browser, info)).newPage();
+  await staffLogin(tech, 'teknisi', 'teknisi123');
+  await tech.goto('/dashboard/gangguan');
+  await expect(tech.getByText('Gangguan aktif')).toBeVisible();
+  await expect(tech.getByRole('button', { name: /^Catat/ })).toHaveCount(0);
+
+  const customer = await (await newContext(browser, info)).newPage();
+  await customer.setViewportSize({ width: 320, height: 740 });
+  await customer.goto('/client/login');
+  await customer.locator('form input').nth(0).fill('debtor-e2e');
+  await customer.locator('form input').nth(1).fill('081288880042');
+  await Promise.all([customer.waitForURL(/\/client\/dashboard/), customer.click('button[type="submit"]')]);
+  await customer.getByRole('navigation', { name: 'Menu cepat' }).getByRole('button', { name: 'Bayar', exact: true }).click();
+  const pay = customer.getByRole('button', { name: /Bayar Instan/ });
+  const badge = await pay.getByText('OTOMATIS').boundingBox();
+  const button = await pay.boundingBox();
+  expect(badge!.x + badge!.width).toBeLessThanOrEqual(button!.x + button!.width);
+});

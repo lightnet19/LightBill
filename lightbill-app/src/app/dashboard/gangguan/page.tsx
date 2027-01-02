@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoredUser } from '@/lib/use-stored-user';
+import { Action, can } from '@/lib/permissions';
 import { useLanguage } from '@/components/LanguageProvider';
 import { zonedTime } from '@/lib/time';
 import { ispZone, zoned } from '@/lib/isp-zone';
@@ -51,7 +53,10 @@ export default function GangguanPage() {
   const [recent, setRecent] = useState<Incident[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [targets, setTargets] = useState<Targets>({ router: [], odc: [], odp: [] });
-  const [canManage, setCanManage] = useState(true);
+  // Who may only look (a technician) is not offered buttons the server refuses.
+  const staff = useStoredUser();
+  const [refused, setRefused] = useState(false);
+  const canManage = !refused && !!staff && can(staff, Action.MANAGE_NETWORK);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeDraft | null>(null);
@@ -88,7 +93,7 @@ export default function GangguanPage() {
     try {
       const res = await apiFetch('/api/network/incidents', { method: 'POST', body: JSON.stringify(body) });
       const data = await res.json();
-      if (res.status === 403) setCanManage(false);
+      if (res.status === 403) setRefused(true);
       setMessage({ ok: !!data.success, text: data.success ? t(okText) : t(data.error || 'Gagal menyimpan.') });
       if (data.success) await load();
       return !!data.success;
@@ -116,7 +121,7 @@ export default function GangguanPage() {
     try {
       const res = await apiFetch('/api/network/incidents', { method: 'POST', body: JSON.stringify({ action: 'notice_preview', id: incident.id, kind }) });
       const data = await res.json();
-      if (res.status === 403) setCanManage(false);
+      if (res.status === 403) setRefused(true);
       if (!data.success) { setMessage({ ok: false, text: t(data.error || 'Gagal menyiapkan pesan.') }); return; }
       setNotice({ incident, kind, preview: data });
     } catch (err) {
