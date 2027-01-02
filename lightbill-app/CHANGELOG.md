@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.30.1] - 2027-01-02
+
 ### Fixed (tampilan HP)
 - **Kwitansi di HP** kembali berbentuk kwitansi. Sejak 5.30.0 tabelnya ikut diubah menjadi kartu sehingga nama paket dan nominal tidak terbaca.
 - **Pengaturan:** kotak "Wajibkan 2FA" tidak lagi berada di dalam kotak "Login OTP" (di HP teksnya terjepit satu kata per baris), dan isian yang berdampingan kini bersusun.
