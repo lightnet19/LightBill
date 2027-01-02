@@ -40,3 +40,26 @@ for (const { user, bar, pages } of ROLES) {
     }
   });
 }
+
+test('home menu, reaching a customer, and installing', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  const page = await (await newContext(browser, info)).newPage();
+  await staffLogin(page, 'kasir', 'kasir123');
+  await page.goto('/dashboard');
+  const menu = page.getByRole('navigation', { name: 'Semua menu' });
+  await expect(menu.getByRole('link', { name: 'Loket Kasir' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Router Manager' })).toHaveCount(0);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/home.png` });
+
+  await page.goto('/dashboard/pelanggan');
+  await expect(page.getByRole('link', { name: /Telepon/ }).first()).toHaveAttribute('href', /^tel:\+62/);
+  await expect(page.getByRole('link', { name: /WhatsApp/ }).first()).toHaveAttribute('href', /wa\.me\/62/);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/contacts.png` });
+  await page.getByRole('link', { name: /tagihan belum dibayar/ }).first().click();
+  await expect(page).toHaveURL(/\/dashboard\/loket\?q=/);
+  await expect(page.getByRole('searchbox').or(page.locator('.page-content input').first())).not.toHaveValue('');
+
+  const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+  expect(manifest.display).toBe('standalone');
+  for (const icon of manifest.icons) expect((await page.request.get(icon.src)).status(), icon.src).toBe(200);
+});

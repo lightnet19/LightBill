@@ -3995,6 +3995,11 @@ export const EN_PATTERNS: Record<string, string> = {
   "Xendit menjawab {status}": "Xendit answered {status}",
   "Layanan AI menjawab status {status}.": "The AI service answered with status {status}.",
   // Loket Kasir
+  "💬 WhatsApp": "💬 WhatsApp",
+  "Semua menu": "All menus",
+  "Peta": "Map",
+  "Telepon": "Call",
+  "{n} tagihan belum dibayar · {total}": "{n} unpaid bill(s) · {total}",
   "Pilih semua": "Select all",
   "Tiket": "Tickets",
   "Registrasi": "Registration",

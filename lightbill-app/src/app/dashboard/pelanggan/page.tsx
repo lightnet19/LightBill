@@ -1,6 +1,8 @@
 'use client';
 import { useLanguage } from '@/components/LanguageProvider';
-import { phoneExample } from '@/lib/isp-money';
+import Link from 'next/link';
+import { ispCountry, phoneExample } from '@/lib/isp-money';
+import { waNumber } from '@/lib/phone-format';
 import { useEffect, useRef, useState, useCallback, useEffectEvent } from 'react';
 import { afterEffect } from '@/lib/after-effect';
 import { apiFetch, clockTime, dateInputValue, formatDate, formatDateTime, getUser } from '@/lib/api';
@@ -15,6 +17,8 @@ interface Customer {
   phone: string | null;
   address: string | null;
   lat: number | null;
+  /** Only for those who may see bills. */
+  unpaid?: { count: number; total: number };
   lng: number | null;
   pppoeUser: string | null;
   pppoePass: string | null;
@@ -167,6 +171,7 @@ export default function PelangganPage() {
   // Authenticated user & grace period states
   const [user, setUser] = useState<{ name: string; role: string; id: string } | null>(null);
   const canManage = can(user, Action.MANAGE_CUSTOMERS);
+  const canPay = can(user, Action.VERIFY_PAYMENTS);
   const [showGraceForm, setShowGraceForm] = useState(false);
   const [graceDate, setGraceDate] = useState('');
   const [graceReason, setGraceReason] = useState('');
@@ -857,6 +862,15 @@ export default function PelangganPage() {
                           )}
                         </div>
                         {c.phone && <div className="text-xs text-muted" style={{ marginTop: '2px' }}>{c.phone}</div>}
+                        {c.unpaid && c.unpaid.count > 0 && (
+                          <div className="debt-line">
+                            {canPay ? (
+                              <Link href={`/dashboard/loket?q=${encodeURIComponent(c.name)}`} onClick={(e) => e.stopPropagation()}>
+                                {t('{n} tagihan belum dibayar · {total}', { n: c.unpaid.count, total: money(c.unpaid.total) })}
+                              </Link>
+                            ) : t('{n} tagihan belum dibayar · {total}', { n: c.unpaid.count, total: money(c.unpaid.total) })}
+                          </div>
+                        )}
                       </td>
                       <td className="cell-line" data-label="PPPoE">
                         {c.pppoeUser ? (
@@ -889,6 +903,13 @@ export default function PelangganPage() {
                       </td>
                       <td className="text-sm text-muted cell-hide">{formatDate(c.installDate, lang)}</td>
                       <td className="cell-actions">
+                        {(c.phone || (c.lat != null && c.lng != null)) && (
+                          <div className="contact-row">
+                            {c.phone && <a className="btn btn-ghost btn-sm" href={`tel:+${waNumber(c.phone, ispCountry())}`}>📞 {t('Telepon')}</a>}
+                            {c.phone && <a className="btn btn-ghost btn-sm" href={`https://wa.me/${waNumber(c.phone, ispCountry())}`} target="_blank" rel="noreferrer">{t('💬 WhatsApp')}</a>}
+                            {c.lat != null && c.lng != null && <a className="btn btn-ghost btn-sm" href={`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`} target="_blank" rel="noreferrer">📍 {t('Peta')}</a>}
+                          </div>
+                        )}
                         <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
                           <button
                             className="btn btn-ghost btn-sm btn-icon"

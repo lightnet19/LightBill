@@ -13,6 +13,7 @@ import { say } from '@/lib/i18n';
 import { tenantLocale } from '@/lib/tenant-zone';
 import { pushAccount, removeAccount } from '@/lib/router-account';
 import { billFinalUsage, holdOpenBills, billingDay, billSkippedMonths, endInactive, startInactive, endSuspension, isSuspended, settleBillsAfterReturn, startSuspension } from '@/lib/monthly-invoice';
+import { PAYABLE_STATUSES } from '@/lib/payment/settle-invoice';
 import { validateCustomerInput, customerInputError } from '@/lib/validation/customer';
 
 export async function GET(req: NextRequest) {
@@ -45,9 +46,11 @@ export async function GET(req: NextRequest) {
     ];
   }
 
+  const seesBills = can(user, Action.VIEW_BILLING);
   const customers = await prisma.customer.findMany({
     where,
     include: {
+      ...(seesBills && { invoices: { where: { status: { in: [...PAYABLE_STATUSES] } }, select: { amount: true, totalAmount: true } } }),
       router: { select: { id: true, name: true } },
       package: { select: { id: true, name: true, speed: true, price: true, profileName: true } },
       ontDevice: {
@@ -79,7 +82,10 @@ export async function GET(req: NextRequest) {
     },
     orderBy: { name: 'asc' },
   });
-  return Response.json(redactCustomer(customers, user));
+  const withDebts = customers.map(({ invoices, ...c }) => (invoices
+    ? { ...c, unpaid: { count: invoices.length, total: invoices.reduce((sum, i) => sum + (i.totalAmount ?? i.amount), 0) } }
+    : c));
+  return Response.json(redactCustomer(withDebts, user));
 }
 
 /** Customer.pppoeUser is unique per ISP (the only unique field these handlers write). */

@@ -8,49 +8,13 @@ import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import MobileNav from '@/components/MobileNav';
 import { useLanguage } from '@/components/LanguageProvider';
+import { visibleNav } from '@/lib/nav-items';
 import { Action, can } from '@/lib/permissions';
 import { clearLoadFailures, useLoadFailed } from '@/lib/load-failures';
 
 // Menu visibility mirrors API permissions (src/lib/permissions.ts). Items
 // with `actions` are shown when the user holds any of them; items without
 // `actions` are visible to every staff member.
-const NAV_ITEMS = [
-  { section: 'Menu Utama', items: [
-    { href: '/dashboard', label: 'Dashboard', icon: '📊' },
-    { href: '/dashboard/loket', label: 'Loket Kasir', icon: '💰', actions: [Action.VERIFY_PAYMENTS] },
-    { href: '/dashboard/pelanggan', label: 'Pelanggan', icon: '👥', actions: [Action.VIEW_CUSTOMERS] },
-    { href: '/dashboard/billing', label: 'Billing & Tagihan', icon: '💳', actions: [Action.VIEW_BILLING] },
-    { href: '/dashboard/registrasi', label: 'Registrasi Lapangan', icon: '📝', actions: [Action.SUBMIT_REGISTRATION, Action.APPROVE_REGISTRATION] },
-    { href: '/dashboard/monitor', label: 'Monitor Koneksi', icon: '📡', actions: [Action.MONITOR_NETWORK] },
-  ]},
-  { section: 'Jaringan', items: [
-    { href: '/dashboard/routers', label: 'Router Manager', icon: '🔧', actions: [Action.VIEW_NETWORK] },
-    { href: '/dashboard/olt', label: 'OLT Manager', icon: '⚡', actions: [Action.MANAGE_NETWORK] },
-    { href: '/dashboard/paket', label: 'Paket Layanan', icon: '📦', actions: [Action.MANAGE_BILLING] },
-    { href: '/dashboard/hotspot', label: 'Hotspot & Voucher', icon: '📶', actions: [Action.MANAGE_HOTSPOT] },
-    { href: '/dashboard/network', label: 'Network & ODP', icon: '🕸️', actions: [Action.VIEW_NETWORK] },
-    { href: '/dashboard/gangguan', label: 'Gangguan Jaringan', icon: '🚧', actions: [Action.VIEW_NETWORK] },
-  ]},
-  { section: 'Komunikasi', items: [
-    { href: '/dashboard/livechat', label: 'Live Chat', icon: '💬', actions: [Action.USE_LIVECHAT] },
-    { href: '/dashboard/tickets', label: 'Helpdesk Tickets', icon: '🎫', actions: [Action.VIEW_TICKETS] },
-    { href: '/dashboard/whatsapp', label: 'WhatsApp Blast', icon: '🚀', actions: [Action.MANAGE_MESSAGING] },
-    { href: '/dashboard/templates', label: 'Template Pesan', icon: '📝', actions: [Action.MANAGE_MESSAGING] },
-  ]},
-  { section: 'Laporan & Staf', items: [
-    { href: '/dashboard/finance', label: 'Pembukuan Kas', icon: '💵', actions: [Action.VIEW_FINANCIALS] },
-    { href: '/dashboard/finance/verifikasi', label: 'Verifikasi Bukti Bayar', icon: '📑', actions: [Action.VERIFY_PAYMENTS] },
-    { href: '/dashboard/analytics', label: 'Analitik & Prediksi Churn', icon: '📈', actions: [Action.VIEW_ANALYTICS] },
-    { href: '/dashboard/inventory', label: 'Stok & Inventaris', icon: '🗃️', actions: [Action.VIEW_INVENTORY] },
-    { href: '/dashboard/staff', label: 'Karyawan & Absensi', icon: '👷', actions: [Action.VIEW_STAFF, Action.RECORD_ATTENDANCE] },
-    { href: '/dashboard/payroll', label: 'Penggajian & Insentif', icon: '💸', actions: [Action.MANAGE_PAYROLL] },
-    { href: '/dashboard/logs', label: 'Log Aktivitas', icon: '📜', actions: [Action.VIEW_LOGS] },
-    { href: '/dashboard/settings/setup-guide', label: 'Setup Guide & Isolir', icon: '🛠️', actions: [Action.MANAGE_NETWORK] },
-    { href: '/dashboard/settings/changelog', label: 'Changelog Sistem', icon: '📜', actions: [Action.MANAGE_SETTINGS] },
-    { href: '/dashboard/settings', label: 'Pengaturan ISP', icon: '⚙️', actions: [Action.MANAGE_SETTINGS] },
-    { href: '/dashboard/security', label: 'Keamanan Akun', icon: '🔐' },
-  ]},
-];
 
 interface PendingVerification {
   id: string;
@@ -249,13 +213,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   if (!user) return null;
 
-  const isItemVisible = (item: { actions?: Action[] }) =>
-    !item.actions || item.actions.some((action) => can(user.role, action));
-
-  const visibleSections = NAV_ITEMS.map(section => ({
-    ...section,
-    items: section.items.filter(isItemVisible)
-  })).filter(section => section.items.length > 0);
+  const visibleSections = visibleNav(user.role);
 
   const normalizedPathname = pathname;
 
