@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (HP)
+
+- Beranda di HP menampilkan semua menu sebagai tombol besar, dikelompokkan dan sesuai peran.
+- Kartu pelanggan di HP punya tombol Telepon, WhatsApp, dan Peta (bila koordinat diisi).
+- Daftar pelanggan menampilkan jumlah dan nilai tagihan yang belum dibayar bagi yang boleh melihat tagihan; di HP, kasir bisa mengetuknya untuk langsung ke Loket.
+- Aplikasi bisa dipasang di layar utama HP (perlu HTTPS).
+
 ### Changed
 
 - **Mengutamakan HP.** Tombol dan isian di layar HP minimal setinggi 44 piksel, dan layar tidak lagi memperbesar sendiri saat isian diketuk. Judul halaman tidak terpotong; peran pengguna pindah ke menu, dan tombol tema tinggal ikonnya.

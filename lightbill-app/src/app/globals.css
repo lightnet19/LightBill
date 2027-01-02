@@ -2001,3 +2001,26 @@ input, select, textarea { font-family: inherit; }
   .page-content .filter-row { width: 100%; }
   .page-content .filter-row > * { flex: 1 1 140px; width: auto !important; min-width: 0 !important; }
 }
+
+/* The menu grid and the ways to reach a customer are for phones; a computer
+   has the sidebar, and no dialler. */
+.home-menu, .contact-row { display: none; }
+.debt-line { margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--danger); }
+/* On a computer the cell opens the customer, as before; only a phone follows the link. */
+.debt-line a { color: inherit; text-decoration: none; pointer-events: none; }
+@media (max-width: 768px) {
+  .home-menu { display: block; margin-bottom: 24px; }
+  .home-menu h3 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin: 16px 0 8px; }
+  .home-menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .home-menu-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    min-height: 84px; padding: 10px 4px; text-align: center;
+    background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md);
+    color: var(--text-primary); font-size: 12px; font-weight: 600; text-decoration: none;
+  }
+  .home-menu-item span { font-size: 26px; line-height: 1; }
+  .contact-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .page-content .contact-row > a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; text-decoration: none; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+  /* A finger can hit the link without hitting the card's name above it. */
+  .page-content .debt-line a { display: inline-block; padding: 8px 0; text-decoration: underline; pointer-events: auto; }
+}

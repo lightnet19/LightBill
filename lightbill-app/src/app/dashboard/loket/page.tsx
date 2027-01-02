@@ -44,6 +44,11 @@ export default function CounterPage() {
   const { t, money, period, time, date, lang } = useLanguage();
   const user = useStoredUser();
   const [query, setQuery] = useState('');
+  // A card elsewhere may send the cashier here for one customer (?q=name).
+  useEffect(() => afterEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('q');
+    if (asked) setQuery(asked);
+  }), []);
   const [customers, setCustomers] = useState<CounterCustomer[]>([]);
   const [more, setMore] = useState(false);
   const [today, setToday] = useState<Takings>({ totals: {}, receipts: [] });

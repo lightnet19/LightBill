@@ -21,7 +21,7 @@ const FILES = [
   'app/bayar/[tenantSlug]/page.tsx', 'app/bayar/[tenantSlug]/sukses/page.tsx', 'app/hotspot/buy/page.tsx',
   'app/daftar/[tenantSlug]/page.tsx', 'app/ref/[resellerSlug]/page.tsx',
   'app/reseller/layout.tsx', 'app/reseller/page.tsx', 'app/reseller/vouchers/page.tsx', 'app/reseller/deposit/page.tsx', 'app/reseller/referral/page.tsx',
-  'app/login/page.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/page.tsx', 'app/dashboard/loket/page.tsx', 'components/MobileNav.tsx',
+  'app/login/page.tsx', 'app/dashboard/layout.tsx', 'app/dashboard/page.tsx', 'app/dashboard/loket/page.tsx', 'components/MobileNav.tsx', 'components/HomeMenu.tsx', 'lib/nav-items.ts',
   'app/dashboard/pelanggan/page.tsx', 'app/dashboard/billing/page.tsx', 'app/dashboard/finance/verifikasi/page.tsx', 'app/dashboard/registrasi/page.tsx',
   'app/dashboard/tickets/page.tsx', 'app/dashboard/livechat/page.tsx', 'app/dashboard/whatsapp/page.tsx', 'app/dashboard/templates/page.tsx',
   'app/dashboard/whatsapp/AiAgentCard.tsx', 'app/dashboard/whatsapp/StaffHoldSetting.tsx',
@@ -32,7 +32,7 @@ const FILES = [
 /** The same in both languages. */
 const SAME = new Set(['Light.Bill Logo', '🟢 Reseller', 'PPPoE', 'LN', 'Refresh', 'ID:', 'PPPoE:', 'WA:', 'Direct / LAN', 'Status', 'Status:', 'Transfer', ' • Admin', 'Admin', 'Receipt', 'NORMAL',
   '/start', '(WhatsApp', 'ONLINE', 'OFFLINE', 'LIGHT.BILL ISP', '🤖 Bot', 'Pending', 'Invoice #', 'Password', 'KTP', 'Logo', 'Powered by', 'Light.Bill',
-  'Menu', 'Monitor', 'Normal (3s)', 'DOWNLOAD (RX)', 'UPLOAD (TX)', 'Download', 'Upload', 'Dashboard', '👤 Ahmad Fauzi (Active)', '🎟️ Voucher', '🔄 Restart PPPoE', 'QRIS', '']);
+  'Menu', 'Monitor', '💬 WhatsApp', 'Normal (3s)', 'DOWNLOAD (RX)', 'UPLOAD (TX)', 'Download', 'Upload', 'Dashboard', '👤 Ahmad Fauzi (Active)', '🎟️ Voucher', '🔄 Restart PPPoE', 'QRIS', '']);
 const missing = (text: string) => !SAME.has(text) && !(text in EN) && translate(text, 'en') === text && !/Virtual Account/.test(text);
 
 describe('every text of a translated page', () => {

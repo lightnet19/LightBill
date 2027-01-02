@@ -2,6 +2,7 @@
 import { useLanguage } from '@/components/LanguageProvider';
 import { useEffect, useState } from 'react';
 import { apiFetch, timeAgo } from '@/lib/api';
+import HomeMenu from '@/components/HomeMenu';
 
 interface DashboardData {
   kpi: { totalCustomers: number; activeCustomers: number; isolirCustomers: number; nonaktifCustomers: number; totalRouters: number; onlineRouters: number; offlineRouters: number; revenue: number | null; tunggakan: number | null; paidInvoices: number; unpaidInvoices: number; };
@@ -108,6 +109,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      <HomeMenu />
 
       {/* Status Cards Row */}
       <div className="grid-3 mb-6">
