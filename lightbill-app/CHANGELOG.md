@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (tampilan HP untuk semua peran)
+- **Portal pelanggan di HP** memakai bilah bawah (Tagihan, Tiket, Bayar, Koneksi, Akun). Jumlah yang belum dibayar dan tombol Bayar Sekarang ada di atas; riwayat tagihan, tiket, sesi, dan referral tampil sebagai kartu; jendela chat memenuhi lebar layar.
+- **Portal mitra di HP** mendapat bilah bawah (Beranda, Top-Up, Voucher, Referral, Menu).
+- **Tabel dashboard** (paket, karyawan, kas, registrasi, monitor, log, dan lainnya) menjadi kartu di HP, tidak perlu digeser ke samping. Laporan bulanan tetap berbentuk tabel.
+- Beranda kasir dan kolektor tidak lagi menampilkan kartu Router Online.
+
 ## [5.29.0] - 2027-01-02
 
 ### Added (koneksi dan foto tiket)

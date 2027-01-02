@@ -27,6 +27,8 @@ test('a customer switches to English and it stays, on every customer page', asyn
   await page.locator('input').nth(1).fill(IDS.customer.phone);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL('**/client/dashboard');
+  // A phone opens on the bills; the plan is under Connection.
+  if (info.project.name === 'phone') await page.getByRole('navigation', { name: 'Quick menu' }).getByRole('button', { name: 'Connection', exact: true }).click();
   await expect(page.getByText('Current plan')).toBeVisible();
   const pages = ['/client/dashboard', bill, '/isolir', `/bayar/${IDS.tenantSlug}`, `/daftar/${IDS.tenantSlug}`, `/hotspot/buy?tenant=${IDS.tenantSlug}`, '/ref/mitra-e2e'];
   for (const url of pages) {

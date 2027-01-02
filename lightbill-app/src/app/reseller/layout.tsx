@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { useEffect, useState, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { logout } from '@/lib/api';
+import BottomBar from '@/components/BottomBar';
+import PhoneTables from '@/components/PhoneTables';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useLanguage } from '@/components/LanguageProvider';
@@ -45,6 +47,7 @@ export default function ResellerLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-layout">
+      <PhoneTables />
       <div className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)} />
       
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
@@ -106,6 +109,13 @@ export default function ResellerLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <BottomBar items={[
+        { label: 'Beranda', icon: '🏠', active: pathname === '/reseller', onClick: () => router.push('/reseller') },
+        { label: 'Top-Up', icon: '💵', active: pathname === '/reseller/deposit', onClick: () => router.push('/reseller/deposit') },
+        { label: 'Voucher', icon: '📶', main: true, active: pathname === '/reseller/vouchers', onClick: () => router.push('/reseller/vouchers') },
+        { label: 'Referral', icon: '🔗', active: pathname === '/reseller/referral', onClick: () => router.push('/reseller/referral') },
+        { label: 'Menu', icon: '☰', onClick: () => setSidebarOpen(true) },
+      ]} />
     </div>
   );
 }

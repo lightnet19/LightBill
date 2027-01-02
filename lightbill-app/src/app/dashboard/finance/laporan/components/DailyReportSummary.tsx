@@ -169,7 +169,7 @@ export default function DailyReportSummary({ selectedDate, setSelectedDate }: Da
             <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 800 }}>{t('🧾 Rincian Aliran Kas & Transaksi Harian')}</h3>
             
             <div className="table-container" style={{ overflowX: 'auto' }}>
-              <table className="data-table" style={{ width: '100%' }}>
+              <table className="keep-table data-table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th>{t('Waktu')}</th>

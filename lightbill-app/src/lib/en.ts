@@ -3873,6 +3873,14 @@ export const EN: Record<string, string> = {
   'noc': 'NOC',
   'kasir': 'cashier',
   'teknisi': 'technician',
+  // Bilah bawah di HP
+  "Referral": "Referral",
+  "Voucher": "Voucher",
+  "Top-Up": "Top-Up",
+  "Koneksi": "Connection",
+  "Akun": "Account",
+  "✅ Tidak ada tagihan yang harus dibayar": "✅ Nothing to pay",
+  "Belum dibayar ({n} tagihan)": "Unpaid ({n} bills)",
 };
 
 /** Texts with parts filled in by the server. */
