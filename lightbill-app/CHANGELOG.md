@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Loket Kasir** (`/dashboard/loket`), dirancang untuk HP: cari pelanggan, bayar beberapa tagihan sekaligus dengan Tunai, Transfer, atau QRIS, hitung kembalian, cetak struk, dan kirim struk ke pelanggan. Total uang tunai yang diterima kasir hari itu tampil di atas, beserta daftar transaksinya untuk cetak ulang. Migrasi `0025_invoice_paid_by`.
+- Di HP, pemilik, admin, dan kasir mendapat bilah bawah dengan tombol **Bayar** di tengah.
+
+
 ## [5.28.0] - 2027-01-01
 
 ### Added

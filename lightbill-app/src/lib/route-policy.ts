@@ -43,6 +43,7 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/chat/[conversationId]': { GET: { kind: 'staff', action: Action.USE_LIVECHAT }, POST: { kind: 'staff', action: Action.USE_LIVECHAT }, PUT: { kind: 'staff', action: Action.USE_LIVECHAT } },
   '/api/chat': { GET: { kind: 'staff', action: Action.USE_LIVECHAT }, POST: { kind: 'staff', action: Action.USE_LIVECHAT } },
   '/api/chat/unread': { GET: { kind: 'staff', action: Action.USE_LIVECHAT } },
+  '/api/loket': { GET: { kind: 'staff', action: Action.VERIFY_PAYMENTS }, POST: { kind: 'staff', action: Action.VERIFY_PAYMENTS } },
   '/api/client/auth': { POST: { kind: 'public' } },
   '/api/client/chat': { GET: { kind: 'client' }, POST: { kind: 'client' } },
   '/api/client/dashboard': { GET: { kind: 'client' } },

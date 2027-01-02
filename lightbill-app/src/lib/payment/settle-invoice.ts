@@ -110,6 +110,7 @@ export async function settleInvoices(opts: SettleOptions): Promise<SettleResult>
           paidDate: now,
           paidAmount: opts.paidAmounts?.[inv.id] ?? invoiceTotal(inv),
           method: opts.method,
+          paidById: opts.actor?.staffId ?? null,
           notes: opts.notes || defaultNote,
         },
       });

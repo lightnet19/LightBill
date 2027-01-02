@@ -419,6 +419,7 @@ export async function POST(request: Request) {
         status: row.status || 'draft',
         dueDate: new Date(row.dueDate),
         paidDate: row.paidDate ? new Date(row.paidDate) : null,
+        paidById: row.paidById || null,
         paidAmount: row.paidAmount ? parseInt(row.paidAmount) : null,
         method: row.method || null,
         notes: row.notes || null,
