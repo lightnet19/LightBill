@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthClient, unauthorizedClient } from '@/lib/auth-client';
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit';
+import { ReceiptError } from '@/lib/receipt-storage';
+import { readReply, saveTicketPhoto } from '@/lib/ticket-photo';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const client = await getAuthClient(req);
@@ -14,12 +16,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const limit = await rateLimit(`client-ticket-msg:${client.id}`, 60, 60 * 60 * 1000);
     if (!limit.success) return tooManyRequests(limit);
 
-    const { message } = await req.json().catch(() => ({}));
+    const body = await readReply(req);
+    const { photo } = body;
+    const message = body.message;
     if (typeof message !== 'string' || message.length > 5000) {
       return NextResponse.json({ error: 'Pesan tidak valid (maksimal 5000 karakter).' }, { status: 400 });
     }
 
-    if (!message || !message.trim()) {
+    if (!photo && !message.trim()) {
       return NextResponse.json({ error: 'Isi pesan tidak boleh kosong.' }, { status: 400 });
     }
 
@@ -46,7 +50,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       data: {
         ticketId: ticket.id,
         sender: 'customer',
-        message: message.trim(),
+        message: message.trim() || '📷 Foto',
+        photoKey: photo ? await saveTicketPhoto(photo) : null,
         createdAt: new Date()
       }
     });
@@ -63,6 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
 
   } catch (err) {
+    if (err instanceof ReceiptError) return NextResponse.json({ error: err.message }, { status: 400 });
     console.error('[Client Send Message API Error]', err);
     return NextResponse.json({ error: 'Gagal mengirim pesan balasan.' }, { status: 500 });
   }

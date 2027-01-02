@@ -55,6 +55,8 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/client/telegram-pairing': { GET: { kind: 'client' }, POST: { kind: 'client' } },
   '/api/client/tickets/[id]/messages': { POST: { kind: 'client' } },
   '/api/client/tickets': { POST: { kind: 'client' } },
+  '/api/client/connection': { GET: { kind: 'client' } },
+  '/api/client/tickets/[id]/photos/[messageId]': { GET: { kind: 'client' } },
   '/api/client/traffic': { GET: { kind: 'client' } },
   '/api/client/usage': { GET: { kind: 'client' } },
   '/api/cron/bandwidth': { GET: { kind: 'cron' }, POST: { kind: 'cron' } },
@@ -159,6 +161,8 @@ export const ROUTE_POLICY: Record<string, Partial<Record<Method, RoutePolicy>>> 
   '/api/tenant/subscription': { GET: { kind: 'anyStaff' } },
   '/api/tickets/[id]/action': { POST: { kind: 'staff', action: Action.MANAGE_TICKETS } },
   '/api/tickets/[id]/messages': { POST: { kind: 'staff', action: Action.MANAGE_TICKETS } },
+  '/api/tickets/[id]/photos/[messageId]': { GET: { kind: 'staff', action: Action.VIEW_TICKETS } },
+  '/api/monitor/unstable': { GET: { kind: 'staff', action: Action.MONITOR_NETWORK } },
   '/api/tickets': { GET: { kind: 'staff', action: Action.VIEW_TICKETS }, POST: { kind: 'staff', action: Action.MANAGE_TICKETS } },
   '/api/whatsapp': { GET: { kind: 'staff', action: Action.SEND_MESSAGES }, POST: { kind: 'staff', action: Action.SEND_MESSAGES } },
 };

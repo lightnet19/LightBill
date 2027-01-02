@@ -47,12 +47,15 @@ const KNOWN: Record<string, Row> = {
 
 interface Column { name: string; type: string; notnull: number; dflt_value: string | null; pk: number }
 
+export const photoKey = (side: Side) => `2026/01/00000000-0000-4000-8000-00000000000${side === 'a' ? 'a' : 'b'}.jpg`;
+
 function rowFor(table: string, side: Side): Row {
   const columns = db.prepare(`PRAGMA table_info("${table}")`).all() as Column[];
   const parents = new Map((db.prepare(`PRAGMA foreign_key_list("${table}")`).all() as { from: string; table: string }[]).map((f) => [f.from, f.table]));
   const row: Row = {};
   for (const c of columns) {
-    const known = KNOWN[table]?.[c.name];
+    // A stored photo, so that the route serving it is really exercised.
+    const known = c.name === 'photoKey' ? photoKey(side) : KNOWN[table]?.[c.name];
     if (known !== undefined) row[c.name] = known;
     else if (c.pk) row[c.name] = idOf(table, side);
     else if (parents.has(c.name)) {

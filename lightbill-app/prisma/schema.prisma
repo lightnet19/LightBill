@@ -487,6 +487,7 @@ model TicketMessage {
   ticketId  String
   sender    String // staff name or "customer"
   message   String
+  photoKey  String? // a photo in private storage (lib/ticket-photo.ts)
   createdAt DateTime @default(now())
 
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)

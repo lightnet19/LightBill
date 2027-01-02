@@ -42,7 +42,7 @@ export function listHandlers(): Handler[] {
   return out;
 }
 
-const PARAM: Record<string, string> = { oltId: 'OltDevice', ontId: 'OntDevice', batchId: 'VoucherBatch', conversationId: 'ChatConversation', routerId: 'Router', tenantId: 'Tenant', key: 'ManualPaymentVerification' };
+const PARAM: Record<string, string> = { oltId: 'OltDevice', ontId: 'OntDevice', batchId: 'VoucherBatch', conversationId: 'ChatConversation', routerId: 'Router', messageId: 'TicketMessage', tenantId: 'Tenant', key: 'ManualPaymentVerification' };
 const SEGMENT: Record<string, string> = { customers: 'Customer', 'field-registration': 'CustomerRegistration', consumables: 'ConsumableStock', devices: 'DeviceAsset', routers: 'Router', tickets: 'Ticket', invoice: 'Invoice' };
 
 /** The URL of a route for the rows of one ISP. */

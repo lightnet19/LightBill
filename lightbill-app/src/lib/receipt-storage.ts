@@ -40,6 +40,12 @@ export function detectImageType(buf: Buffer): 'jpeg' | 'png' | 'webp' | null {
  * (use those for OCR).
  */
 export async function saveReceiptImage(input: Buffer): Promise<{ url: string; key: string; jpeg: Buffer }> {
+  const saved = await saveImage(input, receiptStorageDir());
+  return { ...saved, url: RECEIPT_URL_PREFIX + saved.key };
+}
+
+/** The same checks and re-encoding for any private picture kept under `dir`. */
+export async function saveImage(input: Buffer, dir: string): Promise<{ key: string; jpeg: Buffer }> {
   if (input.length === 0 || input.length > MAX_RECEIPT_BYTES) {
     throw new ReceiptError('Ukuran gambar harus di bawah 5 MB.');
   }
@@ -58,16 +64,18 @@ export async function saveReceiptImage(input: Buffer): Promise<{ url: string; ke
 
   const now = new Date();
   const key = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${randomUUID()}.jpg`;
-  const target = path.join(/*turbopackIgnore: true*/ receiptStorageDir(), key);
+  const target = path.join(/*turbopackIgnore: true*/ dir, key);
   fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(target), { recursive: true });
   fs.writeFileSync(/*turbopackIgnore: true*/ target, jpeg, { mode: 0o640 });
-  return { url: RECEIPT_URL_PREFIX + key, key, jpeg };
+  return { key, jpeg };
 }
 
 /** Read a stored receipt by key; null if the key is invalid or missing. */
-export function readReceiptImage(key: string): Buffer | null {
+export const readReceiptImage = (key: string): Buffer | null => readImage(key, receiptStorageDir());
+
+export function readImage(key: string, dir: string): Buffer | null {
   if (!RECEIPT_KEY.test(key)) return null;
-  const file = path.join(/*turbopackIgnore: true*/ receiptStorageDir(), key);
+  const file = path.join(/*turbopackIgnore: true*/ dir, key);
   try {
     return fs.readFileSync(/*turbopackIgnore: true*/ file);
   } catch {
